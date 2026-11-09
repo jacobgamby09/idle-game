@@ -37,6 +37,7 @@ Projektet ligger i `C:\dev\idle-game` og er et git-repo, der pushes til https://
 Kommandoer: `npm run dev` (udvikling på localhost:5173), `npm test`, `npm run check`, `npm run build` og `npm run sim -- 8 --every=120` (8 timer, hvor en bot fordeler points, merger, tager bosser og vælger mobs hvert 120. sekund; `--every=1800` svarer til en spiller, der kigger forbi hver halve time).
 
 Online-versioner (private links på min claude.ai-konto):
+- Spillet (bygget fra `dist/index.html` med `npm run build`): https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk
 - Wireframe: https://claude.ai/artifact/SZ6VicudLtdo9R7ooW4ccH
 - Prototype 02 (zoner): https://claude.ai/artifact/EULUkAEy2LETq5SuC6raxy
 - Prototype 01 (slot): https://claude.ai/artifact/JtpPZLeCmm6C2kjEW7ehrN
