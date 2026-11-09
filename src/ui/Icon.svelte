@@ -1,0 +1,25 @@
+<script lang="ts" module>
+  // Pladsholder-ikoner fra wireframen. Rigtige assets kommer senere.
+  const PATHS = {
+    grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    coin: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5h4a1.5 1.5 0 0 1 0 3h-3"/>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+    sword: '<path d="M14.5 4.5h5v5L9 20l-5-5z"/><path d="M6 13l5 5M3.5 20.5l2-2"/>',
+    chest: '<path d="M7 4l5 2 5-2 3 3-2 3v10H6V10L4 7z"/>',
+    amulet: '<path d="M6 3c0 6 3 8 6 8s6-2 6-8"/><path d="M12 11l4 5-4 5-4-5z"/>',
+    map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
+    stats: '<path d="M5 20V11M12 20V5M19 20v-7"/>',
+    options: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+    logs: '<path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/>',
+    hero: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/>',
+  } as const;
+  export type IconName = keyof typeof PATHS;
+</script>
+
+<script lang="ts">
+  let { name, size = 22 }: { name: IconName; size?: number } = $props();
+</script>
+
+<svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" stroke-width="1.9"
+  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html PATHS[name]}</svg>

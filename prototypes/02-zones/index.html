@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vogteren</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Martian+Mono:wdth,wght@75..112.5,400..700&display=swap">
+<style>
+/* Layout: kampbanen(e) i fuld bredde øverst med zonevælger under, derunder helten til venstre og faneblade (loot, værksted, Vogteren, Kollaps) til højre. Én kolonne på mobil. */
+:root {
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --ink: #131418;
+  --muted: #5f6571;
+  --rule: #d9dce3;
+  --hero: #138a3f;
+  --enemy: #d42a24;
+  --accent: #2f43cf;
+  --accent-soft: #e2e6ff;
+  --on-accent: #ffffff;
+  --r1: #2f43cf;
+  --r2: #b86e00;
+  --r3: #8a35e8;
+  --f-ui: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d0e11; --surface: #15171c; --ink: #eceef2; --muted: #9ba2ae; --rule: #2a2e37;
+    --hero: #38d474; --enemy: #ff5e53; --accent: #8c99ff; --accent-soft: #252c58; --on-accent: #0d0e11;
+    --r1: #8c99ff; --r2: #f2b13c; --r3: #c29bff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d0e11; --surface: #15171c; --ink: #eceef2; --muted: #9ba2ae; --rule: #2a2e37;
+  --hero: #38d474; --enemy: #ff5e53; --accent: #8c99ff; --accent-soft: #252c58; --on-accent: #0d0e11;
+  --r1: #8c99ff; --r2: #f2b13c; --r3: #c29bff;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--f-ui); font-size: 15px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 14px 40px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.r0 { color: var(--muted); } .r1 { color: var(--r1); } .r2 { color: var(--r2); } .r3 { color: var(--r3); }
+
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
+.brand { font-family: var(--f-mono); font-weight: 700; font-stretch: 112.5%; letter-spacing: .08em; font-size: 15px; display: flex; align-items: baseline; gap: 10px; }
+.brand small { font-weight: 400; font-stretch: 100%; letter-spacing: .04em; font-size: 11px; color: var(--muted); }
+.runinfo { font-family: var(--f-mono); font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 16px; font-variant-numeric: tabular-nums; }
+.runinfo b { color: var(--ink); font-weight: 600; }
+.tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 6px 10px; font: 600 12px var(--f-mono); cursor: pointer; }
+.seg button + button { border-left: 1.5px solid var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.seg button:disabled { color: var(--muted); cursor: not-allowed; }
+.icon-btn { border: 1.5px solid var(--ink); background: transparent; border-radius: 8px; padding: 6px 10px; font: 600 12px var(--f-mono); cursor: pointer; }
+
+.scene { background: var(--surface); border: 1.5px solid var(--ink); border-radius: var(--r); overflow: hidden; }
+#lane { display: block; width: 100%; height: 210px; }
+.zonebar { border-top: 1px solid var(--rule); padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+.zrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.zrow .lbl { font-family: var(--f-mono); font-size: 10px; letter-spacing: .12em; color: var(--muted); text-transform: uppercase; font-weight: 600; margin-right: 4px; min-width: 64px; }
+.zchip { font: 600 12px var(--f-mono); border: 1.5px solid var(--rule); background: var(--bg); border-radius: 8px; padding: 5px 9px; cursor: pointer; display: inline-flex; gap: 6px; align-items: baseline; }
+.zchip small { font-weight: 400; color: var(--muted); }
+.zchip[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.zchip[aria-pressed="true"] small { color: var(--surface); opacity: .75; }
+.zchip:disabled { cursor: not-allowed; opacity: .45; }
+.zchip.cleared small::after { content: " ✓"; }
+.toggle { font: 600 12px var(--f-mono); border: 1.5px solid var(--ink); background: transparent; border-radius: 8px; padding: 5px 9px; cursor: pointer; }
+.toggle[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; align-items: start; }
+@media (max-width: 860px) { .bench { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+h2 { font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; margin: 0; color: var(--muted); }
+h3 { font-family: var(--f-mono); font-size: 10px; letter-spacing: .12em; color: var(--muted); margin: 4px 0 0; font-weight: 600; text-transform: uppercase; }
+.hint { font-size: 13px; color: var(--muted); margin: 0; text-wrap: pretty; }
+.count { font-family: var(--f-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.count b { font-size: 26px; color: var(--ink); font-weight: 700; margin-right: 6px; font-stretch: 112.5%; }
+
+.lvlrow { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.bar { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.bar.hero i { background: var(--hero); }
+.bar.enemy i { background: var(--enemy); }
+.points { font-family: var(--f-mono); font-size: 12px; }
+.points b { color: var(--accent); }
+.stat { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--rule); }
+.stat .sn { font: 700 12px var(--f-mono); }
+.stat .sv { font: 600 13px var(--f-mono); font-variant-numeric: tabular-nums; }
+.stat .sd { font-size: 12px; color: var(--muted); grid-column: 2; }
+.stat .btns { display: flex; gap: 4px; grid-row: 1 / span 2; grid-column: 3; align-items: center; }
+.btn { font: 600 14px var(--f-ui); padding: 10px 16px; border-radius: 9px; border: 1.5px solid var(--ink); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn.sm { padding: 5px 9px; font-size: 12px; border-radius: 7px; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.derived { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px 10px; font-family: var(--f-mono); font-size: 12px; padding-top: 10px; border-top: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+.derived span { color: var(--muted); }
+.gear { display: flex; flex-direction: column; gap: 6px; }
+.gslot { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; font-size: 13px; }
+.gslot .k { font: 600 10px var(--f-mono); letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
+.gslot .n { font-weight: 600; }
+.gslot .v { font: 600 12px var(--f-mono); }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); margin: -4px -4px 0; padding: 0 4px; overflow-x: auto; }
+.tab { border: 0; background: transparent; padding: 8px 10px 9px; font: 600 11px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; position: relative; white-space: nowrap; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+.tab .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: middle; }
+.tab .dot[hidden] { display: none; }
+
+.cur { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.cur div { border: 1px solid var(--rule); border-radius: 8px; padding: 8px 10px; font-family: var(--f-mono); }
+.cur small { display: block; font-size: 10px; letter-spacing: .1em; color: var(--muted); text-transform: uppercase; }
+.cur b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-family: var(--f-mono); font-size: 11px; }
+.feed li { display: flex; justify-content: space-between; gap: 10px; }
+.trophies { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.trophy { border: 1px dashed var(--rule); border-radius: 8px; padding: 8px 10px; font-size: 12px; }
+.trophy b { font-family: var(--f-mono); font-size: 12px; display: block; }
+.trophy .pips { font-family: var(--f-mono); letter-spacing: 2px; color: var(--accent); }
+
+.rows { display: flex; flex-direction: column; gap: 8px; }
+[role="tabpanel"] { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; }
+.iname { font-weight: 600; font-size: 14px; }
+.iname .muted { font-family: var(--f-mono); font-size: 11px; font-weight: 400; }
+.vlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.vlist li { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 8px; font-size: 13px; }
+.vlist li b { font-family: var(--f-mono); }
+.vlist li.done { color: var(--muted); }
+.vlist li.done b::after { content: " ✓"; color: var(--hero); }
+.warn { color: var(--enemy); font-family: var(--f-mono); font-size: 12px; }
+
+footer { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--rule); padding-top: 12px; }
+footer .btn { font-size: 12px; padding: 6px 10px; }
+
+.toasts { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.toast { pointer-events: auto; background: var(--ink); color: var(--surface); border-radius: 10px; padding: 10px 14px; max-width: 440px; width: 100%; box-shadow: 0 6px 24px rgba(0,0,0,.18); animation: tin .25s ease-out; }
+.toast b { display: block; font-family: var(--f-mono); font-size: 12px; letter-spacing: .06em; }
+.toast span { font-size: 13px; opacity: .85; }
+@keyframes tin { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">VOGTEREN <small>prototype 0.2</small></div>
+    <div class="runinfo" id="runinfo"></div>
+    <div class="tools">
+      <div class="seg" id="speedseg" role="group" aria-label="Spillehastighed">
+        <button type="button" id="spd-1" data-speed="1">×1</button>
+        <button type="button" id="spd-2" data-speed="2">×2</button>
+        <button type="button" id="spd-4" data-speed="4">×4</button>
+      </div>
+      <button type="button" class="icon-btn" id="btn-sound" aria-pressed="true">Lyd til</button>
+    </div>
+  </header>
+
+  <section class="scene" aria-label="Kampbanen">
+    <canvas id="lane" role="img" aria-label="Helten går mod højre og kæmper mod fjender i den valgte zone"></canvas>
+    <div class="zonebar">
+      <div class="zrow" id="zrow0"></div>
+      <div class="zrow" id="zrow1" hidden></div>
+    </div>
+  </section>
+
+  <main class="bench">
+    <section class="panel" aria-labelledby="h-hero">
+      <div class="lvlrow"><h2 id="h-hero">Helten</h2><span class="points" id="points"></span></div>
+      <div class="lvlrow"><span class="count"><b id="lvl">1</b>level</span><span class="count" id="xptext"></span></div>
+      <div class="bar"><i id="xpbar" style="width:0%"></i></div>
+      <div id="stats"></div>
+      <div class="derived" id="derived"></div>
+      <h3>Udstyr</h3>
+      <div class="gear" id="gear"></div>
+    </section>
+
+    <section class="panel" aria-label="Loot, værksted, Vogteren og Kollaps">
+      <div class="tabs" role="tablist" id="tabs">
+        <button type="button" class="tab" role="tab" id="tab-loot" data-tab="loot">Loot<span class="dot" hidden></span></button>
+        <button type="button" class="tab" role="tab" id="tab-work" data-tab="work">Værksted<span class="dot" hidden></span></button>
+        <button type="button" class="tab" role="tab" id="tab-vogter" data-tab="vogter">Vogteren<span class="dot" hidden></span></button>
+        <button type="button" class="tab" role="tab" id="tab-kollaps" data-tab="kollaps" hidden>Kollaps<span class="dot" hidden></span></button>
+      </div>
+      <div id="pane-loot" role="tabpanel"></div>
+      <div id="pane-work" role="tabpanel" hidden></div>
+      <div id="pane-vogter" role="tabpanel" hidden></div>
+      <div id="pane-kollaps" role="tabpanel" hidden></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>Prototype-værktøjer:</span>
+    <button type="button" class="btn" id="btn-test" aria-pressed="false">Testhastighed ×10</button>
+    <button type="button" class="btn" id="btn-reset">Nulstil spil</button>
+    <span id="savestate"></span>
+  </footer>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="core.js"></script>
+<script>
+(function () {
+  'use strict';
+  const C = window.Core;
+  const $ = s => document.querySelector(s);
+  const KEY = 'vogteren.v1';
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let S = null;
+  const ev = [];
+  let testMult = 1;
+  let userInteracted = false;
+  let tab = 'loot';
+  let confirmK = false, confirmReset = false, ckTimer = null, crTimer = null;
+  let lastWall = performance.now(), acc = 0, lastPanel = 0, lastSave = 0, snap = null;
+  const feed = [];
+  const fx = { floats: [], loot: [], lanes: [{ lunge: 0, ef: 0, hf: 0 }, { lunge: 0, ef: 0, hf: 0 }] };
+  let colors = {};
+  let pointerDown = false, needPanels = false, needHero = false;
+  function H(sel, html) { const el = typeof sel === 'string' ? $(sel) : sel; if (el._h !== html) { el.innerHTML = html; el._h = html; } }
+
+  // ---------- formatering ----------
+  function fmt(n) {
+    if (!isFinite(n)) return '∞';
+    const a = Math.abs(n);
+    let s;
+    if (a < 10 && n % 1 !== 0) s = (Math.floor(n * 10) / 10).toString();
+    else if (a < 1000) s = Math.floor(n).toString();
+    else {
+      const u = ['k', 'M', 'B', 'T', 'Qa', 'Qi'];
+      let i = -1, v = n;
+      while (Math.abs(v) >= 1000 && i < u.length - 1) { v /= 1000; i++; }
+      if (Math.abs(v) >= 1000) return n.toExponential(2).replace('.', ',');
+      s = v.toFixed(Math.abs(v) < 10 ? 2 : Math.abs(v) < 100 ? 1 : 0) + u[i];
+    }
+    return s.replace('.', ',');
+  }
+  const pct = v => Math.round(v * 100) + ' %';
+  function dur(sec) {
+    sec = Math.floor(sec);
+    const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60);
+    if (h) return h + ' t ' + m + ' min';
+    if (m) return m + ' min';
+    return sec + ' sek';
+  }
+  const zname = z => C.ZONES[z - 1].name;
+
+  // ---------- lagring ----------
+  function load() {
+    try { const s = localStorage.getItem(KEY); if (s) return C.deserialize(s); } catch (e) { /* ingen lagring */ }
+    return C.newState();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, C.serialize(S)); $('#savestate').textContent = 'Gemt i browseren'; }
+    catch (e) { $('#savestate').textContent = 'Kan ikke gemme i denne visning'; }
+  }
+
+  // ---------- lyd ----------
+  let actx = null;
+  function tone(freq, d, type, vol, when) {
+    if (!userInteracted || !S.settings.sound) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch (e) { return; }
+    const t = actx.currentTime + (when || 0);
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type || 'triangle';
+    o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.05, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (d || 0.08));
+    o.connect(g).connect(actx.destination);
+    o.start(t); o.stop(t + (d || 0.08) + 0.03);
+  }
+  const sfx = {
+    loot: r => { const n = [659, 784, 988, 1319][r]; tone(n, 0.12, 'triangle', 0.04); if (r >= 2) tone(n * 1.5, 0.2, 'triangle', 0.04, 0.08); },
+    level: () => { tone(523, 0.08, 'triangle', 0.035); tone(784, 0.12, 'triangle', 0.035, 0.06); },
+    unlock: () => { tone(784, 0.12, 'triangle', 0.05); tone(1175, 0.22, 'triangle', 0.05, 0.1); },
+    death: () => { tone(150, 0.3, 'sawtooth', 0.03); tone(98, 0.4, 'sine', 0.04, 0.08); },
+    trophy: () => { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.14, 'triangle', 0.045, i * 0.07)); },
+  };
+
+  function toast(title, text) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.innerHTML = '<b></b><span></span>';
+    el.querySelector('b').textContent = title;
+    el.querySelector('span').textContent = text || '';
+    const box = $('#toasts');
+    box.appendChild(el);
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => el.remove(), 5200);
+  }
+
+  // ---------- helten ----------
+  function gearText(item) {
+    const slot = C.SLOTS.find(s => s.id === item.slot);
+    return '+' + pct(item.val) + ' ' + slot.stat;
+  }
+  function renderHero() {
+    const h = C.hero(S, 0);
+    $('#lvl').textContent = S.level;
+    const need = C.xpNeed(S.level);
+    $('#xptext').textContent = fmt(S.xp) + ' / ' + fmt(need) + ' XP';
+    $('#xpbar').style.width = Math.min(100, S.xp / need * 100) + '%';
+    H('#points', S.points > 0 ? '<b>' + S.points + '</b> point at fordele' : '<span class="muted">' + C.pointsPerLevel(S) + ' point pr. level</span>');
+    const auto = C.lvl(S, 'auto') > 0;
+    H('#stats', C.STATS.map(s =>
+      '<div class="stat"><span class="sn">' + s.short + '</span><span class="sv">' + S.alloc[s.id] + ' <span class="muted">' + s.name + '</span></span>' +
+      '<span class="btns">' +
+        (auto ? '<button type="button" class="btn sm" id="auto-' + s.id + '" data-auto="' + s.id + '" aria-pressed="' + !!S.autoStats[s.id] + '" title="Auto-fordeling">Auto</button>' : '') +
+        '<button type="button" class="btn sm" id="add1-' + s.id + '" data-add="' + s.id + '" data-n="1"' + (S.points < 1 ? ' disabled' : '') + '>+1</button>' +
+        '<button type="button" class="btn sm" id="add10-' + s.id + '" data-add="' + s.id + '" data-n="10"' + (S.points < 1 ? ' disabled' : '') + '>+10</button>' +
+      '</span><span class="sd">' + s.desc + '</span></div>'
+    ).join(''));
+    H('#derived', '<span>Liv</span><b>' + fmt(h.maxHp) + '</b><span>Skade</span><b>' + fmt(h.dmg) + '</b>' +
+      '<span>Angreb/s</span><b>' + h.spd.toFixed(2).replace('.', ',') + '</b><span>Drop</span><b>×' + h.drop.toFixed(2).replace('.', ',') + '</b>' +
+      '<span>Guld</span><b>×' + h.gold.toFixed(2).replace('.', ',') + '</b><span>XP</span><b>×' + h.xp.toFixed(2).replace('.', ',') + '</b>');
+    H('#gear', C.SLOTS.map(sl => {
+      const it = S.gear[sl.id];
+      return '<div class="gslot"><span class="k">' + sl.name + '</span>' +
+        (it ? '<span class="n r' + it.rarity + '">' + it.name + ' <span class="muted">· ' + zname(it.zone) + '</span></span><span class="v">' + gearText(it) + '</span>'
+            : '<span class="muted">Intet endnu</span><span></span>') + '</div>';
+    }).join(''));
+  }
+
+  // ---------- zonevælger ----------
+  function renderZones() {
+    const l0 = S.lanes[0];
+    const maxZ = Math.min(S.cleared + 1, C.ZONES.length);
+    H('#zrow0', '<span class="lbl">' + (S.lanes.length > 1 ? 'Helt 1' : 'Zone') + '</span>' + C.ZONES.map(z => {
+      const open = z.id <= maxZ;
+      return '<button type="button" class="zchip' + (z.id <= S.cleared ? ' cleared' : '') + '" id="z0-' + z.id + '" data-lane="0" data-zone="' + z.id + '" aria-pressed="' + (l0.zone === z.id) + '"' + (open ? '' : ' disabled') + '>' + z.id + ' <small>' + (open ? z.name : '???') + '</small></button>';
+    }).join('') + '<button type="button" class="toggle" id="btn-push" aria-pressed="' + !!S.push + '">Ryk videre automatisk</button>');
+    const r1 = $('#zrow1');
+    r1.hidden = S.lanes.length < 2;
+    if (S.lanes.length > 1) {
+      const l1 = S.lanes[1];
+      H(r1, '<span class="lbl">Helt 2</span>' + C.ZONES.filter(z => z.id <= Math.max(1, S.cleared)).map(z =>
+        '<button type="button" class="zchip" id="z1-' + z.id + '" data-lane="1" data-zone="' + z.id + '" aria-pressed="' + (l1.zone === z.id) + '">' + z.id + ' <small>' + z.name + '</small></button>'
+      ).join('') + '<span class="hint">Farmer med 60 % styrke og giver halv XP.</span>');
+    }
+  }
+
+  // ---------- faneblade ----------
+  function setTab(t) {
+    tab = t;
+    try { localStorage.setItem('vogteren.tab', t); } catch (e) { /* ok */ }
+    document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === t)));
+    ['loot', 'work', 'vogter', 'kollaps'].forEach(id => { $('#pane-' + id).hidden = id !== t; });
+    renderTab();
+  }
+  function renderTab() {
+    if (tab === 'loot') renderLoot();
+    else if (tab === 'work') renderWork();
+    else if (tab === 'vogter') renderVogter();
+    else renderKollaps();
+  }
+  function updateDots() {
+    const workReady = C.WORKSHOP.some(w => C.canWork(S, w.id)) || C.ZONES.some(z => C.canCamp(S, z.id));
+    const vReady = C.canChallenge(S) && C.vogterHit(S) > 0;
+    const kOpen = C.kollapsUnlocked(S);
+    $('#tab-kollaps').hidden = !kOpen;
+    const dots = { work: workReady, vogter: vReady, kollaps: kOpen && C.kollapsGain(S) >= Math.max(5, S.souls) };
+    for (const k in dots) $('#tab-' + k + ' .dot').hidden = !dots[k] || tab === k;
+  }
+
+  function renderLoot() {
+    const known = C.ZONES.filter(z => z.id <= S.cleared + 1);
+    let html = '<div class="cur"><div><small>Guld</small><b>' + fmt(S.gold) + '</b></div>' +
+      known.map(z => '<div><small>' + z.matName + '</small><b>' + fmt(S.mats[z.mat]) + '</b></div>').join('') + '</div>';
+    html += '<h3>Trofæer · overlever Kollaps</h3><div class="trophies">' + C.TROPHIES.map(t => {
+      const n = S.trophies[t.zone] || 0;
+      const seen = t.zone <= S.maxCleared;
+      return '<div class="trophy"><b>' + (seen ? zname(t.zone) : '???') + ' ' + n + '/10</b><span class="pips">' + '■'.repeat(n) + '<span class="muted">' + '□'.repeat(10 - n) + '</span></span><br><span class="muted">' + (seen ? t.desc + ' pr. trofæ' : 'Bossen i zone ' + t.zone) + '</span></div>';
+    }).join('') + '</div>';
+    html += '<h3>Seneste fund</h3><ul class="feed">' + (feed.length ? feed.map(f => '<li><span class="' + (f.cls || '') + '">' + f.text + '</span><span class="muted">' + f.where + '</span></li>').join('') : '<li class="muted">Intet endnu. Fjender dropper guld, materialer og udstyr.</li>') + '</ul>';
+    html += '<p class="hint">Normale fjender: guld, 22 % chance for materiale, 3 % for udstyr. Bossen: masser af guld, 4-6 materialer, garanteret udstyr (mindst Magisk) og en chance for et trofæ.' + (S.vogter.unlocked.elite ? ' Elite-fjender: garanteret udstyr og dobbelt materiale.' : '') + '</p>';
+    H('#pane-loot', html);
+  }
+
+  function renderWork() {
+    let html = '<div class="cur"><div><small>Guld</small><b>' + fmt(S.gold) + '</b></div></div><h3>Værksted · nulstilles ved Kollaps</h3><div class="rows">';
+    html += C.WORKSHOP.map(w => {
+      const z = C.ZONES.find(x => x.mat === w.mat);
+      const seen = z.id <= S.cleared + 1;
+      if (!seen) return '<div class="item"><div><div class="iname">???</div><p class="hint">Kræver materialer fra zone ' + z.id + '.</p></div><span></span></div>';
+      const c = C.workCost(S, w.id);
+      return '<div class="item"><div><div class="iname">' + w.name + ' <span class="muted">niv. ' + S.work[w.id] + '</span></div><p class="hint">' + w.desc + ' pr. niveau. Koster ' + fmt(c.gold) + ' guld og ' + fmt(c.mat) + ' ' + z.matName + ' (du har ' + fmt(S.mats[w.mat]) + ').</p></div>' +
+        '<button type="button" class="btn sm" id="work-' + w.id + '" data-work="' + w.id + '"' + (C.canWork(S, w.id) ? '' : ' disabled') + '>Opgradér</button></div>';
+    }).join('') + '</div>';
+    html += '<h3>Lejre</h3>';
+    if (!S.vogter.unlocked.lejre) html += '<p class="hint">Låses op af Vogteren niveau 1. En lejr i en klaret zone producerer guld og zonens materiale af sig selv, også offline.</p>';
+    else {
+      html += '<div class="rows">' + C.ZONES.filter(z => z.id <= S.cleared).map(z => {
+        const n = S.camps[z.id] || 0, c = C.campCost(S, z.id);
+        const prod = n ? fmt(C.zGold(z.id) * 0.08 * n * 60) + ' guld og ' + fmt(0.03 * n * 60) + ' ' + z.matName + ' pr. min.' : 'Ingen lejr endnu.';
+        return '<div class="item"><div><div class="iname">' + z.name + ' <span class="muted">niv. ' + n + '</span></div><p class="hint">' + prod + ' Næste niveau: ' + fmt(c.gold) + ' guld og ' + fmt(c.mat) + ' ' + z.matName + '.</p></div>' +
+          '<button type="button" class="btn sm" id="camp-' + z.id + '" data-camp="' + z.id + '"' + (C.canCamp(S, z.id) ? '' : ' disabled') + '>' + (n ? 'Udvid' : 'Byg') + '</button></div>';
+      }).join('') + '</div>';
+      if (!S.cleared) html += '<p class="hint">Klar en zone for at bygge en lejr der.</p>';
+      if (C.lvl(S, 'lejrhold')) html += '<p class="hint">Faste lejre: dine lejre overlever Kollaps.</p>';
+    }
+    H('#pane-work', html);
+  }
+
+  function renderVogter() {
+    const v = S.vogter.lvl, hp = C.vogterHp(v), armor = C.vogterArmor(v), hit = C.vogterHit(S);
+    const h = C.hero(S, 0);
+    const done = v > 3;
+    let html = '<p class="hint">Vogteren er en port med panser. Skaden, du giver, bliver gemt mellem forsøgene, og hvert niveau låser en ny mekanik op. Panseret trækkes fra hvert slag, så Styrke og våben tæller mest her. Fremskridtet overlever Kollaps.</p>';
+    if (!done) {
+      html += '<div class="lvlrow"><span class="count"><b>' + v + '</b>niveau</span><span class="count">' + fmt(S.vogter.dmg) + ' / ' + fmt(hp) + '</span></div>' +
+        '<div class="bar enemy"><i style="width:' + Math.min(100, S.vogter.dmg / hp * 100) + '%"></i></div>' +
+        '<div class="derived"><span>Panser</span><b>' + fmt(armor) + '</b><span>Din skade</span><b>' + fmt(h.dmg) + '</b><span>Pr. slag</span><b>' + fmt(hit) + '</b><span>På 15 sek</span><b>≈ ' + fmt(hit * h.spd * C.VOGTER_TIME * 1.05) + '</b></div>';
+      if (hit <= 0) html += '<p class="warn">Din skade er under panseret. Giv Styrke, find et bedre våben, eller opgradér Smedning.</p>';
+      const lane = S.lanes[0];
+      const busy = lane.phase === 'vogter';
+      html += '<button type="button" class="btn primary" id="btn-challenge"' + (C.canChallenge(S) && hit > 0 ? '' : ' disabled') + '>' + (busy ? 'Udfordring i gang …' : !S.cleared ? 'Klar zone 1 først' : 'Udfordr Vogteren (15 sek)') + '</button>';
+    } else {
+      html += '<p class="hint">Du har nået prototypens sidste niveau.</p>';
+    }
+    html += '<h3>Det låser Vogteren op</h3><ul class="vlist">' + C.VOGTER.map(u => {
+      const isDone = v > u.lvl, isNext = v === u.lvl;
+      return '<li class="' + (isDone ? 'done' : '') + '"><b>' + u.lvl + '</b><span><b>' + (isDone || isNext ? u.title : '???') + '</b>' + (isDone || isNext ? '<br><span class="muted">' + u.text + '</span>' : '') + '</span></li>';
+    }).join('') + '</ul>';
+    H('#pane-vogter', html);
+  }
+
+  function renderKollaps() {
+    const g = C.kollapsGain(S);
+    let html = '<div class="lvlrow"><span class="count"><b>' + fmt(S.souls) + '</b>sjæle</span><span class="count">+' + fmt(S.pending) + ' samlet i denne cyklus</span></div>' +
+      '<p class="hint">Sjæle samles løbende fra hvert drab. Højere zoner og bosser giver langt flere. Kollaps nulstiller level, stat points, zoner, guld, materialer, udstyr og værksted' + (C.lvl(S, 'lejrhold') ? '' : ', lejre') + '. Du beholder sjæle, meta-opgraderinger, trofæer og Vogteren.</p>' +
+      '<button type="button" class="btn' + (confirmK ? ' primary' : '') + '" id="btn-kollaps"' + (g >= 1 ? '' : ' disabled') + '>' + (g < 1 ? 'Saml mindst 1 sjæl' : confirmK ? 'Bekræft Kollaps: +' + fmt(g) + ' sjæle' : 'Kollaps for +' + fmt(g) + ' sjæle') + '</button>';
+    html += '<h3>Meta-opgraderinger · permanente</h3><div class="rows">' + C.META.map(m => {
+      if (m.req && !m.req(S) && !C.lvl(S, m.id)) return '';
+      const l = C.lvl(S, m.id), maxed = l >= m.max;
+      return '<div class="item"><div><div class="iname">' + m.name + (m.max > 1 ? ' <span class="muted">' + l + '/' + m.max + '</span>' : '') + '</div><p class="hint">' + m.desc + '</p></div>' +
+        '<button type="button" class="btn sm" id="meta-' + m.id + '" data-meta="' + m.id + '"' + (maxed || !C.canMeta(S, m.id) ? ' disabled' : '') + '>' + (maxed ? 'Maks' : fmt(m.cost(l)) + ' sjæle') + '</button></div>';
+    }).join('') + '</div>';
+    H('#pane-kollaps', html);
+  }
+
+  function renderSpeed() {
+    const max = C.maxSpeed(S);
+    if (S.settings.speed > max) S.settings.speed = max;
+    document.querySelectorAll('#speedseg button').forEach(b => {
+      const v = +b.dataset.speed;
+      b.disabled = v > max;
+      b.title = v > max ? 'Køb Spillehastighed under Kollaps' : '';
+      b.setAttribute('aria-pressed', String(v === S.settings.speed));
+    });
+  }
+  function updateHUD() {
+    const l = S.lanes[0];
+    H('#runinfo', '<span>Zone <b>' + l.zone + '</b> ' + zname(l.zone) + '</span><span>Level <b>' + S.level + '</b></span><span>Guld <b>' + fmt(S.gold) + '</b></span>' +
+      (C.kollapsUnlocked(S) ? '<span>Sjæle <b>+' + fmt(S.pending) + '</b></span>' : ''));
+  }
+  function renderAll() {
+    resizeLanes(); renderHero(); renderZones(); renderSpeed(); updateHUD(); setTab(tab); updateDots();
+  }
+
+  // ---------- kampbanen ----------
+  const cv = $('#lane'), cx = cv.getContext('2d');
+  let CW = 0, CH = 0, DPR = 1, bands = [];
+  function resizeLanes() {
+    const n = S ? S.lanes.length : 1;
+    bands = [{ y0: 0, H: 210, compact: false }];
+    if (n > 1) bands.push({ y0: 210, H: 130, compact: true });
+    const total = bands.reduce((a, b) => a + b.H, 0);
+    cv.style.height = total + 'px';
+    resize();
+  }
+  function resize() {
+    const r = cv.getBoundingClientRect();
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    CW = r.width; CH = r.height;
+    cv.width = Math.max(1, Math.round(CW * DPR));
+    cv.height = Math.max(1, Math.round(CH * DPR));
+  }
+  function readColors() {
+    const cs = getComputedStyle(document.documentElement);
+    const g = n => cs.getPropertyValue(n).trim();
+    colors = { ink: g('--ink'), muted: g('--muted'), rule: g('--rule'), hero: g('--hero'), enemy: g('--enemy'), accent: g('--accent'), surface: g('--surface'), r0: g('--muted'), r1: g('--r1'), r2: g('--r2'), r3: g('--r3') };
+  }
+  function lay(i) {
+    const b = bands[i] || bands[0];
+    const top = b.y0 + (b.compact ? 26 : 34);
+    const ground = b.y0 + b.H - (b.compact ? 34 : 62);
+    const hx = Math.max(88, CW * 0.22);
+    const ex = hx + Math.min(320, Math.max(150, CW * 0.42));
+    return { top, ground, hx, ex, b };
+  }
+  function line(x1, y1, x2, y2) { cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke(); }
+  function star(x, y, points, outer, inner, rot) {
+    cx.beginPath();
+    for (let i = 0; i < points * 2; i++) {
+      const r = i % 2 ? inner : outer, a = rot + i * Math.PI / points;
+      cx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    cx.closePath();
+  }
+  function bar(x, y, w, h, p, col) {
+    cx.fillStyle = colors.rule; cx.fillRect(x, y, w, h);
+    cx.fillStyle = col; cx.fillRect(x, y, w * Math.max(0, Math.min(1, p)), h);
+  }
+  function addFloat(lane, x, y, text, col, size) {
+    if (fx.floats.length > 50) fx.floats.shift();
+    fx.floats.push({ lane, x: x + (Math.random() - 0.5) * 18, y, text, col, size: size || 12, t: 0, life: 1.0 });
+  }
+  function mono(w, s) { cx.font = w + ' ' + s + 'px "Martian Mono", ui-monospace, monospace'; }
+
+  function drawLane(i, dt) {
+    const lane = S.lanes[i]; if (!lane) return;
+    const L = lay(i), { top, ground, hx, ex, b } = L;
+    const h = C.hero(S, i), f = fx.lanes[i];
+    const c = cx, cmp = b.compact;
+    c.strokeStyle = colors.ink; c.lineWidth = cmp ? 2 : 3; c.lineCap = 'round';
+    line(16, top, CW - 16, top);
+    line(16, ground, CW - 16, ground);
+    c.strokeStyle = colors.rule; c.lineWidth = 2;
+    const off = (lane.dist * 110) % 46;
+    for (let x = CW - 20 - off; x > 20; x -= 46) line(x, ground + 6, x, ground + 11);
+
+    // overskrift og fremskridt i zonen
+    mono(600, 11); c.textBaseline = 'middle'; c.fillStyle = colors.muted; c.textAlign = 'left';
+    const ty = b.y0 + (top - b.y0) / 2 + 1;
+    const label = (S.lanes.length > 1 ? 'HELT ' + (i + 1) + ' · ' : '') + 'ZONE ' + lane.zone + ' · ' + zname(lane.zone).toUpperCase();
+    c.fillText(lane.phase === 'vogter' ? 'VOGTEREN · NIVEAU ' + S.vogter.lvl : label, 18, ty);
+    if (lane.phase !== 'vogter') {
+      const segs = C.STAGES * C.FIGHTS, sw = Math.min(10, (CW * 0.36) / segs), gap = 2;
+      const done = (lane.stage - 1) * C.FIGHTS + lane.fight;
+      let x = CW - 18 - segs * (sw + gap);
+      for (let k = 0; k < segs; k++) {
+        const boss = k === segs - 1;
+        c.fillStyle = k < done ? colors.ink : colors.rule;
+        if (boss) c.fillStyle = k < done ? colors.enemy : colors.rule;
+        c.fillRect(x, ty - (boss ? 5 : 3), sw, boss ? 10 : 6);
+        x += sw + gap + ((k + 1) % C.FIGHTS === 0 ? 3 : 0);
+      }
+      c.textAlign = 'right';
+      if (CW > 520) c.fillText('STAGE ' + Math.min(lane.stage, C.STAGES) + '/' + C.STAGES, CW - 24 - segs * (sw + gap) - 18, ty);
+    } else {
+      c.textAlign = 'right'; c.fillStyle = colors.accent;
+      c.fillText(Math.max(0, lane.vt).toFixed(1).replace('.', ',') + ' SEK', CW - 18, ty);
+    }
+
+    // helten
+    const dead = lane.phase === 'dead';
+    const bob = lane.phase === 'walk' && !reduceMotion ? Math.sin(lane.time * 11) * 2 : 0;
+    const lunge = f.lunge > 0 && !reduceMotion ? (f.lunge / 0.12) * 9 : 0;
+    const sc = cmp ? 0.8 : 1;
+    const hy = ground - 21 * sc + bob;
+    const pts = 4 + Math.min(4, Math.floor((S.level - 1) / 10));
+    c.globalAlpha = dead ? Math.max(0.15, lane.dead / C.DEATH_PAUSE) : 1;
+    star(hx + lunge, hy, pts, 18 * sc, 6.5 * sc, -Math.PI / 2);
+    if (f.hf > 0) { c.save(); c.fillStyle = colors.enemy; c.globalAlpha *= 0.35; c.fill(); c.restore(); }
+    c.strokeStyle = colors.hero; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke();
+    c.globalAlpha = 1;
+    bar(hx - 32, ground - 54 * sc, 64, 5, lane.hp / h.maxHp, colors.hero);
+    let by = ground + (cmp ? 16 : 22);
+    bar(hx - 32, by, 64, 4, lane.phase === 'fight' || lane.phase === 'vogter' ? lane.atk : 0, colors.ink);
+    if (!cmp) {
+      mono(600, 9); c.textAlign = 'right'; c.fillStyle = colors.muted;
+      c.fillText('ANGREB', hx - 38, by + 2);
+      for (const [id, name, need] of [['fire', 'ILD', 5], ['stun', 'STUN', 12]]) {
+        if (S.level < need) continue;
+        by += 11; c.fillStyle = colors.muted; c.fillText(name, hx - 38, by + 2);
+        bar(hx - 32, by, 64, 3, lane.ab[id], colors.accent);
+      }
+    }
+
+    // fjende eller Vogteren
+    const e = lane.enemy;
+    if (lane.phase === 'vogter') {
+      const vx = ex + 10, vy = ground - 44, s = 40;
+      c.strokeStyle = colors.ink; c.lineWidth = 3;
+      for (let k = 0; k < 3; k++) {
+        const r = s - k * 12;
+        c.beginPath(); c.moveTo(vx, vy - r); c.lineTo(vx + r * 0.7, vy); c.lineTo(vx, vy + r); c.lineTo(vx - r * 0.7, vy); c.closePath();
+        if (f.ef > 0 && k === 0) { c.save(); c.fillStyle = colors.accent; c.globalAlpha = 0.18; c.fill(); c.restore(); }
+        c.stroke();
+      }
+      const hpv = C.vogterHp(S.vogter.lvl);
+      bar(vx - 50, ground - 104, 100, 6, 1 - S.vogter.dmg / hpv, colors.enemy);
+      mono(600, 10); c.textAlign = 'center'; c.fillStyle = colors.muted;
+      c.fillText('PANSER ' + fmt(C.vogterArmor(S.vogter.lvl)), vx, ground + 16);
+    } else if (lane.phase === 'fight' && e) {
+      const size = (e.boss ? 27 : e.elite ? 22 : 18) * sc, n = e.boss ? 8 : e.elite ? 6 : 5;
+      const ey = ground - (e.boss ? 29 : e.elite ? 24 : 21) * sc;
+      star(ex, ey, n, size, size * 0.42, -Math.PI / 2 + e.seed);
+      if (f.ef > 0) { c.save(); c.fillStyle = colors.enemy; c.globalAlpha = 0.25; c.fill(); c.restore(); }
+      c.strokeStyle = colors.enemy; c.lineWidth = e.elite ? 4 : 3; c.stroke();
+      if (e.elite) { c.save(); c.setLineDash([3, 4]); star(ex, ey, n, size + 6, size * 0.42 + 6, -Math.PI / 2 + e.seed); c.strokeStyle = colors.r2; c.lineWidth = 1.5; c.stroke(); c.restore(); }
+      const hb = ground - (e.boss ? 66 : 54) * sc;
+      bar(ex - 32, hb, 64, 5, e.hp / e.maxHp, colors.enemy);
+      if (e.boss || e.elite) { c.textAlign = 'center'; c.fillStyle = e.boss ? colors.enemy : colors.r2; mono(700, 10); c.fillText(e.boss ? 'BOSS' : 'ELITE', ex, hb - 10); }
+      bar(ex - 32, ground + (cmp ? 16 : 22), 64, 4, Math.max(0, e.atk), colors.enemy);
+    } else if (lane.phase === 'walk') {
+      const p = 1 - Math.max(0, lane.walk) / C.WALK;
+      const x = CW + 40 + (ex - CW - 40) * p;
+      const boss = C.isBoss(lane);
+      const size = (boss ? 27 : 18) * sc;
+      c.globalAlpha = 0.25 + 0.75 * p;
+      star(x, ground - (boss ? 29 : 21) * sc, boss ? 8 : 5, size, size * 0.42, -Math.PI / 2);
+      c.strokeStyle = colors.enemy; c.lineWidth = 3; c.stroke();
+      c.globalAlpha = 1;
+    }
+
+    // loot på jorden
+    for (const d of fx.loot) {
+      if (d.lane !== i) continue;
+      if (lane.phase === 'walk') d.x -= 110 * dt * Math.min(4, curSpeed());
+      d.vy += 900 * dt; d.y = Math.min(ground - 5, d.y + d.vy * dt);
+      if (d.y >= ground - 5) d.vy = 0;
+      c.fillStyle = colors[d.col] || colors.ink;
+      c.save(); c.translate(d.x, d.y);
+      if (d.shape === 'diamond') { c.rotate(Math.PI / 4); c.fillRect(-4, -4, 8, 8); }
+      else if (d.shape === 'square') c.fillRect(-3.5, -3.5, 7, 7);
+      else { c.beginPath(); c.arc(0, 0, 3, 0, Math.PI * 2); c.fill(); }
+      c.restore();
+    }
+
+    if (dead) {
+      c.textAlign = 'center'; c.fillStyle = colors.ink; mono(700, cmp ? 12 : 14);
+      c.fillText('HELTEN FALDT', CW / 2, (top + ground) / 2 - 6);
+      mono(600, 11); c.fillStyle = colors.muted;
+      c.fillText(lane.fails >= 3 && i === 0 && S.push && lane.zone > 1 ? 'Trækker sig tilbage for at farme' : 'Prøver zonen igen', CW / 2, (top + ground) / 2 + 12);
+    } else if (i === 0 && S.stats.kills < 3 && lane.time < 12) {
+      c.textAlign = 'center'; c.fillStyle = colors.muted; mono(600, 11);
+      c.fillText('Helten kæmper af sig selv.', CW / 2, (top + ground) / 2 - 22);
+      c.fillText('Fordel point, når den stiger i level.', CW / 2, (top + ground) / 2 - 6);
+    }
+  }
+
+  function draw(dt) {
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    cx.clearRect(0, 0, CW, CH);
+    for (let i = 0; i < S.lanes.length; i++) drawLane(i, dt);
+    // fjern opsamlet loot
+    fx.loot = fx.loot.filter(d => { const L = lay(d.lane); return d.x > L.hx + 8 && (d.t = (d.t || 0) + dt) < 12; });
+    cx.textAlign = 'center';
+    for (const f of fx.floats) {
+      f.t += dt;
+      cx.globalAlpha = Math.max(0, 1 - f.t / f.life);
+      cx.fillStyle = colors[f.col] || colors.ink;
+      mono(700, f.size);
+      cx.fillText(f.text, f.x, f.y - f.t * 36);
+    }
+    cx.globalAlpha = 1;
+    fx.floats = fx.floats.filter(f => f.t < f.life);
+  }
+
+  function pushFeed(text, where, cls) {
+    feed.unshift({ text, where, cls });
+    if (feed.length > 12) feed.length = 12;
+  }
+
+  function handleEvents() {
+    let hits = 0, panels = false, hero = false;
+    for (const e of ev) {
+      const L = lay(e.lane || 0), f = fx.lanes[e.lane || 0];
+      switch (e.t) {
+        case 'hit':
+          if (hits++ > 8) break;
+          addFloat(e.lane, L.ex, L.ground - 62, (e.kind === 'fire' ? 'ILD ' : '') + fmt(e.dmg) + (e.crit ? '!' : ''), e.crit || e.kind === 'fire' ? 'accent' : 'ink', e.crit || e.kind === 'fire' ? 15 : 12);
+          f.lunge = 0.12; f.ef = 0.1;
+          break;
+        case 'vhit': {
+          if (hits++ > 8) break;
+          const V = lay(0);
+          addFloat(0, V.ex + 10, V.ground - 90, e.dmg > 0 ? fmt(e.dmg) + (e.crit ? '!' : '') : 'PANSER', e.dmg > 0 ? (e.crit ? 'accent' : 'ink') : 'muted', e.crit ? 15 : 12);
+          fx.lanes[0].lunge = 0.12; fx.lanes[0].ef = 0.1;
+          break;
+        }
+        case 'hurt':
+          if (hits++ > 8) break;
+          addFloat(e.lane, L.hx, L.ground - 62, '−' + fmt(e.dmg), 'enemy', 12);
+          f.hf = 0.12;
+          break;
+        case 'stun':
+          addFloat(e.lane, L.hx, L.ground - 76, 'STUN', 'accent', 12);
+          break;
+        case 'level':
+          addFloat(0, lay(0).hx, lay(0).ground - 80, 'LV ' + e.level, 'hero', 12);
+          if (!reduceMotion) sfx.level();
+          hero = true;
+          break;
+        case 'drop':
+          for (const d of e.drops) {
+            const x = L.ex + (Math.random() - 0.5) * 30, y = L.ground - 30;
+            if (fx.loot.length > 60) fx.loot.shift();
+            if (d.kind === 'gold') fx.loot.push({ lane: e.lane, x, y, vy: -200, col: 'ink', shape: 'dot' });
+            if (d.kind === 'mat') { fx.loot.push({ lane: e.lane, x, y, vy: -240, col: 'hero', shape: 'square' }); addFloat(e.lane, L.ex, L.ground - 78, '+' + d.amt + ' ' + d.name, 'hero', 11); pushFeed('+' + d.amt + ' ' + d.name, zname(S.lanes[e.lane].zone)); }
+            if (d.kind === 'gear') {
+              const it = d.item;
+              fx.loot.push({ lane: e.lane, x, y, vy: -300, col: 'r' + it.rarity, shape: 'diamond' });
+              addFloat(e.lane, L.ex, L.ground - 96, it.name.toUpperCase(), 'r' + it.rarity, it.rarity >= 2 ? 14 : 12);
+              pushFeed(it.name + (d.kept ? ' · taget på' : ' · solgt'), zname(it.zone), 'r' + it.rarity);
+              sfx.loot(it.rarity);
+              hero = true;
+            }
+            if (d.kind === 'trophy') addFloat(e.lane, L.ex, L.ground - 112, 'TROFÆ!', 'accent', 15);
+          }
+          break;
+        case 'equip':
+          if (e.item.rarity >= 2) toast('Nyt udstyr: ' + e.item.name, gearText(e.item) + ' fra ' + zname(e.item.zone) + '.');
+          hero = true;
+          break;
+        case 'trophy': {
+          const t = C.TROPHIES.find(x => x.zone === e.zone);
+          toast('Trofæ: ' + zname(e.zone) + ' ' + e.n + '/10', t.desc + '. Trofæer overlever Kollaps.');
+          pushFeed('Trofæ ' + e.n + '/10', zname(e.zone), 'r3');
+          sfx.trophy(); panels = true; hero = true;
+          break;
+        }
+        case 'clear':
+          if (e.first) {
+            const nz = C.ZONES[e.zone];
+            toast('Zone ' + e.zone + ' klaret', nz ? nz.name + ' er åben. Helten rykker videre, hvis "Ryk videre" er slået til.' : 'Du har klaret den sidste zone i prototypen.');
+            sfx.unlock();
+          }
+          panels = true;
+          break;
+        case 'death':
+          if (e.lane === 0) sfx.death();
+          break;
+        case 'respawn':
+          if (e.back) { toast('Helten trækker sig tilbage', 'Tre nederlag i træk. Farmer ' + zname(e.zone) + ' og prøver igen bagefter.'); }
+          panels = true;
+          break;
+        case 'vogter':
+          toast('Vogteren faldt: ' + (e.u ? e.u.title : ''), e.u ? e.u.text : '');
+          sfx.unlock(); panels = true;
+          if (e.u && e.u.id === 'helt2') resizeLanes();
+          break;
+        case 'vend':
+          toast('Udfordringen er slut', 'Du gav ' + fmt(e.dealt) + ' skade. Den er gemt til næste forsøg.');
+          panels = true;
+          break;
+      }
+    }
+    ev.length = 0;
+    if (panels) needPanels = true;
+    if (hero) needHero = true;
+  }
+
+  function curSpeed() { return Math.min(S.settings.speed, C.maxSpeed(S)) * testMult; }
+
+  // ---------- hovedløkke ----------
+  function welcome(r) {
+    const parts = [];
+    if (r.gold >= 1) parts.push(fmt(r.gold) + ' guld');
+    for (const m in r.mats) parts.push(fmt(r.mats[m]) + ' ' + C.ZONES.find(z => z.mat === m).matName);
+    if (r.levels > 0) parts.push(r.levels + ' levels');
+    if (r.souls >= 1) parts.push(fmt(r.souls) + ' sjæle');
+    if (parts.length) toast('Velkommen tilbage', 'Du var væk ' + dur(r.seconds) + (r.capped ? ' (maks 8 t tæller)' : '') + '. Helten tjente ' + parts.join(', ') + '.');
+  }
+  function loop(now) {
+    let dtw = (now - lastWall) / 1000;
+    lastWall = now;
+    if (dtw > 5) { welcome(C.offline(S, dtw)); renderAll(); dtw = 0; }
+    dtw = Math.min(dtw, 0.25);
+    acc += dtw * curSpeed();
+    let n = 0;
+    while (acc >= C.TICK && n < 900) { C.tick(S, C.TICK, ev); acc -= C.TICK; n++; }
+    if (n >= 900) acc = 0;
+    if (!snap) snap = C.snapshotIncome(S);
+    if (S.stats.playTime - snap.t > 30) { C.updateRate(S, snap); snap = C.snapshotIncome(S); }
+    handleEvents();
+    for (const f of fx.lanes) { f.lunge = Math.max(0, f.lunge - dtw); f.ef = Math.max(0, f.ef - dtw); f.hf = Math.max(0, f.hf - dtw); }
+    draw(dtw);
+    if (!pointerDown) {
+      if (needPanels) { renderZones(); renderTab(); needPanels = false; }
+      if (needHero) { renderHero(); needHero = false; }
+      if (now - lastPanel > 500) { updateHUD(); renderHero(); renderTab(); updateDots(); lastPanel = now; }
+    }
+    if (now - lastSave > 5000) { save(); lastSave = now; }
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- knapper ----------
+  function wire() {
+    document.addEventListener('pointerdown', () => { userInteracted = true; pointerDown = true; }, { passive: true, capture: true });
+    const up = () => setTimeout(() => { pointerDown = false; }, 0);
+    document.addEventListener('pointerup', up, true);
+    document.addEventListener('pointercancel', up, true);
+    document.addEventListener('keydown', () => { userInteracted = true; });
+    $('#stats').addEventListener('click', e => {
+      const a = e.target.closest('[data-add]');
+      if (a) { C.allocate(S, a.dataset.add, +a.dataset.n); renderHero(); return; }
+      const t = e.target.closest('[data-auto]');
+      if (t) { S.autoStats[t.dataset.auto] = !S.autoStats[t.dataset.auto]; C.autoAllocate(S); renderHero(); }
+    });
+    $('.zonebar').addEventListener('click', e => {
+      if (e.target.closest('#btn-push')) { S.push = !S.push; renderZones(); return; }
+      const z = e.target.closest('[data-zone]');
+      if (z && !z.disabled) { C.setZone(S, +z.dataset.lane, +z.dataset.zone); renderZones(); }
+    });
+    $('#tabs').addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (t) setTab(t.dataset.tab); });
+    $('#pane-work').addEventListener('click', e => {
+      const w = e.target.closest('[data-work]'); if (w && C.buyWork(S, w.dataset.work)) { sfx.level(); renderWork(); renderHero(); }
+      const c = e.target.closest('[data-camp]'); if (c && C.buyCamp(S, +c.dataset.camp)) { sfx.level(); renderWork(); }
+    });
+    $('#pane-vogter').addEventListener('click', e => {
+      if (e.target.closest('#btn-challenge') && C.challenge(S)) { renderVogter(); }
+    });
+    $('#pane-kollaps').addEventListener('click', e => {
+      if (e.target.closest('#btn-kollaps')) {
+        const g = C.kollapsGain(S); if (g < 1) return;
+        if (!confirmK) {
+          confirmK = true; renderKollaps();
+          clearTimeout(ckTimer); ckTimer = setTimeout(() => { confirmK = false; renderKollaps(); }, 4000);
+          return;
+        }
+        confirmK = false;
+        C.kollaps(S);
+        fx.loot = []; fx.floats = [];
+        toast('Kollaps', '+' + fmt(g) + ' sjæle. Brug dem på meta-opgraderinger, og start forfra stærkere.');
+        sfx.unlock(); renderAll(); save();
+        return;
+      }
+      const m = e.target.closest('[data-meta]');
+      if (m && C.buyMeta(S, m.dataset.meta)) { sfx.level(); renderAll(); save(); }
+    });
+    $('#speedseg').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      S.settings.speed = +b.dataset.speed; renderSpeed();
+    });
+    $('#btn-sound').addEventListener('click', e => {
+      S.settings.sound = !S.settings.sound;
+      e.currentTarget.setAttribute('aria-pressed', String(S.settings.sound));
+      e.currentTarget.textContent = S.settings.sound ? 'Lyd til' : 'Lyd fra';
+    });
+    $('#btn-test').addEventListener('click', e => {
+      testMult = testMult === 1 ? 10 : 1;
+      e.currentTarget.setAttribute('aria-pressed', String(testMult > 1));
+    });
+    $('#btn-reset').addEventListener('click', e => {
+      const btn = e.currentTarget;
+      if (!confirmReset) {
+        confirmReset = true; btn.textContent = 'Bekræft: slet alt';
+        clearTimeout(crTimer); crTimer = setTimeout(() => { confirmReset = false; btn.textContent = 'Nulstil spil'; }, 4000);
+        return;
+      }
+      confirmReset = false; btn.textContent = 'Nulstil spil';
+      S = C.newState(); feed.length = 0; fx.loot = []; fx.floats = []; snap = null;
+      renderAll(); save();
+    });
+    new ResizeObserver(resize).observe(cv);
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors);
+    new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+    window.addEventListener('pagehide', save);
+  }
+
+  function start(data) {
+    S = null;
+    try { if (data && data.save) S = C.deserialize(data.save); } catch (e) { S = null; }
+    if (!S) S = load();
+    try { const t = localStorage.getItem('vogteren.tab'); if (t) tab = t; } catch (e) { /* ok */ }
+    if (tab === 'kollaps' && !C.kollapsUnlocked(S)) tab = 'loot';
+    readColors();
+    wire();
+    const away = (Date.now() - (S.lastSeen || Date.now())) / 1000;
+    if (away > 60 && S.stats.kills > 0) setTimeout(() => { welcome(C.offline(S, away)); renderAll(); }, 300);
+    $('#btn-sound').setAttribute('aria-pressed', String(S.settings.sound));
+    $('#btn-sound').textContent = S.settings.sound ? 'Lyd til' : 'Lyd fra';
+    renderAll();
+    lastWall = performance.now();
+    requestAnimationFrame(loop);
+  }
+
+  window.claude?.hot?.snapshot?.(() => ({ save: S ? C.serialize(S) : null }));
+  if (window.claude?.hot?.ready) window.claude.hot.ready(start);
+  else start(window.claude?.hot?.data ?? {});
+})();
+</script>
+
+</body>
+</html>

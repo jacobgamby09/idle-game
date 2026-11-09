@@ -1,0 +1,33 @@
+# Idle-spil (arbejdstitel)
+
+Idle/incremental-spil inspireret af Idle Obelisk Miner, Unnamed Space Idle, The Tower, CIFI og Leaf Blower Revolution. Al tekst i spillet er på engelsk.
+
+Bygget med Vite, TypeScript og Svelte 5. Store tal håndteres med break_eternity.js.
+
+## Kom i gang
+Kræver Node.js (24 eller nyere).
+
+```bash
+npm install
+npm run dev
+```
+
+Åbn derefter http://localhost:5173.
+
+| Kommando | Hvad den gør |
+|---|---|
+| `npm run dev` | Starter spillet lokalt og genindlæser ved ændringer |
+| `npm test` | Kører kernens tests |
+| `npm run check` | Typetjekker UI og kerne (og fanger, hvis kernen rører DOM'en) |
+| `npm run sim -- 8` | Simulerer 8 timers spil i Node |
+| `npm run build` | Bygger én selvstændig `dist/index.html` |
+
+## Mapper
+- `CLAUDE.md` – kontekst til nye Claude-sessioner (læses automatisk af Claude Code).
+- `src/core/` – spillets kerne: ren TypeScript uden DOM, så den kan køre i både browser og Node.
+- `src/App.svelte`, `src/ui/` – UI'et: HUD, skærme, menu og ikoner.
+- `tools/sim.ts` – simulator til at tune tempoet.
+- `docs/` – research og designdokumenter. `04-design-v2-screens.md` er den gældende retning.
+- `wireframe/` – den gamle klikbare wireframe. Åbn `index.html` direkte i en browser.
+- `prototypes/01-slot-machine/` – første prototype (helt + slot-maskine). Lagt på hylden.
+- `prototypes/02-zones/` – anden prototype (zoner, loot tables, Warden, Kollaps). Kør dens simulator med `node tools/balance-sim-zones.js 40`.

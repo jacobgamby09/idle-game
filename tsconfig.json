@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["svelte", "vite/client", "node"],
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    // break_eternity.js angiver ikke typer i sit "exports"-felt, så vi peger TypeScript på dem direkte.
+    "paths": {
+      "break_eternity.js": ["./node_modules/break_eternity.js/dist/index.d.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.svelte", "tools/**/*.ts", "vite.config.ts"]
+}

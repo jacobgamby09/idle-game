@@ -1,0 +1,959 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rulleridder</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Martian+Mono:wdth,wght@75..112.5,400..700&display=swap">
+<style>
+/* Layout: kampbanen i fuld bredde øverst (som Jacobs skitse), derunder et arbejdsbord: maskinen til venstre, helt og fremskridt til højre. Én kolonne på mobil. */
+:root {
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --ink: #131418;
+  --muted: #5f6571;
+  --rule: #d9dce3;
+  --hero: #138a3f;
+  --enemy: #d42a24;
+  --accent: #2f43cf;
+  --accent-soft: #e2e6ff;
+  --on-accent: #ffffff;
+  --f-ui: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d0e11; --surface: #15171c; --ink: #eceef2; --muted: #9ba2ae; --rule: #2a2e37;
+    --hero: #38d474; --enemy: #ff5e53; --accent: #8c99ff; --accent-soft: #252c58; --on-accent: #0d0e11;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d0e11; --surface: #15171c; --ink: #eceef2; --muted: #9ba2ae; --rule: #2a2e37;
+  --hero: #38d474; --enemy: #ff5e53; --accent: #8c99ff; --accent-soft: #252c58; --on-accent: #0d0e11;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--f-ui); font-size: 15px; line-height: 1.45;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 14px 40px;
+}
+.wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.muted { color: var(--muted); }
+.mono { font-family: var(--f-mono); }
+
+/* top */
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
+.brand { font-family: var(--f-mono); font-weight: 700; font-stretch: 112.5%; letter-spacing: .08em; font-size: 15px; display: flex; align-items: baseline; gap: 10px; }
+.brand small { font-weight: 400; font-stretch: 100%; letter-spacing: .04em; font-size: 11px; color: var(--muted); }
+.runinfo { font-family: var(--f-mono); font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 16px; font-variant-numeric: tabular-nums; }
+.runinfo b { color: var(--ink); font-weight: 600; }
+.tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 6px 10px; font: 600 12px var(--f-mono); cursor: pointer; }
+.seg button + button { border-left: 1.5px solid var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.seg button:disabled { color: var(--muted); cursor: not-allowed; }
+.icon-btn { border: 1.5px solid var(--ink); background: transparent; border-radius: 8px; padding: 6px 10px; font: 600 12px var(--f-mono); cursor: pointer; }
+
+/* scene */
+.scene { background: var(--surface); border: 1.5px solid var(--ink); border-radius: var(--r); overflow: hidden; }
+#lane { display: block; width: 100%; height: 220px; }
+
+/* bench */
+.bench { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 860px) { .bench { grid-template-columns: minmax(0, 1fr); } }
+.side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r); padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+h2 { font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; margin: 0; color: var(--muted); }
+.hint { font-size: 13px; color: var(--muted); margin: 0; text-wrap: pretty; }
+
+/* machine */
+.mhead { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.count { font-family: var(--f-mono); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.count b { font-size: 28px; color: var(--ink); font-weight: 700; margin-right: 6px; font-stretch: 112.5%; }
+.reels { display: flex; gap: 10px; justify-content: center; padding: 4px 0; }
+.reel { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 74px; min-width: 0; }
+.win { width: 100%; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; background: var(--bg); padding: 0; display: block; cursor: default; }
+.win.holdable { cursor: pointer; }
+.cell { height: 34px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); opacity: .45; }
+.cell.mid { height: 58px; opacity: 1; color: var(--ink); border-block: 1px dashed var(--rule); gap: 2px; }
+.cell .lab { font-family: var(--f-mono); font-size: 9px; letter-spacing: .08em; font-weight: 600; }
+.cell:not(.mid) .lab { display: none; }
+.reel.spinning .cell { filter: blur(1px); }
+.reel.stop .win { animation: bump .2s ease-out; }
+@keyframes bump { 0% { transform: translateY(-5px); } 100% { transform: none; } }
+.reel.combo .win { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.reel.combo .cell.mid { color: var(--accent); }
+.reel.held .win { border-style: dashed; }
+.tag { font-family: var(--f-mono); font-size: 9px; letter-spacing: .12em; color: var(--accent); height: 12px; font-weight: 600; }
+.nb { border: 1px solid var(--rule); background: var(--surface); border-radius: 6px; width: 100%; height: 22px; font-size: 10px; cursor: pointer; padding: 0; }
+.nb[hidden] { display: block !important; visibility: hidden; }
+.reels:not(.has-nudge) .nb { display: none !important; }
+.reels:not(.has-hold) .tag { display: none; }
+.result { min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; font-family: var(--f-mono); font-size: 12px; }
+.result .big { font-size: 20px; font-weight: 700; color: var(--accent); font-stretch: 112.5%; }
+.result .big.pop { animation: pop .35s ease-out; }
+@keyframes pop { 0% { transform: scale(.7); opacity: 0; } 60% { transform: scale(1.08); } 100% { transform: none; opacity: 1; } }
+.gains { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.gain { border: 1px solid var(--rule); border-radius: 999px; padding: 2px 9px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+.btn { font: 600 14px var(--f-ui); padding: 10px 16px; border-radius: 9px; border: 1.5px solid var(--ink); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); min-width: 120px; }
+.btn.sm { padding: 6px 10px; font-size: 12px; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.charges { font-family: var(--f-mono); font-size: 11px; color: var(--muted); }
+
+.build { border-top: 1px solid var(--rule); padding-top: 12px; }
+.build summary { cursor: pointer; font-family: var(--f-mono); font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.editor { display: flex; gap: 10px; overflow-x: auto; padding: 12px 0 4px; }
+.ecol { display: flex; flex-direction: column; gap: 6px; min-width: 88px; }
+.ecol .h { font-family: var(--f-mono); font-size: 10px; color: var(--muted); letter-spacing: .1em; }
+.pos { display: flex; align-items: center; gap: 6px; font: 600 11px var(--f-mono); padding: 6px 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg); cursor: pointer; text-align: left; }
+.pos:hover { border-color: var(--ink); }
+.odds { font-family: var(--f-mono); font-size: 10px; color: var(--muted); line-height: 1.6; }
+
+/* stats */
+.statrow { display: grid; grid-template-columns: 18px 44px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-family: var(--f-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.statrow .v { text-align: right; }
+.derived { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px 10px; font-family: var(--f-mono); font-size: 12px; padding-top: 10px; border-top: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+.derived span { color: var(--muted); }
+
+/* unlocks */
+.eyebrow { font-family: var(--f-mono); font-size: 10px; letter-spacing: .12em; color: var(--accent); text-transform: uppercase; font-weight: 600; }
+.ntitle { font-weight: 700; font-size: 16px; }
+.bar { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.mlist { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 3px; font-family: var(--f-mono); font-size: 11px; }
+.mlist li { display: grid; grid-template-columns: 28px 1fr; gap: 6px; color: var(--muted); }
+.mlist li.done { color: var(--ink); }
+.mlist li.done span:last-child::after { content: "  ✓"; color: var(--hero); }
+
+/* prestige */
+.shop { display: flex; flex-direction: column; gap: 8px; }
+.shop h3 { font-family: var(--f-mono); font-size: 10px; letter-spacing: .12em; color: var(--muted); margin: 6px 0 0; font-weight: 600; text-transform: uppercase; }
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; }
+.iname { font-weight: 600; font-size: 14px; }
+.iname .muted { font-family: var(--f-mono); font-size: 11px; font-weight: 400; }
+
+/* log */
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-family: var(--f-mono); font-size: 11px; font-variant-numeric: tabular-nums; }
+.log li { display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 1fr auto; gap: 8px; color: var(--muted); }
+.log li:first-child { color: var(--ink); }
+
+footer { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 12px; color: var(--muted); border-top: 1px dashed var(--rule); padding-top: 12px; }
+footer .btn { font-size: 12px; padding: 6px 10px; }
+
+.toasts { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.toast { pointer-events: auto; background: var(--ink); color: var(--surface); border-radius: 10px; padding: 10px 14px; max-width: 420px; width: 100%; box-shadow: 0 6px 24px rgba(0,0,0,.18); animation: tin .25s ease-out; }
+.toast b { display: block; font-family: var(--f-mono); font-size: 12px; letter-spacing: .06em; }
+.toast span { font-size: 13px; opacity: .85; }
+@keyframes tin { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .reel.stop .win, .result .big.pop, .toast { animation: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">RULLERIDDER <small>prototype 0.1</small></div>
+    <div class="runinfo" id="runinfo"></div>
+    <div class="tools">
+      <div class="seg" id="speedseg" role="group" aria-label="Spillehastighed">
+        <button type="button" id="spd-1" data-speed="1">×1</button>
+        <button type="button" id="spd-2" data-speed="2">×2</button>
+        <button type="button" id="spd-4" data-speed="4">×4</button>
+      </div>
+      <button type="button" class="icon-btn" id="btn-sound" aria-pressed="true">Lyd til</button>
+    </div>
+  </header>
+
+  <section class="scene" aria-label="Kampbanen">
+    <canvas id="lane" role="img" aria-label="Helten går mod højre og kæmper mod fjender"></canvas>
+  </section>
+
+  <main class="bench">
+    <section class="panel" aria-labelledby="h-machine">
+      <div class="mhead">
+        <h2 id="h-machine">Maskinen</h2>
+        <div class="count"><b id="spins">0</b>spins</div>
+      </div>
+      <div class="reels" id="reels"></div>
+      <div class="result" id="result"></div>
+      <div class="controls">
+        <button type="button" class="btn primary" id="btn-spin">Spin</button>
+        <button type="button" class="btn" id="btn-10">Spin ×10</button>
+        <button type="button" class="btn" id="btn-all">Spin alle</button>
+        <button type="button" class="btn" id="btn-auto" aria-pressed="false" hidden>Auto-spin</button>
+      </div>
+      <div class="controls"><span class="charges" id="charges"></span></div>
+      <details class="build" id="build" open>
+        <summary>Byg rullerne</summary>
+        <div class="editor" id="editor"></div>
+        <p class="hint">Klik på en position for at skifte symbol. Det, du lægger på rullerne, er dine odds. Ens symboler i træk fra venstre giver combo.</p>
+      </details>
+    </section>
+
+    <div class="side">
+      <section class="panel" aria-labelledby="h-hero">
+        <h2 id="h-hero">Helten</h2>
+        <div id="stats"></div>
+        <div class="derived" id="derived"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-unlock">
+        <h2 id="h-unlock">Oplåsninger</h2>
+        <div id="next"></div>
+        <ul class="mlist" id="mlist"></ul>
+      </section>
+
+      <section class="panel" id="prestige" aria-labelledby="h-prestige" hidden>
+        <h2 id="h-prestige">Kollaps</h2>
+        <div id="pinfo"></div>
+        <button type="button" class="btn" id="btn-prestige">Kollaps</button>
+        <div class="shop" id="shop"></div>
+      </section>
+
+      <section class="panel" aria-labelledby="h-log">
+        <h2 id="h-log">Seneste runs</h2>
+        <ul class="log" id="log"></ul>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <span>Prototype-værktøjer:</span>
+    <button type="button" class="btn" id="btn-test" aria-pressed="false">Testhastighed ×10</button>
+    <button type="button" class="btn" id="btn-gift">+100 spins</button>
+    <button type="button" class="btn" id="btn-reset">Nulstil spil</button>
+    <span id="savestate"></span>
+  </footer>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="core.js"></script>
+<script>
+(function () {
+  'use strict';
+  const C = window.Core;
+  const $ = s => document.querySelector(s);
+  const KEY = 'rulleridder.v1';
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let S = null;
+  const ev = [];
+  let last = null;          // seneste manuelle spin (til hold og nudge)
+  let holds = [];           // holds[i] = position, der holdes
+  let heldBefore = [];      // ruller holdt i forrige spin (kan ikke holdes igen)
+  let animating = false;
+  let queue = 0;
+  let testMult = 1;
+  let nextAuto = 0;
+  let disp = [];
+  let userInteracted = false;
+  let confirmP = false, confirmReset = false, cpTimer = null, crTimer = null;
+  let lastWall = performance.now(), acc = 0, lastPanel = 0, lastSave = 0;
+  const fx = { floats: [], lunge: 0, eflash: 0, hflash: 0 };
+  let colors = {};
+
+  // ---------- formatering ----------
+  function fmt(n) {
+    if (!isFinite(n)) return '∞';
+    const a = Math.abs(n);
+    let s;
+    if (a < 10 && n % 1 !== 0) s = (Math.round(n * 10) / 10).toString();
+    else if (a < 1000) s = Math.round(n).toString();
+    else {
+      const u = ['k', 'M', 'B', 'T', 'Qa', 'Qi'];
+      let i = -1, v = n;
+      while (Math.abs(v) >= 1000 && i < u.length - 1) { v /= 1000; i++; }
+      if (Math.abs(v) >= 1000) return n.toExponential(2).replace('.', ',');
+      s = v.toFixed(Math.abs(v) < 10 ? 2 : Math.abs(v) < 100 ? 1 : 0) + u[i];
+    }
+    return s.replace('.', ',');
+  }
+  const dk = s => String(s).replace('.', ',');
+  function clock(sec) { sec = Math.floor(sec); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
+  function dur(sec) {
+    sec = Math.floor(sec);
+    const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60);
+    if (h) return h + ' t ' + m + ' min';
+    if (m) return m + ' min';
+    return sec + ' sek';
+  }
+
+  // ---------- symboler (pladsholdere) ----------
+  const GLYPH = {
+    hp: '<path d="M12 5v14M5 12h14"/>',
+    dmg: '<path d="M6 18L17 7M13 6h5v5"/>',
+    spd: '<path d="M5 7l5 5-5 5M12 7l5 5-5 5"/>',
+    crit: '<path d="M12 4v16M5.1 8l13.8 8M18.9 8L5.1 16"/>',
+    reg: '<path d="M18.5 9.5A7 7 0 1 0 19 14M19 4.5v5h-5"/>',
+    wild: '<path d="M12 3l8.5 9L12 21l-8.5-9z"/><path d="M12 9.5v5M9.5 12h5"/>',
+  };
+  function glyph(id, size) {
+    size = size || 22;
+    return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (GLYPH[id] || '') + '</svg>';
+  }
+  const symName = id => id === 'wild' ? 'WILD' : C.STAT[id].name;
+
+  // ---------- lagring ----------
+  function load() {
+    try { const s = localStorage.getItem(KEY); if (s) return C.deserialize(s); } catch (e) { /* ingen lagring */ }
+    return C.newState();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, C.serialize(S)); $('#savestate').textContent = 'Gemt i browseren'; }
+    catch (e) { $('#savestate').textContent = 'Kan ikke gemme i denne visning'; }
+  }
+
+  // ---------- lyd ----------
+  let actx = null;
+  function audio() {
+    if (!userInteracted || !S.settings.sound) return null;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch (e) { return null; }
+    return actx;
+  }
+  function tone(freq, d, type, vol, when) {
+    const a = audio(); if (!a) return;
+    const t = a.currentTime + (when || 0);
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type || 'triangle';
+    o.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol || 0.05, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (d || 0.08));
+    o.connect(g).connect(a.destination);
+    o.start(t); o.stop(t + (d || 0.08) + 0.03);
+  }
+  const sfxStop = (i, fast) => tone(260 + i * 55, fast ? 0.03 : 0.05, 'square', fast ? 0.015 : 0.03);
+  function sfxCombo(k) {
+    const notes = [523, 659, 784, 1047, 1319, 1568];
+    for (let i = 0; i <= Math.min(k, 5); i++) tone(notes[i], 0.14, 'triangle', 0.05, i * 0.07);
+  }
+  const sfxDeath = () => { tone(150, 0.3, 'sawtooth', 0.035); tone(98, 0.45, 'sine', 0.05, 0.08); };
+  const sfxUnlock = () => { tone(784, 0.12, 'triangle', 0.05); tone(1175, 0.22, 'triangle', 0.05, 0.1); };
+
+  // ---------- toasts ----------
+  function toast(title, text) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.innerHTML = '<b></b><span></span>';
+    el.querySelector('b').textContent = title;
+    el.querySelector('span').textContent = text || '';
+    const box = $('#toasts');
+    box.appendChild(el);
+    while (box.children.length > 3) box.firstChild.remove();
+    setTimeout(() => el.remove(), 5200);
+  }
+
+  // ---------- ruller ----------
+  function buildReels() {
+    const box = $('#reels');
+    box.innerHTML = '';
+    S.reels.forEach((strip, i) => {
+      const el = document.createElement('div');
+      el.className = 'reel';
+      el.dataset.i = i;
+      el.innerHTML =
+        '<div class="tag"></div>' +
+        '<button type="button" class="nb" data-dir="-1" id="nup-' + i + '" aria-label="Nudge rulle ' + (i + 1) + ': træk symbolet ovenfor ind">▲</button>' +
+        '<button type="button" class="win" id="reel-' + i + '" aria-label="Rulle ' + (i + 1) + '"><div class="cell"></div><div class="cell mid"></div><div class="cell"></div></button>' +
+        '<button type="button" class="nb" data-dir="1" id="ndn-' + i + '" aria-label="Nudge rulle ' + (i + 1) + ': træk symbolet nedenfor ind">▼</button>';
+      box.appendChild(el);
+      if (disp[i] == null) disp[i] = Math.floor(Math.random() * strip.length);
+      drawReel(i, disp[i]);
+    });
+    disp.length = S.reels.length;
+    updateReelChrome();
+  }
+  function cellHTML(sym) { return glyph(sym) + '<span class="lab">' + symName(sym) + '</span>'; }
+  function drawReel(i, idx) {
+    const strip = S.reels[i]; if (!strip) return;
+    const n = strip.length;
+    idx = ((idx % n) + n) % n;
+    disp[i] = idx;
+    const el = document.querySelector('.reel[data-i="' + i + '"]'); if (!el) return;
+    const c = el.querySelectorAll('.cell');
+    c[0].innerHTML = cellHTML(strip[(idx - 1 + n) % n]);
+    c[1].innerHTML = cellHTML(strip[idx]);
+    c[2].innerHTML = cellHTML(strip[(idx + 1) % n]);
+  }
+  function canNudge() { return !!last && !animating && C.lvl(S, 'nudge') > 0 && S.nudges >= 1; }
+  function canHold(i) { return S.unlocked.hold && !!last && !animating && !heldBefore[i] && S.reels.length > 1; }
+  function updateReelChrome() {
+    const k = last && last.combo ? last.combo.k : 0;
+    const box = $('#reels');
+    box.classList.toggle('has-nudge', C.lvl(S, 'nudge') > 0);
+    box.classList.toggle('has-hold', !!S.unlocked.hold && S.reels.length > 1);
+    document.querySelectorAll('.reel').forEach(el => {
+      const i = +el.dataset.i;
+      el.classList.toggle('combo', !animating && i < k);
+      el.classList.toggle('held', holds[i] != null);
+      el.querySelector('.tag').textContent = holds[i] != null ? 'HOLD' : '';
+      el.querySelector('.win').classList.toggle('holdable', canHold(i));
+      el.querySelectorAll('.nb').forEach(b => { b.hidden = !canNudge(); });
+    });
+  }
+
+  function doSpin(fast, cb) {
+    if (animating || S.spins < 1) return false;
+    const useHolds = holds.some(h => h != null) ? holds.slice() : null;
+    const res = C.spin(S, useHolds);
+    heldBefore = useHolds ? S.reels.map((_, i) => useHolds[i] != null) : [];
+    holds = [];
+    last = res;
+    animateTo(res, fast, useHolds, () => { showResult(res); if (cb) cb(); });
+    return true;
+  }
+  function animateTo(res, fast, useHolds, done) {
+    animating = true;
+    updateReelChrome();
+    const t0 = performance.now();
+    const base = reduceMotion ? 0 : (fast ? 110 : 420);
+    const stag = reduceMotion ? 0 : (fast ? 45 : 170);
+    const stopped = S.reels.map(() => false);
+    const els = Array.from(document.querySelectorAll('.reel'));
+    function frame(now) {
+      let all = true;
+      S.reels.forEach((strip, i) => {
+        if (stopped[i]) return;
+        const held = useHolds && useHolds[i] != null;
+        const end = held ? 0 : base + stag * i;
+        const el = els[i];
+        if (now - t0 >= end) {
+          stopped[i] = true;
+          drawReel(i, res.idxs[i]);
+          if (el) {
+            el.classList.remove('spinning', 'stop');
+            if (!held && !reduceMotion) { void el.offsetWidth; el.classList.add('stop'); }
+          }
+          if (!held) sfxStop(i, fast);
+        } else {
+          all = false;
+          if (el) el.classList.add('spinning');
+          drawReel(i, disp[i] + 1);
+        }
+      });
+      if (!all) requestAnimationFrame(frame);
+      else { animating = false; done(); }
+    }
+    requestAnimationFrame(frame);
+  }
+  function gainChips(gains) {
+    return '<div class="gains">' + Object.entries(gains).map(([id, v]) => '<span class="gain">+' + fmt(v) + ' ' + symName(id) + '</span>').join('') + '</div>';
+  }
+  function showResult(res) {
+    const box = $('#result');
+    if (res.combo) {
+      box.innerHTML = '<div class="big pop">×' + res.combo.mult + ' · ' + res.combo.k + ' ' + symName(res.combo.stat) + ' i træk</div>' + gainChips(res.gains);
+      sfxCombo(res.combo.k);
+    } else {
+      box.innerHTML = gainChips(res.gains);
+    }
+    updateReelChrome();
+    renderStats();
+  }
+  function showSummary(sum) {
+    const combos = Object.entries(sum.combos).sort((a, b) => a[0] - b[0]).map(([k, n]) => k + ' i træk: ' + fmt(n)).join(' · ');
+    const best = sum.best ? ' · bedste ×' + sum.best.mult + ' (' + sum.best.k + ' ' + symName(sum.best.stat) + ')' : '';
+    $('#result').innerHTML = '<div class="big pop">' + fmt(sum.n) + ' spins</div>' + gainChips(sum.gains) +
+      '<div class="muted">' + (combos || 'Ingen combos') + best + '</div>';
+  }
+  function spinAll(keep) {
+    if (animating || S.spins < 1) return;
+    queue = 0; holds = []; heldBefore = []; last = null;
+    const sum = C.spinMany(S, Math.floor(S.spins) - (keep || 0));
+    if (sum.n < 1) return;
+    showSummary(sum);
+    S.reels.forEach((r, i) => drawReel(i, Math.floor(Math.random() * r.length)));
+    updateReelChrome();
+    renderStats();
+    if (sum.best) sfxCombo(sum.best.k);
+  }
+  function runQueue() {
+    if (queue <= 0 || S.spins < 1) { queue = 0; return; }
+    queue--;
+    doSpin(true, () => setTimeout(runQueue, 70));
+  }
+  function toggleHold(i) {
+    if (!canHold(i)) return;
+    if (holds[i] != null) holds = [];
+    else { holds = []; holds[i] = last.idxs[i]; }
+    updateReelChrome();
+  }
+  function doNudge(i, dir) {
+    if (!canNudge()) return;
+    const res = C.nudge(S, last, i, dir);
+    if (!res) return;
+    last = res;
+    drawReel(i, res.idxs[i]);
+    sfxStop(i, false);
+    showResult(res);
+  }
+
+  // ---------- rulle-editor ----------
+  function buildEditor() {
+    const ed = $('#editor');
+    ed.innerHTML = '';
+    S.reels.forEach((strip, ri) => {
+      const col = document.createElement('div');
+      col.className = 'ecol';
+      col.innerHTML = '<div class="h">RULLE ' + (ri + 1) + '</div>';
+      strip.forEach((sym, pi) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pos';
+        b.id = 'pos-' + ri + '-' + pi;
+        b.innerHTML = glyph(sym, 16) + '<span>' + symName(sym) + '</span>';
+        b.addEventListener('click', () => cyclePos(ri, pi));
+        col.appendChild(b);
+      });
+      const o = C.odds(S, ri);
+      const odds = document.createElement('div');
+      odds.className = 'odds';
+      odds.innerHTML = Object.entries(o).map(([k, v]) => symName(k) + ' ' + Math.round(v * 100) + ' %').join('<br>');
+      col.appendChild(odds);
+      ed.appendChild(col);
+    });
+  }
+  function cyclePos(ri, pi) {
+    const avail = C.symbolsAvailable(S);
+    const cur = S.reels[ri][pi];
+    let i = avail.indexOf(cur);
+    for (let n = 0; n < avail.length; n++) {
+      i = (i + 1) % avail.length;
+      const cand = avail[i];
+      if (cand === 'wild' && cur !== 'wild' && C.wildsPlaced(S) >= C.lvl(S, 'wild')) continue;
+      S.reels[ri][pi] = cand;
+      break;
+    }
+    last = null; holds = []; heldBefore = [];
+    buildEditor();
+    S.reels.forEach((_, k) => drawReel(k, disp[k]));
+    updateReelChrome();
+    $('#result').innerHTML = '';
+    save();
+  }
+
+  // ---------- paneler ----------
+  function renderStats() {
+    const h = C.hero(S);
+    $('#stats').innerHTML = C.STATS.filter(s => !s.req || S.unlocked[s.req]).map(s => {
+      const l = C.lvl(S, 'lvl_' + s.id);
+      return '<div class="statrow">' + glyph(s.id, 16) + '<span>' + s.name + '</span><span class="muted">' + fmt(S.pts[s.id]) + ' point' + (l ? ' · niv. ' + l : '') + '</span><span class="v">' + dk(s.fmt(C.bonus(S, s.id))) + '</span></div>';
+    }).join('');
+    $('#derived').innerHTML =
+      '<span>Liv</span><b>' + fmt(h.maxHp) + '</b><span>Skade</span><b>' + fmt(h.dmg) + '</b>' +
+      '<span>Angreb/s</span><b>' + dk(h.spd.toFixed(2)) + '</b><span>Krit</span><b>' + Math.round(h.crit * 100) + ' %</b>';
+  }
+  function renderUnlocks() {
+    const next = C.MILESTONES.find(m => !S.unlocked[m.id]);
+    if (next) {
+      const prev = C.MILESTONES.slice().reverse().find(m => S.unlocked[m.id]);
+      const from = prev ? prev.stage : 1;
+      const p = Math.max(0, Math.min(1, (S.best - from) / (next.stage - from)));
+      $('#next').innerHTML = '<div class="eyebrow">Næste ved stage ' + next.stage + '</div><div class="ntitle">' + next.title + '</div><p class="hint">' + next.text + '</p><div class="bar"><i style="width:' + Math.round(p * 100) + '%"></i></div><p class="hint">Bedste stage: ' + S.best + '</p>';
+    } else {
+      $('#next').innerHTML = '<p class="hint">Alt i prototypen er låst op. Bedste stage: ' + S.best + '.</p>';
+    }
+    $('#mlist').innerHTML = C.MILESTONES.map(m => {
+      const known = S.unlocked[m.id] || m === next;
+      return '<li class="' + (S.unlocked[m.id] ? 'done' : '') + '"><span>' + m.stage + '</span><span>' + (known ? m.title : '???') + '</span></li>';
+    }).join('');
+  }
+  function renderPrestige() {
+    const box = $('#prestige');
+    box.hidden = !S.unlocked.prestige;
+    if (box.hidden) return;
+    const g = C.prestigeGain(S);
+    $('#pinfo').innerHTML = '<div class="count"><b>' + fmt(S.shards) + '</b>skår</div><p class="hint">Kollaps nulstiller rulle-stats, spins og runnet. Du beholder rullerne, alle oplåsninger og alt, du køber for Skår. Gevinsten afhænger af den bedste stage i denne cyklus (lige nu ' + S.cycleBest + ').</p>';
+    const btn = $('#btn-prestige');
+    btn.disabled = g <= 0;
+    btn.classList.toggle('primary', confirmP);
+    btn.textContent = g <= 0 ? 'Nå stage 20 i denne cyklus' : confirmP ? 'Bekræft kollaps: +' + g + ' skår' : 'Kollaps for +' + g + ' skår';
+    const groups = {};
+    C.SHOP.forEach(it => {
+      if (it.req && !it.req(S) && !C.lvl(S, it.id)) return;
+      (groups[it.group] = groups[it.group] || []).push(it);
+    });
+    $('#shop').innerHTML = Object.entries(groups).map(([gname, items]) => '<h3>' + gname + '</h3>' + items.map(it => {
+      const l = C.lvl(S, it.id), maxed = l >= it.max;
+      return '<div class="item"><div><div class="iname">' + it.name + (it.max > 1 ? ' <span class="muted">' + l + '/' + it.max + '</span>' : '') + '</div><p class="hint">' + it.desc + '</p></div>' +
+        '<button type="button" class="btn sm" id="buy-' + it.id + '" data-buy="' + it.id + '"' + (maxed || !C.canBuy(S, it.id) ? ' disabled' : '') + '>' + (maxed ? 'Maks' : fmt(it.cost(l)) + ' skår') + '</button></div>';
+    }).join('')).join('');
+  }
+  function renderLog() {
+    const L = S.log || [];
+    $('#log').innerHTML = L.length ? L.map(r =>
+      '<li><span>Stage ' + r.stage + ' · ' + (r.idx + 1) + '/' + C.PER_STAGE + '</span><span>Lv ' + r.level + '</span><span>' + clock(r.time) + '</span><span>+' + fmt(r.earned) + '</span></li>'
+    ).join('') : '<li><span>Ingen runs endnu. Helten er på vej.</span></li>';
+  }
+  function renderSpeed() {
+    const max = C.maxSpeed(S);
+    if (S.settings.speed > max) S.settings.speed = max;
+    document.querySelectorAll('#speedseg button').forEach(b => {
+      const v = +b.dataset.speed;
+      b.disabled = v > max;
+      b.title = v > max ? 'Køb Spillehastighed under Kollaps' : '';
+      b.setAttribute('aria-pressed', String(v === S.settings.speed));
+    });
+  }
+  function updateHUD() {
+    const r = S.run;
+    $('#spins').textContent = fmt(Math.floor(S.spins));
+    $('#runinfo').innerHTML = '<span>Stage <b>' + r.stage + '</b></span><span>Level <b>' + r.level + '</b></span><span>Bedste <b>' + S.best + '</b></span><span>Runs <b>' + S.stats.runs + '</b></span>';
+    const none = S.spins < 1;
+    $('#btn-spin').disabled = animating || none;
+    $('#btn-10').disabled = animating || none;
+    $('#btn-all').disabled = animating || none;
+    $('#btn-spin').textContent = none ? 'Ingen spins' : 'Spin';
+    const auto = $('#btn-auto');
+    auto.hidden = !C.lvl(S, 'auto');
+    auto.setAttribute('aria-pressed', String(!!S.settings.auto));
+    auto.textContent = S.settings.auto ? 'Auto-spin: til' : 'Auto-spin: fra';
+    const bits = [];
+    if (S.unlocked.hold && S.reels.length > 1) bits.push('Hold: klik på en rulle efter et spin');
+    if (C.lvl(S, 'nudge')) bits.push('Nudge ' + S.nudges + '/' + C.nudgeCap(S));
+    $('#charges').textContent = bits.join(' · ');
+  }
+  function renderAll() {
+    buildReels(); buildEditor(); renderStats(); renderUnlocks(); renderPrestige(); renderLog(); renderSpeed(); updateHUD();
+  }
+
+  // ---------- kampbanen ----------
+  const cv = $('#lane'), cx = cv.getContext('2d');
+  let CW = 0, CH = 0, DPR = 1;
+  function resize() {
+    const r = cv.getBoundingClientRect();
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    CW = r.width; CH = r.height;
+    cv.width = Math.max(1, Math.round(CW * DPR));
+    cv.height = Math.max(1, Math.round(CH * DPR));
+  }
+  function readColors() {
+    const cs = getComputedStyle(document.documentElement);
+    const g = n => cs.getPropertyValue(n).trim();
+    colors = { ink: g('--ink'), muted: g('--muted'), rule: g('--rule'), hero: g('--hero'), enemy: g('--enemy'), accent: g('--accent'), surface: g('--surface'), bg: g('--bg') };
+  }
+  function layout() {
+    const top = 34, ground = CH - 66;
+    const hx = Math.max(88, CW * 0.22);
+    const ex = hx + Math.min(320, Math.max(150, CW * 0.42));
+    return { top, ground, hx, ex };
+  }
+  function line(x1, y1, x2, y2) { cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke(); }
+  function star(x, y, points, outer, inner, rot) {
+    cx.beginPath();
+    for (let i = 0; i < points * 2; i++) {
+      const r = i % 2 ? inner : outer;
+      const a = rot + i * Math.PI / points;
+      cx.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+    }
+    cx.closePath();
+  }
+  function bar(x, y, w, h, p, col) {
+    cx.fillStyle = colors.rule;
+    cx.fillRect(x, y, w, h);
+    cx.fillStyle = col;
+    cx.fillRect(x, y, w * Math.max(0, Math.min(1, p)), h);
+  }
+  function addFloat(x, y, text, col, size) {
+    if (fx.floats.length > 40) fx.floats.shift();
+    fx.floats.push({ x: x + (Math.random() - 0.5) * 18, y, text, col, size: size || 12, t: 0, life: 0.9 });
+  }
+  function draw(dt) {
+    const c = cx;
+    c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    c.clearRect(0, 0, CW, CH);
+    const run = S.run, L = layout(), h = C.hero(S);
+    const { top, ground, hx, ex } = L;
+
+    // linjer og bevægelse
+    c.strokeStyle = colors.ink; c.lineWidth = 3; c.lineCap = 'round';
+    line(16, top, CW - 16, top);
+    line(16, ground, CW - 16, ground);
+    c.strokeStyle = colors.rule; c.lineWidth = 2;
+    const off = (run.dist * 110) % 46;
+    for (let x = CW - 20 - off; x > 20; x -= 46) line(x, ground + 6, x, ground + 11);
+
+    c.font = '600 11px "Martian Mono", ui-monospace, monospace';
+    c.textBaseline = 'middle';
+    c.fillStyle = colors.muted;
+    c.textAlign = 'left';
+    c.fillText('STAGE ' + run.stage + ' · ' + Math.min(run.idx + 1, C.PER_STAGE) + '/' + C.PER_STAGE, 18, top / 2 + 1);
+    c.textAlign = 'right';
+    c.fillText('LV ' + run.level + (h.over > 1 ? '  ·  ×' + dk(h.over.toFixed(1)) + ' SLAG' : ''), CW - 18, top / 2 + 1);
+
+    // helten
+    const dead = run.phase === 'dead';
+    const bob = run.phase === 'walk' && !reduceMotion ? Math.sin(run.time * 11) * 2 : 0;
+    const lunge = fx.lunge > 0 && !reduceMotion ? (fx.lunge / 0.12) * 9 : 0;
+    const hy = ground - 21 + bob;
+    const points = 4 + Math.min(4, Math.floor((run.level - 1) / 10));
+    c.globalAlpha = dead ? Math.max(0.15, run.dead / 1.6) : 1;
+    star(hx + lunge, hy, points, 18, 6.5, -Math.PI / 2);
+    if (fx.hflash > 0) { c.fillStyle = colors.enemy; c.globalAlpha *= 0.35; c.fill(); c.globalAlpha = dead ? Math.max(0.15, run.dead / 1.6) : 1; }
+    c.strokeStyle = colors.hero; c.lineWidth = 3; c.lineJoin = 'round';
+    c.stroke();
+    c.globalAlpha = 1;
+    bar(hx - 32, ground - 54, 64, 5, run.hp / h.maxHp, colors.hero);
+
+    // heltens bjælker under jorden
+    let by = ground + 22;
+    c.textAlign = 'right'; c.font = '600 9px "Martian Mono", ui-monospace, monospace'; c.fillStyle = colors.muted;
+    c.fillText('ANGREB', hx - 38, by + 2);
+    bar(hx - 32, by, 64, 4, run.phase === 'fight' ? run.atk : 0, run.hasteT > 0 ? colors.accent : colors.ink);
+    const abil = [['fire', 'ILD'], ['stun', 'STUN'], ['haste', 'HASTE']];
+    for (const [id, name] of abil) {
+      if (!S.unlocked[id]) continue;
+      by += 11;
+      c.fillStyle = colors.muted;
+      c.fillText(name, hx - 38, by + 2);
+      bar(hx - 32, by, 64, 3, run.ab[id], colors.accent);
+    }
+
+    // fjende
+    const e = run.enemy;
+    if (run.phase === 'fight' && e) {
+      const size = e.boss ? 27 : 18, pts = e.boss ? 8 : 5;
+      const ey = ground - (e.boss ? 29 : 21);
+      star(ex, ey, pts, size, size * 0.42, -Math.PI / 2 + e.seed);
+      if (fx.eflash > 0) { c.fillStyle = colors.enemy; c.globalAlpha = 0.25; c.fill(); c.globalAlpha = 1; }
+      c.strokeStyle = colors.enemy; c.lineWidth = 3; c.stroke();
+      bar(ex - 32, ground - (e.boss ? 66 : 54), 64, 5, e.hp / e.maxHp, colors.enemy);
+      if (e.boss) { c.textAlign = 'center'; c.fillStyle = colors.enemy; c.font = '700 10px "Martian Mono", ui-monospace, monospace'; c.fillText('BOSS', ex, ground - 76); }
+      bar(ex - 32, ground + 22, 64, 4, Math.max(0, e.atk), colors.enemy);
+    } else if (run.phase === 'walk') {
+      const p = 1 - Math.max(0, run.walk) / C.WALK_TIME;
+      const x = CW + 40 + (ex - CW - 40) * p;
+      const boss = run.idx === C.PER_STAGE - 1;
+      const size = boss ? 27 : 18;
+      c.globalAlpha = 0.25 + 0.75 * p;
+      star(x, ground - (boss ? 29 : 21), boss ? 8 : 5, size, size * 0.42, -Math.PI / 2);
+      c.strokeStyle = colors.enemy; c.lineWidth = 3; c.stroke();
+      c.globalAlpha = 1;
+    }
+
+    // tal, der svæver
+    c.textAlign = 'center';
+    for (const f of fx.floats) {
+      f.t += dt;
+      const a = Math.max(0, 1 - f.t / f.life);
+      c.globalAlpha = a;
+      c.fillStyle = colors[f.col] || colors.ink;
+      c.font = '700 ' + f.size + 'px "Martian Mono", ui-monospace, monospace';
+      c.fillText(f.text, f.x, f.y - f.t * 38);
+    }
+    c.globalAlpha = 1;
+    fx.floats = fx.floats.filter(f => f.t < f.life);
+
+    // død
+    if (dead) {
+      c.textAlign = 'center';
+      c.fillStyle = colors.ink;
+      c.font = '700 14px "Martian Mono", ui-monospace, monospace';
+      c.fillText('HELTEN FALDT', CW / 2, (top + ground) / 2 - 10);
+      c.font = '600 12px "Martian Mono", ui-monospace, monospace';
+      c.fillStyle = colors.accent;
+      c.fillText('+' + fmt(run.earned) + ' spins', CW / 2, (top + ground) / 2 + 12);
+    } else if (S.stats.runs === 0 && run.time < 10) {
+      c.textAlign = 'center'; c.fillStyle = colors.muted;
+      c.font = '600 11px "Martian Mono", ui-monospace, monospace';
+      c.fillText('Helten kæmper af sig selv.', CW / 2, (top + ground) / 2 - 26);
+      c.fillText('Når den falder, får du spins.', CW / 2, (top + ground) / 2 - 10);
+    }
+  }
+
+  function handleEvents() {
+    const L = layout();
+    let hits = 0;
+    for (const e of ev) {
+      switch (e.t) {
+        case 'hit':
+          if (hits++ > 8) break;
+          if (e.who === 'hero') {
+            if (e.kind === 'fire') addFloat(L.ex, L.ground - 60, 'ILD ' + fmt(e.dmg), 'accent', 15);
+            else addFloat(L.ex, L.ground - 62, fmt(e.dmg) + (e.crit ? '!' : ''), e.crit ? 'accent' : 'ink', e.crit ? 15 : 12);
+            fx.lunge = 0.12; fx.eflash = 0.1;
+          } else {
+            addFloat(L.hx, L.ground - 62, '−' + fmt(e.dmg), 'enemy', 12);
+            fx.hflash = 0.12;
+          }
+          break;
+        case 'ability':
+          addFloat(L.hx, L.ground - 74, e.id === 'stun' ? 'STUN' : 'HASTE', 'accent', 12);
+          break;
+        case 'level':
+          addFloat(L.hx, L.ground - 78, 'LV ' + e.level, 'hero', 11);
+          break;
+        case 'death':
+          S.log.unshift({ stage: e.stage, idx: e.idx, level: e.level, time: e.time, earned: e.earned });
+          if (S.log.length > 8) S.log.length = 8;
+          sfxDeath();
+          renderLog();
+          renderPrestige();
+          break;
+        case 'unlock':
+          toast('Låst op: ' + e.m.title, e.m.text);
+          sfxUnlock();
+          buildReels(); buildEditor(); renderUnlocks(); renderPrestige(); renderStats();
+          break;
+        case 'stage':
+          renderUnlocks();
+          break;
+      }
+    }
+    ev.length = 0;
+  }
+
+  // ---------- hovedløkke ----------
+  function loop(now) {
+    let dtw = (now - lastWall) / 1000;
+    lastWall = now;
+    if (dtw > 5) {
+      const r = C.offline(S, dtw);
+      if (r.gained > 0) toast('Velkommen tilbage', 'Du var væk ' + dur(r.seconds) + '. Helten tjente ' + fmt(r.gained) + ' spins.');
+      dtw = 0;
+    }
+    dtw = Math.min(dtw, 0.25);
+    const speed = Math.min(S.settings.speed, C.maxSpeed(S)) * testMult;
+    acc += dtw * speed;
+    let n = 0;
+    while (acc >= C.TICK && n < 800) { C.tick(S, C.TICK, ev); acc -= C.TICK; n++; }
+    if (n >= 800) acc = 0;
+    handleEvents();
+    fx.lunge = Math.max(0, fx.lunge - dtw);
+    fx.eflash = Math.max(0, fx.eflash - dtw);
+    fx.hflash = Math.max(0, fx.hflash - dtw);
+    draw(dtw);
+    updateHUD();
+
+    if (S.settings.auto && C.lvl(S, 'auto') && !animating && queue === 0 && S.spins >= 1 && now >= nextAuto) {
+      if (S.spins > 40) spinAll(10); else doSpin(true);
+      nextAuto = now + 260;
+    }
+    if (now - lastPanel > 400) { renderStats(); lastPanel = now; }
+    if (now - lastSave > 5000) { save(); lastSave = now; }
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- knapper ----------
+  function wire() {
+    document.addEventListener('pointerdown', () => { userInteracted = true; }, { passive: true });
+    document.addEventListener('keydown', e => {
+      userInteracted = true;
+      if (e.code === 'Space' && (e.target === document.body || e.target === document.documentElement)) { e.preventDefault(); doSpin(false); }
+    });
+    $('#btn-spin').addEventListener('click', () => doSpin(false));
+    $('#btn-10').addEventListener('click', () => { if (animating) return; queue = 10; runQueue(); });
+    $('#btn-all').addEventListener('click', () => spinAll(0));
+    $('#btn-auto').addEventListener('click', () => { S.settings.auto = !S.settings.auto; updateHUD(); });
+    $('#reels').addEventListener('click', e => {
+      const nb = e.target.closest('.nb');
+      const reel = e.target.closest('.reel');
+      if (!reel) return;
+      const i = +reel.dataset.i;
+      if (nb) doNudge(i, +nb.dataset.dir);
+      else if (e.target.closest('.win')) toggleHold(i);
+    });
+    $('#speedseg').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      S.settings.speed = +b.dataset.speed; renderSpeed();
+    });
+    $('#btn-sound').addEventListener('click', e => {
+      S.settings.sound = !S.settings.sound;
+      e.currentTarget.setAttribute('aria-pressed', String(S.settings.sound));
+      e.currentTarget.textContent = S.settings.sound ? 'Lyd til' : 'Lyd fra';
+    });
+    $('#btn-prestige').addEventListener('click', () => {
+      const g = C.prestigeGain(S);
+      if (g <= 0) return;
+      if (!confirmP) {
+        confirmP = true; renderPrestige();
+        clearTimeout(cpTimer); cpTimer = setTimeout(() => { confirmP = false; renderPrestige(); }, 4000);
+        return;
+      }
+      confirmP = false;
+      C.prestige(S);
+      last = null; holds = []; heldBefore = []; queue = 0;
+      $('#result').innerHTML = '';
+      toast('Kollaps', '+' + g + ' skår. Brug dem i butikken herunder, og start en ny cyklus.');
+      sfxUnlock();
+      renderAll(); save();
+    });
+    $('#shop').addEventListener('click', e => {
+      const b = e.target.closest('[data-buy]'); if (!b) return;
+      if (C.buy(S, b.dataset.buy)) { sfxUnlock(); renderAll(); save(); }
+    });
+    $('#btn-test').addEventListener('click', e => {
+      testMult = testMult === 1 ? 10 : 1;
+      e.currentTarget.setAttribute('aria-pressed', String(testMult > 1));
+    });
+    $('#btn-gift').addEventListener('click', () => { S.spins += 100; updateHUD(); });
+    $('#btn-reset').addEventListener('click', e => {
+      const btn = e.currentTarget;
+      if (!confirmReset) {
+        confirmReset = true; btn.textContent = 'Bekræft: slet alt';
+        clearTimeout(crTimer); crTimer = setTimeout(() => { confirmReset = false; btn.textContent = 'Nulstil spil'; }, 4000);
+        return;
+      }
+      confirmReset = false; btn.textContent = 'Nulstil spil';
+      S = C.newState(); last = null; holds = []; heldBefore = []; disp = []; queue = 0;
+      $('#result').innerHTML = '';
+      renderAll(); save();
+    });
+    new ResizeObserver(resize).observe(cv);
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors);
+    new MutationObserver(readColors).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+    window.addEventListener('pagehide', save);
+  }
+
+  function start(data) {
+    S = null;
+    try { if (data && data.save) S = C.deserialize(data.save); } catch (e) { S = null; }
+    if (!S) S = load();
+    if (!Array.isArray(S.log)) S.log = [];
+    C.syncReels(S);
+    readColors();
+    resize();
+    wire();
+    const away = (Date.now() - (S.lastSeen || Date.now())) / 1000;
+    if (away > 60 && S.stats.runs > 0) {
+      const r = C.offline(S, away);
+      if (r.gained > 0) setTimeout(() => toast('Velkommen tilbage', 'Du var væk ' + dur(r.seconds) + (r.capped ? ' (maks 8 t tæller)' : '') + '. Helten tjente ' + fmt(r.gained) + ' spins.'), 300);
+    }
+    $('#btn-sound').setAttribute('aria-pressed', String(S.settings.sound));
+    $('#btn-sound').textContent = S.settings.sound ? 'Lyd til' : 'Lyd fra';
+    $('#result').innerHTML = '<p class="hint">Når helten falder, får du spins. Brug dem her, og helten bliver stærkere til næste run.</p>';
+    renderAll();
+    lastWall = performance.now();
+    requestAnimationFrame(loop);
+  }
+
+  window.claude?.hot?.snapshot?.(() => ({ save: S ? C.serialize(S) : null }));
+  if (window.claude?.hot?.ready) window.claude.hot.ready(start);
+  else start(window.claude?.hot?.data ?? {});
+})();
+</script>
+
+</body>
+</html>

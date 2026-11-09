@@ -1,0 +1,9 @@
+{
+  // Kernen må ikke røre DOM'en: uden "DOM" i lib fejler `npm run check`, hvis den gør.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022"],
+    "types": ["node"]
+  },
+  "include": ["src/core/**/*.ts", "tools/**/*.ts"]
+}
