@@ -1,0 +1,77 @@
+import { bossDef, mobDef, WORLDS, ZONES, zoneDef, type ZoneDef } from './data';
+import { spawn } from './combat';
+import { heroStats } from './hero';
+import type { GameState, Hero } from './state';
+
+export function zoneOpen(s: GameState, zoneId: string): boolean {
+  const z = zoneDef(zoneId);
+  return !z.unlockedBy || !!s.defeated[z.unlockedBy];
+}
+
+export function openZones(s: GameState): ZoneDef[] {
+  return ZONES.filter(z => zoneOpen(s, z.id));
+}
+
+export interface ReqProgress { mob: string; kills: number; need: number; done: boolean }
+
+/** Bossens kill-krav med fremskridt, fx Wolf 63/100. */
+export function reqProgress(s: GameState, bossId: string): ReqProgress[] {
+  return bossDef(bossId).req.map(r => {
+    const kills = s.kills[r.mob] ?? 0;
+    return { mob: r.mob, kills, need: r.kills, done: kills >= r.kills };
+  });
+}
+
+/**
+ * locked: zonen er ikke åben (eller en warden venter på zonens boss)
+ * requirements: kill-kravet er ikke opfyldt
+ * ready: kan udfordres
+ * defeated: klaret (kan ikke farmes)
+ */
+export type BossStatus = 'locked' | 'requirements' | 'ready' | 'defeated';
+
+export function bossStatus(s: GameState, bossId: string): BossStatus {
+  const b = bossDef(bossId);
+  if (s.defeated[b.id]) return 'defeated';
+  if (!zoneOpen(s, b.zone) || (b.after && !s.defeated[b.after])) return 'locked';
+  return reqProgress(s, bossId).every(r => r.done) ? 'ready' : 'requirements';
+}
+
+/** Om en helt kan starte et bossforsøg nu. Et forsøg koster intet, når kravet er opfyldt. */
+export function canChallenge(s: GameState, h: Hero, bossId: string): boolean {
+  if (bossStatus(s, bossId) !== 'ready') return false;
+  if (h.fight.mode === 'boss' || h.fight.phase === 'dead') return false;
+  return !s.heroes.some(x => x.fight.mode === 'boss' && x.fight.boss === bossId);
+}
+
+/** Starter et bossforsøg: én helt med fuldt liv. Dør helten, stopper forsøget, og bossen har fuldt liv næste gang. */
+export function challenge(s: GameState, h: Hero, bossId: string): boolean {
+  if (!canChallenge(s, h, bossId)) return false;
+  const f = h.fight;
+  f.mode = 'boss';
+  f.boss = bossId;
+  f.hp = heroStats(s, h).maxHp;
+  spawn(f, bossId);
+  s.lifetime.bossAttempts++;
+  return true;
+}
+
+/** Sender en helt til en mob i en åben zone. */
+export function setTarget(s: GameState, h: Hero, mobId: string): boolean {
+  const m = mobDef(mobId);
+  if (!zoneOpen(s, m.zone) || h.fight.mode === 'boss') return false;
+  h.target = mobId;
+  const f = h.fight;
+  if (f.phase === 'fight') {
+    f.enemy = null;
+    f.phase = 'walk';
+    f.timer = 0;
+    f.atk = 0;
+  }
+  return true;
+}
+
+export function worldCleared(s: GameState, worldId: number): boolean {
+  const w = WORLDS.find(x => x.id === worldId);
+  return !!w && !!s.defeated[w.warden.id];
+}

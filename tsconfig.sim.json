@@ -1,0 +1,9 @@
+{
+  // Kun til `npm run sim` (tsx). Uden "paths", så tsx henter break_eternity.js' rigtige JavaScript og ikke typefilen.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "verbatimModuleSyntax": true
+  }
+}

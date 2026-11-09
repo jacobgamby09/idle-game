@@ -15,11 +15,10 @@
 
 ## Battle-skærmen
 - **Heltekort:** Ét kort pr. helt, som man scroller igennem. Til at begynde med er der kun én helt.
-- **Collect all** øverst.
 - **Hvert kort indeholder:**
-  - **Header:** heltens navn og Lv, zone og mob, fx "Forest · Bear T2".
-  - **Banen:** helten går mod højre og møder fjender, og begge slår, når deres angrebsbjælke er fuld.
-  - **Footer:** Loot n/50, XP +x (markeret når der er nok til et level up), Gold +x, Kills på den valgte mob og en Collect-knap.
+  - **Header:** heltens navn og Lv, zone og mob, fx "Forest · Bear T2", og et "N POINTS"-mærke, når der er ubrugte points.
+  - **Banen:** helten går mod højre og møder fjender, og begge slår, når deres angrebsbjælke er fuld. Drops popper op, og "LEVEL UP" vises live.
+  - **Footer:** XP-bjælke og tællere som Kills på den valgte mob og drops. Der er ingen Collect-knap.
 - **Der er ingen zonevælger på kampskærmen.**
 
 ## Kamp-loopet
@@ -34,23 +33,20 @@
 - **Bossbelønning:** En engangsbelønning med lidt premium currency og en currency, der fodrer andre mekanikker (inspireret af IOM).
 - **Warden:** En større og markant sværere boss, der låser en ny world op. Samme mekanik som zone-bosserne i en større størrelse.
 - **Unlocks af mekanikker** spredes ud over forskellige milestones og hænger ikke kun på Wardens.
-- **Indsamling:** XP, guld og loot hober sig op på kortet, og helten stiger først i level, når du trykker Collect.
-- **Loot-loft:** 50 items fra start. Når tasken er fuld, går loot tabt, men XP og guld tæller stadig. Tasken kan gøres større med en prestige-opgradering.
+## Belønninger
+*Revideret 9. november 2026. Collect og tasken med loft er fjernet.*
 
-## Collect
-- **Guld** går i pungen.
-- **Loot** går i den fælles stash.
-- **XP** går til helten, som stiger i level med det samme.
-- **Besked:** En kort toast viser fx "Lv 9 (+1) · +310 gold · +50 items · 12 lost".
-- **Intet ark ved Collect.** Det hurtige stat-ark er droppet indtil videre (ide til senere).
-- **Mærke på heltekortet:** Ubrugte point vises som "N POINTS" på heltekortet, og et tryk på mærket åbner Hero-skærmen.
+- **Alt tæller med det samme:** Guld går i pungen, loot i den fælles stash, og XP til helten, som stiger i level, så snart der er nok.
+- **Ingen grænse på loot.** Gear er bare type og tier, så der er ingen grund til en taske.
+- **Mærke på heltekortet:** Ubrugte points vises som "N POINTS", og et tryk på mærket åbner Hero-skærmen.
+- **Grunde til at kigge forbi** skal være beslutninger, der venter: stat points, merges, bosser, der er klar, og helte, der er vokset fra deres mob. Senere kommer måske et loft på offline-tid og lag med timere. De må ikke straffe den, der er væk.
 
 ## Hero-skærmen (This Prestige)
 - **Øverst** en vælger mellem heltene, samme valg som på Gear og Zones.
 - **Helteboksen** viser:
   - navn og level
   - XP-bjælke
-  - zone og Max floor
+  - zone og mob
   - afledte tal: Damage, Health, Attack speed og Loot chance, hvor gear-bonussen er regnet med
 - **Gear-overblik:** Tier pr. slot (fælles for alle helte), med låste slots og en knap til "Manage gear".
 - **Stats:** Strength, Vitality, Agility og Luck med +1 og +5, og antallet af point, der kan bruges.

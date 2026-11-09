@@ -5,7 +5,7 @@ Jeg (Jacob) designer mit eget idle/incremental-spil og fortsætter arbejdet fra 
 Projektet ligger i `C:\dev\idle-game` og er et git-repo, der pushes til https://github.com/jacobgamby09/idle-game (branch `main`). Den gamle kopi i OneDrive bruges ikke længere.
 
 ## Arbejdsform
-- **Sprog:** Vi taler dansk. Al tekst i spillet er engelsk, og spiltermer omtales på engelsk (Battle, Collect, Gear, Warden osv.).
+- **Sprog:** Vi taler dansk. Al tekst i spillet er engelsk, og spiltermer omtales på engelsk (Battle, Gear, Merge, Warden osv.).
 - **Snak før byg:** Når jeg siger "lad os snakke om det", skal der ikke bygges endnu. Ellers virker små, klikbare prototyper og wireframes bedst for mig, fordi jeg skal kunne mærke en idé.
 - **Udtryk:** Minimalistisk som Antimatter Dimensions, Trimps og Kittens Game, men med moderne mekanikker. Formerne er pladsholdere, og der kommer rigtige assets senere.
 - **Inspiration:** Idle Obelisk Miner (IOM), Unnamed Space Idle, The Tower, CIFI og Leaf Blower Revolution. Vi laver noget originalt, aldrig kopier. Research ligger i `docs/01-research.md`.
@@ -17,7 +17,12 @@ Projektet ligger i `C:\dev\idle-game` og er et git-repo, der pushes til https://
   - `npm run build` giver én selvstændig `dist/index.html`, som kan lægges op som artifact.
 
 ## Mappen
-- `src/core/` er spillets kerne (tilstand, tick, formatering) med tests i `*.test.ts`.
+- `src/core/` er spillets kerne med tests i `*.test.ts`:
+  - `data.ts`: indhold og tal (World 1 med zoner, mobs, bosser og warden, kurver for fjender, XP og gear). Navne og tal er pladsholdere.
+  - `state.ts`: tilstanden (helte, gear-spor, kills, klarede bosser).
+  - `combat.ts`: kampen pr. helt, hændelser til UI'et og `estimate()` til sværhedsgrad.
+  - `hero.ts`: afledte tal, XP og levels samt stat-fordeling. `gear.ts`: drops og merge. `zones.ts`: åbne zoner, bosskrav og bossforsøg.
+  - `rng.ts`: tilfældighed med seed, så simuleringer kan gentages.
 - `src/App.svelte` og `src/ui/` er skallen: HUD, skærme, menu og ikoner.
 - `tools/sim.ts` er simulatoren. `tools/balance-sim-zones.js` hører til prototype 02.
 - `docs/` indeholder research og designdokumenter. `04-design-v2-screens.md` er den gældende retning.
@@ -25,7 +30,7 @@ Projektet ligger i `C:\dev\idle-game` og er et git-repo, der pushes til https://
 - `prototypes/01-slot-machine/` er lagt på hylden.
 - `prototypes/02-zones/` har et kampsystem og systemer, der stadig kan genbruges.
 
-Kommandoer: `npm run dev` (udvikling på localhost:5173), `npm test`, `npm run check`, `npm run sim -- 8` (8 timer) og `npm run build`.
+Kommandoer: `npm run dev` (udvikling på localhost:5173), `npm test`, `npm run check`, `npm run build` og `npm run sim -- 8 --every=120` (8 timer, hvor en bot fordeler points, merger, tager bosser og vælger mobs hvert 120. sekund; `--every=1800` svarer til en spiller, der kigger forbi hver halve time).
 
 Online-versioner (private links på min claude.ai-konto):
 - Wireframe: https://claude.ai/artifact/SZ6VicudLtdo9R7ooW4ccH
@@ -43,8 +48,8 @@ Online-versioner (private links på min claude.ai-konto):
 **Battle**
 - Ét kort pr. helt, og man scroller igennem dem.
 - Kortet har heltens navn og Lv, zone og mob (fx "Forest · Bear T2") og selve banen.
-- Tællere på kortet: Loot n/50, XP (med "LEVEL UP", når der er nok), Gold og Kills (på den valgte mob).
-- Hvert kort har en Collect-knap, og der er "Collect all" øverst.
+- Kortet viser XP-bjælken og tællere som Kills (på den valgte mob) og drops. Drops popper op på kortet, og "LEVEL UP" sker live i kampen.
+- Ubrugte stat points vises som et "N POINTS"-mærke på kortet, og mærket fører til Hero-skærmen.
 - Der er ingen zonevælger på kampskærmen.
 
 **Kamp** *(revideret 8. nov. 2026)*
@@ -53,10 +58,10 @@ Online-versioner (private links på min claude.ai-konto):
 - Ved død er der en kort respawn-pause, og så fortsætter helten mod samme mob. Straffen for at stå på en for stærk mob er, at man farmer langsomt.
 - Kills tælles pr. mob.
 
-**Collect**
-- XP, guld og loot hober sig op på kortet, indtil man trykker Collect. Helten stiger først i level ved Collect.
-- Tasken har et loft (50 fra start, kan måske udvides med en prestige-opgradering). Når den er fuld, går loot tabt, men XP og guld tæller stadig.
-- Collect giver en kort toast. Ubrugte stat points vises som et "N POINTS"-mærke på kortet, og mærket fører til Hero-skærmen.
+**Belønninger** *(besluttet 9. nov. 2026)*
+- XP, guld og loot tæller med det samme. Der er ingen Collect og ingen taske med loft.
+- Helten stiger i level, så snart der er XP nok, og får stat points med det samme.
+- Grundene til at kigge forbi skal være beslutninger, der venter (stat points, merges, bosser, der er klar, og helte, der er vokset fra deres mob), og senere fx et loft på offline-tid og lag med timere. De må ikke straffe den, der er væk.
 
 **Hero (This Prestige)**
 - Vælger mellem heltene.
@@ -106,6 +111,7 @@ Online-versioner (private links på min claude.ai-konto):
 - **Gear pr. helt med Equip/Unequip og stash-filtre (wireframen):** for meget administration. Erstattet af fælles gear-spor pr. slot.
 - **Auto-merge:** ikke nødvendigt, fordi man merger sjældent.
 - **Zoner med 10 floors, boss på floor 10 og reset til floor 1 ved død (wireframen):** erstattet af frit valgbare mobs pr. zone og en boss med indgangskrav.
+- **Collect og en taske med loft (50):** straffede spillere, der var væk (i simulatoren gik ~1.000 items tabt ved besøg hver halve time), og knappen gav ingen spænding, når gear bare er type og tier. Fjernet 9. nov. 2026.
 
 ## Fra prototype 02, som kan genbruges
 - Loot tables pr. zone, hvor normale fjender, elite og boss har hver deres tabel.
@@ -123,9 +129,24 @@ Online-versioner (private links på min claude.ai-konto):
 - Milestones: hvilke milestones findes (fx bosser, Wardens, hero level, kills, højeste gear-tier), og hvad låser hver op?
 - Currencies: navne, hvad premium currency bruges til, og hvilke mekanikker den anden currency fodrer. Skal mobs også give den løbende, når bosser kun giver den én gang?
 - Hvordan Hero 2 og flere låses op. Wireframen har et låst "Recruit"-felt (Warden 3).
-- Auto-advance, auto-collect, pins på Battle og opgraderinger af tasken.
+- Auto-advance og pins på Battle.
+- Grunde til at kigge forbi: loft på offline-tid (fx 4 timer fra start, kan udvides), mærker for beslutninger, der venter, og senere lag med timere som Camps.
+- Hvad guld bruges til. Der er ingen gold sink endnu.
+- Tempo: hvor lang tid skal første boss, første world og første prestige tage?
+- **Gear-design** (efter main loop): en komplet drop-struktur og faste gear-stats. Retningen er en hovedstat pr. slot, der vokser jævnt pr. tier (ikke fordobling i det uendelige, som nu, hvor T9 = +1.280 %), plus unikke buffs på bestemte tiers (fx T3, T5, T8), så der er grund til at farme en bestemt slot først. Merge-prisen skal vokse med tier (fx 3, 3, 4, 5, 6, 8, 10 …), så de første upgrades er hurtige, og det derefter går langsommere.
 - Navne på zoner og items. Hvilke zoner dropper hvad, og skal højere tiers have ekstra effekter?
 - Long-term: runs og farming må gerne blive lange, med parallelle lag at engagere sig i, mens heltene grinder. Alt skal køre offline (se `docs/02-design-v0-slot-machine.md`, afsnit 3b).
 
 ## Næste skridt
-Techstacken er sat op med en kørende skal (HUD, menu, tomme skærme) og et kerne-skelet. Næste skridt er at bygge den nye model ind i `src/core/`: helte, mobs med drop tables, kamp, kills, Collect, hero stats, gear-spor med merge, zones og bosser. Derefter bygges skærmene Battle, Hero, Gear og Zones i Svelte med de UI-skærpelser, Jacob har på listen.
+Kernen har den nye model (World 1, kamp, belønninger med det samme, stats, gear-spor med merge, bosser og warden) med tests og simulator. UI'et viser den ikke endnu.
+
+Prioriteten er, at main loop føles godt og er satisfying. Rækkefølgen er:
+1. **Battle-skærmen, spilbar:** banen, flydende tal, drops, level up og bossens kill-bjælker.
+2. **Zones og Gear:** valg af mob og merge, så hele loopet kan spilles.
+3. **Gear-design i simulatoren:** buffs pr. tier, hovedstats og merge-priser.
+
+Alt bygges i wireframens stil med de UI-skærpelser, Jacob har på listen.
+
+Tempo med pladsholder-tallene (seed 1, én helt):
+- **Besøg hver 2. min:** Meadow boss 12 min, Forest boss 30 min, Caves boss 1 t 30, Warden 4 t 20.
+- **Besøg hver 30. min:** Meadow boss 2 t, Warden 5 t 30. Forskellen skyldes nu kun beslutninger, der venter (points, valg af mob og bossforsøg).

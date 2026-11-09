@@ -1,18 +1,107 @@
 import Decimal from 'break_eternity.js';
+import { MAX_TIER, MOBS, SLOTS, type SlotId, type StatId } from './data';
 
 // Hele spillets tilstand. Kernen kender ikke til DOM'en, så den kan køre i både browser og Node.
-// Den nye model (helte, mobs, gear-spor, bosser) bygges ind her som næste skridt.
+// Gold er Decimal, fordi den kan vokse sig stor. Kamptal er almindelige tal indtil videre.
+// XP, guld og loot tæller med det samme. Der er ingen taske og ingen Collect.
+
+/** Et item, fx "weapon:2" for Weapon T2. */
+export type ItemKey = `${SlotId}:${number}`;
+export const itemKey = (slot: SlotId, tier: number): ItemKey => `${slot}:${tier}`;
+export function parseItem(key: ItemKey): { slot: SlotId; tier: number } {
+  const [slot, tier] = key.split(':');
+  return { slot: slot as SlotId, tier: Number(tier) };
+}
+
+export interface Enemy {
+  /** Mob- eller boss-id. */
+  id: string;
+  hp: number;
+  maxHp: number;
+  /** Angrebsbjælken, 0 til 1. */
+  atk: number;
+}
+
+export interface Fight {
+  /** 'farm' kæmper mod heltens valgte mob, 'boss' er et bossforsøg. */
+  mode: 'farm' | 'boss';
+  boss: string | null;
+  phase: 'walk' | 'fight' | 'dead';
+  /** Nedtælling for 'walk' og 'dead'. */
+  timer: number;
+  hp: number;
+  /** Heltens angrebsbjælke, 0 til 1. */
+  atk: number;
+  enemy: Enemy | null;
+}
+
+export interface Hero {
+  id: string;
+  name: string;
+  level: number;
+  /** XP mod næste level. */
+  xp: number;
+  /** Ubrugte stat points. */
+  points: number;
+  stats: Record<StatId, number>;
+  /** Mob-id, helten farmer. */
+  target: string;
+  fight: Fight;
+}
+
+export interface GearTrack {
+  /** Højeste tier, man nogensinde har haft. Den gælder for alle helte og kan ikke gå tabt. */
+  best: number;
+  /** Antal pr. tier. Indeks 0 bruges ikke. */
+  stash: number[];
+}
+
+export interface Lifetime {
+  kills: number;
+  deaths: number;
+  drops: number;
+  bossAttempts: number;
+}
+
 export interface GameState {
   version: 1;
   /** Simuleret tid i sekunder. */
   time: number;
+  /** RNG-seed. Fremskrives af rand(). */
+  seed: number;
   gold: Decimal;
+  heroes: Hero[];
+  gear: Record<SlotId, GearTrack>;
+  /** Kills pr. mob-id. Driver bossernes indgangskrav. */
+  kills: Record<string, number>;
+  /** Klarede bosser og wardens (id → true). */
+  defeated: Record<string, true>;
+  lifetime: Lifetime;
 }
 
-export function newGame(): GameState {
+export function newHero(id: string, name: string, target = MOBS[0]!.id): Hero {
+  return {
+    id, name,
+    level: 1, xp: 0, points: 0,
+    stats: { strength: 0, vitality: 0, agility: 0, luck: 0 },
+    target,
+    // hp sættes til max-liv ved første tick.
+    fight: { mode: 'farm', boss: null, phase: 'walk', timer: 0, hp: Infinity, atk: 0, enemy: null },
+  };
+}
+
+export function newGame(seed = 1): GameState {
+  const gear = {} as Record<SlotId, GearTrack>;
+  for (const s of SLOTS) gear[s.id] = { best: 0, stash: new Array<number>(MAX_TIER + 1).fill(0) };
   return {
     version: 1,
     time: 0,
+    seed,
     gold: new Decimal(0),
+    heroes: [newHero('hero-1', 'Aric')],
+    gear,
+    kills: Object.fromEntries(MOBS.map(m => [m.id, 0])),
+    defeated: {},
+    lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0 },
   };
 }
