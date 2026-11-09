@@ -52,3 +52,26 @@ h2 { font: 600 11px var(--f-mono); letter-spacing: .14em; text-transform: upperc
 .btn:disabled { opacity: .4; cursor: not-allowed; }
 
 .ph { border: 1.5px dashed var(--rule); border-radius: 12px; padding: 28px 16px; text-align: center; color: var(--muted); font-size: 13px; }
+
+/* chips og tier-mærker */
+.chip { display: inline-flex; align-items: center; gap: 5px; font: 600 11px var(--f-mono); border: 1px solid var(--rule); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+.chip.ok { color: var(--hero); border-color: currentColor; }
+.chip.boss { color: var(--enemy); border-color: currentColor; }
+.tier { font: 700 10px var(--f-mono); border: 1.5px solid currentColor; border-radius: 5px; padding: 0 4px; white-space: nowrap; }
+.t1 { color: var(--muted); } .t2 { color: var(--accent); } .t3 { color: var(--gold); } .t4 { color: var(--enemy); }
+
+/* segmentvælger (fx valg af helt) */
+.seg { display: flex; border: 1.5px solid var(--ink); border-radius: 9px; overflow: hidden; }
+.seg button { flex: 1; border: 0; background: transparent; padding: 8px 10px; font: 600 12px var(--f-mono); cursor: pointer; }
+.seg button + button { border-left: 1.5px solid var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+
+/* fremskridtsbjælker */
+.meter { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
+.meter > i { display: block; height: 100%; background: var(--ink); }
+.meter.accent > i { background: var(--accent); }
+.meter.done > i { background: var(--hero); }
+
+.card { background: var(--surface); border: 1.5px solid var(--ink); border-radius: 12px; }
+.card.soft { border: 1px solid var(--rule); }
+.card.dashed { background: transparent; border: 1.5px dashed var(--rule); color: var(--muted); }

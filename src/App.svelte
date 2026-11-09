@@ -1,32 +1,77 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { fmt, newGame, tick } from './core/index';
+  import { BOSSES, MAX_TIER, SLOTS, ZONES, bossDef, bossStatus, canMerge, fmt, type GameEvent } from './core/index';
+  import Battle from './ui/battle/Battle.svelte';
+  import { laneEvent, readColors, stepFx } from './ui/battle/lane';
+  import { statsEvent, stepRates } from './ui/battle/stats.svelte';
+  import GearScreen from './ui/GearScreen.svelte';
+  import HeroScreen from './ui/HeroScreen.svelte';
   import Icon from './ui/Icon.svelte';
   import Menu from './ui/Menu.svelte';
+  import ZonesScreen from './ui/ZonesScreen.svelte';
+  import { SPEEDS, game, go, onEvent, onFrame, startLoop, ui } from './ui/game.svelte';
+  import { bonusText, itemName } from './ui/labels';
   import { TITLES, type Screen } from './ui/screens';
+  import { toast, toasts } from './ui/toasts.svelte';
 
-  // Spillets tilstand ligger i kernen. $state gør den reaktiv, så UI'et følger med, når kernen ændrer den.
-  const game = $state(newGame());
-  let screen = $state<Screen>('battle');
   let view: HTMLElement | undefined = $state();
 
-  function go(next: Screen) {
-    screen = next;
+  // Beslutninger, der venter. Vises som mærker i menuen og en prik på menuknappen.
+  const points = $derived(game.heroes.reduce((n, h) => n + h.points, 0));
+  const merges = $derived(SLOTS.reduce((n, sl) => {
+    let k = 0;
+    for (let t = 1; t < MAX_TIER; t++) if (canMerge(game, sl.id, t)) k++;
+    return n + k;
+  }, 0));
+  const bossReady = $derived(
+    BOSSES.some(b => bossStatus(game, b.id) === 'ready') && !game.heroes.some(h => h.fight.mode === 'boss'),
+  );
+  const badges = $derived<Partial<Record<Screen, string>>>({
+    hero: points ? String(points) : undefined,
+    gear: merges ? String(merges) : undefined,
+    zones: bossReady ? '!' : undefined,
+  });
+  const waiting = $derived(points > 0 || merges > 0 || bossReady);
+
+  $effect(() => {
+    void ui.screen;
     if (view) view.scrollTop = 0;
+  });
+
+  function toastEvent(e: GameEvent) {
+    if (e.t === 'newTier') toast(`<b>New best</b> · ${itemName(e.slot, e.tier)} · ${bonusText(e.slot, e.tier)}`);
+    if (e.t === 'bossWin') {
+      const b = bossDef(e.boss);
+      const z = ZONES.find(x => x.unlockedBy === b.id);
+      toast(`<b>${b.name}</b> defeated${z ? ` · ${z.name} unlocked` : b.kind === 'warden' ? ' · World 2 is coming' : ''}`, 4500);
+    }
+    if (e.t === 'bossLose') {
+      const h = game.heroes.find(x => x.id === e.hero);
+      toast(`<b>${h?.name}</b> fell to ${bossDef(e.boss).name}. Trying again is free.`, 4500);
+    }
+  }
+
+  function cycleSpeed() {
+    const i = SPEEDS.indexOf(ui.speed as (typeof SPEEDS)[number]);
+    ui.speed = SPEEDS[(i + 1) % SPEEDS.length]!;
   }
 
   onMount(() => {
-    let last = performance.now();
-    let raf = 0;
-    const loop = (now: number) => {
-      // Lange pauser (fx skjult fane) skal senere håndteres som offline-tid via advance().
-      const dt = Math.min(0.25, (now - last) / 1000);
-      last = now;
-      tick(game, dt);
-      raf = requestAnimationFrame(loop);
+    readColors();
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener('change', readColors);
+    const offs = [
+      onEvent(laneEvent),
+      onEvent(statsEvent),
+      onEvent(toastEvent),
+      onFrame((dt, real) => { stepFx(game, real, dt); stepRates(real); }),
+    ];
+    const stop = startLoop();
+    return () => {
+      stop();
+      offs.forEach(off => off());
+      mq.removeEventListener('change', readColors);
     };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
   });
 </script>
 
@@ -34,35 +79,43 @@
   <header class="hud">
     <div class="hud-in">
       <span class="cur gold" title="Gold"><Icon name="coin" size={18} /><b>{fmt(game.gold)}</b></span>
-      <span class="tag">Prototype · in development</span>
+      <button type="button" class="tag" title="Test speed (only for testing)" onclick={cycleSpeed}>Speed ×{ui.speed}</button>
     </div>
   </header>
 
-  <main class="view" bind:this={view} aria-live="polite">
-    {#if screen === 'menu'}
-      <Menu onopen={go} />
-    {:else if screen === 'battle'}
-      <div class="view-in">
-        <div class="ph">
-          The new combat model (mobs, kills and bosses) comes next.<br>
-          <span class="mono">Core running · {game.time.toFixed(1)} s</span>
-        </div>
-      </div>
+  <main class="view" bind:this={view}>
+    {#if ui.screen === 'menu'}
+      <Menu onopen={s => go(s)} {badges} />
+    {:else if ui.screen === 'battle'}
+      <Battle />
+    {:else if ui.screen === 'hero'}
+      <HeroScreen />
+    {:else if ui.screen === 'zones'}
+      <ZonesScreen />
+    {:else if ui.screen === 'gear'}
+      <GearScreen />
     {:else}
       <div class="view-in">
-        <div class="shead"><h1>{TITLES[screen]}</h1></div>
+        <div class="shead"><h1>{TITLES[ui.screen]}</h1></div>
         <div class="ph">Not built yet.</div>
       </div>
     {/if}
   </main>
 
+  <div class="toast-box" aria-live="polite">
+    {#each toasts as t (t.id)}
+      <div class="toast">{@html t.html}</div>
+    {/each}
+  </div>
+
   <nav class="bar" aria-label="Navigation">
     <div class="bar-in">
-      <button type="button" class="navbtn" aria-label={screen === 'menu' ? 'Close menu' : 'Menu'}
-        aria-pressed={screen === 'menu'} onclick={() => go(screen === 'menu' ? 'battle' : 'menu')}>
-        <Icon name={screen === 'menu' ? 'x' : 'grid'} size={24} />
+      <button type="button" class="navbtn" aria-label={ui.screen === 'menu' ? 'Close menu' : 'Menu'}
+        aria-pressed={ui.screen === 'menu'} onclick={() => go(ui.screen === 'menu' ? 'battle' : 'menu')}>
+        <Icon name={ui.screen === 'menu' ? 'x' : 'grid'} size={24} />
+        {#if waiting && ui.screen !== 'menu'}<span class="dot" aria-label="Something is waiting"></span>{/if}
       </button>
-      {#if screen !== 'battle' && screen !== 'menu'}
+      {#if ui.screen !== 'battle' && ui.screen !== 'menu'}
         <button type="button" class="navbtn" aria-label="Back to Battle" onclick={() => go('battle')}>
           <Icon name="x" size={24} />
         </button>
@@ -81,12 +134,19 @@
   .cur { display: inline-flex; align-items: center; gap: 6px; font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; }
   .cur.gold { color: var(--gold); }
   .cur.gold b { color: var(--ink); }
-  .tag { margin-left: auto; font: 600 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); border: 1px dashed var(--rule); border-radius: 6px; padding: 3px 6px; }
+  .tag { margin-left: auto; font: 600 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); background: none; border: 1px dashed var(--rule); border-radius: 6px; padding: 3px 6px; cursor: pointer; }
 
   .view { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
 
   .bar { flex: none; background: var(--surface); border-top: 1.5px solid var(--ink); }
   .bar-in { padding: 8px var(--gutter-r) 10px var(--gutter-l); display: flex; justify-content: center; gap: 12px; }
-  .navbtn { width: 56px; height: 48px; border-radius: 12px; border: 1.5px solid var(--ink); background: var(--surface); display: grid; place-items: center; cursor: pointer; }
+  .navbtn { position: relative; width: 56px; height: 48px; border-radius: 12px; border: 1.5px solid var(--ink); background: var(--surface); display: grid; place-items: center; cursor: pointer; }
   .navbtn[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+  .dot { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+
+  @keyframes up { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
+  .toast-box { position: absolute; left: 0; right: 0; bottom: 76px; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 var(--gutter-r) 0 var(--gutter-l); pointer-events: none; }
+  .toast { background: var(--ink); color: var(--surface); border-radius: 10px; padding: 9px 12px; font-size: 13px; max-width: 100%; animation: up .2s ease-out; }
+  .toast :global(b) { font-family: var(--f-mono); font-size: 12px; }
+  @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 </style>

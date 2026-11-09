@@ -1,0 +1,66 @@
+// Bindeleddet mellem kernen og UI'et: spillets tilstand, game loop og hændelser.
+import { advance, newGame, STEP, type GameEvent } from '../core/index';
+import type { Screen } from './screens';
+
+/** Spillets tilstand. $state gør den reaktiv, så UI'et følger med, når kernen ændrer den. */
+export const game = $state(newGame(Date.now() % 2147483647));
+
+/** UI-tilstand: aktuel skærm, valgt helt (deles af Hero, Gear og Zones) og test-hastighed. */
+export const ui = $state({
+  screen: 'battle' as Screen,
+  hero: 0,
+  speed: 1,
+});
+
+export const SPEEDS = [1, 4, 16] as const;
+
+type Listener = (e: GameEvent) => void;
+const listeners = new Set<Listener>();
+const frameHooks = new Set<(dt: number, real: number) => void>();
+
+/** Lytter til hændelser fra kernen. Returnerer en funktion, der stopper lytningen. */
+export function onEvent(fn: Listener): () => void {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+
+/** Kaldes hvert frame efter kernen er fremskrevet (fx til at tegne banerne). dt er spiltid, real er rigtig tid. */
+export function onFrame(fn: (dt: number, real: number) => void): () => void {
+  frameHooks.add(fn);
+  return () => { frameHooks.delete(fn); };
+}
+
+let running = false;
+
+/**
+ * Starter game loop. Den tegner med requestAnimationFrame, men en reserve-timer holder spillet i gang,
+ * når der ikke tegnes (fx skjult fane eller panel). Lange huller begrænses indtil videre til 1 sekund;
+ * rigtig offline-tid kommer senere.
+ */
+export function startLoop(): () => void {
+  if (running) return () => {};
+  running = true;
+  let last = performance.now();
+  const step = (now: number) => {
+    const real = Math.min(1, (now - last) / 1000);
+    last = now;
+    const dt = real * ui.speed;
+    const ev: GameEvent[] = [];
+    advance(game, dt, STEP, ev);
+    for (const e of ev) for (const fn of listeners) fn(e);
+    for (const fn of frameHooks) fn(dt, real);
+  };
+  let raf = 0;
+  const frame = (now: number) => { step(now); raf = requestAnimationFrame(frame); };
+  raf = requestAnimationFrame(frame);
+  const backup = setInterval(() => {
+    const now = performance.now();
+    if (now - last > 250) step(now);
+  }, 250);
+  return () => { cancelAnimationFrame(raf); clearInterval(backup); running = false; };
+}
+
+export function go(screen: Screen, hero?: number) {
+  ui.screen = screen;
+  if (hero !== undefined) ui.hero = hero;
+}

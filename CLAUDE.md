@@ -23,7 +23,11 @@ Projektet ligger i `C:\dev\idle-game` og er et git-repo, der pushes til https://
   - `combat.ts`: kampen pr. helt, hændelser til UI'et og `estimate()` til sværhedsgrad.
   - `hero.ts`: afledte tal, XP og levels samt stat-fordeling. `gear.ts`: drops og merge. `zones.ts`: åbne zoner, bosskrav og bossforsøg.
   - `rng.ts`: tilfældighed med seed, så simuleringer kan gentages.
-- `src/App.svelte` og `src/ui/` er skallen: HUD, skærme, menu og ikoner.
+- `src/App.svelte` og `src/ui/` er UI'et:
+  - `game.svelte.ts`: spillets tilstand som `$state`, game loop (requestAnimationFrame med en reserve-timer) og hændelser fra kernen. HUD'ens "Speed ×1/×4/×16" er kun til test.
+  - `battle/`: Battle-skærmen med næste boss øverst og ét kort pr. helt. `lane.ts` tegner banen på canvas med flydende tal, og `stats.svelte.ts` regner XP og guld pr. minut.
+  - `HeroScreen`, `ZonesScreen` (mobs med sværhedsgrad og drops, bosser) og `GearScreen` (spor pr. slot med merge). `BossBlock` viser en boss med kill-krav og Challenge-knap.
+  - Menuen viser mærker for beslutninger, der venter (points, merges, boss klar), og menuknappen får en prik.
 - `tools/sim.ts` er simulatoren. `tools/balance-sim-zones.js` hører til prototype 02.
 - `docs/` indeholder research og designdokumenter. `04-design-v2-screens.md` er den gældende retning.
 - `wireframe/` er den gamle wireframe. Den viser stadig gear pr. helt og floors, men stilen og skærmstrukturen er udgangspunktet for UI'et.
@@ -138,14 +142,14 @@ Online-versioner (private links på min claude.ai-konto):
 - Long-term: runs og farming må gerne blive lange, med parallelle lag at engagere sig i, mens heltene grinder. Alt skal køre offline (se `docs/02-design-v0-slot-machine.md`, afsnit 3b).
 
 ## Næste skridt
-Kernen har den nye model (World 1, kamp, belønninger med det samme, stats, gear-spor med merge, bosser og warden) med tests og simulator. UI'et viser den ikke endnu.
+Hele loopet kan spilles: Battle (bane, flydende tal, drops, level up, næste boss), Hero (stat points), Zones (vælg mob, bossforsøg) og Gear (merge). Der er endnu ingen gemning, så en genindlæsning starter forfra, og ingen offline-tid.
 
-Prioriteten er, at main loop føles godt og er satisfying. Rækkefølgen er:
-1. **Battle-skærmen, spilbar:** banen, flydende tal, drops, level up og bossens kill-bjælker.
-2. **Zones og Gear:** valg af mob og merge, så hele loopet kan spilles.
+Prioriteten er, at main loop føles godt og er satisfying. Næste skridt:
+1. **Jacob prøver loopet** og giver feedback på følelsen og UI'et (hans UI-liste).
+2. **Gem og offline-tid**, så spillet kan spilles over flere dage.
 3. **Gear-design i simulatoren:** buffs pr. tier, hovedstats og merge-priser.
 
-Alt bygges i wireframens stil med de UI-skærpelser, Jacob har på listen.
+Alt bygges i wireframens stil.
 
 Tempo med pladsholder-tallene (seed 1, én helt):
 - **Besøg hver 2. min:** Meadow boss 12 min, Forest boss 30 min, Caves boss 1 t 30, Warden 4 t 20.

@@ -1,0 +1,97 @@
+<script lang="ts">
+  import { WORLDS, bossDef, estimate, fmt, heroStats, setTarget, zoneOpen, type Difficulty } from '../core/index';
+  import BossBlock from './BossBlock.svelte';
+  import HeroSwitch from './HeroSwitch.svelte';
+  import Icon, { type IconName } from './Icon.svelte';
+  import { game, ui } from './game.svelte';
+  import { fmtPct, slotDef, tierClass } from './labels';
+  import { toast } from './toasts.svelte';
+
+  const hero = $derived(game.heroes[Math.min(ui.hero, game.heroes.length - 1)]!);
+  const hs = $derived(heroStats(game, hero));
+  const ICON: Record<string, IconName> = { weapon: 'sword', armor: 'chest', amulet: 'amulet' };
+  const DIFF: Record<Difficulty, string> = { easy: 'Easy', fair: 'Fair', hard: 'Hard', deadly: 'Deadly' };
+
+  function send(mobId: string, name: string) {
+    if (setTarget(game, hero, mobId)) toast(`<b>${hero.name}</b> is now hunting ${name}`);
+  }
+</script>
+
+<div class="view-in">
+  <div class="shead"><h1>Zones</h1><span class="sub">This Prestige</span></div>
+  <p class="sub">Send a hero to a mob. Heroes keep fighting it until you move them. Each mob drops one kind of gear.</p>
+  <HeroSwitch />
+
+  {#each WORLDS as w (w.id)}
+    {#each w.zones as z (z.id)}
+      {#if zoneOpen(game, z.id)}
+        <section class="card zone">
+          <div class="zhead">
+            <span class="zname">{z.name}</span>
+            {#if game.defeated[z.boss.id]}<span class="chip ok">Cleared</span>{/if}
+          </div>
+
+          <div class="mobs">
+            {#each z.mobs as m (m.id)}
+              {@const e = estimate(game, hero, m.id, hs)}
+              {@const here = hero.target === m.id}
+              {@const others = game.heroes.filter(h => h !== hero && h.target === m.id)}
+              <div class="mob" class:here>
+                <div class="m-main">
+                  <span class="m-name">{m.name} <span class="tier {tierClass(m.rank)}">T{m.rank}</span></span>
+                  <span class="chip drop">
+                    <Icon name={ICON[m.drop.slot]!} size={13} />
+                    {slotDef(m.drop.slot).item} <span class="tier {tierClass(m.drop.tier)}">T{m.drop.tier}</span>
+                    <span class="muted">{fmtPct(m.drop.chance * hs.lootMult)}</span>
+                  </span>
+                </div>
+                <div class="m-info">
+                  <span class="diff {e.difficulty}">{DIFF[e.difficulty]}</span>
+                  {#if e.killsPerMinute > 0}<span class="muted">{e.killsPerMinute.toFixed(1)} kills/min</span>{/if}
+                  <span class="muted">· {fmt(game.kills[m.id] ?? 0)} killed</span>
+                  {#if others.length}<span class="muted">· {others.map(h => h.name).join(', ')} here</span>{/if}
+                </div>
+                <button type="button" class="btn sm" class:primary={!here} disabled={here || hero.fight.mode === 'boss'}
+                  onclick={() => send(m.id, m.name)}>{here ? 'Here' : 'Send ' + hero.name}</button>
+              </div>
+            {/each}
+          </div>
+
+          <div class="bossbox"><BossBlock bossId={z.boss.id} compact /></div>
+        </section>
+      {:else}
+        <section class="card dashed zone locked">
+          <div class="zhead"><span class="zname">{z.name}</span><Icon name="lock" size={18} /></div>
+          <span class="sub">Defeat {bossDef(z.unlockedBy!).name} to unlock.</span>
+        </section>
+      {/if}
+    {/each}
+
+    <section class="card zone warden" class:dashed={!zoneOpen(game, w.warden.zone)}>
+      <div class="zhead"><span class="zname">{w.name} Warden</span></div>
+      <BossBlock bossId={w.warden.id} compact />
+    </section>
+  {/each}
+</div>
+
+<style>
+  .zone { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .zone.locked { gap: 6px; }
+  .zhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .zname { font: 700 16px var(--f-mono); }
+  .mobs { display: flex; flex-direction: column; }
+  .mob { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--rule); }
+  .mob:first-child { border-top: 0; padding-top: 2px; }
+  .m-main { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+  .m-name { font: 700 13px var(--f-mono); display: inline-flex; gap: 6px; align-items: center; }
+  .m-info { grid-column: 1; display: flex; flex-wrap: wrap; gap: 4px 6px; font: 500 11px var(--f-mono); }
+  .mob .btn { grid-column: 2; grid-row: 1 / span 2; }
+  .mob.here .m-name { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+  .drop { font-weight: 600; }
+  .diff { font-weight: 700; }
+  .diff.easy { color: var(--hero); }
+  .diff.fair { color: var(--ink); }
+  .diff.hard { color: var(--gold); }
+  .diff.deadly { color: var(--enemy); }
+  .bossbox { border-top: 1.5px solid var(--ink); padding-top: 10px; }
+</style>
