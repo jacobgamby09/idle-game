@@ -43,11 +43,20 @@ Online-versioner (private links på min claude.ai-konto):
   - Grafikken skal være rigtig pixel art, tegnet fra bunden i koden (16 × 16 sprites, baggrunde i lag med parallax). De nuværende former i spillet er pladsholdere.
   - Jacob fandt Storybook (bud 2) for generisk og Dusk (bud 3) for voldsom i længden, men kan lide Dusks farvekontraster. **Bud 4 "Blend" i trinnet "Baseline" er valgt som stilens baseline (10. nov. 2026).** Der skal være plads til at gå til yderlighederne i senere biomes (lysere mod Storybook, tungere mod Dusk).
   - Blendens regler: én skyggefarve pr. biome til alle konturer (aldrig sort), himmel i farvebånd fra kølig til varm, baggrund som silhuetter, der falmer ind i himlen, detaljer kun på jord og figurer, helten i kølig mint og fjender i varme farver.
+- UI-bud (`art/ui-bud.html`): https://claude.ai/artifact/9wk6c9XxkMSAQBW1wdSccR
+  - Battle, Menu og Gear som klikbar telefon i tre trin af pixel-stilen: Let (kun farverne skifter), Mellem (alt på banens 2 px-gitter, ikoner tegnet som sprites, pixel-skrift til tal, navne og mærker) og Fuld (pixel-skrift overalt, paneler med lys og skygge, himlens farvebånd som baggrund). Hvert trin findes på lys og mørk bund.
+  - **Jacob valgte "Let + mørk" (10. nov. 2026)**, ikke Claudes bud (Mellem). Se "UI-stil" under den gældende retning.
+  - Mellem og Fuld bruger pixel-skrifterne Jersey 15 og Jersey 20. Hvis de bliver aktuelle senere: tallene har ikke samme bredde (1 er smallere), så tal, der tæller, vil hoppe.
 - Wireframe: https://claude.ai/artifact/SZ6VicudLtdo9R7ooW4ccH
 - Prototype 02 (zoner): https://claude.ai/artifact/EULUkAEy2LETq5SuC6raxy
 - Prototype 01 (slot): https://claude.ai/artifact/JtpPZLeCmm6C2kjEW7ehrN
 
 ## Den gældende retning (besluttet)
+
+**UI-stil** *(besluttet 10. nov. 2026)*
+- "Let + mørk": UI'et beholder wireframens former (runde hjørner, tynde streger, streg-ikoner, Hanken Grotesk og Martian Mono), men bruger banens farver på en mørk bund. Kun banen og figurerne er pixel art.
+- Farverne ligger som variabler i `src/ui/theme.css`. Der er ét udseende, så telefonens lyse eller mørke tema ændrer ikke noget.
+- Farver har betydning: mint (`--hero`) er helten, XP og alt, der er klaret. Varm rød (`--enemy`) er fjender, bosser og fare. Guld er Gold. Blålilla (`--accent`) er handling: primære knapper, links og mærker for noget, der venter. Tiers har deres egne farver (`--t1` til `--t4`), de samme som drop-ikonerne i banen.
 
 **Navigation (som i IOM)**
 - Battle er hjemmeskærmen.
@@ -152,11 +161,12 @@ Hele loopet kan spilles: Battle, Hero (stat points), Zones (vælg mob, bossfors�
 
 Prioriteten er, at main loop føles godt og er satisfying. Næste skridt:
 1. **Jacob prøver den nye bane** og giver feedback på følelsen, grafikken og UI'et (hans UI-liste).
-2. **Trin 3 af kamp-planen** (kræver små regelændringer, så det er Jacobs valg): crits, kill streak og lyd.
-3. **Gem og offline-tid**, så spillet kan spilles over flere dage.
-4. **Gear-design i simulatoren:** buffs pr. tier, hovedstats og merge-priser.
+2. **Resten af UI'et**, før der kommer nye mekanikker. Farverne er skiftet til "Let + mørk". Tilbage står: Jacobs UI-liste skærm for skærm (Battle-kortet, Gear, Zones og Hero) og respons på handlinger (merge, stat points og Challenge får blink og hop som i banen).
+3. **Trin 3 af kamp-planen** (kræver små regelændringer, så det er Jacobs valg): crits, kill streak og lyd.
+4. **Gem og offline-tid**, så spillet kan spilles over flere dage.
+5. **Gear-design i simulatoren:** buffs pr. tier, hovedstats og merge-priser.
 
-Resten af UI'et (kort, menu, skærme) er stadig i wireframens stil. Kun banen og figurerne er pixel art.
+Resten af UI'et (kort, menu, skærme) har wireframens former med banens farver på mørk bund. Kun banen og figurerne er pixel art.
 
 Tempo med pladsholder-tallene (seed 1, én helt):
 - **Besøg hver 2. min:** Meadow boss 12 min, Forest boss 30 min, Caves boss 1 t 30, Warden 4 t 20.

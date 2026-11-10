@@ -1,32 +1,31 @@
-/* Farver, typografi og fælles komponenter, porteret fra wireframe/index.html. */
+/* Farver, typografi og fælles komponenter. Formerne (kort, knapper, mærker) er porteret fra wireframe/index.html.
+   Farverne er "Let + mørk" fra art/ui-bud.html (valgt 10. nov. 2026): banens Blend-palet på en mørk bund.
+   Spillet har ét udseende, så telefonens lyse eller mørke tema ændrer ikke noget. */
 :root {
-  --outer: #e7e9ee;
-  --bg: #f4f5f7;
-  --surface: #ffffff;
-  --ink: #131418;
-  --muted: #5f6571;
-  --rule: #d9dce3;
-  --hero: #138a3f;
-  --enemy: #d42a24;
-  --accent: #2f43cf;
-  --accent-soft: #e2e6ff;
-  --on-accent: #ffffff;
-  --gold: #a86a00;
+  --outer: #110c20;
+  --bg: #1a1330;
+  --surface: #271f45;
+  --ink: #f0eaff;
+  --muted: #a99fc8;
+  --rule: #41366a;
+  /* Heltens mint fra banen: XP, health og alt, der er klaret. */
+  --hero: #4fe0a8;
+  /* Varm rød som fjenderne: bosser og fare. */
+  --enemy: #ff7f5f;
+  /* Handling: primære knapper, links og mærker for noget, der venter. */
+  --accent: #8e96ff;
+  --accent-soft: #322c66;
+  --on-accent: #17112b;
+  --gold: #ffcf4a;
+  /* Tiers i samme farver som drop-ikonerne i banen (TIER_COLORS i src/ui/art/sprites.ts). */
+  --t1: #c3c7de;
+  --t2: #74aaff;
+  --t3: #ffd24a;
+  --t4: #ff7a8a;
   --f-ui: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --gutter-l: max(16px, env(safe-area-inset-left, 0px));
   --gutter-r: max(16px, env(safe-area-inset-right, 0px));
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --outer: #08090b; --bg: #0f1013; --surface: #17191e; --ink: #eceef2; --muted: #9ba2ae; --rule: #2a2e37;
-    --hero: #38d474; --enemy: #ff5e53; --accent: #8c99ff; --accent-soft: #252c58; --on-accent: #0d0e11; --gold: #f2b13c;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --outer: #08090b; --bg: #0f1013; --surface: #17191e; --ink: #eceef2; --muted: #9ba2ae; --rule: #2a2e37;
-  --hero: #38d474; --enemy: #ff5e53; --accent: #8c99ff; --accent-soft: #252c58; --on-accent: #0d0e11; --gold: #f2b13c;
   color-scheme: dark;
 }
 
@@ -58,7 +57,7 @@ h2 { font: 600 11px var(--f-mono); letter-spacing: .14em; text-transform: upperc
 .chip.ok { color: var(--hero); border-color: currentColor; }
 .chip.boss { color: var(--enemy); border-color: currentColor; }
 .tier { font: 700 10px var(--f-mono); border: 1.5px solid currentColor; border-radius: 5px; padding: 0 4px; white-space: nowrap; }
-.t1 { color: var(--muted); } .t2 { color: var(--accent); } .t3 { color: var(--gold); } .t4 { color: var(--enemy); }
+.t1 { color: var(--t1); } .t2 { color: var(--t2); } .t3 { color: var(--t3); } .t4 { color: var(--t4); }
 
 /* segmentvælger (fx valg af helt) */
 .seg { display: flex; border: 1.5px solid var(--ink); border-radius: 9px; overflow: hidden; }
@@ -70,6 +69,7 @@ h2 { font: 600 11px var(--f-mono); letter-spacing: .14em; text-transform: upperc
 .meter { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
 .meter > i { display: block; height: 100%; background: var(--ink); }
 .meter.accent > i { background: var(--accent); }
+.meter.xp > i { background: var(--hero); }
 .meter.done > i { background: var(--hero); }
 
 .card { background: var(--surface); border: 1.5px solid var(--ink); border-radius: 12px; }

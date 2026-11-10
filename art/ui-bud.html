@@ -1,0 +1,744 @@
+<meta charset="utf-8">
+<title>Warden UI-bud</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Martian+Mono:wdth,wght@75..112.5,400..700&family=Jersey+15&family=Jersey+20&display=swap">
+<style>
+/* Layout: en telefon i spillets størrelse til venstre og valg, noter og rækkefølge til højre. På smalle skærme i én søjle med valgene klæbet til toppen. */
+:root {
+  --pg: #f1eff5; --pg-surface: #ffffff; --pg-ink: #1f1830; --pg-muted: #5f5672; --pg-rule: #d6d0e1; --pg-accent: #4c55c9;
+  --f-ui: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --f-px: "Jersey 15", "Martian Mono", ui-monospace, monospace;
+  --f-pxb: "Jersey 20", "Martian Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --pg: #100d18; --pg-surface: #1a1626; --pg-ink: #ece8f5; --pg-muted: #a8a0bd; --pg-rule: #302a44; --pg-accent: #9aa2ff; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --pg: #100d18; --pg-surface: #1a1626; --pg-ink: #ece8f5; --pg-muted: #a8a0bd; --pg-rule: #302a44; --pg-accent: #9aa2ff; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--pg); color: var(--pg-ink); font-family: var(--f-ui); font-size: 15px; line-height: 1.45; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--pg); }
+button { font: inherit; color: inherit; }
+
+.wrap { max-width: 900px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.head h1 { font: 700 20px var(--f-mono); font-stretch: 112.5%; letter-spacing: .03em; margin: 0 0 6px; text-wrap: balance; }
+.sub { font-size: 13px; color: var(--pg-muted); margin: 0; text-wrap: pretty; max-width: 62ch; }
+.ctl { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--pg); padding-block: 8px; display: flex; gap: 8px; }
+.seg { display: flex; flex: 1; border: 1.5px solid var(--pg-ink); border-radius: 9px; overflow: hidden; min-width: 0; }
+.seg.short { flex: 0 1 38%; }
+.seg button { flex: 1; min-width: 0; border: 0; background: transparent; padding: 9px 4px; font: 600 12px var(--f-mono); cursor: pointer; }
+.seg button + button { border-left: 1.5px solid var(--pg-ink); }
+.seg button[aria-pressed="true"] { background: var(--pg-ink); color: var(--pg); }
+.seg button:focus-visible { outline: 3px solid var(--pg-accent); outline-offset: -3px; }
+.notes { display: flex; flex-direction: column; gap: 14px; }
+.note-card { background: var(--pg-surface); border: 1px solid var(--pg-rule); border-radius: 12px; padding: 14px 16px; }
+.note-card h2 { font: 700 15px var(--f-mono); margin: 0 0 8px; text-wrap: balance; }
+.note-card ul, .note-card ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; font-size: 14px; }
+.note-card .verdict { margin: 10px 0 0; font-size: 13px; color: var(--pg-muted); }
+.note-card .verdict b { color: var(--pg-ink); }
+.label { font: 700 11px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--pg-muted); margin: 0 0 8px; }
+@media (min-width: 800px) {
+  .wrap { grid-template-columns: 400px minmax(0, 1fr); grid-template-areas: "stage head" "stage ctl" "stage notes"; grid-template-rows: auto auto 1fr; column-gap: 32px; align-items: start; }
+  .head { grid-area: head; } .ctl { grid-area: ctl; position: static; } .notes { grid-area: notes; }
+  .stage { grid-area: stage; position: sticky; top: 16px; }
+}
+
+/* ---------- telefonen: spillets UI i tre trin ---------- */
+.phone {
+  /* farver, lys bund */
+  --bg: #ebe7f1; --surface: #faf8fd; --ink: #2a1b3d; --muted: #6d6183; --rule: #d2cbdf;
+  --you: #4fe0a8; --you-ink: #0f7a5e; --foe: #f0704a; --foe-ink: #bf3a30; --gold: #ffcf4a; --gold-ink: #946000;
+  --act: #4c55c9; --act-ink: #4c55c9; --act-soft: #dcdefa; --on-act: #ffffff;
+  --t1: #7d819f; --t2: #2f6fd6; --t3: #a36c00; --t4: #cf3f58;
+  --t1f: #c3c7de; --t2f: #74aaff; --t3f: #ffd24a; --t4f: #ff7a8a; --on-fill: #2a1b3d;
+  --line: var(--ink); --hl: #ffffff; --shade: #d6cfe3; --metal: #d9dcea; --metal2: #8a8fb5; --paper: #f3e2b8; --paper2: #d6bd8a;
+  --strip: var(--surface); --strip-ink: var(--ink); --meter: var(--ink); --ic-ink: var(--ink); --well: #ebe7f1;
+  /* form */
+  --bw: 1.5px; --rw: 1px; --r-card: 12px; --r-tile: 14px; --r-btn: 9px; --r-sm: 7px; --r-chip: 999px; --r-tier: 5px; --r-bar: 3px;
+  /* skrift */
+  --f-d: var(--f-mono); --f-n: var(--f-mono); --f-l: var(--f-mono); --f-btn: var(--f-ui); --f-t: var(--f-ui);
+  --fs-name: 14px; --fs-lv: 12px; --fs-zone: 11px; --fs-label: 9px; --fs-num: 14px; --fs-note: 9px; --fs-h1: 18px; --fs-h2: 11px;
+  --fs-btn: 14px; --fs-btn-sm: 12px; --fs-sub: 13px; --fs-chip: 11px; --fs-tier: 10px; --fs-cur: 14px; --fs-tile: 11px; --fs-req: 11px; --ls: .12em;
+
+  position: relative; width: 100%; max-width: 400px; height: 700px; margin: 0 auto; display: flex; flex-direction: column; overflow: hidden;
+  border: 1px solid var(--pg-rule); border-radius: 20px;
+  background: var(--bg); color: var(--ink); font-family: var(--f-t); font-size: 15px; line-height: 1.45;
+}
+.phone[data-ground="dark"] {
+  --bg: #1a1330; --surface: #271f45; --ink: #f0eaff; --muted: #a99fc8; --rule: #41366a;
+  --you-ink: #5fe8b4; --foe: #ff7f5f; --foe-ink: #ff9278; --gold-ink: #ffd76a;
+  --act: #8e96ff; --act-ink: #a9b0ff; --act-soft: #322c66; --on-act: #17112b;
+  --t1: #c3c7de; --t2: #74aaff; --t3: #ffd24a; --t4: #ff7a8a;
+  --hl: #3d3168; --shade: #1b1433; --well: #44396f;
+}
+.phone.px {
+  --bw: 2px; --rw: 2px; --r-card: 0px; --r-tile: 0px; --r-btn: 0px; --r-sm: 0px; --r-chip: 0px; --r-tier: 0px; --r-bar: 0px;
+  --f-d: var(--f-pxb); --f-n: var(--f-pxb); --f-l: var(--f-px); --f-btn: var(--f-pxb); --meter: var(--foe);
+  --fs-name: 20px; --fs-lv: 15px; --fs-zone: 15px; --fs-label: 15px; --fs-num: 20px; --fs-note: 15px; --fs-h1: 30px; --fs-h2: 15px;
+  --fs-btn: 20px; --fs-btn-sm: 15px; --fs-chip: 15px; --fs-tier: 15px; --fs-cur: 20px; --fs-tile: 15px; --fs-req: 15px; --ls: .04em;
+}
+.phone.px[data-ground="dark"] { --line: #0d0819; }
+.phone.l3 { --f-t: var(--f-px); --fs-sub: 15px; --strip: #2a1b3d; --strip-ink: #f0eaff; }
+.phone.l3[data-ground="dark"] { --strip: #0d0819; }
+
+.phone button:focus-visible { outline: 3px solid var(--act); outline-offset: 2px; }
+.phone.px button:focus-visible { outline-offset: -5px; }
+.muted { color: var(--muted); }
+.art { display: block; box-sizing: content-box; image-rendering: crisp-edges; image-rendering: pixelated; }
+.icn { display: inline-grid; place-items: center; flex: none; }
+.icn svg { display: block; }
+.phone.px .icn svg, .phone:not(.px) .icn canvas { display: none; }
+
+.hud { flex: none; background: var(--strip); color: var(--strip-ink); border-bottom: var(--bw) solid var(--line); }
+.hud-in { padding: 10px 16px; display: flex; align-items: center; gap: 14px; }
+.cur { display: inline-flex; align-items: center; gap: 6px; font: 700 var(--fs-cur) var(--f-n); font-variant-numeric: tabular-nums; color: var(--gold-ink); line-height: 1.3; }
+.cur b { color: var(--strip-ink); }
+.tag { margin-left: auto; font: 600 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); border: 1px dashed var(--rule); border-radius: 6px; padding: 3px 6px; }
+.view { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+.view-in { padding: 14px 16px 28px; display: flex; flex-direction: column; gap: 12px; }
+.bar { flex: none; background: var(--strip); border-top: var(--bw) solid var(--line); }
+.bar-in { padding: 8px 16px 10px; display: flex; justify-content: center; gap: 12px; }
+.navwrap { position: relative; display: block; }
+.navbtn { width: 56px; height: 48px; border-radius: var(--r-card); border: var(--bw) solid var(--line); background-color: var(--surface); color: var(--ink); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.navbtn[aria-pressed="true"] { background-color: var(--ink); color: var(--surface); --ic-ink: var(--surface); }
+.dot { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--act); border: 2px solid var(--strip); }
+.phone.px .dot { border-radius: 0; border-color: var(--line); }
+
+.shead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.shead h1 { font: 700 var(--fs-h1) var(--f-d); letter-spacing: .04em; margin: 0; }
+.psub { font-size: var(--fs-sub); color: var(--muted); margin: 0; text-wrap: pretty; }
+
+.card { background-color: var(--surface); border: var(--bw) solid var(--line); border-radius: var(--r-card); }
+.card.dashed { background-color: transparent; border: var(--bw) dashed var(--rule); color: var(--muted); }
+.btn { font: 600 var(--fs-btn) var(--f-btn); padding: 10px 14px; border-radius: var(--r-btn); border: var(--bw) solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; line-height: 1.3; }
+.btn.primary { background: var(--act); border-color: var(--act); color: var(--on-act); }
+.btn.sm { padding: 5px 9px; font-size: var(--fs-btn-sm); border-radius: var(--r-sm); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.chip { display: inline-flex; align-items: center; gap: 5px; font: 600 var(--fs-chip) var(--f-l); border: 1px solid var(--rule); border-radius: var(--r-chip); padding: 2px 8px; white-space: nowrap; line-height: 1.4; }
+.chip.ok { color: var(--you-ink); border-color: currentColor; }
+.chip.boss { color: var(--foe-ink); border-color: currentColor; }
+.tier { font: 700 var(--fs-tier) var(--f-l); border: 1.5px solid currentColor; border-radius: var(--r-tier); padding: 0 4px; white-space: nowrap; line-height: 1.4; }
+.t1 { color: var(--t1); } .t2 { color: var(--t2); } .t3 { color: var(--t3); } .t4 { color: var(--t4); }
+.meter { height: 6px; background: var(--rule); border-radius: var(--r-bar); overflow: hidden; }
+.meter > i { display: block; height: 100%; background: var(--meter); }
+
+/* næste boss */
+.goal { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.g-top { display: flex; justify-content: space-between; align-items: baseline; }
+.g-top small { font: 600 var(--fs-label) var(--f-l); letter-spacing: var(--ls); text-transform: uppercase; color: var(--muted); }
+.link { background: none; border: 0; padding: 0; font: 600 var(--fs-req) var(--f-l); color: var(--act-ink); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.boss { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: center; }
+.boss-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.boss .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.boss .name { font: 700 var(--fs-name) var(--f-d); display: inline-flex; align-items: center; gap: 8px; }
+.portrait { display: none; }
+.reqs { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
+.rname { font: 600 var(--fs-req) var(--f-l); color: var(--muted); }
+.rnum { font: 700 var(--fs-req) var(--f-l); font-variant-numeric: tabular-nums; text-align: right; }
+
+/* heltens kort */
+.hcard { overflow: hidden; }
+.hc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 12px 6px; }
+.hc-name { font: 700 var(--fs-name) var(--f-d); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lv { font-weight: 600; color: var(--muted); font-size: var(--fs-lv); }
+.pts { font: 700 var(--fs-tier) var(--f-l); letter-spacing: .08em; background: var(--act); color: var(--on-act); border: 0; border-radius: 999px; padding: 3px 8px; cursor: pointer; }
+.hc-zone { font: 600 var(--fs-zone) var(--f-l); color: var(--muted); text-align: right; }
+.hc-zone b { color: var(--ink); }
+.lane { position: relative; border-top: var(--bw) solid var(--line); line-height: 0; }
+.lane canvas { display: block; width: 100%; height: 112px; image-rendering: crisp-edges; image-rendering: pixelated; }
+.float { position: absolute; left: 66%; top: 24px; transform: translateX(-50%); font: 700 12px var(--f-n); line-height: 1; color: #ffffff; text-shadow: -1.5px 0 #2a1b3d, 1.5px 0 #2a1b3d, 0 -1.5px #2a1b3d, 0 1.5px #2a1b3d, -1px -1px #2a1b3d, 1px 1px #2a1b3d, -1px 1px #2a1b3d, 1px -1px #2a1b3d; }
+.xp { height: 8px; background: var(--rule); border-top: var(--bw) solid var(--line); box-sizing: content-box; }
+.xp i { display: block; height: 100%; background: var(--you); box-sizing: border-box; }
+.counters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: var(--rw) solid var(--rule); }
+.ctr { padding: 8px 10px; border-right: var(--rw) solid var(--rule); min-width: 0; }
+.ctr:last-child { border-right: 0; }
+.ctr small { display: block; font: 600 var(--fs-label) var(--f-l); letter-spacing: var(--ls); text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.ctr b { display: block; font: 700 var(--fs-num) var(--f-n); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
+.ctr b.drop { display: flex; align-items: center; gap: 5px; height: 20px; }
+.note { font: 600 var(--fs-note) var(--f-l); letter-spacing: .06em; display: block; min-height: 12px; white-space: nowrap; }
+.note.boss { color: var(--foe-ink); }
+.mini { height: 3px; background: var(--rule); border-radius: 2px; overflow: hidden; margin-top: 3px; }
+.mini i { display: block; height: 100%; background: var(--foe); }
+
+/* menu */
+.grp { display: flex; flex-direction: column; gap: 10px; }
+.grp-title { font: 700 var(--fs-h2) var(--f-l); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); border-bottom: var(--rw) solid var(--rule); padding-bottom: 6px; }
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; }
+.tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; padding: 0; cursor: pointer; min-width: 0; }
+.ic { width: 58px; height: 58px; border: var(--bw) solid var(--line); border-radius: var(--r-tile); background-color: var(--surface); display: grid; place-items: center; }
+.badge { position: absolute; top: -7px; left: calc(50% + 14px); min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--act); color: var(--on-act); font: 700 var(--fs-tier)/20px var(--f-l); text-align: center; border: 2px solid var(--bg); box-sizing: content-box; }
+.lbl { font: 600 var(--fs-tile) var(--f-l); text-align: center; line-height: 1.2; }
+.tile.locked { cursor: default; }
+.tile.locked .ic { background-color: transparent; border: var(--bw) dashed var(--rule); color: var(--muted); }
+.tile.locked .lbl { color: var(--muted); }
+
+/* gear */
+.ladder { display: flex; flex-wrap: wrap; gap: 6px; }
+.slot { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.s-head { display: flex; gap: 10px; align-items: center; }
+.s-title { display: flex; flex-direction: column; }
+.s-title b { font: 700 var(--fs-name) var(--f-d); }
+.rows { display: flex; flex-direction: column; }
+.trow { display: grid; grid-template-columns: 36px 52px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 0; border-top: var(--rw) solid var(--rule); }
+.trow .tier { justify-self: start; }
+.cnt { font: 700 var(--fs-num) var(--f-n); font-variant-numeric: tabular-nums; }
+.hint { font-size: 12px; color: var(--muted); }
+
+.toast-box { position: absolute; left: 0; right: 0; bottom: 76px; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 16px; pointer-events: none; }
+.toast { background: var(--ink); color: var(--surface); border-radius: 10px; padding: 9px 12px; font-size: 13px; max-width: 100%; }
+.toast b { font-family: var(--f-d); font-size: 12px; }
+
+/* ---------- trin 2 og 3: alt følger banens gitter på 2 px ---------- */
+.phone.px :is(.btn, .chip, .tier, .badge, .pts, .toast, .meter, .slotbox, .grp-title) {
+  clip-path: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px));
+}
+.phone.px :is(.card, .ic, .navbtn) {
+  --c: linear-gradient(var(--line), var(--line));
+  background-image: var(--c), var(--c), var(--c), var(--c);
+  background-size: 2px 2px; background-repeat: no-repeat;
+  background-position: 0 0, 100% 0, 0 100%, 100% 100%;
+  clip-path: polygon(0 4px, 2px 4px, 2px 2px, 4px 2px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 2px) calc(100% - 4px), calc(100% - 2px) calc(100% - 2px), calc(100% - 4px) calc(100% - 2px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 2px), 2px calc(100% - 2px), 2px calc(100% - 4px), 0 calc(100% - 4px));
+}
+.phone.px :is(.card.dashed, .tile.locked .ic) { background-image: none; }
+.phone.px .btn { border-color: var(--line); box-shadow: inset 0 -2px 0 var(--shade); padding-bottom: 11px; }
+.phone.px .btn.sm { padding: 4px 9px 6px; }
+.phone.px .btn.primary { box-shadow: inset 0 -2px 0 color-mix(in srgb, var(--act) 62%, var(--line)); }
+.phone.px .btn:not(:disabled):active { box-shadow: none; transform: translateY(2px); }
+.phone.px .chip { border: 2px solid var(--line); background: var(--surface); color: var(--ink); padding: 0 6px; }
+.phone.px .chip.boss { background: var(--foe); color: var(--on-fill); }
+.phone.px .chip.ok { background: var(--you); color: var(--on-fill); }
+.phone.px .tier { border: 2px solid var(--line); color: var(--on-fill); }
+.phone.px .tier.t1 { background: var(--t1f); } .phone.px .tier.t2 { background: var(--t2f); }
+.phone.px .tier.t3 { background: var(--t3f); } .phone.px .tier.t4 { background: var(--t4f); }
+.phone.px .pts { border-radius: 0; padding: 2px 8px 3px; }
+.phone.px .tier { line-height: 1.2; }
+.phone.px .ctr b.drop { height: 24px; overflow: visible; }
+.phone.px .badge { border-radius: 0; border-color: var(--line); }
+.phone.px .meter { height: 8px; }
+.phone.px .meter > i { box-shadow: inset 0 2px 0 rgba(255, 255, 255, .4); }
+.phone.px .meter.done > i { background: var(--you); }
+.phone.px .xp i { box-shadow: inset 0 2px 0 rgba(255, 255, 255, .45); border-right: 2px solid var(--line); }
+.phone.px .mini { height: 4px; border-radius: 0; }
+.phone.px .tag { border-radius: 0; }
+.phone.px .toast { border-radius: 0; border: 2px solid var(--line); }
+.phone.px .float { font-size: 20px; text-shadow: -2px 0 #2a1b3d, 2px 0 #2a1b3d, 0 -2px #2a1b3d, 0 2px #2a1b3d; }
+.phone.px .boss { grid-template-columns: auto minmax(0, 1fr); }
+.phone.px .portrait { display: block; background: var(--well); border: 2px solid var(--line); padding: 2px; }
+.phone.px .mini-art { display: none; }
+.phone.px .slotbox { width: 28px; height: 28px; display: grid; place-items: center; background: var(--well); border: 2px solid var(--line); }
+.phone.px .hint { font-size: 13px; }
+.phone.px :is(.cur, .shead h1, .btn, .chip, .tier, .g-top small, .link, .boss .name, .rname, .rnum, .hc-name, .lv, .pts, .hc-zone, .hc-zone b, .ctr small, .ctr b, .note, .grp-title, .badge, .lbl, .s-title b, .cnt, .toast b, .float, .cur b) { font-weight: 400; }
+.phone.px :is(.lv, .btn.sm, .shead h1, .toast b) { font-family: var(--f-px); }
+.phone.px .toast b { font-size: 15px; }
+.phone.px .note { letter-spacing: 0; }
+.phone.px .ctr { padding: 6px 8px 8px; }
+.phone.px .ctr small, .phone.px .ctr b, .phone.px .note { line-height: 1.15; }
+.phone.px .pts { letter-spacing: .04em; }
+.phone.px .grp-title { letter-spacing: .08em; }
+
+/* ---------- trin 3: et spil-UI hele vejen ---------- */
+.phone.l3 .view { background: var(--sky) 0 0 / 8px var(--sky-h) repeat-x var(--sky-last); image-rendering: pixelated; }
+.phone.l3 :is(.card, .ic, .navbtn) {
+  --h: linear-gradient(var(--hl), var(--hl)); --s: linear-gradient(var(--shade), var(--shade));
+  background-image: var(--c), var(--c), var(--c), var(--c), var(--h), var(--h), var(--s), var(--s);
+  background-size: 2px 2px, 2px 2px, 2px 2px, 2px 2px, 100% 2px, 2px 100%, 100% 2px, 2px 100%;
+  background-position: 0 0, 100% 0, 0 100%, 100% 100%, 0 0, 0 0, 0 100%, 100% 0;
+}
+.phone.l3 :is(.card.dashed, .tile.locked .ic) { background-image: none; }
+.phone.l3 .btn { box-shadow: inset 0 2px 0 var(--hl), inset 0 -4px 0 var(--shade); padding-bottom: 13px; }
+.phone.l3 .btn.sm { padding: 5px 9px 8px; }
+.phone.l3 .btn.primary { box-shadow: inset 0 2px 0 color-mix(in srgb, var(--act) 60%, #ffffff), inset 0 -4px 0 color-mix(in srgb, var(--act) 62%, var(--line)); }
+.phone.l3 .btn:not(:disabled):active { box-shadow: none; transform: translateY(2px); }
+.phone.l3 .lane { margin: 0 8px; border: 2px solid var(--line); }
+.phone.l3 .xp { margin: 6px 8px 8px; border: 2px solid var(--line); }
+.phone.l3 .grp-title, .phone.l3 .shead { background: var(--strip); color: var(--strip-ink); border: 0; padding: 5px 10px; }
+.phone.l3 .shead { clip-path: polygon(0 2px, 2px 2px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 2px), 0 calc(100% - 2px)); align-items: center; }
+.phone.l3 .shead .psub { color: var(--strip-ink); opacity: .75; }
+.phone.l3 .view-in > .psub, .phone.l3 .view-in > .ladder { background: var(--surface); border: 2px solid var(--line); padding: 8px 10px; }
+.phone.l3 .view-in > .psub { color: var(--ink); }
+.phone.l3 .hint { font-size: 15px; }
+.phone.l3 .tag { color: var(--strip-ink); border-color: currentColor; opacity: .6; }
+</style>
+
+<div class="wrap">
+  <div class="head">
+    <h1>UI'et i den nye stil</h1>
+    <p class="sub">De samme skærme i tre trin. Trinnet bestemmer, hvor langt pixel-stilen fra banen går ind i resten af UI'et. Telefonen kan klikkes: åbn menuen, gå til Gear, og tryk Merge.</p>
+  </div>
+
+  <div class="ctl">
+    <div class="seg" role="group" aria-label="Stil">
+      <button type="button" id="lv-1" data-level="1" aria-pressed="false">Let</button>
+      <button type="button" id="lv-2" data-level="2" aria-pressed="true">Mellem</button>
+      <button type="button" id="lv-3" data-level="3" aria-pressed="false">Fuld</button>
+    </div>
+    <div class="seg short" role="group" aria-label="Bund">
+      <button type="button" id="gr-light" data-ground="light" aria-pressed="true">Lys</button>
+      <button type="button" id="gr-dark" data-ground="dark" aria-pressed="false">Mørk</button>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="phone px" id="phone" data-level="2" data-ground="light">
+      <header class="hud">
+        <div class="hud-in">
+          <span class="cur" title="Gold"><span class="icn" data-vi="coin" data-vs="18" data-art="coin"></span><b>1.24K</b></span>
+          <span class="tag">Speed ×1</span>
+        </div>
+      </header>
+
+      <div class="view" id="view">
+        <!-- Battle -->
+        <div class="view-in" data-scr="battle">
+          <section class="card goal">
+            <div class="g-top">
+              <small>Next boss · Meadow</small>
+              <button type="button" class="link" id="go-zones" data-go="zones">Zones</button>
+            </div>
+            <div class="boss">
+              <canvas class="art portrait" data-art="brute" data-s="2" aria-hidden="true"></canvas>
+              <div class="boss-main">
+                <div class="row">
+                  <span class="name"><canvas class="art mini-art" data-art="brute" data-s="1" aria-hidden="true"></canvas> Meadow Brute</span>
+                  <span class="chip boss">Boss</span>
+                </div>
+                <div class="reqs">
+                  <span class="rname">Kill Wolf</span><div class="meter"><i style="width:63%"></i></div><span class="rnum">63/100</span>
+                  <span class="rname">Kill Boar</span><div class="meter"><i style="width:24%"></i></div><span class="rnum">12/50</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <article class="card hcard">
+            <div class="hc-head">
+              <span class="hc-name">Aric <span class="lv">Lv 7</span><button type="button" class="pts" id="pts" data-go="hero">2 POINTS</button></span>
+              <span class="hc-zone"><b>Meadow</b><br>Wolf <span class="tier t2">T2</span></span>
+            </div>
+            <div class="lane"><canvas id="lane" aria-label="Aric fighting a Wolf in Meadow"></canvas><span class="float">14</span></div>
+            <div class="xp" title="XP 86 / 142"><i style="width:61%"></i></div>
+            <div class="counters">
+              <div class="ctr"><small>Kills</small><b>63</b><span class="note boss">BOSS 63/100</span><div class="mini"><i style="width:63%"></i></div></div>
+              <div class="ctr"><small>XP/min</small><b>412</b><span class="note"></span></div>
+              <div class="ctr"><small>Gold/min</small><b>286</b><span class="note"></span></div>
+              <div class="ctr"><small>Last drop</small><b class="drop"><span class="icn t1" data-vi="chest" data-vs="15" data-art="armor" data-tint="1"></span><span class="tier t1">T1</span></b><span class="note">CHESTPLATE</span></div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Menu -->
+        <div class="view-in" data-scr="menu" hidden>
+          <section class="grp">
+            <div class="grp-title">Permanent</div>
+            <div class="tiles">
+              <button type="button" class="tile" id="tile-gear" data-go="gear"><span class="ic"><span class="icn" data-vi="sword" data-vs="26" data-art="sword16"></span></span><span class="badge" id="gear-badge">1</span><span class="lbl">Gear</span></button>
+              <div class="tile locked"><span class="ic"><span class="icn" data-vi="lock" data-vs="26" data-art="lock16"></span></span><span class="lbl">Warden 1</span></div>
+            </div>
+          </section>
+          <section class="grp">
+            <div class="grp-title">This Prestige</div>
+            <div class="tiles">
+              <button type="button" class="tile" id="tile-hero" data-go="hero"><span class="ic"><span class="icn" data-vi="hero" data-vs="26" data-art="hero"></span></span><span class="badge">2</span><span class="lbl">Hero</span></button>
+              <button type="button" class="tile" id="tile-zones" data-go="zones"><span class="ic"><span class="icn" data-vi="map" data-vs="26" data-art="map16"></span></span><span class="lbl">Zones</span></button>
+              <div class="tile locked"><span class="ic"><span class="icn" data-vi="lock" data-vs="26" data-art="lock16"></span></span><span class="lbl">Forest boss</span></div>
+            </div>
+          </section>
+          <section class="grp">
+            <div class="grp-title">Miscellaneous</div>
+            <div class="tiles">
+              <button type="button" class="tile" id="tile-stats" data-go="stats"><span class="ic"><span class="icn" data-vi="stats" data-vs="26" data-art="stats16"></span></span><span class="lbl">Stats</span></button>
+              <button type="button" class="tile" id="tile-options" data-go="options"><span class="ic"><span class="icn" data-vi="options" data-vs="26" data-art="options16"></span></span><span class="lbl">Options</span></button>
+              <button type="button" class="tile" id="tile-logs" data-go="logs"><span class="ic"><span class="icn" data-vi="logs" data-vs="26" data-art="logs16"></span></span><span class="lbl">Logs</span></button>
+            </div>
+          </section>
+          <p class="psub">Permanent survives Prestige. This Prestige resets.</p>
+        </div>
+
+        <!-- Gear -->
+        <div class="view-in" data-scr="gear" hidden>
+          <div class="shead"><h1>Gear</h1><span class="psub">Permanent</span></div>
+          <p class="psub">Gear is shared by all heroes. Each slot always uses the best tier you have ever found or merged.</p>
+          <div class="ladder">
+            <span class="chip"><span class="tier t1">T1</span> +5%</span>
+            <span class="chip"><span class="tier t2">T2</span> +10%</span>
+            <span class="chip"><span class="tier t3">T3</span> +20%</span>
+            <span class="chip"><span class="tier t4">T4</span> +40%</span>
+          </div>
+
+          <section class="card slot">
+            <div class="s-head">
+              <span class="slotbox t2" id="w-box"><span class="icn" data-vi="sword" data-vs="22" data-art="weapon" data-tint="2"></span></span>
+              <div class="s-title"><b>Weapon</b><span class="psub" id="w-best">Sword T2 · +10% damage</span></div>
+            </div>
+            <div class="rows">
+              <div class="trow"><span class="tier t1">T1</span><span class="cnt" id="w-c1">×5</span><span class="hint" id="w-h1">1 merge ready</span><button type="button" class="btn sm primary" id="w-m1">Merge</button></div>
+              <div class="trow"><span class="tier t2">T2</span><span class="cnt" id="w-c2">×1</span><span class="hint" id="w-h2">2 more to merge</span><button type="button" class="btn sm" id="w-m2" disabled>Merge</button></div>
+            </div>
+          </section>
+
+          <section class="card slot">
+            <div class="s-head">
+              <span class="slotbox t1"><span class="icn" data-vi="chest" data-vs="22" data-art="armor" data-tint="1"></span></span>
+              <div class="s-title"><b>Armor</b><span class="psub">Chestplate T1 · +5% health</span></div>
+            </div>
+            <div class="rows">
+              <div class="trow"><span class="tier t1">T1</span><span class="cnt">×2</span><span class="hint">1 more to merge</span><button type="button" class="btn sm" id="a-m1" disabled>Merge</button></div>
+            </div>
+          </section>
+
+          <section class="card slot">
+            <div class="s-head">
+              <span class="slotbox muted"><span class="icn" data-vi="amulet" data-vs="22" data-art="amulet" data-tint="0"></span></span>
+              <div class="s-title"><b>Amulet</b><span class="psub">Nothing found yet</span></div>
+            </div>
+            <p class="psub">Find amulets by hunting the mobs that drop them (see Zones).</p>
+          </section>
+        </div>
+      </div>
+
+      <div class="toast-box" id="toasts" aria-live="polite"></div>
+
+      <nav class="bar" aria-label="Navigation">
+        <div class="bar-in">
+          <span class="navwrap">
+            <button type="button" class="navbtn" id="nav-menu" aria-label="Menu" aria-pressed="false">
+              <span class="icn" id="nav-grid" data-vi="grid" data-vs="24" data-art="grid"></span>
+              <span class="icn" id="nav-x" data-vi="x" data-vs="24" data-art="x" hidden></span>
+            </button>
+            <span class="dot" id="nav-dot"></span>
+          </span>
+          <span class="navwrap" id="nav-back-wrap" hidden>
+            <button type="button" class="navbtn" id="nav-back" aria-label="Back to Battle"><span class="icn" data-vi="x" data-vs="24" data-art="x"></span></button>
+          </span>
+        </div>
+      </nav>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note-card" data-note="1" hidden>
+      <p class="label">Trin 1</p>
+      <h2>Let: kun farverne skifter</h2>
+      <ul>
+        <li>Tekst og konturer står i banens skyggefarve i stedet for sort.</li>
+        <li>Mint til helten, varm rød til fjender og guld til belønninger, som i banen.</li>
+        <li>Skrifter, runde hjørner og streg-ikoner er som i dag.</li>
+      </ul>
+      <p class="verdict">Billigst at lave, men banen står stadig som et billede i et andet UI.</p>
+    </div>
+    <div class="note-card" data-note="2">
+      <p class="label">Trin 2</p>
+      <h2>Mellem: UI'et deler gitter med banen</h2>
+      <ul>
+        <li>Én pixelstørrelse overalt. Kanter, hjørner og bjælker følger banens 2 px.</li>
+        <li>Ikoner er tegnet som sprites, og menuen bruger spillets egne figurer.</li>
+        <li>Pixel-skrift til tal, navne og mærker. Sætninger står i den almindelige skrift.</li>
+        <li>Flade paneler uden pynt, så det er roligt at se på i timevis.</li>
+      </ul>
+      <p class="verdict"><b>Mit bud.</b> Roligt nok til et idle-spil, og nye skærme er billige at bygge.</p>
+    </div>
+    <div class="note-card" data-note="3" hidden>
+      <p class="label">Trin 3</p>
+      <h2>Fuld: et spil-UI hele vejen</h2>
+      <ul>
+        <li>Pixel-skrift overalt, også i forklaringer.</li>
+        <li>Paneler med lys og skygge i kanten, og banen sidder som et vindue i kortet.</li>
+        <li>HUD og bundbar er mørke lister, og baggrunden har himlens farvebånd.</li>
+      </ul>
+      <p class="verdict">Mest stemning, men sværere at læse, og hver ny skærm koster mere.</p>
+    </div>
+
+    <div class="note-card">
+      <p class="label">Rækkefølge</p>
+      <ol>
+        <li><b>Fundament.</b> Farver, skrift og pixelgitter som fælles variabler.</li>
+        <li><b>Byggeklodser.</b> Panel, knap, bjælke, mærke, række, felt og ikon, samlet på én testside.</li>
+        <li><b>Rammen.</b> HUD, bundbar og menu.</li>
+        <li><b>Skærmene.</b> Battle-kortet, Gear, Zones og Hero, med din UI-liste undervejs.</li>
+        <li><b>Respons.</b> Merge, stat points og Challenge får blink og hop som i banen.</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const phone = $('#phone');
+
+// ---------- pixel art (samme teknik som src/ui/art i spillet) ----------
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return { c, x }; };
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, k) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+function raster(rows, pal) {
+  const s = mk(rows[0].length, rows.length);
+  rows.forEach((r, y) => { for (let i = 0; i < r.length; i++) { const col = pal[r[i]]; if (col) { s.x.fillStyle = col; s.x.fillRect(i, y, 1, 1); } } });
+  return s.c;
+}
+const mirror = half => half.map(r => r + [...r].reverse().join(''));
+
+const E = '................';
+const HERO = [
+  '......xxx.......', '.....oooooo.....', '....ommmmmmo.o..', '....ommmmmmooco.', '....onnooeoooco.', '....onmmmmmooco.',
+  '.....onnnno.oco.', '...oxxxxxxoooco.', '..oxbbbbbbbonnno', '..oxbbbbbbbbsao.', '..oxabbbbbbooo..', '..oxoaaaaaao....',
+  '...oonnonno.....', '....onnonno.....', '....oaaoaao.....', '....oooooooo....',
+];
+const HERO_PAL = { m: '#d9dcea', n: '#8a8fb5', e: '#ffffff', x: '#4fe0a8', b: '#3f46a0', a: '#2b2c68', s: '#f2c4a0', c: '#fff0c8' };
+const WOLF = [
+  E, E, E, E, '..o.o...........', '.obobo..........', '.obbbbo.......o.', 'obbebbbooooooobo', 'occbbbbbbbbbbbbo', '.oocccbbbbbbbbao',
+  '...occbbbbbbbaao', '...ocbbbaaabbao.', '...obboooooobbo.', '...obbo....obbo.', '...oabo....oabo.', '...oooo....oooo.',
+];
+const WOLF_PAL = { b: '#c96a4a', a: '#8a3f44', c: '#f2b890', e: '#ffe27a' };
+const BRUTE = mirror([
+  '............', '.oo.........', 'oddo........', 'odddo...oooo', '.odddooobbbb', '..oddobbbbbb', '...oobbbbbbb', '...obbbbbbbb',
+  '...obbeobbbb', '...obbbbbbcc', '...oabbbbccc', '..odabbbcooc', '..odoabbcccc', '.ooooaabbccc', 'obbbooaaoooo', 'obbbbbooabbb',
+  'obbbbbbobbbb', 'oabbbbbobbbb', 'oaabbbbobbbb', '.oaabbboabbb', '..oooooaabbb', '...oaaboaabb', '...oaabooooo', '...ooooo....',
+]);
+const BRUTE_PAL = { b: '#b5533f', a: '#7a2f45', c: '#e8a37a', d: '#fff0c8', e: '#ffe27a' };
+
+// Drop-ikonerne fra spillet (8 × 8) og en mønt.
+const ITEM = {
+  weapon: ['......oo', '.....oco', '....oco.', '.o.oco..', '.ooco...', '..ooo...', '.oaoo...', '.oo.....'],
+  armor: ['.oo..oo.', 'occoocco', 'occcccco', '.occcco.', '.oaccao.', '.oaccao.', '.oaaaao.', '..oooo..'],
+  amulet: ['.oo..oo.', 'o..oo..o', 'o......o', '.o....o.', '..o..o..', '..occo..', '..oaco..', '...oo...'],
+};
+const COIN = ['..oooo..', '.ogccgo.', 'ogcgggao', 'ogcgggao', 'ogggggao', 'ogggggao', '.ogaaao.', '..oooo..'];
+
+// Nye ikoner til menuen (16 × 16) og bundbaren (12 × 12).
+const SWORD16 = [
+  '.............ooo', '............occo', '...........occco', '..........occco.', '.........occco..', '........occco...', '.......occco....', '..o...occco.....',
+  '.oao.occco......', '.oaaoocco.......', '..oaaaco........', '...oaaao........', '..oaooaao.......', '.oao..oao.......', 'oao....o........', 'oo..............',
+];
+const MAP16 = [
+  E, E, '.oooooooooooooo.', '.occcaccccaccco.', '.occcaccccaccco.', '.occcaccccaxcxo.', '.occcaccccacxco.', '.occcaccccaxcxo.',
+  '.occcacccdaccco.', '.occcaccccaccco.', '.occcaddccaccco.', '.ocdcaccccaccco.', '.odccaccccaccco.', '.oooooooooooooo.', E, E,
+];
+const blank = (w, h) => Array.from({ length: h }, () => Array(w).fill('.'));
+const fill = (g, x0, y0, x1, y1, ch) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) g[y][x] = ch; };
+const box = (g, x0, y0, x1, y1, ch = 'c') => { fill(g, x0, y0, x1, y1, 'o'); fill(g, x0 + 1, y0 + 1, x1 - 1, y1 - 1, ch); };
+const rows = g => g.map(r => r.join(''));
+const STATS16 = (() => { const g = blank(16, 16); box(g, 2, 9, 6, 15); box(g, 6, 3, 10, 15); box(g, 10, 6, 14, 15); return rows(g); })();
+const OPTIONS16 = (() => {
+  const g = blank(16, 16);
+  fill(g, 1, 3, 14, 3, 'i'); fill(g, 1, 8, 14, 8, 'i'); fill(g, 1, 13, 14, 13, 'i');
+  box(g, 3, 1, 7, 5); box(g, 9, 6, 13, 10); box(g, 4, 11, 8, 15);
+  return rows(g);
+})();
+const LOGS16 = (() => {
+  const g = blank(16, 16);
+  box(g, 3, 1, 12, 14); fill(g, 11, 2, 11, 13, 'a');
+  fill(g, 5, 4, 9, 4, 'o'); fill(g, 5, 7, 9, 7, 'o'); fill(g, 5, 10, 7, 10, 'o');
+  return rows(g);
+})();
+const LOCK16 = (() => {
+  const g = blank(16, 16);
+  fill(g, 5, 2, 10, 3, 'o'); fill(g, 4, 3, 5, 6, 'o'); fill(g, 10, 3, 11, 6, 'o'); fill(g, 6, 3, 9, 3, 'o'); fill(g, 6, 4, 9, 6, '.');
+  box(g, 3, 7, 12, 14); fill(g, 7, 9, 8, 11, 'o');
+  return rows(g);
+})();
+const GRID12 = (() => { const g = blank(12, 12); fill(g, 0, 0, 4, 4, 'i'); fill(g, 7, 0, 11, 4, 'i'); fill(g, 0, 7, 4, 11, 'i'); fill(g, 7, 7, 11, 11, 'i'); return rows(g); })();
+const X12 = (() => {
+  const g = blank(12, 12);
+  for (let y = 0; y < 12; y++) for (const x of [y, y + 1, 11 - y, 10 - y]) if (x >= 0 && x < 12) g[y][x] = 'i';
+  return rows(g);
+})();
+
+// Paletten slås op i UI'ets farver, så ikonerne følger trin og bund.
+const tierFill = (v, t) => t === '0' ? v('--rule') : v('--t' + Math.max(1, Math.min(4, +t || 1)) + 'f');
+const item = slot => ({ rows: ITEM[slot], pal: (v, t) => { const c = tierFill(v, t); return { o: v('--line'), c, a: mix(c, v('--line'), .45) }; } });
+const ART = {
+  hero: { rows: HERO, pal: v => ({ ...HERO_PAL, o: v('--line') }) },
+  brute: { rows: BRUTE, pal: v => ({ ...BRUTE_PAL, o: v('--line') }) },
+  weapon: item('weapon'), armor: item('armor'), amulet: item('amulet'),
+  coin: { rows: COIN, pal: v => ({ o: v('--line'), g: v('--gold'), c: '#fff3c4', a: mix(v('--gold'), v('--line'), .4) }) },
+  sword16: { rows: SWORD16, pal: v => ({ o: v('--line'), c: v('--metal'), a: v('--metal2') }) },
+  map16: { rows: MAP16, pal: v => ({ o: v('--line'), c: v('--paper'), a: v('--paper2'), d: v('--line'), x: v('--foe') }) },
+  stats16: { rows: STATS16, pal: v => ({ o: v('--line'), c: v('--you') }) },
+  options16: { rows: OPTIONS16, pal: v => ({ o: v('--line'), c: v('--gold'), i: v('--ic-ink') }) },
+  logs16: { rows: LOGS16, pal: v => ({ o: v('--line'), c: v('--paper'), a: v('--paper2') }) },
+  lock16: { rows: LOCK16, pal: v => ({ o: v('--muted'), c: v('--rule') }) },
+  grid: { rows: GRID12, pal: v => ({ i: v('--ic-ink') }) },
+  x: { rows: X12, pal: v => ({ i: v('--ic-ink') }) },
+};
+function paint(cv) {
+  const d = ART[cv.dataset.art];
+  if (!d) return;
+  const cs = getComputedStyle(cv), v = n => cs.getPropertyValue(n).trim();
+  const pal = d.pal(v, cv.dataset.tint), s = +(cv.dataset.s || 2), w = d.rows[0].length, h = d.rows.length;
+  cv.width = w; cv.height = h;
+  cv.style.width = w * s + 'px'; cv.style.height = h * s + 'px';
+  const x = cv.getContext('2d');
+  d.rows.forEach((r, y) => { for (let i = 0; i < w; i++) { const col = pal[r[i]]; if (col) { x.fillStyle = col; x.fillRect(i, y, 1, 1); } } });
+}
+
+// Streg-ikonerne fra det nuværende UI (trin 1).
+const PATHS = {
+  grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  coin: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5h4a1.5 1.5 0 0 1 0 3h-3"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  sword: '<path d="M14.5 4.5h5v5L9 20l-5-5z"/><path d="M6 13l5 5M3.5 20.5l2-2"/>',
+  chest: '<path d="M7 4l5 2 5-2 3 3-2 3v10H6V10L4 7z"/>',
+  amulet: '<path d="M6 3c0 6 3 8 6 8s6-2 6-8"/><path d="M12 11l4 5-4 5-4-5z"/>',
+  map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/>',
+  stats: '<path d="M5 20V11M12 20V5M19 20v-7"/>',
+  options: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>',
+  logs: '<path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h4"/>',
+  hero: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/>',
+};
+for (const el of $$('.icn')) {
+  const sz = el.dataset.vs || 22;
+  el.innerHTML = `<svg viewBox="0 0 24 24" width="${sz}" height="${sz}" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[el.dataset.vi] || ''}</svg>`;
+  const cv = document.createElement('canvas');
+  cv.className = 'art';
+  cv.dataset.art = el.dataset.art;
+  if (el.dataset.tint) cv.dataset.tint = el.dataset.tint;
+  cv.setAttribute('aria-hidden', 'true');
+  el.append(cv);
+}
+
+// ---------- banen: Meadow fra src/ui/art/biomes.ts, som et stillbillede ----------
+const LH = 56, G = 44, TW = 240;
+const R = i => { const s = Math.sin(i * 127.1 + 3.3) * 43758.5453; return s - Math.floor(s); };
+function wr(x, X, Y, w, h) { X = Math.round(X); x.fillRect(X, Y, w, h); if (X < 0) x.fillRect(X + TW, Y, w, h); if (X + w > TW) x.fillRect(X - TW, Y, w, h); }
+function hills(x, col, base, amp, k, ph) {
+  x.fillStyle = col;
+  for (let i = 0; i < TW; i++) {
+    const a = (i / TW) * Math.PI * 2;
+    const y = Math.round(base - amp * (.5 + .5 * Math.sin(a * k + ph)) - amp * .4 * (.5 + .5 * Math.sin(a * (2 * k + 1) + ph * 1.7)));
+    x.fillRect(i, y, 1, G - y);
+  }
+}
+function bushes(x, col, sp, seed, rmin, rvar) {
+  x.fillStyle = col;
+  for (let i = 0; i < TW / sp; i++) {
+    const cx = i * sp + 12 + Math.round(R(i + seed) * sp * .5), r = Math.round(rmin + R(i + seed + 3) * rvar);
+    for (let dy = 0; dy <= r; dy++) { const hw = Math.round(Math.sqrt(r * r - dy * dy)); wr(x, cx - hw, G - 1 - dy, hw * 2 + 1, 1); }
+  }
+}
+function disc(x, col, cx, cy, r) { x.fillStyle = col; for (let dy = -r; dy <= r; dy++) { const hw = Math.round(Math.sqrt(r * r - dy * dy)); x.fillRect(cx - hw, cy + dy, hw * 2 + 1, 1); } }
+function clouds(x, col, sp, seed) {
+  x.fillStyle = col;
+  for (let i = 0; i < TW / sp; i++) {
+    const cx = i * sp + 8 + Math.round(R(i + seed) * sp * .4), cy = 5 + Math.round(R(i + seed + 9) * 8);
+    wr(x, cx + 3, cy, 7, 1); wr(x, cx + 1, cy + 1, 12, 1); wr(x, cx, cy + 2, 15, 1); wr(x, cx + 2, cy + 3, 10, 1);
+  }
+}
+function tufts(x, col, sp, seed) { x.fillStyle = col; for (let i = 0; i < TW / sp; i++) { const cx = i * sp + Math.round(R(i + seed) * sp * .7); wr(x, cx, G - 2, 1, 2); wr(x, cx + 2, G - 3, 1, 3); wr(x, cx + 4, G - 1, 1, 1); } }
+function ground(x, lit, top, dirt, speck, seed) {
+  x.fillStyle = lit; x.fillRect(0, G, TW, 1);
+  x.fillStyle = top; x.fillRect(0, G + 1, TW, 2);
+  x.fillStyle = dirt; x.fillRect(0, G + 3, TW, LH - G - 3);
+  x.fillStyle = speck;
+  for (let i = 0; i < 40; i++) x.fillRect(Math.floor(R(i + seed) * (TW - 2)), G + 4 + Math.floor(R(i + seed + 50) * (LH - G - 5)), 2, 1);
+}
+/** Farvebånd med en rastret overgang, som himlen i banen. */
+function bands(x, W, cols, ys, end) {
+  for (let i = 0; i < cols.length; i++) {
+    const y0 = ys[i], y1 = ys[i + 1] ?? end;
+    x.fillStyle = cols[i]; x.fillRect(0, y0, W, y1 - y0);
+    if (i > 0) {
+      for (let px = 0; px < W; px += 2) x.fillRect(px, y0 - 1, 1, 1);
+      x.fillStyle = cols[i - 1];
+      for (let px = 1; px < W; px += 2) x.fillRect(px, y0, 1, 1);
+    }
+  }
+}
+const bar = (x, X, Y, w, h, k, back, col) => { x.fillStyle = back; x.fillRect(X - 1, Y - 1, w + 2, h + 2); x.fillStyle = col; x.fillRect(X, Y, Math.round(w * k), h); };
+function drawLane() {
+  const cv = $('#lane'), cssW = cv.clientWidth;
+  if (!cssW) return;
+  const W = Math.max(80, Math.round(cssW / 2)), sh = '#2a1b3d';
+  cv.width = W; cv.height = LH;
+  const x = cv.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  bands(x, W, ['#4a78b8', '#7c8fcf', '#c59ac9', '#f2b59a', '#ffd89a'], [0, 9, 18, 26, 33], G);
+  disc(x, '#fff3c4', Math.round(W * .62), 30, 8);
+  const layer = fn => { const L = mk(TW, LH); fn(L.x); x.drawImage(L.c, 0, 0); };
+  layer(l => clouds(l, '#f6dbe0', 80, 1));
+  layer(l => hills(l, '#8a86c4', 38, 10, 2, 0));
+  layer(l => hills(l, '#4f8f80', 42, 6, 3, 1));
+  layer(l => bushes(l, '#2f6b5a', 60, 2, 4, 3));
+  layer(l => { ground(l, '#b7dc72', '#5aa35e', '#4a3350', '#35233c', 1); tufts(l, '#3f8a5f', 14, 3); });
+  const hx = Math.round(W * .3), ex = Math.round(W * .66);
+  x.drawImage(raster(HERO, { ...HERO_PAL, o: sh }), hx - 8, G - 16);
+  x.drawImage(raster(WOLF, { ...WOLF_PAL, o: sh }), ex - 8, G - 16);
+  bar(x, hx - 8, G + 4, 16, 2, .8, sh, '#4fe0a8'); bar(x, hx - 8, G + 8, 16, 1, .55, sh, '#ffffff');
+  bar(x, ex - 8, G + 4, 16, 2, .45, sh, '#ff6a5a'); bar(x, ex - 8, G + 8, 16, 1, .3, sh, '#ffd24a');
+}
+
+/** Baggrunden på trin 3: himlens farvebånd bag panelerne. */
+function drawSky(ground) {
+  const cols = ground === 'dark' ? ['#17122e', '#1d1638', '#241a44', '#2c1e50', '#35235a'] : ['#cdd4f0', '#d9d2ee', '#e8d5e8', '#f3ddd9', '#f8e6cf'];
+  const ys = [0, 50, 100, 150, 200], H = 250, s = mk(4, H);
+  bands(s.x, 4, cols, ys, H);
+  phone.style.setProperty('--sky', `url(${s.c.toDataURL()})`);
+  phone.style.setProperty('--sky-h', H * 2 + 'px');
+  phone.style.setProperty('--sky-last', cols[cols.length - 1]);
+}
+
+// ---------- tilstand og klik ----------
+const KEY = 'warden-ui-bud';
+const st = { level: 2, ground: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light', screen: 'battle' };
+try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* uden lager virker siden stadig */ }
+if (![1, 2, 3].includes(st.level)) st.level = 2;
+if (!['light', 'dark'].includes(st.ground)) st.ground = 'light';
+st.screen = 'battle';
+
+function render() {
+  phone.dataset.level = st.level;
+  phone.dataset.ground = st.ground;
+  phone.classList.toggle('px', st.level > 1);
+  phone.classList.toggle('l3', st.level === 3);
+  for (const b of $$('[data-level]', $('.ctl'))) b.setAttribute('aria-pressed', String(+b.dataset.level === st.level));
+  for (const b of $$('[data-ground]', $('.ctl'))) b.setAttribute('aria-pressed', String(b.dataset.ground === st.ground));
+  for (const n of $$('[data-note]')) n.hidden = +n.dataset.note !== st.level;
+  for (const s of $$('[data-scr]')) s.hidden = s.dataset.scr !== st.screen;
+  const menu = st.screen === 'menu';
+  $('#nav-menu').setAttribute('aria-pressed', String(menu));
+  $('#nav-menu').setAttribute('aria-label', menu ? 'Close menu' : 'Menu');
+  $('#nav-grid').hidden = menu; $('#nav-x').hidden = !menu;
+  $('#nav-dot').hidden = menu;
+  $('#nav-back-wrap').hidden = st.screen === 'battle' || menu;
+  drawSky(st.ground);
+  $$('canvas.art').forEach(paint);
+  drawLane();
+  try { localStorage.setItem(KEY, JSON.stringify({ level: st.level, ground: st.ground })); } catch { /* se ovenfor */ }
+}
+function go(screen) { st.screen = screen; $('#view').scrollTop = 0; render(); }
+function toast(html) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.innerHTML = html;
+  $('#toasts').replaceChildren(t);
+  setTimeout(() => t.remove(), 2600);
+}
+
+for (const b of $$('[data-level]', $('.ctl'))) b.addEventListener('click', () => { st.level = +b.dataset.level; render(); });
+for (const b of $$('[data-ground]', $('.ctl'))) b.addEventListener('click', () => { st.ground = b.dataset.ground; render(); });
+$('#nav-menu').addEventListener('click', () => go(st.screen === 'menu' ? 'battle' : 'menu'));
+$('#nav-back').addEventListener('click', () => go('battle'));
+for (const b of $$('[data-go]', phone)) b.addEventListener('click', () => {
+  if (b.dataset.go === 'gear') go('gear');
+  else toast('Only <b>Battle</b>, <b>Menu</b> and <b>Gear</b> are in this mock-up.');
+});
+$('#w-m1').addEventListener('click', e => {
+  $('#w-c1').textContent = '×2'; $('#w-h1').textContent = '1 more to merge';
+  $('#w-c2').textContent = '×2'; $('#w-h2').textContent = '1 more to merge';
+  e.currentTarget.disabled = true; e.currentTarget.classList.remove('primary');
+  $('#gear-badge').hidden = true;
+  toast('<b>Merged</b> · 3× Sword T1 → Sword T2');
+});
+
+new ResizeObserver(drawLane).observe($('#lane'));
+render();
+// Til test: uiBud.set({ level: 3, ground: 'dark', screen: 'gear' })
+window.uiBud = { set(o) { Object.assign(st, o); render(); } };
+})();
+</script>

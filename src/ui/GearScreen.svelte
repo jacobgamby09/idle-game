@@ -73,6 +73,7 @@
   .s-title b { font: 700 14px var(--f-mono); }
   .rows { display: flex; flex-direction: column; }
   .trow { display: grid; grid-template-columns: 36px 52px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--rule); }
+  .trow .tier { justify-self: start; }
   .cnt { font: 700 13px var(--f-mono); font-variant-numeric: tabular-nums; }
   .hint { font-size: 12px; color: var(--muted); }
 </style>

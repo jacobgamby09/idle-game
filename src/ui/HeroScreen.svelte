@@ -17,7 +17,7 @@
 
   <section class="card top">
     <div class="row"><span class="name">{hero.name}</span><span class="chip">Lv {hero.level}</span></div>
-    <div class="meter accent"><i style="width:{Math.min(100, (hero.xp / need) * 100)}%"></i></div>
+    <div class="meter xp"><i style="width:{Math.min(100, (hero.xp / need) * 100)}%"></i></div>
     <div class="row">
       <span class="sub">XP {fmt(hero.xp)} / {fmt(need)}</span>
       <span class="sub">{zoneDef(mob.zone).name} · {mob.name}</span>
