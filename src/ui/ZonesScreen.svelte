@@ -3,6 +3,7 @@
   import BossBlock from './BossBlock.svelte';
   import HeroSwitch from './HeroSwitch.svelte';
   import Icon, { type IconName } from './Icon.svelte';
+  import SpriteIcon from './SpriteIcon.svelte';
   import { game, ui } from './game.svelte';
   import { fmtPct, slotDef, tierClass } from './labels';
   import { toast } from './toasts.svelte';
@@ -38,7 +39,7 @@
               {@const others = game.heroes.filter(h => h !== hero && h.target === m.id)}
               <div class="mob" class:here>
                 <div class="m-main">
-                  <span class="m-name">{m.name} <span class="tier {tierClass(m.rank)}">T{m.rank}</span></span>
+                  <span class="m-name"><SpriteIcon id={m.id} /> {m.name} <span class="tier {tierClass(m.rank)}">T{m.rank}</span></span>
                   <span class="chip drop">
                     <Icon name={ICON[m.drop.slot]!} size={13} />
                     {slotDef(m.drop.slot).item} <span class="tier {tierClass(m.drop.tier)}">T{m.drop.tier}</span>

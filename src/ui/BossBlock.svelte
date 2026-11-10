@@ -1,6 +1,7 @@
 <script lang="ts">
   // En boss med kill-krav som bjælker og en knap til at udfordre den. Bruges på Battle (næste boss) og i Zones.
   import { bossDef, bossStatus, canChallenge, challenge, estimate, fmt, mobDef, reqProgress } from '../core/index';
+  import SpriteIcon from './SpriteIcon.svelte';
   import { game } from './game.svelte';
   import { toast } from './toasts.svelte';
 
@@ -29,7 +30,7 @@
 
 <div class="boss" class:compact>
   <div class="row">
-    <span class="name">{boss.name}</span>
+    <span class="name"><SpriteIcon id={boss.id} scale={compact ? 1 : 2} /> {boss.name}</span>
     {#if status === 'defeated'}
       <span class="chip ok">Defeated</span>
     {:else}
@@ -64,8 +65,8 @@
 
 <style>
   .boss { display: flex; flex-direction: column; gap: 10px; }
-  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-  .name { font: 700 15px var(--f-mono); }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .name { font: 700 15px var(--f-mono); display: inline-flex; align-items: center; gap: 8px; }
   .compact .name { font-size: 14px; }
   .reqs { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; }
   .rname { font: 600 11px var(--f-mono); color: var(--muted); }

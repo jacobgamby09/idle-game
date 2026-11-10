@@ -2,7 +2,8 @@
   import { onMount } from 'svelte';
   import { BOSSES, MAX_TIER, SLOTS, ZONES, bossDef, bossStatus, canMerge, fmt, type GameEvent } from './core/index';
   import Battle from './ui/battle/Battle.svelte';
-  import { laneEvent, readColors, stepFx } from './ui/battle/lane';
+  import { laneEvent, stepFx } from './ui/battle/lane';
+  import { signals } from './ui/battle/signals.svelte';
   import { statsEvent, stepRates } from './ui/battle/stats.svelte';
   import GearScreen from './ui/GearScreen.svelte';
   import HeroScreen from './ui/HeroScreen.svelte';
@@ -56,21 +57,30 @@
     ui.speed = SPEEDS[(i + 1) % SPEEDS.length]!;
   }
 
+  // Gold i HUD'en tæller op i stedet for at springe, og mønten hopper, når mønter fra banen lander.
+  let shownGold = $state(0);
+  let goldEl: HTMLElement | undefined = $state();
+  $effect(() => {
+    if (!signals.gold || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    goldEl?.animate([{ transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 200, easing: 'ease-out' });
+  });
+
   onMount(() => {
-    readColors();
-    const mq = matchMedia('(prefers-color-scheme: dark)');
-    mq.addEventListener('change', readColors);
     const offs = [
       onEvent(laneEvent),
       onEvent(statsEvent),
       onEvent(toastEvent),
-      onFrame((dt, real) => { stepFx(game, real, dt); stepRates(real); }),
+      onFrame((dt, real) => {
+        stepFx(game, real, dt);
+        stepRates(real);
+        const target = game.gold.toNumber(), d = target - shownGold;
+        shownGold = Math.abs(d) < .5 ? target : shownGold + d * Math.min(1, real * 9);
+      }),
     ];
     const stop = startLoop();
     return () => {
       stop();
       offs.forEach(off => off());
-      mq.removeEventListener('change', readColors);
     };
   });
 </script>
@@ -78,7 +88,7 @@
 <div class="app">
   <header class="hud">
     <div class="hud-in">
-      <span class="cur gold" title="Gold"><Icon name="coin" size={18} /><b>{fmt(game.gold)}</b></span>
+      <span class="cur gold" title="Gold" bind:this={goldEl}><Icon name="coin" size={18} /><b>{fmt(shownGold)}</b></span>
       <button type="button" class="tag" title="Test speed (only for testing)" onclick={cycleSpeed}>Speed ×{ui.speed}</button>
     </div>
   </header>

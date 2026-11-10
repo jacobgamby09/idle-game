@@ -25,7 +25,8 @@ Projektet ligger i `C:\dev\idle-game` og er et git-repo, der pushes til https://
   - `rng.ts`: tilfældighed med seed, så simuleringer kan gentages.
 - `src/App.svelte` og `src/ui/` er UI'et:
   - `game.svelte.ts`: spillets tilstand som `$state`, game loop (requestAnimationFrame med en reserve-timer) og hændelser fra kernen. HUD'ens "Speed ×1/×4/×16" er kun til test.
-  - `battle/`: Battle-skærmen med næste boss øverst og ét kort pr. helt. `lane.ts` tegner banen på canvas med flydende tal, og `stats.svelte.ts` regner XP og guld pr. minut.
+  - `battle/`: Battle-skærmen med næste boss øverst og ét kort pr. helt. `lane.ts` tegner banen som pixel art (scenen i halv opløsning, skaleret op uden udjævning, og teksten skarpt ovenpå) og står for alle effekter: optakt og slag, blink og tilbageslag ved træffere, gnister ved drab, mønter, XP og drops, der flyver hjem. `signals.svelte.ts` fortæller resten af UI'et, når en belønning lander (Gold hopper, XP-bjælken og Last drop blinker). `stats.svelte.ts` regner XP og guld pr. minut.
+  - `art/`: grafikken, tegnet fra bunden i koden. `sprites.ts` har helten, alle mobs (16 × 16), bosser og The Warden (24 × 24, spejlede halvdele) og drop-ikoner som tekstgitre med paletter. `biomes.ts` bygger baggrunden pr. zone af lag med parallax (Meadow, Forest, Caves). `SpriteIcon.svelte` viser en figur i UI'et, fx i Zones.
   - `HeroScreen`, `ZonesScreen` (mobs med sværhedsgrad og drops, bosser) og `GearScreen` (spor pr. slot med merge). `BossBlock` viser en boss med kill-krav og Challenge-knap.
   - Menuen viser mærker for beslutninger, der venter (points, merges, boss klar), og menuknappen får en prik.
 - `tools/sim.ts` er simulatoren. `tools/balance-sim-zones.js` hører til prototype 02.
@@ -38,6 +39,10 @@ Kommandoer: `npm run dev` (udvikling på localhost:5173), `npm test`, `npm run c
 
 Online-versioner (private links på min claude.ai-konto):
 - Spillet (bygget fra `dist/index.html` med `npm run build`): https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk
+- Pixel art-bud (`art/pixel-art-bud.html`): https://claude.ai/artifact/RiPkJFeZFUjndpwMh5DGo8
+  - Grafikken skal være rigtig pixel art, tegnet fra bunden i koden (16 × 16 sprites, baggrunde i lag med parallax). De nuværende former i spillet er pladsholdere.
+  - Jacob fandt Storybook (bud 2) for generisk og Dusk (bud 3) for voldsom i længden, men kan lide Dusks farvekontraster. **Bud 4 "Blend" i trinnet "Baseline" er valgt som stilens baseline (10. nov. 2026).** Der skal være plads til at gå til yderlighederne i senere biomes (lysere mod Storybook, tungere mod Dusk).
+  - Blendens regler: én skyggefarve pr. biome til alle konturer (aldrig sort), himmel i farvebånd fra kølig til varm, baggrund som silhuetter, der falmer ind i himlen, detaljer kun på jord og figurer, helten i kølig mint og fjender i varme farver.
 - Wireframe: https://claude.ai/artifact/SZ6VicudLtdo9R7ooW4ccH
 - Prototype 02 (zoner): https://claude.ai/artifact/EULUkAEy2LETq5SuC6raxy
 - Prototype 01 (slot): https://claude.ai/artifact/JtpPZLeCmm6C2kjEW7ehrN
@@ -143,14 +148,15 @@ Online-versioner (private links på min claude.ai-konto):
 - Long-term: runs og farming må gerne blive lange, med parallelle lag at engagere sig i, mens heltene grinder. Alt skal køre offline (se `docs/02-design-v0-slot-machine.md`, afsnit 3b).
 
 ## Næste skridt
-Hele loopet kan spilles: Battle (bane, flydende tal, drops, level up, næste boss), Hero (stat points), Zones (vælg mob, bossforsøg) og Gear (merge). Der er endnu ingen gemning, så en genindlæsning starter forfra, og ingen offline-tid.
+Hele loopet kan spilles: Battle, Hero (stat points), Zones (vælg mob, bossforsøg) og Gear (merge). Banen er pixel art i baseline-stilen med hele World 1 tegnet (9 mobs, 3 bosser, The Warden og 3 biomes), og trin 1 og 2 af planen for en mere tilfredsstillende kamp er bygget (slag og drab med vægt, belønninger, der flyver hjem). Der er endnu ingen gemning, så en genindlæsning starter forfra, og ingen offline-tid.
 
 Prioriteten er, at main loop føles godt og er satisfying. Næste skridt:
-1. **Jacob prøver loopet** og giver feedback på følelsen og UI'et (hans UI-liste).
-2. **Gem og offline-tid**, så spillet kan spilles over flere dage.
-3. **Gear-design i simulatoren:** buffs pr. tier, hovedstats og merge-priser.
+1. **Jacob prøver den nye bane** og giver feedback på følelsen, grafikken og UI'et (hans UI-liste).
+2. **Trin 3 af kamp-planen** (kræver små regelændringer, så det er Jacobs valg): crits, kill streak og lyd.
+3. **Gem og offline-tid**, så spillet kan spilles over flere dage.
+4. **Gear-design i simulatoren:** buffs pr. tier, hovedstats og merge-priser.
 
-Alt bygges i wireframens stil.
+Resten af UI'et (kort, menu, skærme) er stadig i wireframens stil. Kun banen og figurerne er pixel art.
 
 Tempo med pladsholder-tallene (seed 1, én helt):
 - **Besøg hver 2. min:** Meadow boss 12 min, Forest boss 30 min, Caves boss 1 t 30, Warden 4 t 20.

@@ -1,0 +1,621 @@
+<meta charset="utf-8">
+<title>Warden Pixel Art</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Martian+Mono:wdth,wght@75..112.5,400..700&display=swap">
+<style>
+/* Layout: én smal søjle (maks 460 px) som i spillet: overskrift, zonevælger og tre kort, ét pr. bud. Farver og skrifter er spillets egne. */
+:root {
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --ink: #131418;
+  --muted: #5f6571;
+  --rule: #d9dce3;
+  --hero: #138a3f;
+  --enemy: #d42a24;
+  --accent: #2f43cf;
+  --gold: #a86a00;
+  --f-ui: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1013; --surface: #17191e; --ink: #eceef2; --muted: #9ba2ae; --rule: #2a2e37;
+    --hero: #38d474; --enemy: #ff5e53; --accent: #8c99ff; --gold: #f2b13c;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1013; --surface: #17191e; --ink: #eceef2; --muted: #9ba2ae; --rule: #2a2e37;
+  --hero: #38d474; --enemy: #ff5e53; --accent: #8c99ff; --gold: #f2b13c;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-ui); font-size: 15px; line-height: 1.45; }
+.wrap { max-width: 460px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
+h1 { font: 700 20px var(--f-mono); font-stretch: 112.5%; letter-spacing: .03em; margin: 0; text-wrap: balance; }
+.sub { font-size: 13px; color: var(--muted); margin: 0; text-wrap: pretty; }
+.seg { display: flex; border: 1.5px solid var(--ink); border-radius: 9px; overflow: hidden; }
+.seg button { flex: 1; border: 0; background: transparent; color: inherit; padding: 9px 10px; font: 600 12px var(--f-mono); cursor: pointer; }
+.seg button + button { border-left: 1.5px solid var(--ink); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.seg button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.bud { background: var(--surface); border: 1.5px solid var(--ink); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+.bud header { display: flex; align-items: baseline; gap: 10px; padding: 12px 14px 2px; }
+.bud .num { font: 600 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.bud h2 { font: 700 16px var(--f-mono); margin: 0; }
+.bud .sub { padding: 0 14px 10px; }
+.frame { border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); background: var(--surface); line-height: 0; }
+canvas { image-rendering: crisp-edges; image-rendering: pixelated; display: block; }
+.lane { height: 112px; margin: 0 auto; }
+.sheet-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px 0; flex-wrap: wrap; }
+.sheet { height: 60px; width: 270px; max-width: 100%; border-radius: 6px; }
+.sheet-row small { font: 600 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+dl { margin: 0; padding: 10px 14px 14px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 10px; font-size: 13px; }
+dt { font: 600 10px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding-top: 2px; }
+dd { margin: 0; }
+.foot { border-top: 1px solid var(--rule); padding-top: 12px; }
+.mood { margin: 0 14px 12px; }
+.label { font: 700 11px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--rule); padding-bottom: 6px; margin: 8px 0 0; }
+</style>
+
+<div class="wrap">
+  <h1>Blend af Storybook og Dusk</h1>
+  <p class="sub">Bud 4 blander de to: farvede figurer, der er lette at aflæse, i en verden med Dusks farvebånd og silhuetter, men i lysere toner. Skift zone, og skub blandingen mod den ene eller den anden side.</p>
+
+  <div class="seg" role="group" aria-label="Vælg zone">
+    <button type="button" id="zone-meadow" data-zone="meadow" aria-pressed="true">Meadow</button>
+    <button type="button" id="zone-forest" data-zone="forest" aria-pressed="false">Forest</button>
+    <button type="button" id="zone-caves" data-zone="caves" aria-pressed="false">Caves</button>
+  </div>
+
+  <article class="bud">
+    <header><span class="num">Bud 4</span><h2>Blend</h2></header>
+    <p class="sub">Himlen går i farvebånd fra kølig til varm. Baggrunden er silhuetter, der falmer ind i himlen, og kun forgrunden og figurerne har detaljer. Helten er kølig mint, og fjenderne er varme.</p>
+    <div class="seg mood" role="group" aria-label="Juster blandingen">
+      <button type="button" id="mood-light" data-mood="light" aria-pressed="false">Mod Storybook</button>
+      <button type="button" id="mood-base" data-mood="base" aria-pressed="true">Baseline</button>
+      <button type="button" id="mood-dark" data-mood="dark" aria-pressed="false">Mod Dusk</button>
+    </div>
+    <div class="frame"><canvas class="lane" id="lane-blend" aria-label="Kampbane i stilen Blend"></canvas></div>
+    <div class="sheet-row"><canvas class="sheet" id="sheet-blend" aria-label="Sprites i stilen Blend"></canvas><small>16 × 16 px</small></div>
+    <dl>
+      <dt>Styrke</dt><dd>Aflæses som Storybook, men har Dusks kontraster og sin egen identitet. Reglerne kan skrues op eller ned pr. biome.</dd>
+      <dt>Pris</dt><dd>Hver biome skal have en fast lysfarve og skyggefarve, så paletterne skal planlægges.</dd>
+    </dl>
+  </article>
+
+  <p class="label">Til sammenligning</p>
+
+  <article class="bud">
+    <header><span class="num">Bud 1</span><h2>Ink</h2></header>
+    <p class="sub">To toner og rene konturer. Helten er grøn og fjenderne røde, præcis som i UI'et i dag, og verden er tegnet i papir og blæk.</p>
+    <div class="frame"><canvas class="lane" id="lane-ink" aria-label="Kampbane i stilen Ink"></canvas></div>
+    <div class="sheet-row"><canvas class="sheet" id="sheet-ink" aria-label="Sprites i stilen Ink"></canvas><small>16 × 16 px</small></div>
+    <dl>
+      <dt>Styrke</dt><dd>Passer direkte ind i det nuværende UI og følger lys og mørk tilstand. Hurtigst at tegne for mange mobs.</dd>
+      <dt>Pris</dt><dd>Mindst iøjnefaldende, og zonerne ligner hinanden mere.</dd>
+    </dl>
+  </article>
+
+  <article class="bud">
+    <header><span class="num">Bud 2</span><h2>Storybook</h2></header>
+    <p class="sub">Fuld farve med mørke konturer. Hver zone har sin egen palet, og banen bliver et farvet vindue i det ellers stramme UI.</p>
+    <div class="frame"><canvas class="lane" id="lane-color" aria-label="Kampbane i stilen Storybook"></canvas></div>
+    <div class="sheet-row"><canvas class="sheet" id="sheet-color" aria-label="Sprites i stilen Storybook"></canvas><small>16 × 16 px</small></div>
+    <dl>
+      <dt>Styrke</dt><dd>Lettest at aflæse. Hver mob og hver zone får sin egen personlighed.</dd>
+      <dt>Pris</dt><dd>Flest farver at holde styr på, og banen bryder mest med resten af UI'et.</dd>
+    </dl>
+  </article>
+
+  <article class="bud">
+    <header><span class="num">Bud 3</span><h2>Dusk</h2></header>
+    <p class="sub">Silhuetter mod en himmel i farvebånd. Stemning frem for detaljer, og zonen kendes på himlen.</p>
+    <div class="frame"><canvas class="lane" id="lane-dusk" aria-label="Kampbane i stilen Dusk"></canvas></div>
+    <div class="sheet-row"><canvas class="sheet" id="sheet-dusk" aria-label="Sprites i stilen Dusk"></canvas><small>16 × 16 px</small></div>
+    <dl>
+      <dt>Styrke</dt><dd>Mest stemning for færrest pixels. Glød, gnister og drops står meget tydeligt.</dd>
+      <dt>Pris</dt><dd>Mobs er sværere at kende fra hinanden, fordi de er silhuetter.</dd>
+    </dl>
+  </article>
+
+  <p class="sub foot">Alt er tegnet fra bunden som pixels i koden. Alle bud bruger de samme figurer og den samme animation med gang, optakt, slag, træffer og drab. Hver zone viser én af sine mobs: Slime, Bear og Wraith.</p>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  // Intern opløsning: banen er 56 px høj og vises i dobbelt størrelse (112 px). Jorden starter ved G.
+  const H = 56, G = 44, TW = 240;
+  const $ = id => document.getElementById(id);
+  const R = i => { const s = Math.sin(i * 127.1 + 3.3) * 43758.5453; return s - Math.floor(s); };
+  function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return { c, x }; }
+
+  // ---------- sprites (16 × 16) ----------
+  // o kontur · a skygge · b grundfarve · c lys · e øje · x heltens farve · s hud · m/n metal
+  const HERO_TOP = [
+    '......xxx.......',
+    '.....oooooo.....',
+    '....ommmmmmo.o..',
+    '....ommmmmmooco.',
+    '....onnooeoooco.',
+    '....onmmmmmooco.',
+    '.....onnnno.oco.',
+    '...oxxxxxxoooco.',
+    '..oxbbbbbbbonnno',
+    '..oxbbbbbbbbsao.',
+    '..oxabbbbbbooo..',
+    '..oxoaaaaaao....',
+    '...oonnonno.....',
+  ];
+  const SLIME_LOW = [
+    'obboebbbboebbbbo',
+    'obboebbbboebbbbo',
+    'obbbbbbbbbbbbbbo',
+    'oabbbbbbbbbbbbao',
+    '.oaaaaaaaaaaaao.',
+    '..oooooooooooo..',
+  ];
+  const E = '................';
+  const BEAR = [
+    '..oo......oo....',
+    '.obbo....obbo...',
+    '.obboooooobbo...',
+    '..obbbbbbbbo....',
+    '.obbbbbbbbbbo...',
+    '.oboebbbboebo...',
+    '.obbbccccbbbo...',
+    '.obbbcoocbbbo...',
+    '..obbccccbbo....',
+    '.oobbbbbbbboo...',
+    'obbabbbbbbabbo..',
+    'obbabbbbbbabbo..',
+    'obbabbbbbbabbo..',
+    '.ooabbbbbbaoo...',
+    '..oaaao.oaaao...',
+    '..ooooo.ooooo...',
+  ];
+  const WRAITH = [
+    '.....oooooo.....',
+    '...oobbbbbboo...',
+    '..obbbbbbbbbbo..',
+    '..obaaaaaabbbo..',
+    '.obaeeaaeeaabbo.',
+    '.obaaaaaaaaabbo.',
+    '.obbaaaaaaabbbo.',
+    '.obbbbbbbbbbbbo.',
+    'obbcbbbbbbbbbbbo',
+    'obbcbbbbbbbbbbbo',
+    'obbbbbbbbbbbbbbo',
+    'obbbbbbbbbbbbbbo',
+    '.obbbbbbbbbbbbo.',
+    '.obbobbbobbbobo.',
+    '..oo.obo.obo.o..',
+    '......o...o.....',
+  ];
+  const SPR = {
+    hero: [
+      HERO_TOP.concat(['....onnonno.....', '....oaaoaao.....', '....oooooooo....']),
+      HERO_TOP.concat(['...onnoo.onno...', '...oaao..oaao...', '...oooo..ooooo..']),
+    ],
+    slime: [
+      [E, E, E, E, E, '.....oooooo.....', '...oobbbbbboo...', '..obbccbbbbbbo..', '.obbcbbbbbbbbbo.', '.obbbbbbbbbbbbo.'].concat(SLIME_LOW),
+      [E, E, E, E, E, E, '....oooooooo....', '..oobbbbbbbboo..', '.obbccbbbbbbbbo.', 'obbcbbbbbbbbbbbo'].concat(SLIME_LOW),
+    ],
+    bear: [BEAR, BEAR],
+    wraith: [WRAITH, WRAITH],
+  };
+  for (const k in SPR) SPR[k].forEach((f, i) => { if (f.length !== 16 || f.some(r => r.length !== 16)) console.warn('Sprite har forkert størrelse:', k, i, f.length, f.map(r => r.length).join(',')); });
+
+  function sprite(rows, pal) {
+    const s = mk(16, 16);
+    rows.forEach((r, y) => {
+      for (let i = 0; i < 16; i++) {
+        const ch = r[i];
+        if (!ch || ch === '.') continue;
+        let col = pal[ch];
+        if (typeof col === 'function') col = col(i, y);
+        if (!col) continue;
+        s.x.fillStyle = col;
+        s.x.fillRect(i, y, 1, 1);
+      }
+    });
+    return s.c;
+  }
+  const flat = col => { const p = {}; 'oabcexsmn'.split('').forEach(k => { p[k] = col; }); return p; };
+
+  // ---------- lag (tegnes én gang som en stribe på TW px, der gentages vandret) ----------
+  function wr(x, X, Y, w, h) { X = Math.round(X); x.fillRect(X, Y, w, h); if (X < 0) x.fillRect(X + TW, Y, w, h); if (X + w > TW) x.fillRect(X - TW, Y, w, h); }
+  const hillY = (i, base, amp, k, ph) => { const a = i / TW * Math.PI * 2; return Math.round(base - amp * (.5 + .5 * Math.sin(a * k + ph)) - amp * .4 * (.5 + .5 * Math.sin(a * (2 * k + 1) + ph * 1.7))); };
+  function hills(x, col, base, amp, k, ph) { x.fillStyle = col; for (let i = 0; i < TW; i++) { const y = hillY(i, base, amp, k, ph); x.fillRect(i, y, 1, G - y); } }
+  function hillLine(x, col, base, amp, k, ph) { x.fillStyle = col; for (let i = 0; i < TW; i++) x.fillRect(i, hillY(i, base, amp, k, ph), 1, 1); }
+  function pines(x, col, sp, hmin, hvar, seed) {
+    x.fillStyle = col;
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + (sp >> 1) + Math.round((R(i + seed + 40) - .5) * sp * .4), h = Math.round(hmin + R(i + seed) * hvar);
+      for (let r = 0; r < h; r++) { const hw = 1 + Math.floor(r / 4) + (r % 4 > 1 ? 1 : 0); wr(x, cx - hw, G - h + r, hw * 2 + 1, 1); }
+      wr(x, cx, G - h - 1, 1, 1);
+    }
+  }
+  function spikes(x, col, sp, hmin, hvar, seed, down, slope) {
+    x.fillStyle = col;
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + (sp >> 1) + Math.round((R(i + seed + 40) - .5) * sp * .5), h = Math.round(hmin + R(i + seed) * hvar);
+      for (let r = 0; r < h; r++) { const hw = Math.floor((h - r) / slope); wr(x, cx - hw, down ? r : G - 1 - r, hw * 2 + 1, 1); }
+    }
+  }
+  function trunks(x, col, edge, sp, seed) {
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + 10 + Math.round(R(i + seed) * sp * .4), w = 5 + Math.round(R(i + seed + 7) * 2);
+      x.fillStyle = edge; wr(x, cx, 0, w, G);
+      x.fillStyle = col; wr(x, cx + 1, 0, w - 2, G);
+    }
+  }
+  function bushes(x, col, sp, seed, rmin, rvar) {
+    x.fillStyle = col;
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + 12 + Math.round(R(i + seed) * sp * .5), r = Math.round(rmin + R(i + seed + 3) * rvar);
+      for (let dy = 0; dy <= r; dy++) { const hw = Math.round(Math.sqrt(r * r - dy * dy)); wr(x, cx - hw, G - 1 - dy, hw * 2 + 1, 1); }
+    }
+  }
+  function disc(x, col, cx, cy, r) { x.fillStyle = col; for (let dy = -r; dy <= r; dy++) { const hw = Math.round(Math.sqrt(r * r - dy * dy)); x.fillRect(cx - hw, cy + dy, hw * 2 + 1, 1); } }
+  function clouds(x, col, sp, seed) {
+    x.fillStyle = col;
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + 8 + Math.round(R(i + seed) * sp * .4), cy = 5 + Math.round(R(i + seed + 9) * 8);
+      wr(x, cx + 3, cy, 7, 1); wr(x, cx + 1, cy + 1, 12, 1); wr(x, cx, cy + 2, 15, 1); wr(x, cx + 2, cy + 3, 10, 1);
+    }
+  }
+  function tufts(x, col, sp, seed) {
+    x.fillStyle = col;
+    for (let i = 0; i < TW / sp; i++) { const cx = i * sp + Math.round(R(i + seed) * sp * .7); wr(x, cx, G - 2, 1, 2); wr(x, cx + 2, G - 3, 1, 3); wr(x, cx + 4, G - 1, 1, 1); }
+  }
+  function ground(x, top, dirt, speck, seed) {
+    x.fillStyle = top; x.fillRect(0, G, TW, 2);
+    x.fillStyle = dirt; x.fillRect(0, G + 2, TW, H - G - 2);
+    x.fillStyle = speck;
+    for (let i = 0; i < 40; i++) x.fillRect(Math.floor(R(i + seed) * (TW - 2)), G + 3 + Math.floor(R(i + seed + 50) * (H - G - 4)), 2, 1);
+  }
+  // Jord med en lys kant øverst, som om lyset rammer den.
+  function ground2(x, lit, top, dirt, speck, seed) {
+    x.fillStyle = lit; x.fillRect(0, G, TW, 1);
+    x.fillStyle = top; x.fillRect(0, G + 1, TW, 2);
+    x.fillStyle = dirt; x.fillRect(0, G + 3, TW, H - G - 3);
+    x.fillStyle = speck;
+    for (let i = 0; i < 40; i++) x.fillRect(Math.floor(R(i + seed) * (TW - 2)), G + 4 + Math.floor(R(i + seed + 50) * (H - G - 5)), 2, 1);
+  }
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const mix = (a, b, k) => { const A = rgb(a), B = rgb(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
+  function crystals(x, col, hi, sp, seed) {
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + 20 + Math.round(R(i + seed) * sp * .4), h = 8 + Math.round(R(i + seed + 2) * 5);
+      x.fillStyle = col;
+      for (let r = 0; r < h; r++) { const hw = Math.min(r, h - 1 - r, 2); wr(x, cx - hw, G - 1 - r, hw * 2 + 1, 1); }
+      x.fillStyle = hi; wr(x, cx - 1, G - h + 2, 1, h - 5);
+    }
+  }
+  function mushrooms(x, cap, stem, sp, seed) {
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + 6 + Math.round(R(i + seed) * sp * .6);
+      x.fillStyle = stem; wr(x, cx + 1, G - 2, 1, 2);
+      x.fillStyle = cap; wr(x, cx, G - 4, 3, 1); wr(x, cx - 1, G - 3, 5, 1);
+    }
+  }
+  function fence(x, col, sp) { x.fillStyle = col; x.fillRect(0, G - 5, TW, 1); for (let i = 0; i < TW / sp; i++) x.fillRect(i * sp + 4, G - 7, 1, 7); }
+
+  // Raster: beholder hver anden (50) eller hver fjerde (25) pixel, som i 1-bit grafik.
+  function dith(L, mode) {
+    const p = mk(2, 2);
+    p.x.fillStyle = '#000'; p.x.fillRect(0, 0, 1, 1);
+    if (mode === 50) p.x.fillRect(1, 1, 1, 1);
+    L.x.globalCompositeOperation = 'destination-in';
+    L.x.fillStyle = L.x.createPattern(p.c, 'repeat');
+    L.x.fillRect(0, 0, L.c.width, L.c.height);
+    L.x.globalCompositeOperation = 'source-over';
+  }
+  function layer(p, fn, d, solid) { const L = mk(TW, H); fn(L.x); if (d) dith(L, d); if (solid) solid(L.x); return { c: L.c, p }; }
+  // Himmel i farvebånd med en rastret overgang mellem båndene.
+  function bands(x, W, cols, ys) {
+    for (let i = 0; i < cols.length; i++) {
+      const y0 = ys[i], y1 = i + 1 < ys.length ? ys[i + 1] : G;
+      x.fillStyle = cols[i]; x.fillRect(0, y0, W, y1 - y0);
+      if (i > 0) {
+        for (let px = 0; px < W; px += 2) x.fillRect(px, y0 - 1, 1, 1);
+        x.fillStyle = cols[i - 1];
+        for (let px = 1; px < W; px += 2) x.fillRect(px, y0, 1, 1);
+      }
+    }
+  }
+  function motes(col, n, seed) {
+    return (x, t, W) => {
+      x.fillStyle = col;
+      for (let i = 0; i < n; i++) {
+        if (Math.sin(t * (1.3 + R(i + seed)) + i * 2.1) < .2) continue;
+        x.fillRect(Math.floor(R(i + seed + 5) * W), 6 + Math.floor(R(i + seed + 9) * (G - 14)) + Math.round(Math.sin(t + i) * 1.5), 1, 1);
+      }
+    };
+  }
+
+  let mood = 'base';
+  const MOB = { meadow: 'slime', forest: 'bear', caves: 'wraith' };
+  const MOBPAL = {
+    slime: { o: '#14351f', b: '#54c964', a: '#2f9447', c: '#b6f2a8', e: '#ffffff' },
+    bear: { o: '#2b1a12', b: '#9a623a', a: '#6f4326', c: '#e2b889', e: '#ffffff' },
+    wraith: { o: '#15122b', b: '#6b62c9', a: '#1f1a45', c: '#a9a2f2', e: '#7ff6ff' },
+  };
+
+  // ---------- de tre stilarter ----------
+  function scene(style, z, T, W) {
+    const sky = mk(W, H), L = [];
+    let pal, bar, fx = null, back = null, part, coin, flash;
+
+    if (style === 'ink') {
+      const k = T.ink, m = T.muted;
+      const act = col => ({ o: col, x: col, a: (x, y) => ((x + y) % 2 ? col : T.paper), n: (x, y) => ((x + y) % 2 ? col : T.paper), b: T.paper, c: T.paper, e: T.paper, s: T.paper, m: T.paper });
+      pal = { hero: act(T.hero), mob: act(T.enemy) };
+      bar = { bg: T.rule, hero: T.hero, enemy: T.enemy };
+      part = [T.enemy, T.enemy]; coin = [T.gold, T.gold]; flash = T.enemy;
+      if (z === 'meadow') {
+        disc(sky.x, k, W - 30, 12, 6); disc(sky.x, T.paper, W - 30, 12, 5);
+        L.push(layer(.06, x => clouds(x, m, 80, 1), 50));
+        L.push(layer(.15, x => hillLine(x, m, 31, 12, 2, 0)));
+        L.push(layer(.4, x => hills(x, m, 39, 7, 3, 1), 25, x => hillLine(x, k, 39, 7, 3, 1)));
+        L.push(layer(.7, x => fence(x, m, 24)));
+      } else if (z === 'forest') {
+        L.push(layer(.15, x => pines(x, m, 20, 14, 14, 1), 25));
+        L.push(layer(.35, x => pines(x, k, 30, 20, 14, 5), 50));
+        L.push(layer(.7, x => trunks(x, T.paper, k, 80, 2)));
+        L.push(layer(1, x => mushrooms(x, k, k, 48, 4)));
+      } else {
+        L.push(layer(.15, x => { spikes(x, m, 20, 10, 16, 1, true, 3); spikes(x, m, 24, 4, 8, 9, false, 2); }, 25));
+        L.push(layer(.4, x => { spikes(x, k, 34, 6, 12, 7, true, 3); spikes(x, k, 40, 6, 10, 3, false, 2); }, 50));
+        L.push(layer(.7, x => crystals(x, T.accent, T.paper, 80, 2)));
+      }
+      L.push(layer(1, x => { x.fillStyle = m; x.fillRect(0, G + 2, TW, H - G - 2); }, 25));
+      L.push(layer(1, x => { x.fillStyle = k; x.fillRect(0, G, TW, 1); tufts(x, k, 16, 3); }));
+    }
+
+    if (style === 'color') {
+      pal = { hero: { o: '#1b1c2e', m: '#c9d3e6', n: '#8b98b5', e: '#ffffff', x: '#36c27a', b: '#3f6fd1', a: '#2a4a94', s: '#f2c9a0', c: '#f4f7ff' }, mob: MOBPAL[MOB[z]] };
+      bar = { bg: '#1b1c2e', hero: '#5fe07a', enemy: '#ff5a5a' };
+      part = [pal.mob.b, pal.mob.c]; coin = ['#ffd24a', '#c98a12']; flash = '#ffffff';
+      if (z === 'meadow') {
+        back = '#8fd3fb';
+        bands(sky.x, W, ['#6fc3f5', '#8fd3fb', '#b9e6ff'], [0, 14, 30]);
+        disc(sky.x, '#ffe27a', W - 34, 11, 6);
+        L.push(layer(.06, x => clouds(x, '#ffffff', 80, 1)));
+        L.push(layer(.15, x => hills(x, '#7fcf86', 31, 12, 2, 0)));
+        L.push(layer(.4, x => hills(x, '#55b866', 39, 7, 3, 1)));
+        L.push(layer(.7, x => bushes(x, '#2f8f4a', 60, 2, 4, 3)));
+        L.push(layer(1, x => { ground(x, '#63cf5c', '#9a6a3d', '#7a4f2b', 1); tufts(x, '#3fae4e', 16, 3); }));
+      } else if (z === 'forest') {
+        back = '#a6dcc8';
+        bands(sky.x, W, ['#bfe9d9', '#a6dcc8', '#8fd0b8'], [0, 16, 30]);
+        L.push(layer(.15, x => pines(x, '#6fb79e', 20, 14, 14, 1)));
+        L.push(layer(.35, x => pines(x, '#3f8f76', 30, 20, 14, 5)));
+        L.push(layer(.55, x => pines(x, '#2b6e5c', 40, 26, 12, 8)));
+        L.push(layer(.8, x => trunks(x, '#6a4630', '#472c1c', 80, 2)));
+        L.push(layer(1, x => { ground(x, '#4fae58', '#5e3d27', '#472c1c', 2); tufts(x, '#2f8f4a', 20, 3); mushrooms(x, '#e0524a', '#f3e6d0', 48, 4); }));
+      } else {
+        back = '#272246';
+        bands(sky.x, W, ['#1d1a33', '#272246', '#332c5a'], [0, 18, 32]);
+        L.push(layer(.15, x => { spikes(x, '#3a3466', 20, 10, 16, 1, true, 3); spikes(x, '#3a3466', 24, 4, 8, 9, false, 2); }));
+        L.push(layer(.4, x => { spikes(x, '#4a4380', 34, 6, 12, 7, true, 3); spikes(x, '#4a4380', 40, 6, 10, 3, false, 2); }));
+        L.push(layer(.7, x => crystals(x, '#69d8ff', '#e2fbff', 80, 2)));
+        L.push(layer(1, x => ground(x, '#6a628f', '#3f3960', '#2c2747', 3)));
+        fx = motes('#bfefff', 6, 3);
+      }
+    }
+
+    if (style === 'dusk') {
+      const D = {
+        meadow: { rim: '#ffb36b', eye: '#ff5a5a' },
+        forest: { rim: '#c9e88a', eye: '#ffe27a' },
+        caves: { rim: '#8fb8ff', eye: '#7ff6ff' },
+      }[z];
+      pal = {
+        hero: { o: '#0d0714', a: '#150c22', b: '#22152f', n: '#22152f', m: '#32233f', s: '#3d2748', c: D.rim, e: '#ffffff', x: '#5dffc0' },
+        mob: { o: '#0d0714', a: '#150c22', b: '#22152f', c: D.rim, e: D.eye },
+      };
+      bar = { bg: '#0d0714', hero: '#5dffc0', enemy: '#ff6a6a' };
+      part = [D.rim, '#ffffff']; coin = ['#ffe27a', '#ffb36b']; flash = '#ffffff';
+      if (z === 'meadow') {
+        back = '#a6486f';
+        bands(sky.x, W, ['#2b1f4a', '#5b3270', '#a6486f', '#e8795c', '#ffc56e'], [0, 8, 16, 23, 30]);
+        disc(sky.x, '#fff0b8', Math.round(W * .62), 29, 9);
+        L.push(layer(.15, x => hills(x, '#7a3a66', 38, 9, 2, 0)));
+        L.push(layer(.4, x => hills(x, '#4a2350', 42, 5, 3, 1)));
+        L.push(layer(.7, x => bushes(x, '#2a1436', 60, 2, 4, 3)));
+        L.push(layer(1, x => { ground(x, '#1c0f28', '#140a1e', '#241433', 1); tufts(x, '#1c0f28', 12, 3); }));
+      } else if (z === 'forest') {
+        back = '#1f6650';
+        bands(sky.x, W, ['#081c24', '#0f3a3a', '#1f6650', '#5aa868', '#c9e88a'], [0, 10, 20, 30, 38]);
+        disc(sky.x, '#f4ffd9', W - 40, 10, 5);
+        L.push(layer(.15, x => pines(x, '#3f8a66', 20, 14, 14, 1)));
+        L.push(layer(.35, x => pines(x, '#1c4f44', 30, 20, 14, 5)));
+        L.push(layer(.55, x => pines(x, '#0c2a2a', 40, 26, 12, 8)));
+        L.push(layer(.8, x => trunks(x, '#071a1c', '#04100f', 80, 2)));
+        L.push(layer(1, x => { ground(x, '#061517', '#040e10', '#0b2224', 2); tufts(x, '#061517', 14, 3); }));
+        fx = motes('#f6ff9a', 9, 1);
+      } else {
+        back = '#1b1552';
+        bands(sky.x, W, ['#07061a', '#100d33', '#1b1552', '#2c2378', '#4a3aa8'], [0, 12, 22, 31, 38]);
+        L.push(layer(.15, x => { spikes(x, '#221a5c', 20, 10, 16, 1, true, 3); spikes(x, '#221a5c', 24, 4, 8, 9, false, 2); }));
+        L.push(layer(.4, x => { spikes(x, '#0f0b2c', 34, 6, 12, 7, true, 3); spikes(x, '#0f0b2c', 40, 6, 10, 3, false, 2); }));
+        L.push(layer(.7, x => crystals(x, '#7ff6ff', '#ffffff', 80, 2)));
+        L.push(layer(1, x => ground(x, '#0b0822', '#070517', '#151040', 3)));
+        fx = motes('#7ff6ff', 7, 3);
+      }
+    }
+
+    // Blend af Storybook og Dusk. Reglerne:
+    // 1. Hver biome har én skyggefarve (sh). Alle konturer bruger den, aldrig sort.
+    // 2. Himlen er farvebånd fra kølig (øverst) til varm eller lys (ved horisonten).
+    // 3. Baggrunden er rene silhuetter, der går fra himlens farve mod skyggefarven, jo tættere de er på.
+    // 4. Kun jorden og figurerne har detaljer. Jorden har en lys kant.
+    // 5. Helten er kølig mint, og fjender er varme.
+    if (style === 'blend') {
+      const Z = {
+        meadow: { sh: '#2a1b3d', mob: { b: '#f29a4a', a: '#c9573f', c: '#ffd98a', e: '#ffffff' } },
+        forest: { sh: '#1f1a3a', mob: { b: '#b0603f', a: '#7a3a3f', c: '#f0c08a', e: '#ffffff' } },
+        caves: { sh: '#120f2e', mob: { b: '#d0569a', a: '#7a2f78', c: '#ff9ac0', e: '#fff1a8' } },
+      }[z];
+      // "Mod Storybook" lysner verden. "Mod Dusk" trækker verden og figurerne mod skyggefarven.
+      const t = c => (mood === 'light' ? mix(c, '#fff6e6', .2) : mood === 'dark' ? mix(c, Z.sh, .34) : c);
+      const ts = c => (mood === 'dark' ? mix(c, Z.sh, .42) : c);
+      pal = {
+        hero: { o: Z.sh, m: ts('#d9dcea'), n: ts('#8a8fb5'), e: '#ffffff', x: '#4fe0a8', b: ts('#3f46a0'), a: ts('#2b2c68'), s: ts('#f2c4a0'), c: '#fff0c8' },
+        mob: { o: Z.sh, b: ts(Z.mob.b), a: ts(Z.mob.a), c: Z.mob.c, e: Z.mob.e },
+      };
+      bar = { bg: Z.sh, hero: '#4fe0a8', enemy: '#ff6a5a' };
+      part = [pal.mob.b, pal.mob.c]; coin = ['#ffe27a', '#e09a2a']; flash = '#ffffff';
+      if (z === 'meadow') {
+        back = t('#c59ac9');
+        bands(sky.x, W, ['#4a78b8', '#7c8fcf', '#c59ac9', '#f2b59a', '#ffd89a'].map(t), [0, 9, 18, 26, 33]);
+        disc(sky.x, t('#fff3c4'), Math.round(W * .62), 30, 8);
+        L.push(layer(.06, x => clouds(x, t('#f6dbe0'), 80, 1)));
+        L.push(layer(.15, x => hills(x, t('#8a86c4'), 38, 10, 2, 0)));
+        L.push(layer(.4, x => hills(x, t('#4f8f80'), 42, 6, 3, 1)));
+        L.push(layer(.7, x => bushes(x, t('#2f6b5a'), 60, 2, 4, 3)));
+        L.push(layer(1, x => { ground2(x, t('#b7dc72'), t('#5aa35e'), t('#4a3350'), t('#35233c'), 1); tufts(x, t('#3f8a5f'), 14, 3); }));
+      } else if (z === 'forest') {
+        back = t('#8fc4a0');
+        bands(sky.x, W, ['#2f6f7a', '#4f9a8f', '#8fc4a0', '#d6e2a0', '#f6e7a6'].map(t), [0, 9, 18, 26, 33]);
+        L.push(layer(.15, x => pines(x, t('#6fa89c'), 20, 14, 14, 1)));
+        L.push(layer(.35, x => pines(x, t('#3f7f78'), 30, 20, 14, 5)));
+        L.push(layer(.55, x => pines(x, t('#255a5c'), 40, 26, 12, 8)));
+        L.push(layer(.8, x => trunks(x, t('#3a2a45'), t('#2a1b3d'), 80, 2)));
+        L.push(layer(1, x => { ground2(x, t('#c9e07a'), t('#4f9a5f'), t('#33304f'), t('#262040'), 2); tufts(x, t('#2f7a5a'), 18, 3); mushrooms(x, '#ff7a5a', '#ffe9c9', 48, 4); }));
+        fx = motes('#fff3a0', 6, 1);
+      } else {
+        back = t('#4a3a8f');
+        bands(sky.x, W, ['#1f1d4a', '#2f2a6a', '#4a3a8f', '#6f4fa8', '#9a6fc0'].map(t), [0, 10, 20, 29, 36]);
+        L.push(layer(.15, x => { spikes(x, t('#191648'), 20, 10, 16, 1, true, 3); spikes(x, t('#5a44a0'), 24, 4, 8, 9, false, 2); }));
+        L.push(layer(.4, x => { spikes(x, t('#100e30'), 34, 6, 12, 7, true, 3); spikes(x, t('#2a2466'), 40, 6, 10, 3, false, 2); }));
+        L.push(layer(.7, x => crystals(x, '#5fe3ff', '#ffffff', 80, 2)));
+        L.push(layer(1, x => ground2(x, t('#8f7fe0'), t('#4a4390'), t('#221f52'), t('#191640'), 3)));
+        fx = motes('#a9f2ff', 6, 3);
+      }
+    }
+
+    const mob = SPR[MOB[z]];
+    return {
+      sky: sky.c, layers: L, fx, bar, back, part, coin, float: MOB[z] === 'wraith',
+      hero: SPR.hero.map(f => sprite(f, pal.hero)),
+      mob: mob.map(f => sprite(f, pal.mob)),
+      mobFlash: sprite(mob[0], flat(flash)),
+      flash,
+    };
+  }
+
+  // ---------- tegning af en bane ----------
+  const HITS = [1.6, 2.2, 2.8, 3.4], CYCLE = 4;
+  function draw(B, t) {
+    const W = B.W, x = B.x, sc = B.sc;
+    x.clearRect(0, 0, W, H);
+    const tt = t % CYCLE, walk = Math.min(1, tt), off = 40 * (Math.floor(t / CYCLE) + walk), fight = tt >= 1;
+    x.drawImage(sc.sky, 0, 0);
+    for (const L of sc.layers) { let x0 = -(Math.floor(off * L.p) % TW); for (; x0 < W; x0 += TW) x.drawImage(L.c, x0, 0); }
+    if (sc.fx) sc.fx(x, t, W);
+
+    const hx = Math.max(30, Math.round(W * .22)), ex = hx + Math.min(110, Math.round(W * .45));
+    let done = 0; for (const h of HITS) if (tt >= h) done++;
+    const since = done ? tt - HITS[done - 1] : 9, next = done < 4 ? HITS[done] - tt : 9, dead = done >= 4;
+    const heroDX = since < .08 ? 4 : fight && next < .12 ? -1 : 0;
+    x.drawImage(sc.hero[fight ? 0 : Math.floor(t * 7) % 2], hx - 8 + heroDX, G - 16);
+
+    const fl = sc.float ? Math.round(Math.sin(t * 4)) - 2 : 0;
+    const mx = fight ? ex + (since < .1 ? 2 : 0) : Math.round(ex + (W + 12 - ex) * (1 - walk));
+    if (!dead) x.drawImage(since < .07 ? sc.mobFlash : sc.mob[Math.floor(t * 3) % 2], mx - 8, G - 16 + fl);
+    if (since < .1 && done) { x.fillStyle = sc.flash; for (let i = 0; i < 5; i++) x.fillRect(ex - 11 + i, G - 13 + i + fl, 1, 1); }
+
+    if (dead) {
+      const td = tt - HITS[3];
+      if (td < .55) for (let i = 0; i < 10; i++) {
+        const a = i / 10 * Math.PI * 2 + .3, r = td * 46, py = G - 8 + fl + Math.sin(a) * r * .8 + td * td * 70;
+        if (py >= G) continue;
+        x.fillStyle = sc.part[i % 2];
+        const s = td < .28 ? 2 : 1;
+        x.fillRect(Math.round(ex + Math.cos(a) * r), Math.round(py), s, s);
+      }
+      for (let i = 0; i < 3; i++) {
+        const u = Math.min(1, td / .5), cx = ex + (i - 1) * 7 * u, cy = G - 3 - Math.round(Math.sin(u * Math.PI) * (8 + i * 2));
+        x.fillStyle = sc.coin[1]; x.fillRect(Math.round(cx) - 1, cy - 1, 3, 3);
+        x.fillStyle = sc.coin[0]; x.fillRect(Math.round(cx) - 1, cy - 1, 2, 2);
+      }
+    }
+
+    x.fillStyle = sc.bar.bg; x.fillRect(hx - 8, G - 21, 16, 2);
+    x.fillStyle = sc.bar.hero; x.fillRect(hx - 8, G - 21, 16, 2);
+    if (fight && !dead) {
+      x.fillStyle = sc.bar.bg; x.fillRect(mx - 8, G - 21 + fl, 16, 2);
+      x.fillStyle = sc.bar.enemy; x.fillRect(mx - 8, G - 21 + fl, Math.round(16 * (1 - done / 4)), 2);
+    }
+  }
+
+  function drawSheet(id, sc, T) {
+    const cv = $(id); cv.width = 90; cv.height = 20;
+    const x = cv.getContext('2d');
+    x.imageSmoothingEnabled = false;
+    x.clearRect(0, 0, 90, 20);
+    x.fillStyle = sc.back || T.paper; x.fillRect(0, 0, 90, 20);
+    [sc.hero[0], sc.hero[1], sc.mob[0], sc.mob[1]].forEach((s, i) => x.drawImage(s, 4 + i * 22, 2));
+  }
+
+  // ---------- opsætning ----------
+  const STYLES = ['blend', 'ink', 'color', 'dusk'];
+  const buds = {};
+  let zone = 'meadow', themeKey = '';
+  function theme() {
+    const cs = getComputedStyle(document.documentElement), g = n => cs.getPropertyValue(n).trim();
+    return { ink: g('--ink'), paper: g('--surface'), muted: g('--muted'), rule: g('--rule'), hero: g('--hero'), enemy: g('--enemy'), accent: g('--accent'), gold: g('--gold') };
+  }
+  function build() {
+    const T = theme();
+    themeKey = JSON.stringify(T);
+    for (const s of STYLES) {
+      const cv = $('lane-' + s);
+      const W = Math.max(60, Math.floor(cv.parentElement.clientWidth / 2));
+      cv.width = W; cv.height = H; cv.style.width = W * 2 + 'px';
+      const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
+      buds[s] = { W, x, sc: scene(s, zone, T, W) };
+      drawSheet('sheet-' + s, buds[s].sc, T);
+    }
+  }
+  function frame(t) { for (const s of STYLES) draw(buds[s], t); }
+
+  document.querySelectorAll('[data-zone]').forEach(b => b.addEventListener('click', () => {
+    zone = b.dataset.zone;
+    document.querySelectorAll('[data-zone]').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+    build(); frame(now());
+  }));
+
+  document.querySelectorAll('[data-mood]').forEach(b => b.addEventListener('click', () => {
+    mood = b.dataset.mood;
+    document.querySelectorAll('[data-mood]').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
+    build(); frame(now());
+  }));
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const t0 = performance.now();
+  let held = null;
+  const now = () => (held !== null ? held : still ? 2.3 : (performance.now() - t0) / 1000);
+  build(); frame(still ? 2.3 : 0);
+
+  let rs = 0;
+  addEventListener('resize', () => { clearTimeout(rs); rs = setTimeout(() => { build(); frame(now()); }, 120); });
+  setInterval(() => { if (JSON.stringify(theme()) !== themeKey) { build(); frame(now()); } }, 800);
+
+  if (!still) {
+    let last = 0;
+    const loop = () => { last = performance.now(); frame(now()); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+    // Reserve, hvis siden ikke tegnes med requestAnimationFrame (fx et skjult panel).
+    setInterval(() => { if (performance.now() - last > 300) frame(now()); }, 250);
+  }
+  // Til afprøvning: pixelBud.hold(2.3) fryser animationen på et tidspunkt, pixelBud.hold(null) starter den igen.
+  window.pixelBud = { hold: t => { held = t; frame(now()); }, zone: z => { zone = z; build(); frame(now()); }, mood: m => { mood = m; build(); frame(now()); } };
+})();
+</script>
