@@ -10,7 +10,7 @@
   import Icon from './ui/Icon.svelte';
   import Menu from './ui/Menu.svelte';
   import ZonesScreen from './ui/ZonesScreen.svelte';
-  import { SPEEDS, game, go, onEvent, onFrame, startLoop, ui } from './ui/game.svelte';
+  import { SPEEDS, game, go, onEvent, onFrame, startLoop, toggleMenu, ui } from './ui/game.svelte';
   import { bonusText, itemName } from './ui/labels';
   import { TITLES, type Screen } from './ui/screens';
   import { toast, toasts } from './ui/toasts.svelte';
@@ -120,16 +120,16 @@
 
   <nav class="bar" aria-label="Navigation">
     <div class="bar-in">
-      <button type="button" class="navbtn" aria-label={ui.screen === 'menu' ? 'Close menu' : 'Menu'}
-        aria-pressed={ui.screen === 'menu'} onclick={() => go(ui.screen === 'menu' ? 'battle' : 'menu')}>
-        <Icon name={ui.screen === 'menu' ? 'x' : 'grid'} size={24} />
-        {#if waiting && ui.screen !== 'menu'}<span class="dot" aria-label="Something is waiting"></span>{/if}
+      <button type="button" class="navbtn" aria-current={ui.screen === 'battle' ? 'page' : undefined} onclick={() => go('battle')}>
+        <Icon name="battle" size={22} />
+        <span>Battle</span>
       </button>
-      {#if ui.screen !== 'battle' && ui.screen !== 'menu'}
-        <button type="button" class="navbtn" aria-label="Back to Battle" onclick={() => go('battle')}>
-          <Icon name="x" size={24} />
-        </button>
-      {/if}
+      <button type="button" class="navbtn" aria-current={ui.screen === 'menu' ? 'page' : undefined}
+        aria-expanded={ui.screen === 'menu'} onclick={toggleMenu}>
+        <Icon name="grid" size={22} />
+        <span>Menu</span>
+        {#if waiting && ui.screen !== 'menu'}<span class="dot" role="img" aria-label="Something is waiting"></span>{/if}
+      </button>
     </div>
   </nav>
 </div>
@@ -150,8 +150,8 @@
 
   .bar { flex: none; background: var(--surface); border-top: 1.5px solid var(--ink); }
   .bar-in { padding: 8px var(--gutter-r) 10px var(--gutter-l); display: flex; justify-content: center; gap: 12px; }
-  .navbtn { position: relative; width: 56px; height: 48px; border-radius: 12px; border: 1.5px solid var(--ink); background: var(--surface); display: grid; place-items: center; cursor: pointer; }
-  .navbtn[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+  .navbtn { position: relative; flex: 1; max-width: 170px; height: 52px; border-radius: 12px; border: 1.5px solid var(--ink); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; font: 600 11px var(--f-mono); letter-spacing: .04em; }
+  .navbtn[aria-current="page"] { background: var(--ink); color: var(--surface); }
   .dot { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
 
   @keyframes up { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }

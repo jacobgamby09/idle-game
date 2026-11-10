@@ -2,7 +2,7 @@
   // Pladsholder-ikoner fra wireframen. Rigtige assets kommer senere.
   const PATHS = {
     grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
-    x: '<path d="M6 6l12 12M18 6L6 18"/>',
+    battle: '<path d="M4 4l11 11M12 18l6-6M16 16l3.5 3.5"/><path d="M20 4L9 15M6 12l6 6M8 16l-3.5 3.5"/>',
     coin: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5h4a1.5 1.5 0 0 1 0 3h-3"/>',
     lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     sword: '<path d="M14.5 4.5h5v5L9 20l-5-5z"/><path d="M6 13l5 5M3.5 20.5l2-2"/>',

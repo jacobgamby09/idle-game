@@ -5,9 +5,10 @@ import type { Screen } from './screens';
 /** Spillets tilstand. $state gør den reaktiv, så UI'et følger med, når kernen ændrer den. */
 export const game = $state(newGame(Date.now() % 2147483647));
 
-/** UI-tilstand: aktuel skærm, valgt helt (deles af Hero, Gear og Zones) og test-hastighed. */
+/** UI-tilstand: aktuel skærm, skærmen menuen blev åbnet fra, valgt helt (deles af Hero, Gear og Zones) og test-hastighed. */
 export const ui = $state({
   screen: 'battle' as Screen,
+  back: 'battle' as Screen,
   hero: 0,
   speed: 1,
 });
@@ -63,4 +64,14 @@ export function startLoop(): () => void {
 export function go(screen: Screen, hero?: number) {
   ui.screen = screen;
   if (hero !== undefined) ui.hero = hero;
+}
+
+/** Menu-knappen: åbner menuen, og et tryk mere lukker den og går tilbage til skærmen, man kom fra. */
+export function toggleMenu() {
+  if (ui.screen === 'menu') {
+    ui.screen = ui.back;
+  } else {
+    ui.back = ui.screen;
+    ui.screen = 'menu';
+  }
 }
