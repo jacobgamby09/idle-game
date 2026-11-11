@@ -3,9 +3,11 @@
 //   timer     hvor længe der simuleres (standard 8)
 //   --every   hvor tit botten kigger forbi og merger, tager bosser og vælger mobs (standard 120 sek)
 //   --heroes  antal helte fra start (standard 1)
-//   --stall   botten ascender en helt, når den ikke er steget i level i så mange sekunder (standard 600, 0 slår det fra)
+//   --stall   botten ascender en helt, når den ikke er steget i level i så mange sekunder (standard 900, 0 slår det fra)
+// Loggen viser, hvad hver mur krævede: heltens level, gear og ascensions, når en boss bliver klar, og når den falder,
+// og hvor svære mobs i den næste zone er, når zonen åbner.
 import {
-  BOSSES, MAX_TIER, MOBS, SLOTS, TRAITS,
+  BOSSES, MAX_TIER, MOBS, SLOTS, TRAITS, ZONES,
   addHero, advance, ascend, ascendGain, bossDef, bossStatus, buyTrait, canAscend, canBuyTrait, canMerge, challenge, estimate, traitCost, xpBoost,
   fmt, heroStats, merge, mobDef, newGame, openZones, reqProgress, setTarget, xpMult,
   type GameEvent, type GameState, type Hero,
@@ -21,7 +23,7 @@ const hours = Number(args.find(a => !a.startsWith('--')) ?? 8);
 const every = flag('every', 120);
 const seed = flag('seed', 1);
 const heroCount = flag('heroes', 1);
-const stall = flag('stall', 600);
+const stall = flag('stall', 900);
 const quiet = args.includes('--quiet');
 if (!(hours > 0) || !(every > 0)) {
   console.error('Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n]');
@@ -42,14 +44,16 @@ function tryAscend(s: GameState): void {
     if (!canAscend(h) || ascendGain(h) < 5) continue;
     if (s.time - (lastLevelUp.get(h.id) ?? 0) < stall) continue;
     if (BOSSES.some(b => bossStatus(s, b.id) === 'ready' && estimate(s, h, b.id).wins)) continue;
-    const gain = ascend(s, h);
+    const from = h.level, gain = ascend(s, h);
     lastLevelUp.set(h.id, s.time);
-    mark(s, `${h.name} ascender fra Lv ${levelBefore(h, gain)} (+${gain} Essence, XP ×${xpBoost(h).toFixed(2)})`);
+    mark(s, `${h.name} ascender fra Lv ${from} (+${gain} Essence, XP ×${xpBoost(h).toFixed(2)})`);
   }
 }
-/** Det level, en given Essence svarer til. Kun til loggen. */
-function levelBefore(_h: Hero, gain: number): number {
-  return Math.floor(10 + Math.sqrt(gain * 10));
+
+/** Heltens tilstand til loggen: level, gear-tiers, ascensions og traits. */
+function describe(s: GameState, h: Hero): string {
+  const a = h.ascension, traits = TRAITS.reduce((n, t) => n + a.traits[t.id], 0);
+  return `Lv ${h.level} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} · ${a.count} asc · ${traits} traits`;
 }
 
 /** Køber den billigste trait, helten har råd til, igen og igen. */
@@ -74,9 +78,13 @@ function currentGoal(s: GameState) {
   return BOSSES.find(b => bossStatus(s, b.id) === 'requirements');
 }
 
+let visits = 0;
 function chooseTargets(s: GameState) {
+  visits++;
   const mobs = openZones(s).flatMap(z => z.mobs);
   const goal = currentGoal(s);
+  // En boss, der er klar, men ikke taget, er for stærk endnu.
+  const blocked = BOSSES.some(b => bossStatus(s, b.id) === 'ready');
   const taken = new Set<string>();
   for (const h of s.heroes) {
     if (h.fight.mode === 'boss') continue;
@@ -96,6 +104,18 @@ function chooseTargets(s: GameState) {
         if (!o) continue;
         const t = (r.need - r.kills) / o.e.killsPerMinute;
         if (t > worst) { worst = t; pick = o; }
+      }
+    }
+    // Mangler helten styrke (en boss er for stærk, eller kravets mobs kan ikke farmes), grinder botten gear
+    // to ud af tre besøg: den slot, der er længst bagud, på den mob, der dropper den højeste tier af den.
+    if (!pick && (blocked || goal) && visits % 3 !== 0) {
+      const maxKpm = Math.max(...options.map(o => o.e.killsPerMinute));
+      const slots = [...SLOTS].sort((a, b) => s.gear[a.id].best - s.gear[b.id].best);
+      for (const sl of slots) {
+        const c = options
+          .filter(o => o.m.drop.slot === sl.id && o.e.killsPerMinute >= maxKpm * 0.4)
+          .sort((a, b) => b.m.drop.tier - a.m.drop.tier || b.e.killsPerMinute - a.e.killsPerMinute)[0];
+        if (c) { pick = c; break; }
       }
     }
     // Ellers: mest XP pr. minut.
@@ -128,6 +148,7 @@ const s = newGame(seed);
 for (let i = 1; i < heroCount; i++) addHero(s, `Hero ${i + 1}`);
 const end = hours * 3600;
 let bossFails = 0;
+const seenReady = new Set<string>();
 const t0 = performance.now();
 
 while (s.time < end) {
@@ -135,11 +156,22 @@ while (s.time < end) {
   advance(s, Math.min(every, end - s.time), undefined, ev);
   // Hændelserne samles pr. besøg, så milepæle får besøgets tidspunkt.
   for (const e of ev) {
-    if (e.t === 'bossWin') mark(s, `★ ${bossDef(e.boss).name} klaret`);
+    if (e.t === 'bossWin') {
+      const h = s.heroes.find(x => x.id === e.hero)!;
+      mark(s, `★ ${bossDef(e.boss).name} klaret (${describe(s, h)})`);
+      const next = ZONES.find(z => z.unlockedBy === e.boss);
+      if (next) mark(s, `  ${next.name} åbner: ${next.mobs.map(m => `${m.name} ${estimate(s, h, m.id).difficulty}`).join(' · ')}`);
+    }
     if (e.t === 'bossLose') bossFails++;
     if (e.t === 'levelUp') lastLevelUp.set(e.hero, s.time);
     if (e.t === 'levelUp' && e.level % 10 === 0) mark(s, `${s.heroes.find(h => h.id === e.hero)!.name} Lv ${e.level}`);
     if (e.t === 'newTier') mark(s, `${e.slot} T${e.tier} (drop)`);
+  }
+  for (const b of BOSSES) {
+    if (seenReady.has(b.id) || bossStatus(s, b.id) !== 'ready') continue;
+    seenReady.add(b.id);
+    const h = s.heroes[0]!;
+    mark(s, `${b.name} er klar: ${estimate(s, h, b.id).wins ? 'kan slås med det samme' : 'for stærk endnu'} (${describe(s, h)})`);
   }
   const bestBefore = Object.fromEntries(SLOTS.map(sl => [sl.id, s.gear[sl.id].best]));
   mergeEverything(s);

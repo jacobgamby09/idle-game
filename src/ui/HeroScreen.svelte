@@ -1,8 +1,8 @@
 <script lang="ts">
   // Overblik over alle helte: det fælles gear øverst og én boks pr. helt med level, XP og de vigtigste tal.
-  // Nederst i boksen fører en linje til heltens Ascension-skærm.
+  // Nederst i boksen fører en linje til heltens Ascension-skærm, når ascension er låst op.
   // Der er ingen stat points. Gear giver grundtallene, og hvert level ganger Damage og Health op (LEVEL_BONUS).
-  import { LEVEL_BONUS, ascendGain, bossDef, fmt, heroStats, levelMult, mobDef, xpBoost, xpToNext, zoneDef } from '../core/index';
+  import { LEVEL_BONUS, ascendGain, ascensionUnlocked, bossDef, fmt, heroStats, levelMult, mobDef, xpBoost, xpToNext, zoneDef } from '../core/index';
   import GearSlots from './GearSlots.svelte';
   import PixelIcon from './PixelIcon.svelte';
   import { essenceIcon, starIcon } from './art/sprites';
@@ -38,12 +38,14 @@
         <div class="st"><small>Health</small><b>{fmt(d.maxHp)}</b></div>
         <div class="st"><small>Attack speed</small><b>{d.speed.toFixed(2)}/s</b></div>
       </div>
+      {#if ascensionUnlocked(game)}
       <button type="button" class="asc" onclick={() => go('ascension', i)}>
         <span class="a-stat gold"><PixelIcon src={starIcon()} /> {hero.ascension.count}</span>
         <span class="a-stat ess"><PixelIcon src={essenceIcon()} /> {fmt(hero.ascension.essence)}</span>
         <span class="a-stat xp">+{Math.round((xpBoost(hero) - 1) * 100)}% XP</span>
-        <span class="a-go">{ascendGain(hero) >= 1 ? `Ascend +${fmt(ascendGain(hero))}` : 'Ascension'} ›</span>
+        <span class="a-go">{ascendGain(hero, game) >= 1 ? `Ascend +${fmt(ascendGain(hero, game))}` : 'Ascension'} ›</span>
       </button>
+      {/if}
     </section>
   {/each}
 

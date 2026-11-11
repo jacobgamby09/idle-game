@@ -3,8 +3,8 @@
   // Reglerne ligger i src/core/ascension.ts. Her er kun visning og følelse.
   import { onMount } from 'svelte';
   import {
-    ESSENCE, TRAITS, ascend, ascendGain, bossDef, buyTrait, canAscend, canBuyTrait, essenceFor, fmt, mobDef,
-    traitCost, traitMaxed, xpBoost, zoneDef, type TraitDef,
+    ASCENSION_UNLOCK_LEVEL, ESSENCE, TRAITS, ascend, ascendGain, bossDef, buyTrait, canAscend, canBuyTrait, essenceFor, fmt, mobDef,
+    traitCost, traitMaxed, xpBoost, zoneDef, type GameEvent, type TraitDef,
   } from '../core/index';
   import HeroSwitch from './HeroSwitch.svelte';
   import PixelIcon from './PixelIcon.svelte';
@@ -18,11 +18,11 @@
   const HOLD = 1.1;
   const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   /** Det første level, hvor en ascension giver Essence. */
-  const FIRST = (() => { let l = 1; while (essenceFor(l) < 1) l++; return l; })();
+  const FIRST = ASCENSION_UNLOCK_LEVEL;
 
   const hero = $derived(game.heroes[Math.min(ui.hero, game.heroes.length - 1)]!);
   const a = $derived(hero.ascension);
-  const gain = $derived(ascendGain(hero));
+  const gain = $derived(ascendGain(hero, game));
   const ready = $derived(canAscend(hero));
   const inBoss = $derived(hero.fight.mode === 'boss' && !!hero.fight.boss);
   const mob = $derived(mobDef(hero.target));
@@ -54,8 +54,9 @@
   let essenceCell: HTMLElement | undefined = $state();
 
   function doAscend() {
-    const h = hero, g = ascend(game, h);
+    const h = hero, ev: GameEvent[] = [], g = ascend(game, h, ev);
     if (!g) return;
+    ev.forEach(emit);
     confirming = false;
     emit({ t: 'ascend', hero: h.id, essence: g, count: h.ascension.count });
     burstPortrait(fx);

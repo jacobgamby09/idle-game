@@ -70,23 +70,24 @@
 - **Ingen Equip eller Unequip.** Items i stashen er kun brændstof til merge.
 - **Skærmen viser én liste pr. slot:**
   ```
-  WEAPON                 Sword T3 · +32 Damage
-                         Next: T4 · +47 Damage
+  WEAPON                 Sword T3 · +13 Damage
+                         Next: T4 · +20 Damage
   T1  ×5   [Merge]
   T2  ×3   [Merge]
   T3  ×1
   ```
-- **Merge:** 3 ens af samme tier bliver til 1 af næste tier, direkte fra linjen. Alt er manuelt, og der er ingen auto-merge.
+- **Merge:** et antal ens af samme tier bliver til 1 af næste tier, direkte fra linjen. Prisen stiger med tier: 3, 5, 8, 12, 18, 27 … Alt er manuelt, og der er ingen auto-merge.
 - **Gear giver faste tal, og heltens level ganger dem op** (revideret 11. november 2026). Tallene er pladsholdere:
 
 | Tier | Weapon (Damage) | Armor (Health) | Amulet (attack speed) |
 |---|---|---|---|
-| T1 | +14 | +60 | +0,15/s |
-| T2 | +21 | +90 | +0,30/s |
-| T3 | +32 | +135 | +0,45/s |
-| T4 | +47 | +203 | +0,60/s |
+| T1 | +5 | +30 | +0,1/s |
+| T2 | +8 | +48 | +0,2/s |
+| T3 | +13 | +77 | +0,3/s |
+| T4 | +20 | +123 | +0,4/s |
+| T5 | +33 | +197 | +0,5/s |
 
-  Weapon og Armor vokser ×1,5 pr. tier, og Amulet med et fast trin. Højere tiers kan senere få en ekstra effekt.
+  Weapon og Armor vokser ×1,6 pr. tier, og Amulet med et fast trin. Højere tiers kan senere få en ekstra effekt.
 - **Ingen RNG-stats:** Fremskridt er et spørgsmål om farming.
 - **Hver mob dropper bestemte slots og tiers**, så man vælger mob efter det gear-spor, man mangler. Sværere mobs og senere zoner dropper højere tiers direkte.
 

@@ -70,6 +70,18 @@ export interface Lifetime {
   deaths: number;
   drops: number;
   bossAttempts: number;
+  /** Det højeste level, en helt har nået. Låser mekanikker op (fx ascension) og falder ikke igen ved en ascension. */
+  maxLevel: number;
+}
+
+/** Tællere til mastery. De ligger for sig, så de kan overleve en prestige. */
+export interface MasteryCounts {
+  /** Kills pr. mob-id, talt for altid. */
+  kills: Record<string, number>;
+  /** Hvor mange gange hver boss er slået. */
+  bosses: Record<string, number>;
+  merges: number;
+  ascensions: number;
 }
 
 export interface GameState {
@@ -85,6 +97,7 @@ export interface GameState {
   kills: Record<string, number>;
   /** Klarede bosser og wardens (id → true). */
   defeated: Record<string, true>;
+  mastery: MasteryCounts;
   lifetime: Lifetime;
 }
 
@@ -111,6 +124,7 @@ export function newGame(seed = 1): GameState {
     gear,
     kills: Object.fromEntries(MOBS.map(m => [m.id, 0])),
     defeated: {},
-    lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0 },
+    mastery: { kills: {}, bosses: {}, merges: 0, ascensions: 0 },
+    lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0, maxLevel: 1 },
   };
 }

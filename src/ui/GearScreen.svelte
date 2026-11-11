@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { MAX_TIER, MERGE_COST, SLOTS, canMerge, merge, type SlotId } from '../core/index';
+  import { MAX_TIER, SLOTS, canMerge, merge, mergeCost, type GameEvent, type SlotId } from '../core/index';
   import Icon, { type IconName } from './Icon.svelte';
-  import { game } from './game.svelte';
+  import { emit, game } from './game.svelte';
   import { bonusText, itemName, tierClass } from './labels';
   import { toast } from './toasts.svelte';
 
@@ -17,17 +17,19 @@
 
   function doMerge(slot: SlotId, tier: number) {
     const before = game.gear[slot].best;
-    const nt = merge(game, slot, tier);
+    const ev: GameEvent[] = [];
+    const nt = merge(game, slot, tier, ev);
     if (!nt) return;
+    ev.forEach(emit);
     const best = game.gear[slot].best > before;
-    toast(`<b>Merged</b> · ${MERGE_COST}× ${itemName(slot, tier)} → ${itemName(slot, nt)}${best ? ' · <b>New best!</b>' : ''}`);
+    toast(`<b>Merged</b> · ${mergeCost(tier)}× ${itemName(slot, tier)} → ${itemName(slot, nt)}${best ? ' · <b>New best!</b>' : ''}`);
   }
 </script>
 
 <div class="view-in">
   <div class="shead"><h1>Gear</h1><span class="sub">Permanent</span></div>
   <p class="sub">Gear is shared by all heroes. Each slot always uses the best tier you have ever found or merged, and a hero's level multiplies what it gives.</p>
-  <p class="sub">{MERGE_COST} items of the same tier merge into 1 of the next tier.</p>
+  <p class="sub">Items of the same tier merge into 1 of the next tier. Higher tiers need more items.</p>
 
   {#each SLOTS as sl (sl.id)}
     {@const g = game.gear[sl.id]}
@@ -44,10 +46,11 @@
         <div class="rows">
           {#each tiers(sl.id) as t (t)}
             {@const n = g.stash[t] ?? 0}
+            {@const cost = mergeCost(t)}
             <div class="trow">
               <span class="tier {tierClass(t)}">T{t}</span>
               <span class="cnt" class:muted={!n}>×{n}</span>
-              <span class="hint">{canMerge(game, sl.id, t) ? `${Math.floor(n / MERGE_COST)} merge${n >= MERGE_COST * 2 ? 's' : ''} ready` : n ? `${MERGE_COST - (n % MERGE_COST)} more to merge` : ''}</span>
+              <span class="hint">{canMerge(game, sl.id, t) ? `${Math.floor(n / cost)} merge${n >= cost * 2 ? 's' : ''} ready` : t < MAX_TIER ? `${n}/${cost} to merge` : ''}</span>
               <button type="button" class="btn sm" class:primary={canMerge(game, sl.id, t)} disabled={!canMerge(game, sl.id, t)}
                 onclick={() => doMerge(sl.id, t)}>Merge</button>
             </div>

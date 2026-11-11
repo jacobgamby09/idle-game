@@ -1,10 +1,11 @@
 import {
   DAMAGE_SPREAD, RESPAWN_TIME, WALK_REGEN, WALK_TIME,
-  bossDef, mobDef, xpMult, BOSSES, type EnemyStats,
+  ASCENSION_UNLOCK_LEVEL, bossDef, mobDef, xpMult, BOSSES, type EnemyStats,
 } from './data';
 import { addItems } from './gear';
 import { xpBoost } from './ascension';
 import { gainXp, heroStats, type HeroStats } from './hero';
+import { addMastery, masteryBonus } from './mastery';
 import { rand, randRange } from './rng';
 import { itemKey, type Fight, type GameState, type Hero, type ItemKey } from './state';
 
@@ -17,6 +18,10 @@ export type GameEvent =
   | { t: 'levelUp'; hero: string; level: number }
   /** Sendes af UI'et, når spilleren ascender en helt (se ascension.ts). */
   | { t: 'ascend'; hero: string; essence: number; count: number }
+  /** En mekanik er blevet låst op, fx ascension, første gang en helt når det krævede level. */
+  | { t: 'unlock'; feature: 'ascension' | 'mastery' }
+  /** Et trofæ har nået et nyt trin (se mastery.ts). */
+  | { t: 'trophy'; id: string; tier: number }
   /** Et drop gav en ny bedste tier i en slot. (En merge returnerer den nye tier direkte.) */
   | { t: 'newTier'; slot: string; tier: number }
   | { t: 'death'; hero: string }
@@ -95,7 +100,10 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   const m = mobDef(f.enemy!.id);
   s.kills[m.id] = (s.kills[m.id] ?? 0) + 1;
   s.lifetime.kills++;
-  s.gold = s.gold.add(m.gold);
+  if (s.lifetime.kills === 1) ev?.push({ t: 'unlock', feature: 'mastery' });
+  const mb = masteryBonus(s);
+  const gold = m.gold * (1 + mb.gold);
+  s.gold = s.gold.add(gold);
 
   let drop: ItemKey | null = null;
   if (rand(s) < m.drop.chance * hs.lootMult) {
@@ -106,11 +114,17 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
     if (s.gear[m.drop.slot].best > before) ev?.push({ t: 'newTier', slot: m.drop.slot, tier: m.drop.tier });
   }
   // Kun XP afhænger af level-forskellen og heltens ascension. Gold og drops er de samme for alle.
-  const xp = m.xp * xpMult(h.level, m.level) * xpBoost(h);
-  ev?.push({ t: 'kill', hero: h.id, mob: m.id, xp, gold: m.gold, drop });
+  const xp = m.xp * xpMult(h.level, m.level) * xpBoost(h) * (1 + mb.xp);
+  ev?.push({ t: 'kill', hero: h.id, mob: m.id, xp, gold, drop });
+  addMastery(s, 'mob:' + m.id, ev);
 
   const levels = gainXp(h, xp);
   for (let i = levels - 1; i >= 0; i--) ev?.push({ t: 'levelUp', hero: h.id, level: h.level - i });
+  if (h.level > s.lifetime.maxLevel) {
+    const before = s.lifetime.maxLevel;
+    s.lifetime.maxLevel = h.level;
+    if (before < ASCENSION_UNLOCK_LEVEL && h.level >= ASCENSION_UNLOCK_LEVEL) ev?.push({ t: 'unlock', feature: 'ascension' });
+  }
   walk(f);
 }
 
@@ -118,6 +132,8 @@ function bossWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
   const f = h.fight, id = f.boss!;
   s.defeated[id] = true;
   ev?.push({ t: 'bossWin', hero: h.id, boss: id });
+  // Bosser er ikke en del af mastery endnu, men tælles, så de kan blive det, når de kan slås flere gange.
+  s.mastery.bosses[id] = (s.mastery.bosses[id] ?? 0) + 1;
   // Belønningen (premium currency og mekanik-currency) kommer, når den er besluttet.
   f.mode = 'farm';
   f.boss = null;

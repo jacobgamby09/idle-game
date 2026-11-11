@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, MAX_TIER, SLOTS, ZONES, bossDef, bossStatus, canMerge, fmt, traitsAffordable, type GameEvent } from './core/index';
+  import { BOSSES, MAX_TIER, SLOTS, ZONES, ASCENSION_UNLOCK_LEVEL, ascensionUnlocked, bossDef, bossStatus, canMerge, fmt, masteryDef, masteryUnlocked, traitsAffordable, type GameEvent } from './core/index';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import Battle from './ui/battle/Battle.svelte';
   import { laneEvent, stepFx } from './ui/battle/lane';
@@ -12,7 +12,9 @@
   import Menu from './ui/Menu.svelte';
   import ZonesScreen from './ui/ZonesScreen.svelte';
   import { SPEEDS, game, go, onEvent, onFrame, startLoop, toggleMenu, ui } from './ui/game.svelte';
-  import { bonusText, itemName } from './ui/labels';
+  import { bonusText, itemName, masteryBonusText, masteryTierName } from './ui/labels';
+  import MasteryScreen from './ui/mastery/MasteryScreen.svelte';
+  import TrophyScreen from './ui/mastery/TrophyScreen.svelte';
   import { pulse } from './ui/pulse';
   import { TITLES, type Screen } from './ui/screens';
   import { toast, toasts } from './ui/toasts.svelte';
@@ -30,12 +32,21 @@
   );
   /** Traits, en helt har råd til. Selve tidspunktet for en ascension er spillerens valg og får intet mærke. */
   const traits = $derived(game.heroes.reduce((n, h) => n + traitsAffordable(h), 0));
+  /** Ascension er skjult, til en helt har nået det level, hvor den giver noget. Feltet i menuen viser kravet. */
+  const ascensionOpen = $derived(ascensionUnlocked(game));
+  /** Mastery viser sig efter det første kill. */
+  const masteryOpen = $derived(masteryUnlocked(game));
+  const locked = $derived<Partial<Record<Screen, string>>>({
+    ...(ascensionOpen ? {} : { ascension: `Hero Lv ${ASCENSION_UNLOCK_LEVEL}` }),
+    ...(masteryOpen ? {} : { mastery: 'First kill' }),
+  });
   const badges = $derived<Partial<Record<Screen, string>>>({
-    ascension: traits ? String(traits) : undefined,
+    ascension: traits ? String(traits) : ui.fresh.ascension ? 'NEW' : undefined,
+    mastery: ui.fresh.mastery ? 'NEW' : undefined,
     gear: merges ? String(merges) : undefined,
     zones: bossReady ? '!' : undefined,
   });
-  const waiting = $derived(merges > 0 || bossReady || traits > 0);
+  const waiting = $derived(merges > 0 || bossReady || traits > 0 || Object.keys(ui.fresh).length > 0);
 
   $effect(() => {
     void ui.screen;
@@ -43,6 +54,19 @@
   });
 
   function toastEvent(e: GameEvent) {
+    if (e.t === 'unlock' && e.feature === 'mastery') {
+      ui.fresh.mastery = true;
+      toast('<b>Mastery unlocked</b> · every kill counts towards a trophy', 6000);
+    }
+    if (e.t === 'trophy') {
+      const d = masteryDef(e.id);
+      if (ui.screen !== 'mastery' && ui.screen !== 'trophies') ui.fresh.mastery = true;
+      toast(`<b>${masteryTierName(d, e.tier)} · ${d.name}</b> · ${masteryBonusText(d.bonus, d.step * e.tier)}`, 5000);
+    }
+    if (e.t === 'unlock' && e.feature === 'ascension') {
+      ui.fresh.ascension = true;
+      toast('<b>Ascension unlocked</b> · find it in the menu', 6000);
+    }
     if (e.t === 'newTier') toast(`<b>New best</b> · ${itemName(e.slot, e.tier)} · ${bonusText(e.slot, e.tier)}`);
     if (e.t === 'bossWin') {
       const b = bossDef(e.boss);
@@ -98,12 +122,16 @@
 
   <main class="view" bind:this={view}>
     {#if ui.screen === 'menu'}
-      <Menu onopen={s => go(s)} {badges} />
+      <Menu onopen={s => go(s)} {badges} {locked} />
     {:else if ui.screen === 'battle'}
       <Battle />
     {:else if ui.screen === 'hero'}
       <HeroScreen />
-    {:else if ui.screen === 'ascension'}
+    {:else if ui.screen === 'mastery' && masteryOpen}
+      <MasteryScreen />
+    {:else if ui.screen === 'trophies' && masteryOpen}
+      <TrophyScreen />
+    {:else if ui.screen === 'ascension' && ascensionOpen}
       <AscensionScreen />
     {:else if ui.screen === 'zones'}
       <ZonesScreen />

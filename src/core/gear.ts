@@ -1,4 +1,6 @@
-import { MAX_TIER, MERGE_COST, gearStat, type SlotId } from './data';
+import { MAX_TIER, gearStat, mergeCost, type SlotId } from './data';
+import type { GameEvent } from './combat';
+import { addMastery } from './mastery';
 import type { GameState } from './state';
 
 /** Tallet fra den bedste tier i en slot, fx Damage fra Weapon. 0 uden gear. */
@@ -15,14 +17,15 @@ export function addItems(s: GameState, slot: SlotId, tier: number, n = 1): void 
 }
 
 export function canMerge(s: GameState, slot: SlotId, tier: number): boolean {
-  return tier >= 1 && tier < MAX_TIER && (s.gear[slot].stash[tier] ?? 0) >= MERGE_COST;
+  return tier >= 1 && tier < MAX_TIER && (s.gear[slot].stash[tier] ?? 0) >= mergeCost(tier);
 }
 
-/** 3 af en tier bliver til 1 af næste tier. Returnerer den nye tier eller 0, hvis det ikke kunne lade sig gøre. */
-export function merge(s: GameState, slot: SlotId, tier: number): number {
+/** Et antal ens af en tier (se mergeCost) bliver til 1 af næste tier. Returnerer den nye tier eller 0, hvis det ikke kunne lade sig gøre. */
+export function merge(s: GameState, slot: SlotId, tier: number, ev?: GameEvent[]): number {
   if (!canMerge(s, slot, tier)) return 0;
   const g = s.gear[slot];
-  g.stash[tier] = (g.stash[tier] ?? 0) - MERGE_COST;
+  g.stash[tier] = (g.stash[tier] ?? 0) - mergeCost(tier);
   addItems(s, slot, tier + 1);
+  addMastery(s, 'gear:merges', ev);
   return tier + 1;
 }

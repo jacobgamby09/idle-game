@@ -81,6 +81,7 @@ let newTier: string | null = null;
 /** Oversætter kernens hændelser til effekter på banen. */
 export function laneEvent(e: GameEvent): void {
   if (e.t === 'newTier') { newTier = `${e.slot}:${e.tier}`; return; }
+  if (e.t === 'unlock' || e.t === 'trophy') return;
   const fx = laneFx(e.hero);
   switch (e.t) {
     case 'hit':

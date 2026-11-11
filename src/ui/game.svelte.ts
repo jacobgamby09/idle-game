@@ -11,6 +11,8 @@ export const ui = $state({
   back: 'battle' as Screen,
   hero: 0,
   speed: 1,
+  /** Skærme, der lige er låst op og ikke er åbnet endnu. De får et NEW-mærke i menuen. */
+  fresh: {} as Partial<Record<Screen, true>>,
 });
 
 export const SPEEDS = [1, 4, 16] as const;
@@ -85,6 +87,9 @@ export function startLoop(): () => void {
 
 export function go(screen: Screen, hero?: number) {
   ui.screen = screen;
+  delete ui.fresh[screen];
+  // Trophy board hører til Mastery, så det fjerner også Mastery's NEW-mærke.
+  if (screen === 'trophies') delete ui.fresh.mastery;
   if (hero !== undefined) ui.hero = hero;
 }
 

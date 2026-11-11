@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   RESPAWN_TIME, addHero, addItems, advance, ascend, bossStatus, buyTrait, canAscend, canBuyTrait, canChallenge, canMerge, challenge,
   essenceFor, traitCost, traitMaxed, traitsAffordable, xpBoost,
-  estimate, gainXp, gearStat, heroStats, levelMult, merge, mobDef, newGame, reqProgress, setTarget, tick, xpMult, xpToNext, zoneLevels, zoneDef, zoneOpen,
+  ASCENSION_UNLOCK_LEVEL, ESSENCE, HERO_BASE, addMastery, ascensionUnlocked, estimate, gainXp,
+  MASTERY, MOBS, masteryBonus, masteryDef, masteryTier, masteryTotals, masteryUnlocked, masteryVisible, gearStat, heroStats, levelMult, merge, mergeCost, mobDef, newGame, reqProgress, setTarget, tick, xpMult, xpToNext, zoneLevels, zoneDef, zoneOpen,
   type GameEvent, type GameState,
 } from './index';
 
@@ -29,13 +30,17 @@ describe('gear-spor', () => {
     const h = s.heroes[0]!;
     addItems(s, 'weapon', 2);
     const atOne = heroStats(s, h).damage;
-    expect(atOne).toBe(6 + gearStat('weapon', 2));
+    expect(atOne).toBe(HERO_BASE.damage + gearStat('weapon', 2));
     h.level = 11;
-    expect(heroStats(s, h).damage).toBeCloseTo(atOne * 1.8);
+    expect(heroStats(s, h).damage).toBeCloseTo(atOne * levelMult(11));
+    expect(levelMult(11)).toBeGreaterThan(1);
     expect(levelMult(1)).toBe(1);
   });
 
-  it('merger 3 til 1 af næste tier', () => {
+  it('merger til 1 af næste tier, og prisen stiger med tier', () => {
+    expect(mergeCost(1)).toBe(3);
+    expect(mergeCost(2)).toBeGreaterThan(mergeCost(1));
+    expect(mergeCost(5)).toBeGreaterThan(mergeCost(4));
     const s = newGame();
     addItems(s, 'weapon', 1, 5);
     expect(canMerge(s, 'weapon', 1)).toBe(true);
@@ -48,7 +53,7 @@ describe('gear-spor', () => {
 
   it('beholder den højeste tier, selv når den merges væk', () => {
     const s = newGame();
-    addItems(s, 'armor', 2, 3);
+    addItems(s, 'armor', 2, mergeCost(2));
     expect(s.gear.armor.best).toBe(2);
     merge(s, 'armor', 2);
     expect(s.gear.armor.stash[2]).toBe(0);
@@ -62,7 +67,7 @@ describe('gear-spor', () => {
     const b = addHero(s, 'Brann');
     const before = heroStats(s, b).damage;
     addItems(s, 'weapon', 3);
-    expect(heroStats(s, s.heroes[0]!).damage).toBe(6 + gearStat('weapon', 3));
+    expect(heroStats(s, s.heroes[0]!).damage).toBe(HERO_BASE.damage + gearStat('weapon', 3));
     expect(heroStats(s, b).damage).toBe(before + gearStat('weapon', 3));
   });
 });
@@ -71,13 +76,13 @@ describe('kamp og belønninger', () => {
   it('giver XP, guld og loot med det samme og stiger i level undervejs', () => {
     const s = newGame(7);
     const ev: GameEvent[] = [];
-    advance(s, 300, undefined, ev);
+    advance(s, 900, undefined, ev);
     const h = s.heroes[0]!;
-    expect(s.kills.slime).toBeGreaterThan(50);
+    expect(s.kills.slime).toBeGreaterThan(60);
     expect(s.gold.gt(0)).toBe(true);
     expect(h.level).toBeGreaterThan(1);
     // Sword T1 lægges til grundtallet, og heltens level ganger det op.
-    expect(heroStats(s, h).damage).toBeCloseTo((6 + gearStat('weapon', 1)) * levelMult(h.level));
+    expect(heroStats(s, h).damage).toBeCloseTo((HERO_BASE.damage + gearStat('weapon', 1)) * levelMult(h.level));
     expect(h.xp).toBeLessThan(xpToNext(h.level));
     expect(s.gear.weapon.stash[1]).toBe(s.lifetime.drops);
     expect(s.gear.weapon.best).toBe(1);
@@ -154,13 +159,30 @@ describe('kamp og belønninger', () => {
 
 describe('ascension', () => {
   it('giver Essence efter level og intet på lave levels', () => {
-    expect([10, 13, 14, 20, 30, 54].map(essenceFor)).toEqual([0, 0, 1, 10, 40, 193]);
+    expect([10, 13, 14].map(essenceFor)).toEqual([0, 0, 1]);
+    // Kurven er stejl: ti levels mere giver mere og mere.
+    expect(essenceFor(40) - essenceFor(30)).toBeGreaterThan(essenceFor(30) - essenceFor(20));
     const s = newGame();
     const h = s.heroes[0]!;
     h.level = 13;
     expect(canAscend(h)).toBe(false);
     expect(ascend(s, h)).toBe(0);
     expect(h.level).toBe(13);
+  });
+
+  it('er låst, til en helt når det første level med Essence, og bliver ved med at være åben', () => {
+    const s = newGame(2);
+    const h = s.heroes[0]!;
+    expect(ascensionUnlocked(s)).toBe(false);
+    h.level = ASCENSION_UNLOCK_LEVEL - 1;
+    h.xp = xpToNext(h.level) - 0.01;
+    const ev: GameEvent[] = [];
+    advance(s, 30, undefined, ev);
+    expect(h.level).toBeGreaterThanOrEqual(ASCENSION_UNLOCK_LEVEL);
+    expect(ev.filter(e => e.t === 'unlock' && e.feature === 'ascension')).toEqual([{ t: 'unlock', feature: 'ascension' }]);
+    expect(ascensionUnlocked(s)).toBe(true);
+    h.level = 1;
+    expect(ascensionUnlocked(s)).toBe(true);
   });
 
   it('nulstiller kun heltens level og lader gear og zoner være', () => {
@@ -170,15 +192,17 @@ describe('ascension', () => {
     s.defeated['meadow-boss'] = true;
     setTarget(s, h, 'bear');
     h.xp = 5;
-    expect(ascend(s, h)).toBe(40);
+    const gain = essenceFor(30);
+    expect(gain).toBeGreaterThan(0);
+    expect(ascend(s, h)).toBe(gain);
     expect(h.level).toBe(1);
     expect(h.xp).toBe(0);
-    expect(h.ascension).toMatchObject({ count: 1, essence: 40, earned: 40 });
+    expect(h.ascension).toMatchObject({ count: 1, essence: gain, earned: gain });
     expect(h.target).toBe('bear');
     expect(s.gear.weapon.best).toBe(3);
     expect(zoneOpen(s, 'forest')).toBe(true);
     // Gearet giver stadig sine faste tal på level 1.
-    expect(heroStats(s, h).damage).toBe(6 + gearStat('weapon', 3));
+    expect(heroStats(s, h).damage).toBe(HERO_BASE.damage + gearStat('weapon', 3));
   });
 
   it('kan ikke ascende midt i et bossforsøg', () => {
@@ -194,15 +218,16 @@ describe('ascension', () => {
     const s = newGame(5);
     const h = strong(s, 30);
     ascend(s, h);
-    expect(xpBoost(h)).toBeCloseTo(1.8);
+    const boost = 1 + ESSENCE.xpPerEssence * essenceFor(30);
+    expect(xpBoost(h)).toBeCloseTo(boost);
     expect(buyTrait(h, 'might')).toBe(true);
-    expect(xpBoost(h)).toBeCloseTo(1.8);
+    expect(xpBoost(h)).toBeCloseTo(boost);
     const ev: GameEvent[] = [];
     advance(s, 10, undefined, ev);
     const kill = ev.find(e => e.t === 'kill');
     if (kill?.t !== 'kill') throw new Error('ingen kills');
     // Level 1 mod Slime (Lv 1) giver fuld XP, ganget med boostet.
-    expect(kill.xp).toBeCloseTo(mobDef('slime').xp * 1.8);
+    expect(kill.xp).toBeCloseTo(mobDef('slime').xp * boost);
   });
 
   it('sælger traits til stigende pris og kun op til loftet', () => {
@@ -210,10 +235,11 @@ describe('ascension', () => {
     const h = s.heroes[0]!;
     h.ascension.essence = 1000;
     const base = heroStats(s, h);
-    expect(traitCost(h, 'might')).toBe(2);
+    const first = traitCost(h, 'might');
     buyTrait(h, 'might');
-    expect(traitCost(h, 'might')).toBe(4);
-    expect(h.ascension.essence).toBe(998);
+    // Upgrade nr. n koster grundprisen gange n i anden.
+    expect(traitCost(h, 'might')).toBe(first * 4);
+    expect(h.ascension.essence).toBe(1000 - first);
     expect(heroStats(s, h).damage).toBeCloseTo(base.damage * 1.1);
     for (let i = 0; i < 20; i++) buyTrait(h, 'haste');
     expect(h.ascension.traits.haste).toBe(5);
@@ -225,6 +251,92 @@ describe('ascension', () => {
     h.ascension.essence = 3;
     expect(canBuyTrait(h, 'might')).toBe(false);
     expect(traitsAffordable(h)).toBe(0);
+  });
+});
+
+describe('mastery', () => {
+  it('viser sig efter det første kill og tæller kills for sig', () => {
+    const s = newGame(4);
+    expect(masteryUnlocked(s)).toBe(false);
+    const ev: GameEvent[] = [];
+    advance(s, 30, undefined, ev);
+    expect(masteryUnlocked(s)).toBe(true);
+    expect(ev.filter(e => e.t === 'unlock' && e.feature === 'mastery')).toHaveLength(1);
+    expect(s.mastery.kills.slime).toBe(s.kills.slime);
+  });
+
+  it('giver et trin pr. tærskel, og hvert trin giver bonus', () => {
+    const s = newGame();
+    const wolf = masteryDef('mob:wolf');
+    expect(masteryTier(s, wolf)).toBe(0);
+    const base = heroStats(s, s.heroes[0]!).damage;
+    const ev: GameEvent[] = [];
+    addMastery(s, 'mob:wolf', ev, wolf.thresholds[0]! - 1);
+    expect(ev).toEqual([]);
+    addMastery(s, 'mob:wolf', ev);
+    expect(ev).toEqual([{ t: 'trophy', id: 'mob:wolf', tier: 1 }]);
+    expect(masteryBonus(s).damage).toBeCloseTo(wolf.step);
+    expect(heroStats(s, s.heroes[0]!).damage).toBeCloseTo(base * (1 + wolf.step));
+    addMastery(s, 'mob:wolf', ev, wolf.thresholds[3]!);
+    expect(masteryTier(s, wolf)).toBe(4);
+    expect(masteryBonus(s).damage).toBeCloseTo(wolf.step * 4);
+  });
+
+  it('giver et sæt, når alle tre mobs i en zone har samme trin', () => {
+    const s = newGame();
+    const set = masteryDef('set:meadow'), ev: GameEvent[] = [];
+    addMastery(s, 'mob:slime', ev, 100);
+    addMastery(s, 'mob:wolf', ev, 100);
+    expect(masteryTier(s, set)).toBe(0);
+    addMastery(s, 'mob:boar', ev, 100);
+    expect(masteryTier(s, set)).toBe(1);
+    expect(ev.at(-1)).toEqual({ t: 'trophy', id: 'set:meadow', tier: 1 });
+    expect(masteryBonus(s).power).toBeCloseTo(set.step);
+  });
+
+  it('giver sættet for hele verdenen, når alle dens mobs har samme trin', () => {
+    const s = newGame();
+    const world = masteryDef('set:world-1'), ev: GameEvent[] = [];
+    for (const m of MOBS.slice(0, -1)) addMastery(s, 'mob:' + m.id, ev, 100);
+    expect(masteryTier(s, world)).toBe(0);
+    addMastery(s, 'mob:' + MOBS.at(-1)!.id, ev, 100);
+    expect(masteryTier(s, world)).toBe(1);
+    expect(ev.filter(e => e.t === 'trophy' && e.id === 'set:world-1')).toHaveLength(1);
+  });
+
+  it('har ingen trofæer for bosser, fordi de kun kan slås én gang', () => {
+    expect(MASTERY.some(d => d.id.startsWith('boss:'))).toBe(false);
+    const s = newGame();
+    const h = strong(s);
+    s.kills.wolf = 1000; s.kills.boar = 1000;
+    tick(s, 0.05);
+    challenge(s, h, 'meadow-boss');
+    const ev: GameEvent[] = [];
+    advance(s, 120, undefined, ev);
+    expect(s.defeated['meadow-boss']).toBe(true);
+    expect(ev.some(e => e.t === 'trophy')).toBe(false);
+    expect(s.mastery.bosses['meadow-boss']).toBe(1);
+  });
+
+  it('tæller merges og ascensions og viser kun det, der er låst op', () => {
+    const s = newGame();
+    const h = strong(s, 30);
+    expect(masteryVisible(s, masteryDef('mob:bear'))).toBe(false);
+    expect(masteryVisible(s, masteryDef('gear:merges'))).toBe(true);
+    expect(masteryVisible(s, masteryDef('ascension:count'))).toBe(false);
+    addItems(s, 'weapon', 1, 3);
+    merge(s, 'weapon', 1);
+    expect(s.mastery.merges).toBe(1);
+    const ev: GameEvent[] = [];
+    ascend(s, h, ev);
+    expect(s.mastery.ascensions).toBe(1);
+    expect(ev).toEqual([{ t: 'trophy', id: 'ascension:count', tier: 1 }]);
+    expect(masteryVisible(s, masteryDef('ascension:count'))).toBe(true);
+    s.defeated['meadow-boss'] = true;
+    expect(masteryVisible(s, masteryDef('mob:bear'))).toBe(true);
+    const totals = masteryTotals(s);
+    expect(totals.earned).toBe(1);
+    expect(totals.total).toBeGreaterThan(40);
   });
 });
 
@@ -295,6 +407,6 @@ describe('zoner og bosser', () => {
     strong(s);
     const e = estimate(s, h, 'slime');
     expect(e.difficulty).toBe('easy');
-    expect(e.killsPerMinute).toBeGreaterThan(30);
+    expect(e.killsPerMinute).toBeGreaterThan(15);
   });
 });

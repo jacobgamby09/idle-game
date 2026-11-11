@@ -1,5 +1,6 @@
 import { HERO_BASE, TRAITS, levelMult, xpToNext, type TraitId } from './data';
 import { slotStat } from './gear';
+import { masteryBonus } from './mastery';
 import { newHero, type GameState, type Hero } from './state';
 
 export interface HeroStats {
@@ -15,16 +16,16 @@ const STEP = Object.fromEntries(TRAITS.map(t => [t.id, t.step])) as Record<Trait
 
 /**
  * Heltens afledte tal. Det fælles gear giver grundtallene, og heltens level ganger Damage og Health op.
- * En ny helt på level 1 starter derfor med alt det, gearet giver. Traits fra ascension lægges ovenpå.
+ * En ny helt på level 1 starter derfor med alt det, gearet giver. Traits fra ascension og trofæer fra mastery lægges ovenpå.
  */
 export function heroStats(s: GameState, h: Hero): HeroStats {
-  const mult = levelMult(h.level), t = h.ascension.traits;
+  const mult = levelMult(h.level), t = h.ascension.traits, m = masteryBonus(s);
   return {
-    damage: (HERO_BASE.damage + slotStat(s, 'weapon')) * mult * (1 + STEP.might * t.might),
-    maxHp: (HERO_BASE.health + slotStat(s, 'armor')) * mult * (1 + STEP.vigor * t.vigor),
-    // Level giver ikke attack speed. Den kommer fra amuletten og Haste som faste tillæg.
-    speed: HERO_BASE.speed + slotStat(s, 'amulet') + STEP.haste * t.haste,
-    lootMult: 1 + STEP.fortune * t.fortune,
+    damage: (HERO_BASE.damage + slotStat(s, 'weapon')) * mult * (1 + STEP.might * t.might) * (1 + m.damage + m.power),
+    maxHp: (HERO_BASE.health + slotStat(s, 'armor')) * mult * (1 + STEP.vigor * t.vigor) * (1 + m.health + m.power),
+    // Level giver ikke attack speed. Den kommer fra amuletten, Haste og mastery som faste tillæg.
+    speed: HERO_BASE.speed + slotStat(s, 'amulet') + STEP.haste * t.haste + m.speed,
+    lootMult: 1 + STEP.fortune * t.fortune + m.loot,
   };
 }
 
