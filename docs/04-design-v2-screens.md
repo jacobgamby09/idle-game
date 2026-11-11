@@ -38,19 +38,19 @@
 
 - **Alt tæller med det samme:** Guld går i pungen, loot i den fælles stash, og XP til helten, som stiger i level, så snart der er nok.
 - **Ingen grænse på loot.** Gear er bare type og tier, så der er ingen grund til en taske.
-- **Mærke på heltekortet:** Ubrugte points vises som "N POINTS", og et tryk på mærket åbner Hero-skærmen.
-- **Grunde til at kigge forbi** skal være beslutninger, der venter: stat points, merges, bosser, der er klar, og helte, der er vokset fra deres mob. Senere kommer måske et loft på offline-tid og lag med timere. De må ikke straffe den, der er væk.
+- **Grunde til at kigge forbi** skal være beslutninger, der venter: ascension og traits (når de er bygget), merges, bosser, der er klar, og helte, der er vokset fra deres zone. Senere kommer måske et loft på offline-tid og lag med timere. De må ikke straffe den, der er væk.
 
-## Hero-skærmen (This Prestige)
-- **Øverst** en vælger mellem heltene, samme valg som på Gear og Zones.
-- **Helteboksen** viser:
+## Heroes-skærmen (This Prestige)
+*Revideret 11. november 2026. Stat points og heltevælgeren er fjernet. Se CLAUDE.md for hele retningen for helte, XP efter level og ascension.*
+
+- **Øverst det fælles gear:** Tier pr. slot (gælder alle helte) og en knap til "Manage gear".
+- **Én boks pr. helt** med:
   - navn og level
   - XP-bjælke
-  - zone og mob
-  - afledte tal: Damage, Health, Attack speed og Loot chance, hvor gear-bonussen er regnet med
-- **Gear-overblik:** Tier pr. slot (fælles for alle helte), med låste slots og en knap til "Manage gear".
-- **Stats:** Strength, Vitality, Agility og Luck med +1 og +5, og antallet af point, der kan bruges.
-- **Prestige:** Level og stats nulstilles, men gear bliver.
+  - zone og mob (et tryk åbner Zones med den helt valgt)
+  - Damage, Health og attack speed, hvor gear-bonussen er regnet med
+- **Ingen stat-fordeling.** Hvert level giver faste tal (+3 Damage og +15 Health som pladsholdere).
+- **Kommer senere:** heltens ascension (currency, traits og en Ascend-knap) i samme boks.
 
 ## Gear (én skærm: spor pr. slot og merge)
 *Revideret 8. november 2026. Afløser gear pr. helt med Equip/Unequip og stash-filtre, som wireframen stadig viser.*

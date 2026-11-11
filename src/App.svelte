@@ -18,7 +18,6 @@
   let view: HTMLElement | undefined = $state();
 
   // Beslutninger, der venter. Vises som mærker i menuen og en prik på menuknappen.
-  const points = $derived(game.heroes.reduce((n, h) => n + h.points, 0));
   const merges = $derived(SLOTS.reduce((n, sl) => {
     let k = 0;
     for (let t = 1; t < MAX_TIER; t++) if (canMerge(game, sl.id, t)) k++;
@@ -28,11 +27,10 @@
     BOSSES.some(b => bossStatus(game, b.id) === 'ready') && !game.heroes.some(h => h.fight.mode === 'boss'),
   );
   const badges = $derived<Partial<Record<Screen, string>>>({
-    hero: points ? String(points) : undefined,
     gear: merges ? String(merges) : undefined,
     zones: bossReady ? '!' : undefined,
   });
-  const waiting = $derived(points > 0 || merges > 0 || bossReady);
+  const waiting = $derived(merges > 0 || bossReady);
 
   $effect(() => {
     void ui.screen;

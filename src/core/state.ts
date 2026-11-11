@@ -1,5 +1,5 @@
 import Decimal from 'break_eternity.js';
-import { MAX_TIER, MOBS, SLOTS, type SlotId, type StatId } from './data';
+import { MAX_TIER, MOBS, SLOTS, type SlotId } from './data';
 
 // Hele spillets tilstand. Kernen kender ikke til DOM'en, så den kan køre i både browser og Node.
 // Gold er Decimal, fordi den kan vokse sig stor. Kamptal er almindelige tal indtil videre.
@@ -41,9 +41,6 @@ export interface Hero {
   level: number;
   /** XP mod næste level. */
   xp: number;
-  /** Ubrugte stat points. */
-  points: number;
-  stats: Record<StatId, number>;
   /** Mob-id, helten farmer. */
   target: string;
   fight: Fight;
@@ -82,8 +79,7 @@ export interface GameState {
 export function newHero(id: string, name: string, target = MOBS[0]!.id): Hero {
   return {
     id, name,
-    level: 1, xp: 0, points: 0,
-    stats: { strength: 0, vitality: 0, agility: 0, luck: 0 },
+    level: 1, xp: 0,
     target,
     // hp sættes til max-liv ved første tick.
     fight: { mode: 'farm', boss: null, phase: 'walk', timer: 0, hp: Infinity, atk: 0, enemy: null },

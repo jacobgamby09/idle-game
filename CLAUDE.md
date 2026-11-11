@@ -21,21 +21,21 @@ Projektet ligger i `C:\dev\idle-game` og er et git-repo, der pushes til https://
   - `data.ts`: indhold og tal (World 1 med zoner, mobs, bosser og warden, kurver for fjender, XP og gear). Navne og tal er pladsholdere.
   - `state.ts`: tilstanden (helte, gear-spor, kills, klarede bosser).
   - `combat.ts`: kampen pr. helt, hændelser til UI'et og `estimate()` til sværhedsgrad.
-  - `hero.ts`: afledte tal, XP og levels samt stat-fordeling. `gear.ts`: drops og merge. `zones.ts`: åbne zoner, bosskrav og bossforsøg.
+  - `hero.ts`: afledte tal (faste tal pr. level, `LEVEL_GAIN` i `data.ts`), XP og levels. `gear.ts`: drops og merge. `zones.ts`: åbne zoner, bosskrav og bossforsøg.
   - `rng.ts`: tilfældighed med seed, så simuleringer kan gentages.
 - `src/App.svelte` og `src/ui/` er UI'et:
   - `game.svelte.ts`: spillets tilstand som `$state`, game loop (requestAnimationFrame med en reserve-timer) og hændelser fra kernen. HUD'ens "Speed ×1/×4/×16" er kun til test.
   - `battle/`: Battle-skærmen med næste boss øverst og ét kort pr. helt. `lane.ts` tegner banen som pixel art (scenen i halv opløsning, skaleret op uden udjævning, og teksten skarpt ovenpå) og står for alle effekter: optakt og slag, blink og tilbageslag ved træffere, gnister ved drab, mønter, XP og drops, der flyver hjem. `signals.svelte.ts` fortæller resten af UI'et, når en belønning lander (Gold hopper, XP-bjælken og Last drop blinker). `stats.svelte.ts` regner XP og guld pr. minut.
   - `art/`: grafikken, tegnet fra bunden i koden. `sprites.ts` har helten, alle mobs (16 × 16), bosser og The Warden (24 × 24, spejlede halvdele) og drop-ikoner som tekstgitre med paletter. `biomes.ts` bygger baggrunden pr. zone af lag med parallax (Meadow, Forest, Caves). `SpriteIcon.svelte` viser en figur i UI'et, fx i Zones.
-  - `HeroScreen`, `ZonesScreen` (mobs med sværhedsgrad og drops, bosser) og `GearScreen` (spor pr. slot med merge). `BossBlock` viser en boss med kill-krav og Challenge-knap.
-  - Menuen viser mærker for beslutninger, der venter (points, merges, boss klar), og menuknappen får en prik.
+  - `HeroScreen` (skærmen Heroes: fælles gear øverst og én boks pr. helt), `ZonesScreen` (mobs med sværhedsgrad og drops, bosser) og `GearScreen` (spor pr. slot med merge). `BossBlock` viser en boss med kill-krav og Challenge-knap.
+  - Menuen viser mærker for beslutninger, der venter (merges, boss klar), og menuknappen får en prik.
 - `tools/sim.ts` er simulatoren. `tools/balance-sim-zones.js` hører til prototype 02.
 - `docs/` indeholder research og designdokumenter. `04-design-v2-screens.md` er den gældende retning.
 - `wireframe/` er den gamle wireframe. Den viser stadig gear pr. helt og floors, men stilen og skærmstrukturen er udgangspunktet for UI'et.
 - `prototypes/01-slot-machine/` er lagt på hylden.
 - `prototypes/02-zones/` har et kampsystem og systemer, der stadig kan genbruges.
 
-Kommandoer: `npm run dev` (udvikling på localhost:5173), `npm test`, `npm run check`, `npm run build` og `npm run sim -- 8 --every=120` (8 timer, hvor en bot fordeler points, merger, tager bosser og vælger mobs hvert 120. sekund; `--every=1800` svarer til en spiller, der kigger forbi hver halve time).
+Kommandoer: `npm run dev` (udvikling på localhost:5173), `npm test`, `npm run check`, `npm run build` og `npm run sim -- 8 --every=120` (8 timer, hvor en bot merger, tager bosser og vælger mobs hvert 120. sekund; `--every=1800` svarer til en spiller, der kigger forbi hver halve time).
 
 Online-versioner (private links på min claude.ai-konto):
 - Spillet (bygget fra `dist/index.html` med `npm run build`): https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk
@@ -68,7 +68,7 @@ Online-versioner (private links på min claude.ai-konto):
 - Ét kort pr. helt, og man scroller igennem dem.
 - Kortet har heltens navn og Lv, zone og mob (fx "Forest · Bear T2") og selve banen.
 - Kortet viser XP-bjælken og tællere som Kills (på den valgte mob) og drops. Drops popper op på kortet, og "LEVEL UP" sker live i kampen.
-- Ubrugte stat points vises som et "N POINTS"-mærke på kortet, og mærket fører til Hero-skærmen.
+- "N POINTS"-mærket er fjernet sammen med stat points. Kortet kan senere få et mærke for ascension.
 - Der er ingen zonevælger på kampskærmen.
 
 **Kamp** *(revideret 8. nov. 2026)*
@@ -79,14 +79,30 @@ Online-versioner (private links på min claude.ai-konto):
 
 **Belønninger** *(besluttet 9. nov. 2026)*
 - XP, guld og loot tæller med det samme. Der er ingen Collect og ingen taske med loft.
-- Helten stiger i level, så snart der er XP nok, og får stat points med det samme.
-- Grundene til at kigge forbi skal være beslutninger, der venter (stat points, merges, bosser, der er klar, og helte, der er vokset fra deres mob), og senere fx et loft på offline-tid og lag med timere. De må ikke straffe den, der er væk.
+- Helten stiger i level, så snart der er XP nok, og bliver stærkere med det samme.
+- Grundene til at kigge forbi skal være beslutninger, der venter (ascension og traits, merges, bosser, der er klar, og helte, der er vokset fra deres zone), og senere fx et loft på offline-tid og lag med timere. De må ikke straffe den, der er væk.
 
-**Hero (This Prestige)**
-- Vælger mellem heltene.
-- Level, XP-bjælke, zone og afledte tal (Damage, Health, Attack speed, Loot chance).
-- Gear-tier pr. slot (fælles for alle helte, kun til visning).
-- Stat-fordeling på Strength, Vitality, Agility og Luck med +1 og +5.
+**Heroes (This Prestige)** *(revideret og bygget 11. nov. 2026)*
+- Fælles gear øverst (tier pr. slot), fordi det gælder alle helte.
+- Derunder én boks pr. helt med level, XP-bjælke, zone og de vigtigste tal (Damage, Health og attack speed). Ingen heltevælger. Et tryk på zonen åbner Zones med den helt valgt.
+- Ingen stat-fordeling. Hvert level giver faste tal: +3 Damage og +15 Health (pladsholdere). Attack speed kommer fra amuletten, og loot chance har ingen kilde, før traits kommer.
+- Ikke bygget endnu: boksen skal også vise heltens ascension (currency, traits og en Ascend-knap).
+
+**XP efter level** *(besluttet 11. nov. 2026, ikke bygget endnu)*
+- Hver zone har et vejledende level. Claudes forslag: level pr. mob, og zonen viser spændet (fx "Lv 1–8").
+- En helt over det vejledende level får mindre XP, og en helt under får en bonus.
+- Claudes forslag: bonussen har et loft, og kun XP rammes, ikke Gold og drops, så de lave zoner stadig er værd at stå i.
+
+**Hero ascension** *(retning besluttet 11. nov. 2026, bygges før account prestige)*
+- Ascension nulstiller én helts level til 1. Zoner, bosser, gear og de andre helte røres ikke.
+- Spilleren vælger selv hvornår. Følelsen skal være: "nu tager det for lang tid at stige i level, så jeg ascender".
+- Ascension giver et XP-boost, så helten både kommer hurtigere tilbage og nemmere forbi sin mur. Muren skal blive ved med at komme igen i en eller anden form.
+- **XP-boostet følger heltens samlede optjente currency**, ikke antallet af ascensions og ikke det, der står tilbage efter køb af traits. Så kan man ikke ascende igen og igen på lavt level for at samle boost, og man skal ikke vælge mellem boost og traits.
+- Ascension giver en currency (arbejdsnavn Essence). Jo højere level, jo mere, så man ikke kan ascende på level 5 og få noget ud af det.
+- Traits købes for den currency. Hver trait har et maks antal upgrades (som i IOM), og prisen stiger for hvert level. Man får alle traits før eller siden, så ingen kan ødelægge ("bricke") en helt med forkerte valg.
+- De første fire traits: Might (Damage), Vigor (Health), Haste (attack speed) og Fortune (loot chance). Haste skal holdes lav, så attack speed ikke stikker af. Fortune skal være sjælden og lille (omkring +1 %), fordi loot chance skal være en "rare" upgrade i hele spillet og et af de primære mål at farme efter i starten.
+- Senere kommer flere traits, fx crit og crit damage, og traits, der booster andre dele af spillet.
+- Claudes forslag, ikke besluttet: currency og traits er pr. helt. Ascend-knappen viser, hvad man får nu, og hvad næste level lægger til. Under et vist level giver ascension nul, og så er knappen slået fra. Nye traits låses op af milestones.
 
 **Gear (Permanent, overlever prestige)** *(besluttet 8. nov. 2026)*
 - Gear er et spor pr. slot, ikke enkelte items. Slots: Weapon, Armor og Amulet. Flere slots låses op senere.
@@ -112,14 +128,17 @@ Online-versioner (private links på min claude.ai-konto):
 - Zones-skærmen har én sektion pr. zone med en liste af mobs (tier, drops, kills, knap til at sende en helt dertil) og nederst bossen med kravene som fremskridtsbjælker.
 - Låste zoner viser kravet.
 
-**Flere helte**
-- Vi går efter mere end én helt. Heltene er parallelle farmere: hver zone dropper bestemte slots, så helte i forskellige zoner fodrer forskellige gear-spor på samme tid.
-- Det, der adskiller heltene, er level, prestige level og zone. Klasser venter vi med.
-- Hver helt har egne level og stats. Gear, stash og guld er fælles.
+**Flere helte** *(revideret 11. nov. 2026)*
+- Vi går efter mere end én helt, så Battle har flere kampe i gang på samme tid.
+- **Én helt pr. zone.** To helte kan ikke farme samme zone. (Claudes forslag: to helte kan bytte zone i ét tryk, så en svag helt ikke låses fast.)
+- Hver helt har eget level. Gear, stash og guld er fælles.
+- En ny helt skal levels op fra 1, men kan starte i en højere zone, fordi gear er fælles. Det kræver, at gear giver faste tal i stedet for procent af heltens egne tal (fx Sword giver Damage, Chestplate giver Health).
+- Den første ekstra helt kommer fra en anden kilde end prestige (ikke besluttet hvilken; Claudes bud er Meadow-bossen). Flere helte derefter kommer umiddelbart fra account prestige.
+- Det, der adskiller heltene, er level, zone og ascension. Klasser venter vi med.
 
-**Prestige**
-- Nulstiller level, stats og zonefremskridt.
-- Gear og stash bliver.
+**Prestige** *(to lag, besluttet 11. nov. 2026)*
+- **Hero ascension** nulstiller kun én helt (se ovenfor).
+- **Account prestige** er den store: den nulstiller level, zonefremskridt og heltenes ascension. Gear og stash bliver. Den er en større ting, som ikke er designet endnu.
 
 ## Prøvet og fravalgt
 - **Slot-maskine som meta-progression (prototype 01):** konceptet kunne ikke mærkes.
@@ -130,6 +149,7 @@ Online-versioner (private links på min claude.ai-konto):
 - **Gear pr. helt med Equip/Unequip og stash-filtre (wireframen):** for meget administration. Erstattet af fælles gear-spor pr. slot.
 - **Auto-merge:** ikke nødvendigt, fordi man merger sjældent.
 - **Zoner med 10 floors, boss på floor 10 og reset til floor 1 ved død (wireframen):** erstattet af frit valgbare mobs pr. zone og en boss med indgangskrav.
+- **Stat points, der fordeles ved hvert level (Strength, Vitality, Agility, Luck):** for mange klik, når der kommer flere helte. Erstattet af faste tal pr. level, og senere traits ved ascension. Fjernet 11. nov. 2026.
 - **Én menuknap, der bliver til et kryds (som i IOM):** krydset betød både "luk menuen" og "tilbage til Battle" og sagde ikke, hvor man endte. Erstattet af to faste knapper, Battle og Menu, 10. nov. 2026.
 - **Collect og en taske med loft (50):** straffede spillere, der var væk (i simulatoren gik ~1.000 items tabt ved besøg hver halve time), og knappen gav ingen spænding, når gear bare er type og tier. Fjernet 9. nov. 2026.
 
@@ -143,12 +163,14 @@ Online-versioner (private links på min claude.ai-konto):
 - Tilgangen med simulering af tempo.
 
 ## Åbne spørgsmål
-- Prestige: navn, valuta og meta-opgraderinger. Er prestige pr. helt (prestige level adskiller heltene) eller fælles for kontoen?
+- Account prestige: navn, valuta og meta-opgraderinger, og hvor tidligt den første skal komme.
+- Hero ascension: navn på currency, hvor meget et level giver, priser og maks pr. trait, og hvor stort XP-boostet er pr. optjent currency.
+- **Stort balance pass** efter regelændringerne (faste stats, gear som faste tal, XP efter level, ascension). Jacob er ikke tilfreds med balancen nu. Loot chance og antal items pr. merge skal ses sammen, og attack speed må ikke stikke af.
 - Klasser til heltene, hvis det føles fladt, at de kun er farmere.
 - Warden: endeligt navn.
 - Milestones: hvilke milestones findes (fx bosser, Wardens, hero level, kills, højeste gear-tier), og hvad låser hver op?
 - Currencies: navne, hvad premium currency bruges til, og hvilke mekanikker den anden currency fodrer. Skal mobs også give den løbende, når bosser kun giver den én gang?
-- Hvordan Hero 2 og flere låses op. Wireframen har et låst "Recruit"-felt (Warden 3).
+- Hvilken kilde der giver Hero 2 (ikke prestige). Wireframen har et låst "Recruit"-felt (Warden 3).
 - Auto-advance og pins på Battle.
 - Grunde til at kigge forbi: loft på offline-tid (fx 4 timer fra start, kan udvides), mærker for beslutninger, der venter, og senere lag med timere som Camps.
 - Hvad guld bruges til. Der er ingen gold sink endnu.
@@ -158,17 +180,27 @@ Online-versioner (private links på min claude.ai-konto):
 - Long-term: runs og farming må gerne blive lange, med parallelle lag at engagere sig i, mens heltene grinder. Alt skal køre offline (se `docs/02-design-v0-slot-machine.md`, afsnit 3b).
 
 ## Næste skridt
-Hele loopet kan spilles: Battle, Hero (stat points), Zones (vælg mob, bossforsøg) og Gear (merge). Banen er pixel art i baseline-stilen med hele World 1 tegnet (9 mobs, 3 bosser, The Warden og 3 biomes), og trin 1 og 2 af planen for en mere tilfredsstillende kamp er bygget (slag og drab med vægt, belønninger, der flyver hjem). Der er endnu ingen gemning, så en genindlæsning starter forfra, og ingen offline-tid.
+Hele loopet kan spilles: Battle, Heroes (overblik), Zones (vælg mob, bossforsøg) og Gear (merge). Banen er pixel art i baseline-stilen med hele World 1 tegnet (9 mobs, 3 bosser, The Warden og 3 biomes), og trin 1 og 2 af planen for en mere tilfredsstillende kamp er bygget (slag og drab med vægt, belønninger, der flyver hjem). Der er endnu ingen gemning, så en genindlæsning starter forfra, og ingen offline-tid.
 
 Prioriteten er, at main loop føles godt og er satisfying. Næste skridt:
 1. **Jacob prøver den nye bane** og giver feedback på følelsen, grafikken og UI'et (hans UI-liste).
-2. **Resten af UI'et**, før der kommer nye mekanikker. Farverne er skiftet til "Let + mørk". Tilbage står: Jacobs UI-liste skærm for skærm (Battle-kortet, Gear, Zones og Hero) og respons på handlinger (merge, stat points og Challenge får blink og hop som i banen).
+2. **Resten af UI'et**, før der kommer nye mekanikker. Farverne er skiftet til "Let + mørk". Tilbage står: Jacobs UI-liste skærm for skærm (Battle-kortet, Gear, Zones og Hero) og respons på handlinger (merge og Challenge får blink og hop som i banen).
 3. **Trin 3 af kamp-planen** (kræver små regelændringer, så det er Jacobs valg): crits, kill streak og lyd.
 4. **Gem og offline-tid**, så spillet kan spilles over flere dage.
 5. **Gear-design i simulatoren:** buffs pr. tier, hovedstats og merge-priser.
 
+Rækkefølge for arbejdet med helte (aftalt 11. nov. 2026, kun skridt 1 er bygget):
+1. **Bygget:** faste stats pr. level og ny Heroes-skærm (stat points er fjernet).
+2. Level pr. zone eller mob og XP efter level-forskel.
+3. Gear som faste tal.
+4. Hero ascension med currency og traits.
+5. Hero 2 og én helt pr. zone.
+6. Account prestige, når den er designet.
+7. Balance pass, hvor simulatoren lærer flere helte.
+
 Resten af UI'et (kort, menu, skærme) har wireframens former med banens farver på mørk bund. Kun banen og figurerne er pixel art.
 
 Tempo med pladsholder-tallene (seed 1, én helt):
-- **Besøg hver 2. min:** Meadow boss 12 min, Forest boss 30 min, Caves boss 1 t 30, Warden 4 t 20.
-- **Besøg hver 30. min:** Meadow boss 2 t, Warden 5 t 30. Forskellen skyldes nu kun beslutninger, der venter (points, valg af mob og bossforsøg).
+- **Besøg hver 2. min:** Meadow boss 10 min, Forest boss 36 min, Caves boss 2 t 25, Warden 4 t 25.
+- **Besøg hver 30. min:** Meadow boss 2 t, Warden 5 t 30. Forskellen skyldes kun beslutninger, der venter (valg af mob og bossforsøg).
+- Tallene er målt efter, at stat points blev fjernet (11. nov. 2026). Caves tager en time længere end før, og det er ikke tunet.

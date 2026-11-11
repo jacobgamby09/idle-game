@@ -1,13 +1,13 @@
 // Simulator: spiller kernen igennem i Node med en simpel "bot", så tempoet kan tunes.
 // Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n] [--quiet]
 //   timer     hvor længe der simuleres (standard 8)
-//   --every   hvor tit botten kigger forbi og fordeler points, merger, tager bosser og vælger mobs (standard 120 sek)
+//   --every   hvor tit botten kigger forbi og merger, tager bosser og vælger mobs (standard 120 sek)
 //   --heroes  antal helte fra start (standard 1)
 import {
-  BOSSES, MAX_TIER, MOBS, SLOTS, STATS,
-  addHero, advance, allocate, bossDef, bossStatus, canMerge, challenge, estimate,
+  BOSSES, MAX_TIER, MOBS, SLOTS,
+  addHero, advance, bossDef, bossStatus, canMerge, challenge, estimate,
   fmt, heroStats, merge, mobDef, newGame, openZones, reqProgress, setTarget,
-  type GameEvent, type GameState, type Hero, type StatId,
+  type GameEvent, type GameState,
 } from '../src/core/index';
 
 // ---------- argumenter ----------
@@ -27,22 +27,6 @@ if (!(hours > 0) || !(every > 0)) {
 }
 
 // ---------- botten ----------
-/** Sådan fordeler botten stat points: forholdet mellem stats. */
-const WEIGHTS: Record<StatId, number> = { strength: 2, vitality: 2, agility: 1, luck: 0 };
-
-function spendPoints(h: Hero) {
-  while (h.points > 0) {
-    let best: StatId = 'strength', score = Infinity;
-    for (const st of STATS) {
-      const w = WEIGHTS[st.id];
-      if (w <= 0) continue;
-      const sc = h.stats[st.id] / w;
-      if (sc < score) { score = sc; best = st.id; }
-    }
-    allocate(h, best, 1);
-  }
-}
-
 function mergeEverything(s: GameState) {
   let n = 0;
   for (const sl of SLOTS) for (let t = 1; t < MAX_TIER; t++) while (canMerge(s, sl.id, t)) { merge(s, sl.id, t); n++; }
@@ -122,7 +106,6 @@ while (s.time < end) {
   const bestBefore = Object.fromEntries(SLOTS.map(sl => [sl.id, s.gear[sl.id].best]));
   mergeEverything(s);
   for (const sl of SLOTS) if (s.gear[sl.id].best > bestBefore[sl.id]!) mark(s, `${sl.id} T${s.gear[sl.id].best} (merge)`);
-  s.heroes.forEach(spendPoints);
   tryBosses(s);
   chooseTargets(s);
 }
@@ -138,8 +121,7 @@ if (!quiet) {
 console.log('Slutstatus');
 for (const h of s.heroes) {
   const hs = heroStats(s, h);
-  const st = STATS.map(x => `${x.name.slice(0, 3)} ${h.stats[x.id]}`).join(' · ');
-  console.log(`  ${h.name} Lv ${h.level} (${st}) · Dmg ${fmt(hs.damage)} · HP ${fmt(hs.maxHp)} · ${hs.speed.toFixed(2)}/s · farmer ${mobDef(h.target).name}`);
+  console.log(`  ${h.name} Lv ${h.level} · Dmg ${fmt(hs.damage)} · HP ${fmt(hs.maxHp)} · ${hs.speed.toFixed(2)}/s · farmer ${mobDef(h.target).name}`);
 }
 console.log('  Gear:  ' + SLOTS.map(sl => {
   const g = s.gear[sl.id];

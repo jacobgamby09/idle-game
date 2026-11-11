@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { BOSSES, bossDef, fmt, mobDef, reqProgress, bossStatus, xpToNext, zoneDef, parseItem } from '../../core/index';
-  import { game, go, onFrame } from '../game.svelte';
+  import { game, onFrame } from '../game.svelte';
   import Icon, { type IconName } from '../Icon.svelte';
   import { tierClass, slotDef } from '../labels';
   import { drawLane } from './lane';
@@ -35,7 +35,6 @@
   let card: HTMLElement;
   let xpBar: HTMLElement;
   let dropCell: HTMLElement;
-  let pts: HTMLElement | undefined = $state();
   onMount(() => onFrame(() => drawLane(canvas, game, hero)));
 
   // Små blink, når en belønning lander (se signals.svelte.ts).
@@ -51,7 +50,6 @@
   $effect(() => {
     if (!signals.level[hero.id] || calm) return;
     card?.animate([{ boxShadow: '0 0 0 4px var(--hero)' }, { boxShadow: '0 0 0 12px transparent' }], { duration: 650, easing: 'ease-out' });
-    pts?.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'ease-out' });
   });
 </script>
 
@@ -59,11 +57,6 @@
   <div class="hc-head">
     <span class="hc-name">
       {hero.name} <span class="lv">Lv {hero.level}</span>
-      {#if hero.points > 0}
-        <button type="button" class="pts" bind:this={pts} title="Spend points on the Hero screen" onclick={() => go('hero', index)}>
-          {hero.points} POINT{hero.points === 1 ? '' : 'S'}
-        </button>
-      {/if}
     </span>
     <span class="hc-zone">
       <b>{zone.name}</b><br>
@@ -122,7 +115,6 @@
   .hc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 12px 6px; }
   .hc-name { font: 700 14px var(--f-mono); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .lv { font-weight: 600; color: var(--muted); font-size: 12px; }
-  .pts { font: 700 10px var(--f-mono); letter-spacing: .08em; background: var(--accent); color: var(--on-accent); border: 0; border-radius: 999px; padding: 3px 8px; cursor: pointer; }
   .hc-zone { font: 600 11px var(--f-mono); color: var(--muted); text-align: right; }
   .hc-zone b { color: var(--ink); }
   .bossname { color: var(--enemy); font-weight: 700; }

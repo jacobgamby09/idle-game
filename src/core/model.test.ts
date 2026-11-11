@@ -5,10 +5,10 @@ import {
   type GameEvent, type GameState,
 } from './index';
 
-function strong(s: GameState, power = 200) {
+/** En helt på højt level. Level giver faste tal, så den er stærk nok til Meadow-bossen. */
+function strong(s: GameState, level = 60) {
   const h = s.heroes[0]!;
-  h.stats.strength = power;
-  h.stats.vitality = power;
+  h.level = level;
   return h;
 }
 
@@ -52,14 +52,14 @@ describe('gear-spor', () => {
 describe('kamp og belønninger', () => {
   it('giver XP, guld og loot med det samme og stiger i level undervejs', () => {
     const s = newGame(7);
-    strong(s);
     const ev: GameEvent[] = [];
     advance(s, 300, undefined, ev);
     const h = s.heroes[0]!;
     expect(s.kills.slime).toBeGreaterThan(50);
     expect(s.gold.gt(0)).toBe(true);
     expect(h.level).toBeGreaterThan(1);
-    expect(h.points).toBe(3 * (h.level - 1));
+    // Hvert level giver faste tal (+3 Damage), og Sword T1 lægger 5 % oveni.
+    expect(heroStats(s, h).damage).toBeCloseTo((6 + 3 * (h.level - 1)) * 1.05);
     expect(h.xp).toBeLessThan(xpToNext(h.level));
     expect(s.gear.weapon.stash[1]).toBe(s.lifetime.drops);
     expect(s.gear.weapon.best).toBe(1);

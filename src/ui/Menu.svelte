@@ -8,7 +8,7 @@
   const GROUPS: { title: string; tiles: { id: Screen; label: string; icon: IconName }[] }[] = [
     { title: 'Permanent', tiles: [{ id: 'gear', label: 'Gear', icon: 'sword' }] },
     { title: 'This Prestige', tiles: [
-      { id: 'hero', label: 'Hero', icon: 'hero' },
+      { id: 'hero', label: 'Heroes', icon: 'hero' },
       { id: 'zones', label: 'Zones', icon: 'map' },
     ] },
     { title: 'Miscellaneous', tiles: [

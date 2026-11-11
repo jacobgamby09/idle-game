@@ -12,19 +12,10 @@ export const DAMAGE_SPREAD = 0.1;
 
 // ---------- helte ----------
 export const HERO_BASE = { damage: 6, health: 50, speed: 1 };
-export const POINTS_PER_LEVEL = 3;
+/** Faste tal pr. level: level 1 har grundtallene, og hvert level derefter lægger dette til. Der er ingen stat points. */
+export const LEVEL_GAIN = { damage: 3, health: 15 };
 /** XP, der skal til for at gå fra `level` til `level + 1`. */
 export const xpToNext = (level: number): number => Math.round(12 * Math.pow(1.2, level - 1));
-
-export type StatId = 'strength' | 'vitality' | 'agility' | 'luck';
-export interface StatDef { id: StatId; name: string; desc: string }
-export const STATS: readonly StatDef[] = [
-  { id: 'strength', name: 'Strength', desc: '+2 damage per point' },
-  { id: 'vitality', name: 'Vitality', desc: '+12 health per point' },
-  { id: 'agility', name: 'Agility', desc: '+3% attack speed per point' },
-  { id: 'luck', name: 'Luck', desc: '+3% loot chance per point' },
-];
-export const STAT_EFFECT = { strength: 2, vitality: 12, agility: 0.03, luck: 0.03 };
 
 // ---------- gear ----------
 export type SlotId = 'weapon' | 'armor' | 'amulet';

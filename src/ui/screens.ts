@@ -4,7 +4,7 @@ export const TITLES: Record<Screen, string> = {
   battle: 'Battle',
   menu: 'Menu',
   gear: 'Gear',
-  hero: 'Hero',
+  hero: 'Heroes',
   zones: 'Zones',
   stats: 'Stats',
   options: 'Options',
