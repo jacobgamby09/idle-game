@@ -33,6 +33,20 @@ export function onFrame(fn: (dt: number, real: number) => void): () => void {
 
 let running = false;
 
+const reported = new Set<string>();
+/** Kører en lytter eller tegner. Fejl meldes én gang i konsollen i stedet for at vælte game loop. */
+function guard(fn: () => void): void {
+  try {
+    fn();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!reported.has(msg)) {
+      reported.add(msg);
+      console.error(err);
+    }
+  }
+}
+
 /**
  * Starter game loop. Den tegner med requestAnimationFrame, men en reserve-timer holder spillet i gang,
  * når der ikke tegnes (fx skjult fane eller panel). Lange huller begrænses indtil videre til 1 sekund;
@@ -43,16 +57,19 @@ export function startLoop(): () => void {
   running = true;
   let last = performance.now();
   const step = (now: number) => {
-    const real = Math.min(1, (now - last) / 1000);
-    last = now;
+    // Det første frame kan have et tidsstempel, der ligger før `last`, så tiden må aldrig gå baglæns.
+    const real = Math.max(0, Math.min(1, (now - last) / 1000));
+    last = Math.max(last, now);
     const dt = real * ui.speed;
     const ev: GameEvent[] = [];
     advance(game, dt, STEP, ev);
-    for (const e of ev) for (const fn of listeners) fn(e);
-    for (const fn of frameHooks) fn(dt, real);
+    // En fejl i én lytter eller tegner må ikke stoppe de andre.
+    for (const e of ev) for (const fn of listeners) guard(() => fn(e));
+    for (const fn of frameHooks) guard(() => fn(dt, real));
   };
   let raf = 0;
-  const frame = (now: number) => { step(now); raf = requestAnimationFrame(frame); };
+  // Næste frame bestilles først, så løkken overlever, selv hvis et frame fejler.
+  const frame = (now: number) => { raf = requestAnimationFrame(frame); step(now); };
   raf = requestAnimationFrame(frame);
   const backup = setInterval(() => {
     const now = performance.now();

@@ -12,6 +12,7 @@
   import ZonesScreen from './ui/ZonesScreen.svelte';
   import { SPEEDS, game, go, onEvent, onFrame, startLoop, toggleMenu, ui } from './ui/game.svelte';
   import { bonusText, itemName } from './ui/labels';
+  import { pulse } from './ui/pulse';
   import { TITLES, type Screen } from './ui/screens';
   import { toast, toasts } from './ui/toasts.svelte';
 
@@ -59,8 +60,8 @@
   let shownGold = $state(0);
   let goldEl: HTMLElement | undefined = $state();
   $effect(() => {
-    if (!signals.gold || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    goldEl?.animate([{ transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 200, easing: 'ease-out' });
+    if (!signals.gold) return;
+    pulse(goldEl, 'gold', [{ transform: 'scale(1.2)' }, { transform: 'scale(1)' }], { duration: 200, easing: 'ease-out' });
   });
 
   onMount(() => {

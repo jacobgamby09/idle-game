@@ -4,6 +4,7 @@
   import { game, onFrame } from '../game.svelte';
   import Icon, { type IconName } from '../Icon.svelte';
   import { tierClass, slotDef } from '../labels';
+  import { pulse } from '../pulse';
   import { drawLane } from './lane';
   import { signals } from './signals.svelte';
   import { lastDrop, rates } from './stats.svelte';
@@ -37,19 +38,18 @@
   let dropCell: HTMLElement;
   onMount(() => onFrame(() => drawLane(canvas, game, hero)));
 
-  // Små blink, når en belønning lander (se signals.svelte.ts).
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Små blink, når en belønning lander (se signals.svelte.ts og pulse.ts).
   $effect(() => {
-    if (!signals.xp[hero.id] || calm) return;
-    xpBar?.animate([{ filter: 'brightness(1.35)' }, { filter: 'brightness(1)' }], { duration: 180 });
+    if (!signals.xp[hero.id]) return;
+    pulse(xpBar, 'xp', [{ filter: 'brightness(1.35)' }, { filter: 'brightness(1)' }], { duration: 180 });
   });
   $effect(() => {
-    if (!signals.drop[hero.id] || calm) return;
-    dropCell?.animate([{ background: 'var(--accent-soft)' }, { background: 'transparent' }], { duration: 600 });
+    if (!signals.drop[hero.id]) return;
+    pulse(dropCell, 'drop', [{ background: 'var(--accent-soft)' }, { background: 'transparent' }], { duration: 600 });
   });
   $effect(() => {
-    if (!signals.level[hero.id] || calm) return;
-    card?.animate([{ boxShadow: '0 0 0 4px var(--hero)' }, { boxShadow: '0 0 0 12px transparent' }], { duration: 650, easing: 'ease-out' });
+    if (!signals.level[hero.id]) return;
+    pulse(card, 'level', [{ boxShadow: '0 0 0 4px var(--hero)' }, { boxShadow: '0 0 0 12px transparent' }], { duration: 650, easing: 'ease-out' });
   });
 </script>
 

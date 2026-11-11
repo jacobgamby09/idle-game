@@ -165,6 +165,8 @@ export function stepFx(s: GameState, real: number, dt: number): void {
 }
 
 // ---------- tegning ----------
+/** Billede nr. i af en animation. Virker også for negative tal, så et skævt tidsstempel aldrig giver et tomt billede. */
+const frameAt = <T>(frames: readonly T[], i: number): T => frames[((Math.floor(i) % frames.length) + frames.length) % frames.length || 0]!;
 const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MONO = '"Martian Mono", ui-monospace, monospace';
 type Ctx = CanvasRenderingContext2D;
@@ -230,14 +232,14 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero): void {
     b.globalAlpha = 1;
   }
   b.globalAlpha = dead ? .35 : 1;
-  const hframe = f.phase === 'walk' && !still ? Math.floor(fx.t * 7) % 2 : 0;
-  b.drawImage(fx.hurt > .05 ? hero.flash : hero.frames[hframe]!, hx - 8 + hdx, G - 16);
+  const hframe = frameAt(hero.frames, f.phase === 'walk' && !still ? fx.t * 7 : 0);
+  b.drawImage(fx.hurt > .05 ? hero.flash : hframe, hx - 8 + hdx, G - 16);
   b.globalAlpha = 1;
 
   // Fjenden: blinker og skubbes tilbage, når den rammes, og læner sig frem før sit eget slag.
   const art = enemyArt(enemyId);
   const lift = art.lift + (still ? 0 : Math.round(Math.sin(fx.t * 4) * art.bob));
-  const frame = art.frames[art.fps && !still ? Math.floor(fx.t * art.fps) % art.frames.length : 0]!;
+  const frame = frameAt(art.frames, art.fps && !still ? fx.t * art.fps : 0);
   const half = art.size / 2;
   let mx = -99;
   if (f.phase === 'fight' && f.enemy) {
