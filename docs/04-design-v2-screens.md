@@ -16,7 +16,7 @@
 ## Battle-skærmen
 - **Heltekort:** Ét kort pr. helt, som man scroller igennem. Til at begynde med er der kun én helt.
 - **Hvert kort indeholder:**
-  - **Header:** heltens navn og Lv, zone og mob, fx "Forest · Bear T2", og et "N POINTS"-mærke, når der er ubrugte points.
+  - **Header:** heltens navn og Lv, zone og mob med mobbens level, fx "Forest · Bear Lv 21".
   - **Banen:** helten går mod højre og møder fjender, og begge slår, når deres angrebsbjælke er fuld. Drops popper op, og "LEVEL UP" vises live.
   - **Footer:** XP-bjælke og tællere som Kills på den valgte mob og drops. Der er ingen Collect-knap.
 - **Der er ingen zonevælger på kampskærmen.**

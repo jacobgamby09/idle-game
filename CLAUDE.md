@@ -66,7 +66,8 @@ Online-versioner (private links på min claude.ai-konto):
 
 **Battle**
 - Ét kort pr. helt, og man scroller igennem dem.
-- Kortet har heltens navn og Lv, zone og mob (fx "Forest · Bear T2") og selve banen.
+- Kortet har heltens navn og Lv, zone og mob med mobbens level (fx "Forest · Bear Lv 21") og selve banen.
+- Under XP/min står effekten af level-forskellen, fx "+40% XP" (mint) eller "−40% XP" (rød). Det er også signalet om, at helten er vokset fra sin mob.
 - Kortet viser XP-bjælken og tællere som Kills (på den valgte mob) og drops. Drops popper op på kortet, og "LEVEL UP" sker live i kampen.
 - "N POINTS"-mærket er fjernet sammen med stat points. Kortet kan senere få et mærke for ascension.
 - Der er ingen zonevælger på kampskærmen.
@@ -88,10 +89,11 @@ Online-versioner (private links på min claude.ai-konto):
 - Ingen stat-fordeling. Hvert level giver faste tal: +3 Damage og +15 Health (pladsholdere). Attack speed kommer fra amuletten, og loot chance har ingen kilde, før traits kommer.
 - Ikke bygget endnu: boksen skal også vise heltens ascension (currency, traits og en Ascend-knap).
 
-**XP efter level** *(besluttet 11. nov. 2026, ikke bygget endnu)*
-- Hver zone har et vejledende level. Claudes forslag: level pr. mob, og zonen viser spændet (fx "Lv 1–8").
-- En helt over det vejledende level får mindre XP, og en helt under får en bonus.
-- Claudes forslag: bonussen har et loft, og kun XP rammes, ikke Gold og drops, så de lave zoner stadig er værd at stå i.
+**XP efter level** *(besluttet og bygget 11. nov. 2026)*
+- Hver mob har et vejledende level, og zonen viser spændet: Meadow Lv 1–12, Forest Lv 17–25, Caves Lv 30–46. Mobbens level har afløst rang-mærket (T1 til T3) i UI'et, så "T" kun betyder gear-tier.
+- En helt under mobbens level får +10 % XP pr. level, op til det dobbelte. En helt over får fuld XP de første 3 levels og derefter −10 % pr. level, ned til 10 %. Tallene ligger i `XP_RULE` i `data.ts` og er pladsholdere.
+- Kun XP rammes, ikke Gold og drops, så de lave zoner stadig er værd at stå i.
+- Bosser har ikke noget vejledende level endnu.
 
 **Hero ascension** *(retning besluttet 11. nov. 2026, bygges før account prestige)*
 - Ascension nulstiller én helts level til 1. Zoner, bosser, gear og de andre helte røres ikke.
@@ -189,9 +191,9 @@ Prioriteten er, at main loop føles godt og er satisfying. Næste skridt:
 4. **Gem og offline-tid**, så spillet kan spilles over flere dage.
 5. **Gear-design i simulatoren:** buffs pr. tier, hovedstats og merge-priser.
 
-Rækkefølge for arbejdet med helte (aftalt 11. nov. 2026, kun skridt 1 er bygget):
+Rækkefølge for arbejdet med helte (aftalt 11. nov. 2026, skridt 1 og 2 er bygget):
 1. **Bygget:** faste stats pr. level og ny Heroes-skærm (stat points er fjernet).
-2. Level pr. zone eller mob og XP efter level-forskel.
+2. **Bygget:** level pr. mob og XP efter level-forskel.
 3. Gear som faste tal.
 4. Hero ascension med currency og traits.
 5. Hero 2 og én helt pr. zone.
@@ -201,6 +203,6 @@ Rækkefølge for arbejdet med helte (aftalt 11. nov. 2026, kun skridt 1 er bygge
 Resten af UI'et (kort, menu, skærme) har wireframens former med banens farver på mørk bund. Kun banen og figurerne er pixel art.
 
 Tempo med pladsholder-tallene (seed 1, én helt):
-- **Besøg hver 2. min:** Meadow boss 10 min, Forest boss 36 min, Caves boss 2 t 25, Warden 4 t 25.
-- **Besøg hver 30. min:** Meadow boss 2 t, Warden 5 t 30. Forskellen skyldes kun beslutninger, der venter (valg af mob og bossforsøg).
-- Tallene er målt efter, at stat points blev fjernet (11. nov. 2026). Caves tager en time længere end før, og det er ikke tunet.
+- **Besøg hver 2. min:** Meadow boss 10 min, Forest boss 34 min, Caves boss 3 t, Warden 5 t 35.
+- **Besøg hver 30. min:** Meadow boss 2 t, Warden 5 t 30.
+- Tallene er målt efter, at stat points blev fjernet, og XP efter level blev indført (11. nov. 2026). Intet er tunet. Til sidst står helten på Lv 53 mod Wraith (Lv 46) med 60 % XP. Det er den mur, ascension skal løse.

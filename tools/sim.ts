@@ -6,7 +6,7 @@
 import {
   BOSSES, MAX_TIER, MOBS, SLOTS,
   addHero, advance, bossDef, bossStatus, canMerge, challenge, estimate,
-  fmt, heroStats, merge, mobDef, newGame, openZones, reqProgress, setTarget,
+  fmt, heroStats, merge, mobDef, newGame, openZones, reqProgress, setTarget, xpMult,
   type GameEvent, type GameState,
 } from '../src/core/index';
 
@@ -63,7 +63,8 @@ function chooseTargets(s: GameState) {
       }
     }
     // Ellers: mest XP pr. minut.
-    if (!pick) pick = options.reduce((a, b) => (b.m.xp * b.e.killsPerMinute > a.m.xp * a.e.killsPerMinute ? b : a));
+    const xpRate = (o: (typeof options)[number]) => o.m.xp * xpMult(h.level, o.m.level) * o.e.killsPerMinute;
+    if (!pick) pick = options.reduce((a, b) => (xpRate(b) > xpRate(a) ? b : a));
     taken.add(pick.m.id);
     if (h.target !== pick.m.id) setTarget(s, h, pick.m.id);
   }
@@ -121,7 +122,8 @@ if (!quiet) {
 console.log('Slutstatus');
 for (const h of s.heroes) {
   const hs = heroStats(s, h);
-  console.log(`  ${h.name} Lv ${h.level} · Dmg ${fmt(hs.damage)} · HP ${fmt(hs.maxHp)} · ${hs.speed.toFixed(2)}/s · farmer ${mobDef(h.target).name}`);
+  const m = mobDef(h.target);
+  console.log(`  ${h.name} Lv ${h.level} · Dmg ${fmt(hs.damage)} · HP ${fmt(hs.maxHp)} · ${hs.speed.toFixed(2)}/s · farmer ${m.name} (Lv ${m.level}, XP ×${xpMult(h.level, m.level).toFixed(1)})`);
 }
 console.log('  Gear:  ' + SLOTS.map(sl => {
   const g = s.gear[sl.id];

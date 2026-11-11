@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   RESPAWN_TIME, addHero, addItems, advance, bossStatus, canChallenge, canMerge, challenge,
-  estimate, gainXp, gearBonus, heroStats, merge, newGame, reqProgress, setTarget, tick, xpToNext, zoneOpen,
+  estimate, gainXp, gearBonus, heroStats, merge, mobDef, newGame, reqProgress, setTarget, tick, xpMult, xpToNext, zoneLevels, zoneDef, zoneOpen,
   type GameEvent, type GameState,
 } from './index';
 
@@ -77,6 +77,32 @@ describe('kamp og belønninger', () => {
     expect(gainXp(h, xpToNext(1) + xpToNext(2))).toBe(2);
     expect(h.level).toBe(3);
     expect(h.xp).toBe(0);
+  });
+
+  it('giver mere XP under mobbens level og mindre over', () => {
+    expect(xpMult(6, 6)).toBe(1);
+    expect(xpMult(1, 6)).toBeCloseTo(1.5);
+    // Bonussen har et loft.
+    expect(xpMult(1, 46)).toBe(2);
+    // De første tre levels over mobben koster ikke noget.
+    expect(xpMult(9, 6)).toBe(1);
+    expect(xpMult(12, 6)).toBeCloseTo(0.7);
+    // Der er et gulv, så helten altid får lidt.
+    expect(xpMult(60, 6)).toBeCloseTo(0.1);
+    expect(zoneLevels(zoneDef('meadow'))).toEqual({ min: 1, max: 12 });
+  });
+
+  it('lader level-forskellen ramme XP, men ikke Gold', () => {
+    const s = newGame(3);
+    strong(s, 30);
+    const ev: GameEvent[] = [];
+    advance(s, 20, undefined, ev);
+    const kill = ev.find(e => e.t === 'kill');
+    const slime = mobDef('slime');
+    expect(kill).toBeDefined();
+    if (kill?.t !== 'kill') return;
+    expect(kill.xp).toBeCloseTo(slime.xp * 0.1);
+    expect(kill.gold).toBe(slime.gold);
   });
 
   it('dør mod en for stærk mob og starter igen efter en pause', () => {

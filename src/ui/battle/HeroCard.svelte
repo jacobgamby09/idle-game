@@ -1,9 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, bossDef, fmt, mobDef, reqProgress, bossStatus, xpToNext, zoneDef, parseItem } from '../../core/index';
+  import { BOSSES, bossDef, fmt, mobDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem } from '../../core/index';
   import { game, onFrame } from '../game.svelte';
   import Icon, { type IconName } from '../Icon.svelte';
-  import { tierClass, slotDef } from '../labels';
+  import { tierClass, slotDef, xpEffect } from '../labels';
   import { pulse } from '../pulse';
   import { drawLane } from './lane';
   import { signals } from './signals.svelte';
@@ -18,6 +18,8 @@
   const mob = $derived(mobDef(hero.target));
   const zone = $derived(zoneDef(inBoss ? bossDef(hero.fight.boss!).zone : mob.zone));
   const xpPct = $derived(Math.min(100, (hero.xp / xpToNext(hero.level)) * 100));
+  /** Hvad level-forskellen til mobben gør ved heltens XP. 1 er fuld XP. */
+  const xm = $derived(inBoss ? 1 : xpMult(hero.level, mob.level));
   const rate = $derived(rates[hero.id]);
   const drop = $derived(lastDrop[hero.id]);
   const dropItem = $derived(drop ? parseItem(drop.key) : null);
@@ -63,7 +65,7 @@
       {#if inBoss}
         <span class="bossname">{bossDef(hero.fight.boss!).name}</span>
       {:else}
-        {mob.name} <span class="tier {tierClass(mob.rank)}">T{mob.rank}</span>
+        {mob.name} <span class="mlv">Lv {mob.level}</span>
       {/if}
     </span>
   </div>
@@ -86,7 +88,7 @@
     <div class="ctr">
       <small>XP/min</small>
       <b>{fmt(rate?.xp ?? 0)}</b>
-      <span class="note"></span>
+      <span class="note xpm" class:up={xm > 1} title="XP depends on the hero's level compared to the mob's">{xpEffect(xm)}</span>
     </div>
     <div class="ctr">
       <small>Gold/min</small>
@@ -129,6 +131,9 @@
   .ctr b.drop { display: flex; align-items: center; gap: 5px; height: 20px; }
   .note { font: 600 9px var(--f-mono); letter-spacing: .06em; display: block; min-height: 12px; white-space: nowrap; }
   .note.boss { color: var(--enemy); }
+  .note.xpm { color: var(--enemy); }
+  .note.xpm.up { color: var(--hero); }
+  .mlv { color: var(--ink); }
   .note.new { color: var(--accent); }
   .mini { height: 3px; background: var(--rule); border-radius: 2px; overflow: hidden; margin-top: 3px; }
   .mini i { display: block; height: 100%; background: var(--enemy); }

@@ -17,6 +17,20 @@ export const LEVEL_GAIN = { damage: 3, health: 15 };
 /** XP, der skal til for at gå fra `level` til `level + 1`. */
 export const xpToNext = (level: number): number => Math.round(12 * Math.pow(1.2, level - 1));
 
+/**
+ * XP efter level-forskel. Hver mob har et vejledende level.
+ * En helt under det får en bonus pr. level (med loft). En helt over det får mindre XP pr. level, efter et par levels'
+ * frirum og ned til et gulv. Kun XP rammes, ikke Gold og drops, så de lave zoner stadig er værd at stå i.
+ */
+export const XP_RULE = { underStep: 0.1, underCap: 2, overGrace: 3, overStep: 0.1, overFloor: 0.1 };
+/** Hvad en mobs XP ganges med for en helt på `heroLevel`. 1 er fuld XP. */
+export function xpMult(heroLevel: number, mobLevel: number): number {
+  const under = mobLevel - heroLevel;
+  if (under >= 0) return Math.min(XP_RULE.underCap, 1 + XP_RULE.underStep * under);
+  const over = Math.max(0, -under - XP_RULE.overGrace);
+  return Math.max(XP_RULE.overFloor, 1 - XP_RULE.overStep * over);
+}
+
 // ---------- gear ----------
 export type SlotId = 'weapon' | 'armor' | 'amulet';
 export interface SlotDef { id: SlotId; name: string; item: string; effect: string }
@@ -48,9 +62,11 @@ export interface EnemyStats { hp: number; dmg: number; speed: number }
 export interface Drop { slot: SlotId; tier: number; chance: number }
 export interface MobDef extends EnemyStats {
   id: string; name: string; zone: string;
-  /** 1 er den letteste mob i zonen. Vises som "T1", "T2" … på kortet. */
+  /** 1 er den letteste mob i zonen. */
   rank: number;
   power: number;
+  /** Vejledende level. Bestemmer, hvor meget XP en helt får her (se xpMult). */
+  level: number;
   xp: number; gold: number;
   drop: Drop;
 }
@@ -76,9 +92,9 @@ export interface WorldDef { id: number; name: string; zones: ZoneDef[]; warden: 
 
 const grow = (base: number, growth: number, power: number) => base * Math.pow(growth, power);
 
-function mob(id: string, name: string, zone: string, rank: number, power: number, slot: SlotId, tier: number): MobDef {
+function mob(id: string, name: string, zone: string, rank: number, power: number, level: number, slot: SlotId, tier: number): MobDef {
   return {
-    id, name, zone, rank, power,
+    id, name, zone, rank, power, level,
     hp: grow(CURVE.hp, CURVE.hpGrowth, power),
     dmg: grow(CURVE.dmg, CURVE.dmgGrowth, power),
     speed: CURVE.speed,
@@ -99,32 +115,33 @@ function boss(id: string, name: string, zone: string, power: number, req: Requir
 }
 
 // ---------- World 1 ----------
-// Hver zone har tre mobs, der hver dropper én slot. Zone n dropper tier n, så merge driver de højere tiers.
+// Hver zone har tre mobs, der hver dropper én slot. Tallene i mob() er: rank, power, vejledende level, slot og tier.
+// De vejledende levels følger nogenlunde det level, en helt har, når den når til mobben. Zone n dropper tier n, så merge driver de højere tiers.
 // Slots roterer mellem zonerne, så bossernes kill-krav (på de to sværeste mobs) fører spilleren rundt i alle tre gear-spor.
 const MEADOW: ZoneDef = {
   id: 'meadow', name: 'Meadow', world: 1,
   mobs: [
-    mob('slime', 'Slime', 'meadow', 1, 0, 'weapon', 1),
-    mob('wolf', 'Wolf', 'meadow', 2, 1, 'armor', 1),
-    mob('boar', 'Boar', 'meadow', 3, 2, 'amulet', 1),
+    mob('slime', 'Slime', 'meadow', 1, 0, 1, 'weapon', 1),
+    mob('wolf', 'Wolf', 'meadow', 2, 1, 6, 'armor', 1),
+    mob('boar', 'Boar', 'meadow', 3, 2, 12, 'amulet', 1),
   ],
   boss: boss('meadow-boss', 'Meadow Brute', 'meadow', 3, [{ mob: 'wolf', kills: 100 }, { mob: 'boar', kills: 50 }]),
 };
 const FOREST: ZoneDef = {
   id: 'forest', name: 'Forest', world: 1, unlockedBy: 'meadow-boss',
   mobs: [
-    mob('spider', 'Spider', 'forest', 1, 4, 'amulet', 2),
-    mob('bear', 'Bear', 'forest', 2, 5, 'weapon', 2),
-    mob('treant', 'Treant', 'forest', 3, 6, 'armor', 2),
+    mob('spider', 'Spider', 'forest', 1, 4, 17, 'amulet', 2),
+    mob('bear', 'Bear', 'forest', 2, 5, 21, 'weapon', 2),
+    mob('treant', 'Treant', 'forest', 3, 6, 25, 'armor', 2),
   ],
   boss: boss('forest-boss', 'Elder Treant', 'forest', 7, [{ mob: 'bear', kills: 250 }, { mob: 'treant', kills: 125 }]),
 };
 const CAVES: ZoneDef = {
   id: 'caves', name: 'Caves', world: 1, unlockedBy: 'forest-boss',
   mobs: [
-    mob('bat', 'Bat', 'caves', 1, 8, 'armor', 3),
-    mob('golem', 'Golem', 'caves', 2, 9, 'amulet', 3),
-    mob('wraith', 'Wraith', 'caves', 3, 10, 'weapon', 3),
+    mob('bat', 'Bat', 'caves', 1, 8, 30, 'armor', 3),
+    mob('golem', 'Golem', 'caves', 2, 9, 38, 'amulet', 3),
+    mob('wraith', 'Wraith', 'caves', 3, 10, 46, 'weapon', 3),
   ],
   boss: boss('caves-boss', 'Cave Wyrm', 'caves', 11, [{ mob: 'golem', kills: 200 }, { mob: 'wraith', kills: 100 }]),
 };
@@ -144,6 +161,12 @@ export const BOSSES: readonly BossDef[] = WORLDS.flatMap(w => [...w.zones.map(z 
 
 const byId = <T extends { id: string }>(list: readonly T[]) => new Map(list.map(x => [x.id, x]));
 const ZONE_BY = byId(ZONES), MOB_BY = byId(MOBS), BOSS_BY = byId(BOSSES);
+
+/** Zonens vejledende levels: fra den letteste til den sværeste mob. */
+export function zoneLevels(z: ZoneDef): { min: number; max: number } {
+  const lv = z.mobs.map(m => m.level);
+  return { min: Math.min(...lv), max: Math.max(...lv) };
+}
 
 export function zoneDef(id: string): ZoneDef {
   const z = ZONE_BY.get(id);
