@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { MAX_TIER, MERGE_COST, SLOTS, canMerge, gearBonus, merge, type SlotId } from '../core/index';
+  import { MAX_TIER, MERGE_COST, SLOTS, canMerge, merge, type SlotId } from '../core/index';
   import Icon, { type IconName } from './Icon.svelte';
   import { game } from './game.svelte';
-  import { bonusText, fmtPct, itemName, tierClass } from './labels';
+  import { bonusText, itemName, tierClass } from './labels';
   import { toast } from './toasts.svelte';
 
   const ICON: Record<string, IconName> = { weapon: 'sword', armor: 'chest', amulet: 'amulet' };
@@ -26,14 +26,8 @@
 
 <div class="view-in">
   <div class="shead"><h1>Gear</h1><span class="sub">Permanent</span></div>
-  <p class="sub">Gear is shared by all heroes. Each slot always uses the best tier you have ever found or merged.</p>
-
-  <div class="ladder">
-    {#each [1, 2, 3, 4] as t (t)}
-      <span class="chip"><span class="tier {tierClass(t)}">T{t}</span> +{fmtPct(gearBonus(t))}</span>
-    {/each}
-  </div>
-  <p class="sub">{MERGE_COST} items of the same tier merge into 1 of the next tier. Each tier doubles the bonus.</p>
+  <p class="sub">Gear is shared by all heroes. Each slot always uses the best tier you have ever found or merged, and a hero's level multiplies what it gives.</p>
+  <p class="sub">{MERGE_COST} items of the same tier merge into 1 of the next tier.</p>
 
   {#each SLOTS as sl (sl.id)}
     {@const g = game.gear[sl.id]}
@@ -43,6 +37,7 @@
         <div class="s-title">
           <b>{sl.name}</b>
           <span class="sub">{g.best ? `${itemName(sl.id, g.best)} · ${bonusText(sl.id, g.best)}` : 'Nothing found yet'}</span>
+          {#if g.best && g.best < MAX_TIER}<span class="next">Next: T{g.best + 1} · {bonusText(sl.id, g.best + 1)}</span>{/if}
         </div>
       </div>
       {#if tiers(sl.id).length}
@@ -66,11 +61,11 @@
 </div>
 
 <style>
-  .ladder { display: flex; flex-wrap: wrap; gap: 6px; }
   .slot { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
   .s-head { display: flex; gap: 10px; align-items: center; }
   .s-title { display: flex; flex-direction: column; }
   .s-title b { font: 700 14px var(--f-mono); }
+  .next { font: 600 11px var(--f-mono); color: var(--muted); }
   .rows { display: flex; flex-direction: column; }
   .trow { display: grid; grid-template-columns: 36px 52px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--rule); }
   .trow .tier { justify-self: start; }

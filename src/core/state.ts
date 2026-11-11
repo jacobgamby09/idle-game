@@ -1,5 +1,5 @@
 import Decimal from 'break_eternity.js';
-import { MAX_TIER, MOBS, SLOTS, type SlotId } from './data';
+import { MAX_TIER, MOBS, SLOTS, type SlotId, type TraitId } from './data';
 
 // Hele spillets tilstand. Kernen kender ikke til DOM'en, så den kan køre i både browser og Node.
 // Gold er Decimal, fordi den kan vokse sig stor. Kamptal er almindelige tal indtil videre.
@@ -35,12 +35,24 @@ export interface Fight {
   enemy: Enemy | null;
 }
 
+export interface Ascension {
+  /** Antal gange helten har ascended. */
+  count: number;
+  /** Essence, der kan bruges på traits. */
+  essence: number;
+  /** Essence optjent i alt. Giver heltens XP-boost, også når den er brugt. */
+  earned: number;
+  /** Antal upgrades pr. trait. */
+  traits: Record<TraitId, number>;
+}
+
 export interface Hero {
   id: string;
   name: string;
   level: number;
   /** XP mod næste level. */
   xp: number;
+  ascension: Ascension;
   /** Mob-id, helten farmer. */
   target: string;
   fight: Fight;
@@ -80,6 +92,7 @@ export function newHero(id: string, name: string, target = MOBS[0]!.id): Hero {
   return {
     id, name,
     level: 1, xp: 0,
+    ascension: { count: 0, essence: 0, earned: 0, traits: { might: 0, vigor: 0, haste: 0, fortune: 0 } },
     target,
     // hp sættes til max-liv ved første tick.
     fight: { mode: 'farm', boss: null, phase: 'walk', timer: 0, hp: Infinity, atk: 0, enemy: null },

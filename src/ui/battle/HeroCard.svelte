@@ -59,6 +59,7 @@
   <div class="hc-head">
     <span class="hc-name">
       {hero.name} <span class="lv">Lv {hero.level}</span>
+      {#if hero.ascension.count > 0}<span class="stars" title="Ascensions">★{hero.ascension.count}</span>{/if}
     </span>
     <span class="hc-zone">
       <b>{zone.name}</b><br>
@@ -117,6 +118,7 @@
   .hc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 12px 6px; }
   .hc-name { font: 700 14px var(--f-mono); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .lv { font-weight: 600; color: var(--muted); font-size: 12px; }
+  .stars { font-size: 12px; color: var(--gold); }
   .hc-zone { font: 600 11px var(--f-mono); color: var(--muted); text-align: right; }
   .hc-zone b { color: var(--ink); }
   .bossname { color: var(--enemy); font-weight: 700; }

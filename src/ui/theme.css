@@ -17,6 +17,9 @@
   --accent-soft: #322c66;
   --on-accent: #17112b;
   --gold: #ffcf4a;
+  /* Essence fra ascension: isblå som krystallerne i Caves. */
+  --essence: #6fd8ff;
+  --essence-soft: #1b3350;
   /* Tiers i samme farver som drop-ikonerne i banen (TIER_COLORS i src/ui/art/sprites.ts). */
   --t1: #c3c7de;
   --t2: #74aaff;

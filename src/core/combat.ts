@@ -3,6 +3,7 @@ import {
   bossDef, mobDef, xpMult, BOSSES, type EnemyStats,
 } from './data';
 import { addItems } from './gear';
+import { xpBoost } from './ascension';
 import { gainXp, heroStats, type HeroStats } from './hero';
 import { rand, randRange } from './rng';
 import { itemKey, type Fight, type GameState, type Hero, type ItemKey } from './state';
@@ -11,9 +12,11 @@ import { itemKey, type Fight, type GameState, type Hero, type ItemKey } from './
 export type GameEvent =
   | { t: 'hit'; hero: string; dmg: number }
   | { t: 'hurt'; hero: string; dmg: number }
-  /** `xp` er det, helten faktisk fik, efter level-forskellen er regnet med. */
+  /** `xp` er det, helten faktisk fik, efter level-forskellen og XP-boostet fra ascension er regnet med. */
   | { t: 'kill'; hero: string; mob: string; xp: number; gold: number; drop: ItemKey | null }
   | { t: 'levelUp'; hero: string; level: number }
+  /** Sendes af UI'et, når spilleren ascender en helt (se ascension.ts). */
+  | { t: 'ascend'; hero: string; essence: number; count: number }
   /** Et drop gav en ny bedste tier i en slot. (En merge returnerer den nye tier direkte.) */
   | { t: 'newTier'; slot: string; tier: number }
   | { t: 'death'; hero: string }
@@ -102,8 +105,8 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
     s.lifetime.drops++;
     if (s.gear[m.drop.slot].best > before) ev?.push({ t: 'newTier', slot: m.drop.slot, tier: m.drop.tier });
   }
-  // Kun XP afhænger af level-forskellen. Gold og drops er de samme for alle.
-  const xp = m.xp * xpMult(h.level, m.level);
+  // Kun XP afhænger af level-forskellen og heltens ascension. Gold og drops er de samme for alle.
+  const xp = m.xp * xpMult(h.level, m.level) * xpBoost(h);
   ev?.push({ t: 'kill', hero: h.id, mob: m.id, xp, gold: m.gold, drop });
 
   const levels = gainXp(h, xp);

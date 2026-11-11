@@ -12,8 +12,12 @@ export const DAMAGE_SPREAD = 0.1;
 
 // ---------- helte ----------
 export const HERO_BASE = { damage: 6, health: 50, speed: 1 };
-/** Faste tal pr. level: level 1 har grundtallene, og hvert level derefter lægger dette til. Der er ingen stat points. */
-export const LEVEL_GAIN = { damage: 3, health: 15 };
+/**
+ * Hvert level over 1 lægger dette til en bonus, der ganger heltens Damage og Health op (Lv 11 giver +80 %).
+ * Gear giver grundtallene, og level ganger dem. Der er ingen stat points.
+ */
+export const LEVEL_BONUS = 0.08;
+export const levelMult = (level: number): number => 1 + LEVEL_BONUS * (level - 1);
 /** XP, der skal til for at gå fra `level` til `level + 1`. */
 export const xpToNext = (level: number): number => Math.round(12 * Math.pow(1.2, level - 1));
 
@@ -31,18 +35,60 @@ export function xpMult(heroLevel: number, mobLevel: number): number {
   return Math.max(XP_RULE.overFloor, 1 - XP_RULE.overStep * over);
 }
 
+// ---------- ascension ----------
+/**
+ * Essence for at ascende på et level: (level - fromLevel) i anden, delt med divisor og rundet ned. Kurven er stejl,
+ * så de høje levels giver klart mest, og under level 14 giver en ascension ingenting.
+ * Hver optjent Essence giver xpPerEssence ekstra XP til den helt, også efter den er brugt på traits.
+ */
+export const ESSENCE = { fromLevel: 10, divisor: 10, xpPerEssence: 0.02 };
+export const essenceFor = (level: number): number =>
+  Math.floor(Math.pow(Math.max(0, level - ESSENCE.fromLevel), 2) / ESSENCE.divisor);
+
+export type TraitId = 'might' | 'vigor' | 'haste' | 'fortune';
+export interface TraitDef {
+  id: TraitId; name: string;
+  /** Maks antal upgrades. Man får dem alle før eller siden. */
+  max: number;
+  /** Hvad én upgrade giver: andel af Damage, Health eller loot chance, eller angreb pr. sekund for Haste. */
+  step: number;
+  /** Prisen for den første upgrade. Upgrade nr. n koster cost gange n. */
+  cost: number;
+}
+/** Tallene er pladsholdere. Haste er holdt lav, og Fortune er sjælden og dyr, fordi loot chance skal være svær at få. */
+export const TRAITS: readonly TraitDef[] = [
+  { id: 'might', name: 'Might', max: 10, step: 0.1, cost: 2 },
+  { id: 'vigor', name: 'Vigor', max: 10, step: 0.1, cost: 2 },
+  { id: 'haste', name: 'Haste', max: 5, step: 0.05, cost: 5 },
+  { id: 'fortune', name: 'Fortune', max: 5, step: 0.01, cost: 10 },
+];
+
 // ---------- gear ----------
 export type SlotId = 'weapon' | 'armor' | 'amulet';
 export interface SlotDef { id: SlotId; name: string; item: string; effect: string }
 export const SLOTS: readonly SlotDef[] = [
-  { id: 'weapon', name: 'Weapon', item: 'Sword', effect: 'damage' },
-  { id: 'armor', name: 'Armor', item: 'Chestplate', effect: 'health' },
+  { id: 'weapon', name: 'Weapon', item: 'Sword', effect: 'Damage' },
+  { id: 'armor', name: 'Armor', item: 'Chestplate', effect: 'Health' },
   { id: 'amulet', name: 'Amulet', item: 'Amulet', effect: 'attack speed' },
 ];
 export const MAX_TIER = 10;
 export const MERGE_COST = 3;
-/** Bonus for en tier: T1 +5 %, T2 +10 %, T3 +20 %, T4 +40 % … Tier 0 betyder intet gear. */
-export const gearBonus = (tier: number): number => (tier <= 0 ? 0 : 0.05 * Math.pow(2, tier - 1));
+/**
+ * Gear giver faste tal, der lægges til heltens grundtal: Weapon giver Damage, Armor giver Health,
+ * og Amulet giver angreb pr. sekund. Weapon og Armor vokser med en fast faktor pr. tier, og Amulet med et fast trin,
+ * så attack speed ikke stikker af. Tier 0 betyder intet gear. Tallene er pladsholdere.
+ */
+export const GEAR_CURVE = {
+  weapon: { base: 14, growth: 1.5 },
+  armor: { base: 60, growth: 1.5 },
+  amulet: { step: 0.15 },
+};
+export function gearStat(slot: SlotId, tier: number): number {
+  if (tier <= 0) return 0;
+  if (slot === 'amulet') return Math.round(GEAR_CURVE.amulet.step * tier * 100) / 100;
+  const c = GEAR_CURVE[slot];
+  return Math.round(c.base * Math.pow(c.growth, tier - 1));
+}
 
 // ---------- fjender ----------
 // Fjendernes tal vokser eksponentielt med deres "power". Hver mob og boss har en power.

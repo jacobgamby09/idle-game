@@ -391,6 +391,39 @@ const ICONS: Record<SlotId, string[]> = {
 export const TIER_COLORS = ['#c3c7de', '#c3c7de', '#74aaff', '#ffd24a', '#ff7a8a'];
 export const tierColor = (tier: number): string => TIER_COLORS[Math.max(1, Math.min(4, tier))]!;
 
+// ---------- ascension: Essence, stjerne og traits ----------
+/** Essence er isblå som krystallerne i Caves, så den ikke kan forveksles med Gold eller heltens mint. */
+export const ESSENCE_COLORS = ['#d6f7ff', '#6fd8ff'] as const;
+/** Kontur til ikoner, der vises på UI'ets mørke flader. */
+const UI_OUTLINE = '#120c22';
+const ESSENCE_ICON = ['...oo...', '..occo..', '.occcao.', '.occaao.', '.ocaaao.', '..oaao..', '..oaao..', '...oo...'];
+const STAR_ICON = ['...o...', '..oco..', 'ooocooo', 'occccco', '.occco.', 'occocco', 'oo...oo'];
+const TRAIT_ICONS: Record<string, { rows: string[]; c: string; a: string }> = {
+  might: { rows: ICONS.weapon, c: '#ff9a7a', a: '#b5533f' },
+  vigor: { rows: ['.oo..oo.', 'occoocco', 'occcccco', 'occcccao', '.occcao.', '..ocao..', '...oo...', '........'], c: '#6ff0be', a: '#2aa37c' },
+  haste: { rows: ['....ooo.', '...occo.', '..occo..', '.occcoo.', '.ooccco.', '..occo..', '.occo...', '.ooo....'], c: '#ffe27a', a: '#e0a030' },
+  fortune: { rows: ['..oooo..', '...oo...', '..occo..', '.occcco.', 'occcccao', 'occcccao', '.oaaaao.', '..oooo..'], c: '#ffd24a', a: '#c98a1e' },
+};
+
+const uiIconCache = new Map<string, HTMLCanvasElement>();
+function uiIcon(key: string, rows: readonly string[], pal: Pal): HTMLCanvasElement {
+  let c = uiIconCache.get(key);
+  if (!c) {
+    c = raster(rows, { o: UI_OUTLINE, ...pal });
+    uiIconCache.set(key, c);
+  }
+  return c;
+}
+/** Krystallen, der står for Essence. */
+export const essenceIcon = (): HTMLCanvasElement => uiIcon('essence', ESSENCE_ICON, { c: ESSENCE_COLORS[0], a: ESSENCE_COLORS[1] });
+/** En stjerne pr. ascension. `sh` er konturen, så stjernen kan tegnes i en zones skyggefarve. */
+export const starIcon = (sh: string = UI_OUTLINE): HTMLCanvasElement => uiIcon('star:' + sh, STAR_ICON, { o: sh, c: '#ffe27a' });
+/** Ikonet for en trait (Might, Vigor, Haste, Fortune). Ukendte id'er får Essence-krystallen. */
+export function traitIcon(id: string): HTMLCanvasElement {
+  const d = TRAIT_ICONS[id];
+  return d ? uiIcon('trait:' + id, d.rows, { c: d.c, a: d.a }) : essenceIcon();
+}
+
 const iconCache = new Map<string, HTMLCanvasElement>();
 export function itemIcon(slot: SlotId, tier: number): HTMLCanvasElement {
   const key = slot + ':' + Math.min(4, tier);

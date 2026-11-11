@@ -49,8 +49,17 @@
   - XP-bjælke
   - zone og mob (et tryk åbner Zones med den helt valgt)
   - Damage, Health og attack speed, hvor gear-bonussen er regnet med
-- **Ingen stat-fordeling.** Hvert level giver faste tal (+3 Damage og +15 Health som pladsholdere).
-- **Kommer senere:** heltens ascension (currency, traits og en Ascend-knap) i samme boks.
+- **Ingen stat-fordeling.** Gear giver grundtallene, og hvert level lægger +8 % Damage og Health oveni. Boksen viser bonussen ved level, fx "Lv 8 · +56%".
+- **Nederst i boksen** fører en linje til heltens Ascension-skærm (antal ascensions, Essence, XP-boost og udbyttet nu).
+
+## Ascension-skærmen (This Prestige)
+*Bygget 11. november 2026. Reglerne står i CLAUDE.md under "Hero ascension".*
+
+- **Vejen ind:** et felt i menuen og linjen nederst i heltens boks på Heroes. Skærmen viser én helt ad gangen.
+- **Portræt:** helten stort i pixel art foran sin zone, med en stjerne pr. ascension.
+- **Ascend-panelet:** udbyttet nu, hvad de næste to levels giver, før og efter (level, Essence, XP-boost) og en knap, der holdes inde.
+- **Tal:** Essence, Earned og XP boost.
+- **Traits:** et kort pr. trait med ikon, prikker for upgrades, nuværende og næste effekt og prisen på knappen. Fuldt udbyggede traits står med "MAX".
 
 ## Gear (én skærm: spor pr. slot og merge)
 *Revideret 8. november 2026. Afløser gear pr. helt med Equip/Unequip og stash-filtre, som wireframen stadig viser.*
@@ -61,22 +70,23 @@
 - **Ingen Equip eller Unequip.** Items i stashen er kun brændstof til merge.
 - **Skærmen viser én liste pr. slot:**
   ```
-  WEAPON                 Current: T3 · +20% damage
+  WEAPON                 Sword T3 · +32 Damage
+                         Next: T4 · +47 Damage
   T1  ×5   [Merge]
   T2  ×3   [Merge]
   T3  ×1
   ```
 - **Merge:** 3 ens af samme tier bliver til 1 af næste tier, direkte fra linjen. Alt er manuelt, og der er ingen auto-merge.
-- **Bonus fordobles pr. tier:**
+- **Gear giver faste tal, og heltens level ganger dem op** (revideret 11. november 2026). Tallene er pladsholdere:
 
-| Tier | Bonus |
-|---|---|
-| T1 | +5 % |
-| T2 | +10 % |
-| T3 | +20 % |
-| T4 | +40 % |
+| Tier | Weapon (Damage) | Armor (Health) | Amulet (attack speed) |
+|---|---|---|---|
+| T1 | +14 | +60 | +0,15/s |
+| T2 | +21 | +90 | +0,30/s |
+| T3 | +32 | +135 | +0,45/s |
+| T4 | +47 | +203 | +0,60/s |
 
-  Højere tiers kan senere få en ekstra effekt.
+  Weapon og Armor vokser ×1,5 pr. tier, og Amulet med et fast trin. Højere tiers kan senere få en ekstra effekt.
 - **Ingen RNG-stats:** Fremskridt er et spørgsmål om farming.
 - **Hver mob dropper bestemte slots og tiers**, så man vælger mob efter det gear-spor, man mangler. Sværere mobs og senere zoner dropper højere tiers direkte.
 

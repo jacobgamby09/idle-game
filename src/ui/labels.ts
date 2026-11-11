@@ -1,5 +1,5 @@
 // Små hjælpere til tekst i UI'et.
-import { SLOTS, gearBonus, parseItem, type ItemKey, type SlotId } from '../core/index';
+import { SLOTS, fmt, gearStat, parseItem, type ItemKey, type SlotId } from '../core/index';
 
 export const slotDef = (slot: SlotId | string) => SLOTS.find(s => s.id === slot)!;
 
@@ -7,9 +7,12 @@ export const slotDef = (slot: SlotId | string) => SLOTS.find(s => s.id === slot)
 export const itemName = (slot: SlotId | string, tier: number) => `${slotDef(slot).item} T${tier}`;
 export const itemNameOf = (key: ItemKey) => { const p = parseItem(key); return itemName(p.slot, p.tier); };
 
-/** "+10% damage" */
-export const bonusText = (slot: SlotId | string, tier: number) =>
-  tier > 0 ? `+${fmtPct(gearBonus(tier))} ${slotDef(slot).effect}` : 'No bonus';
+/** Det faste tal, en tier giver: "+21 Damage", "+90 Health" eller "+0.30/s attack speed". */
+export const bonusText = (slot: SlotId | string, tier: number) => {
+  if (tier <= 0) return 'No bonus';
+  const v = gearStat(slot as SlotId, tier);
+  return slot === 'amulet' ? `+${v.toFixed(2)}/s ${slotDef(slot).effect}` : `+${fmt(v)} ${slotDef(slot).effect}`;
+};
 
 export const fmtPct = (x: number) => `${Math.round(x * 100).toLocaleString('en-US')}%`;
 

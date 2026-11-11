@@ -1,13 +1,14 @@
 // Simulator: spiller kernen igennem i Node med en simpel "bot", så tempoet kan tunes.
-// Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n] [--quiet]
+// Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n] [--stall=sek] [--quiet]
 //   timer     hvor længe der simuleres (standard 8)
 //   --every   hvor tit botten kigger forbi og merger, tager bosser og vælger mobs (standard 120 sek)
 //   --heroes  antal helte fra start (standard 1)
+//   --stall   botten ascender en helt, når den ikke er steget i level i så mange sekunder (standard 600, 0 slår det fra)
 import {
-  BOSSES, MAX_TIER, MOBS, SLOTS,
-  addHero, advance, bossDef, bossStatus, canMerge, challenge, estimate,
+  BOSSES, MAX_TIER, MOBS, SLOTS, TRAITS,
+  addHero, advance, ascend, ascendGain, bossDef, bossStatus, buyTrait, canAscend, canBuyTrait, canMerge, challenge, estimate, traitCost, xpBoost,
   fmt, heroStats, merge, mobDef, newGame, openZones, reqProgress, setTarget, xpMult,
-  type GameEvent, type GameState,
+  type GameEvent, type GameState, type Hero,
 } from '../src/core/index';
 
 // ---------- argumenter ----------
@@ -20,6 +21,7 @@ const hours = Number(args.find(a => !a.startsWith('--')) ?? 8);
 const every = flag('every', 120);
 const seed = flag('seed', 1);
 const heroCount = flag('heroes', 1);
+const stall = flag('stall', 600);
 const quiet = args.includes('--quiet');
 if (!(hours > 0) || !(every > 0)) {
   console.error('Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n]');
@@ -27,6 +29,40 @@ if (!(hours > 0) || !(every > 0)) {
 }
 
 // ---------- botten ----------
+/** Hvornår hver helt sidst steg i level. Botten ascender, når en helt er gået i stå. */
+const lastLevelUp = new Map<string, number>();
+
+/**
+ * Ascension: helten ascender, når den ikke er steget i level i `stall` sekunder, og det giver mindst 5 Essence.
+ * Botten venter, hvis en boss er klar, og helten ville vinde over den.
+ */
+function tryAscend(s: GameState): void {
+  if (stall <= 0) return;
+  for (const h of s.heroes) {
+    if (!canAscend(h) || ascendGain(h) < 5) continue;
+    if (s.time - (lastLevelUp.get(h.id) ?? 0) < stall) continue;
+    if (BOSSES.some(b => bossStatus(s, b.id) === 'ready' && estimate(s, h, b.id).wins)) continue;
+    const gain = ascend(s, h);
+    lastLevelUp.set(h.id, s.time);
+    mark(s, `${h.name} ascender fra Lv ${levelBefore(h, gain)} (+${gain} Essence, XP ×${xpBoost(h).toFixed(2)})`);
+  }
+}
+/** Det level, en given Essence svarer til. Kun til loggen. */
+function levelBefore(_h: Hero, gain: number): number {
+  return Math.floor(10 + Math.sqrt(gain * 10));
+}
+
+/** Køber den billigste trait, helten har råd til, igen og igen. */
+function buyTraits(s: GameState): void {
+  for (const h of s.heroes) {
+    for (;;) {
+      const options = TRAITS.filter(t => canBuyTrait(h, t.id)).sort((a, b) => traitCost(h, a.id) - traitCost(h, b.id));
+      if (!options.length) break;
+      buyTrait(h, options[0]!.id);
+    }
+  }
+}
+
 function mergeEverything(s: GameState) {
   let n = 0;
   for (const sl of SLOTS) for (let t = 1; t < MAX_TIER; t++) while (canMerge(s, sl.id, t)) { merge(s, sl.id, t); n++; }
@@ -101,13 +137,16 @@ while (s.time < end) {
   for (const e of ev) {
     if (e.t === 'bossWin') mark(s, `★ ${bossDef(e.boss).name} klaret`);
     if (e.t === 'bossLose') bossFails++;
-    if (e.t === 'levelUp' && e.level % 5 === 0) mark(s, `${s.heroes.find(h => h.id === e.hero)!.name} Lv ${e.level}`);
+    if (e.t === 'levelUp') lastLevelUp.set(e.hero, s.time);
+    if (e.t === 'levelUp' && e.level % 10 === 0) mark(s, `${s.heroes.find(h => h.id === e.hero)!.name} Lv ${e.level}`);
     if (e.t === 'newTier') mark(s, `${e.slot} T${e.tier} (drop)`);
   }
   const bestBefore = Object.fromEntries(SLOTS.map(sl => [sl.id, s.gear[sl.id].best]));
   mergeEverything(s);
   for (const sl of SLOTS) if (s.gear[sl.id].best > bestBefore[sl.id]!) mark(s, `${sl.id} T${s.gear[sl.id].best} (merge)`);
   tryBosses(s);
+  tryAscend(s);
+  buyTraits(s);
   chooseTargets(s);
 }
 const ms = performance.now() - t0;
@@ -123,6 +162,8 @@ console.log('Slutstatus');
 for (const h of s.heroes) {
   const hs = heroStats(s, h);
   const m = mobDef(h.target);
+  const a = h.ascension;
+  console.log(`  ${h.name}: ${a.count} ascensions · Essence ${a.essence} (optjent ${a.earned}) · XP ×${xpBoost(h).toFixed(2)} · ${TRAITS.map(t => `${t.name} ${a.traits[t.id]}/${t.max}`).join(' · ')}`);
   console.log(`  ${h.name} Lv ${h.level} · Dmg ${fmt(hs.damage)} · HP ${fmt(hs.maxHp)} · ${hs.speed.toFixed(2)}/s · farmer ${m.name} (Lv ${m.level}, XP ×${xpMult(h.level, m.level).toFixed(1)})`);
 }
 console.log('  Gear:  ' + SLOTS.map(sl => {

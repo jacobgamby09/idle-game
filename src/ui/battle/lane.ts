@@ -7,7 +7,7 @@ import {
 } from '../../core/index';
 import { G, LANE_H, LAYER_W, R, getScene } from '../art/biomes';
 import { mk } from '../art/pixels';
-import { HERO_COLORS, enemyArt, heroArt, itemIcon, tierColor } from '../art/sprites';
+import { ESSENCE_COLORS, HERO_COLORS, enemyArt, heroArt, itemIcon, tierColor } from '../art/sprites';
 import { bonusText, itemName, itemNameOf } from '../labels';
 import { bump, signals } from './signals.svelte';
 
@@ -111,6 +111,12 @@ export function laneEvent(e: GameEvent): void {
       fx.glow = 1;
       float(fx, 'LEVEL UP', MINT, fx.hx + 6, G - 25, true);
       bump(signals.level, e.hero);
+      break;
+    case 'ascend':
+      fx.glow = 1;
+      fx.hurt = .16;
+      burst(fx, fx.hx, G - 8, [WHITE, ...ESSENCE_COLORS], 24, 85);
+      float(fx, 'ASCENDED', ESSENCE_COLORS[1], fx.hx + 10, G - 25, true);
       break;
     case 'death':
       burst(fx, fx.hx, G - 8, HERO_COLORS, 10, 50);

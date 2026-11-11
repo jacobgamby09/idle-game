@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, MAX_TIER, SLOTS, ZONES, bossDef, bossStatus, canMerge, fmt, type GameEvent } from './core/index';
+  import { BOSSES, MAX_TIER, SLOTS, ZONES, bossDef, bossStatus, canMerge, fmt, traitsAffordable, type GameEvent } from './core/index';
+  import AscensionScreen from './ui/AscensionScreen.svelte';
   import Battle from './ui/battle/Battle.svelte';
   import { laneEvent, stepFx } from './ui/battle/lane';
   import { signals } from './ui/battle/signals.svelte';
@@ -27,11 +28,14 @@
   const bossReady = $derived(
     BOSSES.some(b => bossStatus(game, b.id) === 'ready') && !game.heroes.some(h => h.fight.mode === 'boss'),
   );
+  /** Traits, en helt har råd til. Selve tidspunktet for en ascension er spillerens valg og får intet mærke. */
+  const traits = $derived(game.heroes.reduce((n, h) => n + traitsAffordable(h), 0));
   const badges = $derived<Partial<Record<Screen, string>>>({
+    ascension: traits ? String(traits) : undefined,
     gear: merges ? String(merges) : undefined,
     zones: bossReady ? '!' : undefined,
   });
-  const waiting = $derived(merges > 0 || bossReady);
+  const waiting = $derived(merges > 0 || bossReady || traits > 0);
 
   $effect(() => {
     void ui.screen;
@@ -99,6 +103,8 @@
       <Battle />
     {:else if ui.screen === 'hero'}
       <HeroScreen />
+    {:else if ui.screen === 'ascension'}
+      <AscensionScreen />
     {:else if ui.screen === 'zones'}
       <ZonesScreen />
     {:else if ui.screen === 'gear'}

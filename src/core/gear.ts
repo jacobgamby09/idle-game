@@ -1,9 +1,9 @@
-import { MAX_TIER, MERGE_COST, gearBonus, type SlotId } from './data';
+import { MAX_TIER, MERGE_COST, gearStat, type SlotId } from './data';
 import type { GameState } from './state';
 
-/** Bonus fra den bedste tier i en slot, fx 0.2 for T3. */
-export function slotBonus(s: GameState, slot: SlotId): number {
-  return gearBonus(s.gear[slot].best);
+/** Tallet fra den bedste tier i en slot, fx Damage fra Weapon. 0 uden gear. */
+export function slotStat(s: GameState, slot: SlotId): number {
+  return gearStat(slot, s.gear[slot].best);
 }
 
 /** Lægger items i stashen og løfter den bedste tier, hvis det er en ny. */

@@ -1,8 +1,11 @@
 <script lang="ts">
   // Overblik over alle helte: det fælles gear øverst og én boks pr. helt med level, XP og de vigtigste tal.
-  // Der er ingen stat points. Hvert level giver faste tal (LEVEL_GAIN).
-  import { LEVEL_GAIN, bossDef, fmt, heroStats, mobDef, xpToNext, zoneDef } from '../core/index';
+  // Nederst i boksen fører en linje til heltens Ascension-skærm.
+  // Der er ingen stat points. Gear giver grundtallene, og hvert level ganger Damage og Health op (LEVEL_BONUS).
+  import { LEVEL_BONUS, ascendGain, bossDef, fmt, heroStats, levelMult, mobDef, xpBoost, xpToNext, zoneDef } from '../core/index';
   import GearSlots from './GearSlots.svelte';
+  import PixelIcon from './PixelIcon.svelte';
+  import { essenceIcon, starIcon } from './art/sprites';
   import { game, go } from './game.svelte';
 </script>
 
@@ -19,7 +22,10 @@
     {@const boss = hero.fight.mode === 'boss' && hero.fight.boss ? bossDef(hero.fight.boss) : null}
     {@const mob = mobDef(hero.target)}
     <section class="card hero">
-      <div class="row"><span class="name">{hero.name}</span><span class="chip">Lv {hero.level}</span></div>
+      <div class="row">
+        <span class="name">{hero.name}</span>
+        <span class="chip" title="Level multiplies the Damage and Health from gear">Lv {hero.level} · +{Math.round((levelMult(hero.level) - 1) * 100)}%</span>
+      </div>
       <div class="meter xp"><i style="width:{Math.min(100, (hero.xp / need) * 100)}%"></i></div>
       <div class="row">
         <span class="sub">XP {fmt(hero.xp)} / {fmt(need)}</span>
@@ -32,10 +38,16 @@
         <div class="st"><small>Health</small><b>{fmt(d.maxHp)}</b></div>
         <div class="st"><small>Attack speed</small><b>{d.speed.toFixed(2)}/s</b></div>
       </div>
+      <button type="button" class="asc" onclick={() => go('ascension', i)}>
+        <span class="a-stat gold"><PixelIcon src={starIcon()} /> {hero.ascension.count}</span>
+        <span class="a-stat ess"><PixelIcon src={essenceIcon()} /> {fmt(hero.ascension.essence)}</span>
+        <span class="a-stat xp">+{Math.round((xpBoost(hero) - 1) * 100)}% XP</span>
+        <span class="a-go">{ascendGain(hero) >= 1 ? `Ascend +${fmt(ascendGain(hero))}` : 'Ascension'} ›</span>
+      </button>
     </section>
   {/each}
 
-  <p class="sub">Each level gives +{LEVEL_GAIN.damage} Damage and +{LEVEL_GAIN.health} Health. Levels reset on Prestige. Gear stays.</p>
+  <p class="sub">Gear gives the base numbers. Each level adds +{Math.round(LEVEL_BONUS * 100)}% Damage and Health on top. Levels reset on Prestige. Gear stays.</p>
 </div>
 
 <style>
@@ -47,5 +59,11 @@
   .st { padding: 8px 12px 10px; border-right: 1px solid var(--rule); min-width: 0; }
   .st:last-child { border-right: 0; }
   .st small { display: block; font: 600 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .asc { display: flex; align-items: center; gap: 12px; margin: 0 -12px; padding: 10px 12px; border: 0; border-top: 1px solid var(--rule); background: var(--essence-soft); cursor: pointer; text-align: left; }
+  .a-stat { display: inline-flex; align-items: center; gap: 5px; font: 700 12px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .a-stat.gold { color: var(--gold); }
+  .a-stat.ess { color: var(--essence); }
+  .a-stat.xp { color: var(--hero); }
+  .a-go { margin-left: auto; font: 700 12px var(--f-mono); color: var(--essence); white-space: nowrap; }
   .st b { display: block; font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>

@@ -9,6 +9,7 @@
     { title: 'Permanent', tiles: [{ id: 'gear', label: 'Gear', icon: 'sword' }] },
     { title: 'This Prestige', tiles: [
       { id: 'hero', label: 'Heroes', icon: 'hero' },
+      { id: 'ascension', label: 'Ascension', icon: 'star' },
       { id: 'zones', label: 'Zones', icon: 'map' },
     ] },
     { title: 'Miscellaneous', tiles: [

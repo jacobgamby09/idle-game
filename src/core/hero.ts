@@ -1,5 +1,5 @@
-import { HERO_BASE, LEVEL_GAIN, xpToNext } from './data';
-import { slotBonus } from './gear';
+import { HERO_BASE, TRAITS, levelMult, xpToNext, type TraitId } from './data';
+import { slotStat } from './gear';
 import { newHero, type GameState, type Hero } from './state';
 
 export interface HeroStats {
@@ -7,19 +7,24 @@ export interface HeroStats {
   maxHp: number;
   /** Angreb pr. sekund. */
   speed: number;
-  /** Ganger mobbens dropchance. Er 1, indtil der kommer kilder til loot chance (fx traits). */
+  /** Ganger mobbens dropchance. Kommer fra traitten Fortune. */
   lootMult: number;
 }
 
-/** Heltens afledte tal: faste tal pr. level med den fælles gear-bonus regnet med. */
+const STEP = Object.fromEntries(TRAITS.map(t => [t.id, t.step])) as Record<TraitId, number>;
+
+/**
+ * Heltens afledte tal. Det fælles gear giver grundtallene, og heltens level ganger Damage og Health op.
+ * En ny helt på level 1 starter derfor med alt det, gearet giver. Traits fra ascension lægges ovenpå.
+ */
 export function heroStats(s: GameState, h: Hero): HeroStats {
-  const lv = h.level - 1;
+  const mult = levelMult(h.level), t = h.ascension.traits;
   return {
-    damage: (HERO_BASE.damage + LEVEL_GAIN.damage * lv) * (1 + slotBonus(s, 'weapon')),
-    maxHp: (HERO_BASE.health + LEVEL_GAIN.health * lv) * (1 + slotBonus(s, 'armor')),
-    // Level giver ikke attack speed. Den kommer fra amuletten.
-    speed: HERO_BASE.speed * (1 + slotBonus(s, 'amulet')),
-    lootMult: 1,
+    damage: (HERO_BASE.damage + slotStat(s, 'weapon')) * mult * (1 + STEP.might * t.might),
+    maxHp: (HERO_BASE.health + slotStat(s, 'armor')) * mult * (1 + STEP.vigor * t.vigor),
+    // Level giver ikke attack speed. Den kommer fra amuletten og Haste som faste tillæg.
+    speed: HERO_BASE.speed + slotStat(s, 'amulet') + STEP.haste * t.haste,
+    lootMult: 1 + STEP.fortune * t.fortune,
   };
 }
 
@@ -36,7 +41,7 @@ export function addHero(s: GameState, name: string, target?: string): Hero {
   return h;
 }
 
-/** Giver XP med det samme. Returnerer antal nye levels (hvert level gør helten stærkere, se LEVEL_GAIN). */
+/** Giver XP med det samme. Returnerer antal nye levels (hvert level gør helten stærkere, se LEVEL_BONUS). */
 export function gainXp(h: Hero, amount: number): number {
   h.xp += amount;
   let levels = 0;

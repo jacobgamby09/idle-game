@@ -25,6 +25,11 @@ export function onEvent(fn: Listener): () => void {
   return () => { listeners.delete(fn); };
 }
 
+/** Sender en hændelse fra UI'et til de samme lyttere som kernens hændelser (fx en ascension, som spilleren selv udløser). */
+export function emit(e: GameEvent): void {
+  for (const fn of listeners) guard(() => fn(e));
+}
+
 /** Kaldes hvert frame efter kernen er fremskrevet (fx til at tegne banerne). dt er spiltid, real er rigtig tid. */
 export function onFrame(fn: (dt: number, real: number) => void): () => void {
   frameHooks.add(fn);
