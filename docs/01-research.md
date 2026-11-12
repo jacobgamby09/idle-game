@@ -2,6 +2,8 @@
 
 *3. november 2026. Grundlag for design af vores eget idle/incremental-spil.*
 
+*Opfølgning 12. november 2026: `05-research-systemer-og-stats.md` går i dybden med systemer og stats i IOM, USI, CIFI og Melvor Idle. Tre fejl herfra er rettet nedenfor (USI's offline, CIFI's skibe og chests).*
+
 Spillene: **Idle Obelisk Miner** (IOM), **Unnamed Space Idle** (USI), **The Tower: Idle Tower Defense**, **CIFI: Cell Idle Factory Incremental** og **Leaf Blower Revolution** (LBR).
 
 > **Om kilderne.** Fem research-agenter tog ét spil hver. Miljøets netværk blokerede Reddit, Google Play, App Store, Steam og de fleste wikier for direkte læsning, og Firecrawl ramte sin daglige grænse. Næsten alt bygger derfor på søgemaskine-uddrag af wikier, guides, butikssider og anmeldelser. Kun LBR's Steam- og Play-side og forsiden af IOM's wiki er læst direkte. Ratings og downloads er øjebliksbilleder. Hvad Reddit-brugerne mener, er stort set ikke verificeret. Usikre punkter er markeret med **(?)**.
@@ -57,7 +59,7 @@ Spillene: **Idle Obelisk Miner** (IOM), **Unnamed Space Idle** (USI), **The Towe
 - **Fleet og Galaxies:** Permanente upgrades, der overlever Reinforce.
 - **Reintegration:** Endgame efter Veil Shift-regionerne (S155). Hvad den nulstiller, er ikke verificeret (?).
 
-**Offline:** Op til 24 timer, som kan hæves til 4 dage. Kamp simuleres ikke, salvage er et gennemsnit af de seneste ~5 minutter, og man kommer ikke forbi en boss offline.
+**Offline:** Op til 24 timer, som kan hæves til 4 dage. Kamp simuleres ikke. Salvage og Void Matter regnes ud fra, hvor langt skibet er nået (gennemsnittet over de seneste ~5 minutter gælder kun capital-ressourcerne), og man kommer ikke forbi en boss offline.
 
 **Monetisering:** Ingen ads. IAP er AI Points, timeskips og skins. Al automation kan optjenes gratis via achievements: "no pay-to-win and barely any pay-to-advance".
 
@@ -88,6 +90,8 @@ Spillene: **Idle Obelisk Miner** (IOM), **Unnamed Space Idle** (USI), **The Towe
 
 | Skib | Åbner |
 |---|---|
+| Cradle | Generatorerne |
+| Auxesia | Tech Upgrades |
 | Zagreus | Loops / Loop Mods |
 | Hephaestus | Automation Hub |
 | Demeter | Shard Mining |
@@ -101,7 +105,7 @@ Spillene: **Idle Obelisk Miner** (IOM), **Unnamed Space Idle** (USI), **The Towe
 - **"Meltdown":** Dæmper de gamle indtægtskilder, så man må lave sin build om.
 - **Hunters:** Sent i spillet skifter spillet genre til auto-battle med stages og bosser.
 
-**Offline:** Fuldt offline-udbytte. Loops kan overflowe, og så skal man hente dem straks, når man kommer tilbage. Chests hvert ~140. sekund kræver dog, at man er til stede. Et dagligt loft findes, men det kommunikeres dårligt.
+**Offline:** Fuldt offline-udbytte. Loops kan overflowe, og så skal man hente dem straks, når man kommer tilbage. Chests kræver dog, at man er til stede: Token Chest hvert 140. sekund (højst 400 om dagen) og Diamond Chest hvert 400. sekund (højst 100 om dagen). Et dagligt loft findes, men det kommunikeres dårligt.
 
 **Monetisering:** Frivillige ads, en No-Ads-pakke (~£5 (?)), autoclicker-bundles og mange packs. Én anmelder skriver: "balanced around the assumption that you will purchase the No-Ads package along with the auto-clickers."
 

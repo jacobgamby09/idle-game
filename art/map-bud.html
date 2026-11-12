@@ -1,0 +1,646 @@
+<meta charset="utf-8">
+<title>Warden kort-bud</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Martian+Mono:wdth,wght@75..112.5,400..700&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap">
+<style>
+/* Layout: en telefon i spillets størrelse til venstre, og valg af bud, fremskridt og noter til højre. På smalle skærme i én søjle med valgene klæbet til toppen. */
+:root {
+  --pg: #f1eff5; --pg-surface: #ffffff; --pg-ink: #1f1830; --pg-muted: #5f5672; --pg-rule: #d6d0e1; --pg-accent: #4c55c9;
+  /* Spillets egne farver ("Let + mørk"). Spillet har ét udseende, så de er ens i lyst og mørkt tema. */
+  --bg: #1a1330; --surface: #271f45; --ink: #f0eaff; --muted: #a99fc8; --rule: #41366a;
+  --hero: #4fe0a8; --enemy: #ff7f5f; --accent: #8e96ff; --on-accent: #17112b; --gold: #ffcf4a;
+  --t1: #c3c7de; --t2: #74aaff; --t3: #ffd24a;
+  /* Pergamentkortet. */
+  --paper: #e8d9b5; --ink-brown: #4a3826; --ink-red: #a23a2a;
+  --f-ui: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --f-fell: "IM Fell English", Georgia, "Times New Roman", serif;
+  --f-fellsc: "IM Fell English SC", Georgia, "Times New Roman", serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --pg: #100d18; --pg-surface: #1a1626; --pg-ink: #ece8f5; --pg-muted: #a8a0bd; --pg-rule: #302a44; --pg-accent: #9aa2ff; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --pg: #100d18; --pg-surface: #1a1626; --pg-ink: #ece8f5; --pg-muted: #a8a0bd; --pg-rule: #302a44; --pg-accent: #9aa2ff; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--pg); color: var(--pg-ink); font-family: var(--f-ui); font-size: 15px; line-height: 1.45; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--pg); }
+button { font: inherit; color: inherit; }
+
+.wrap { max-width: 920px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.head h1 { font: 700 20px var(--f-mono); font-stretch: 112.5%; letter-spacing: .03em; margin: 0 0 6px; text-wrap: balance; }
+.sub { font-size: 13px; color: var(--pg-muted); margin: 0; text-wrap: pretty; max-width: 62ch; }
+.ctl { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--pg); padding-block: 8px; display: flex; flex-direction: column; gap: 8px; }
+.ctl .row { display: flex; gap: 8px; align-items: center; }
+.ctl .lab { font: 700 10px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--pg-muted); width: 74px; flex: none; }
+.seg { display: flex; flex: 1; border: 1.5px solid var(--pg-ink); border-radius: 9px; overflow: hidden; min-width: 0; }
+.seg button { flex: 1; min-width: 0; border: 0; background: transparent; padding: 9px 2px; font: 600 11px var(--f-mono); cursor: pointer; }
+.seg button + button { border-left: 1.5px solid var(--pg-ink); }
+.seg button[aria-pressed="true"] { background: var(--pg-ink); color: var(--pg); }
+.seg button:focus-visible { outline: 3px solid var(--pg-accent); outline-offset: -3px; }
+.notes { display: flex; flex-direction: column; gap: 14px; }
+.note-card { background: var(--pg-surface); border: 1px solid var(--pg-rule); border-radius: 12px; padding: 14px 16px; }
+.note-card h2 { font: 700 15px var(--f-mono); margin: 0 0 8px; text-wrap: balance; }
+.note-card h3 { font: 700 11px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--pg-muted); margin: 12px 0 5px; }
+.note-card p { margin: 0; font-size: 14px; max-width: 62ch; }
+.note-card ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+.note-card .verdict { margin-top: 12px; font-size: 13px; color: var(--pg-muted); }
+.note-card .verdict b { color: var(--pg-ink); }
+@media (min-width: 820px) {
+  .wrap { grid-template-columns: 390px minmax(0, 1fr); grid-template-areas: "stage head" "stage ctl" "stage notes"; grid-template-rows: auto auto 1fr; column-gap: 32px; align-items: start; }
+  .head { grid-area: head; } .ctl { grid-area: ctl; } .stage { grid-area: stage; position: sticky; top: 16px; } .notes { grid-area: notes; }
+}
+
+/* ---------- telefonen ---------- */
+.phone { width: min(390px, 100%); margin: 0 auto; background: var(--bg); color: var(--ink); border: 1.5px solid var(--rule); border-radius: 22px; overflow: hidden; position: relative; display: flex; flex-direction: column; font-family: var(--f-ui); }
+.hud { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1.5px solid var(--ink); font: 700 15px var(--f-mono); }
+.hud .gold { display: inline-flex; align-items: center; gap: 7px; }
+.hud .gold i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--gold); display: inline-block; }
+.hud small { font: 600 10px var(--f-mono); letter-spacing: .12em; color: var(--muted); }
+.screen { height: 600px; overflow: auto; position: relative; overscroll-behavior: contain; scrollbar-width: none; cursor: grab; background: var(--bg); }
+.screen::-webkit-scrollbar { display: none; }
+.screen.drag { cursor: grabbing; }
+.map { position: relative; width: 100%; }
+.map canvas, .map svg { display: block; width: 100%; height: auto; }
+.map canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+.bar { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 12px 12px; border-top: 1.5px solid var(--ink); }
+.bar span { border: 1.5px solid var(--ink); border-radius: 12px; padding: 9px 0; text-align: center; font: 700 12px var(--f-mono); }
+.bar span.on { background: var(--ink); color: var(--bg); }
+
+/* ---------- mærker på kortet (fælles) ---------- */
+.zl { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 6px 9px 7px; border: 0; text-align: left; cursor: pointer; white-space: nowrap; }
+.zl:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.zn { font: 700 14px var(--f-mono); line-height: 1.1; }
+.zv { font: 600 10px var(--f-mono); }
+.zd { display: flex; gap: 4px; margin-top: 2px; }
+.d { display: inline-flex; align-items: center; gap: 2px; font: 700 9px var(--f-mono); border: 1px solid currentColor; border-radius: 5px; padding: 1px 4px 1px 2px; }
+.d svg, .zk svg { width: 12px; height: 12px; flex: none; }
+.d.t1 { color: var(--t1); } .d.t2 { color: var(--t2); } .d.t3 { color: var(--t3); }
+.zk { display: inline-flex; align-items: center; gap: 4px; font: 600 10px var(--f-mono); }
+.bm { position: absolute; transform: translate(-50%, -50%); font: 700 9px var(--f-mono); letter-spacing: .04em; padding: 2px 6px; border-radius: 5px; white-space: nowrap; pointer-events: none; }
+.hm { position: absolute; transform: translate(-50%, -100%); font: 700 9px var(--f-mono); padding: 1px 5px; border-radius: 4px; pointer-events: none; white-space: nowrap; }
+
+/* Bud 1 og 2: pixel art. Mærkerne er spillets egne kort, så teksten står skarpt oven på kortet. */
+.px .zl { background: color-mix(in srgb, var(--bg) 88%, transparent); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 10px; }
+.px .zl.locked { border-style: dashed; border-color: var(--rule); color: var(--muted); }
+.px .zv { color: var(--muted); }
+.px .bm { background: var(--bg); color: var(--enemy); border: 1px solid var(--enemy); }
+.px .bm.done { color: var(--hero); border-color: var(--hero); }
+.px .hm { background: var(--hero); color: var(--on-accent); }
+
+/* Bud 3: pergament. Blæk på papir, ingen flader. */
+.pg .zl { background: none; color: var(--ink-brown); align-items: center; text-align: center; padding: 2px 6px; }
+.pg .zn { font: 400 23px var(--f-fellsc); letter-spacing: .08em; }
+.pg .zv { font: italic 400 13px var(--f-fell); }
+.pg .d { font: 400 11px var(--f-fell); border: 0; padding: 0; color: var(--ink-brown); gap: 1px; }
+.pg .d.t1, .pg .d.t2, .pg .d.t3 { color: var(--ink-brown); }
+.pg .zd { gap: 8px; }
+.pg .zk { font: italic 400 12px var(--f-fell); }
+.pg .zl.locked { color: color-mix(in srgb, var(--ink-brown) 62%, var(--paper)); }
+.pg .bm { font: italic 400 12px var(--f-fell); letter-spacing: 0; color: var(--ink-red); margin-top: 15px; }
+.pg .bm.done { text-decoration: line-through; color: var(--ink-brown); }
+.pg .hm { font: italic 700 12px var(--f-fell); color: var(--ink-red); }
+
+/* Bud 4: atlas. UI'ets egne streger og kort. */
+.at .zl { background: var(--surface); color: var(--ink); border: 1px solid var(--rule); border-radius: 10px; }
+.at .zl.locked { background: none; border-style: dashed; color: var(--muted); }
+.at .zv { color: var(--muted); }
+.at .bm { background: var(--bg); color: var(--enemy); border: 1px solid currentColor; }
+.at .bm.done { color: var(--hero); }
+.at .hm { color: var(--hero); }
+@keyframes pulse { from { r: 5; opacity: .9; } to { r: 16; opacity: 0; } }
+.at .ping { animation: pulse 1.8s ease-out infinite; }
+@media (prefers-reduced-motion: reduce) { .at .ping { animation: none; } }
+
+/* ---------- zonens ark ---------- */
+.sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1.5px solid var(--ink); border-radius: 16px 16px 0 0; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 8px; z-index: 3; box-shadow: 0 -12px 30px rgba(8, 5, 20, .55); }
+.sh-head { display: flex; align-items: baseline; gap: 10px; }
+.sh-head b { font: 700 16px var(--f-mono); }
+.sh-head span { font: 600 11px var(--f-mono); color: var(--muted); }
+.sh-head button { margin-left: auto; background: none; border: 1px solid var(--rule); border-radius: 8px; padding: 3px 9px; font: 600 11px var(--f-mono); color: var(--muted); cursor: pointer; }
+.mrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--rule); }
+.mrow b { font: 700 12px var(--f-mono); }
+.mrow b small { font: 600 10px var(--f-mono); color: var(--muted); margin-left: 4px; }
+.tag { font: 700 8px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--enemy); border: 1px solid currentColor; border-radius: 4px; padding: 1px 4px; margin-left: 5px; }
+.sh-boss { border-top: 1.5px solid var(--ink); padding-top: 8px; display: flex; justify-content: space-between; align-items: center; font: 700 12px var(--f-mono); }
+.sh-boss span { font: 600 10px var(--f-mono); color: var(--enemy); border: 1px solid currentColor; border-radius: 999px; padding: 2px 8px; }
+.sh-boss span.done { color: var(--hero); }
+.btn { border: 1.5px solid var(--ink); border-radius: 10px; padding: 9px 0; font: 700 12px var(--f-mono); background: var(--accent); color: var(--on-accent); border-color: var(--accent); cursor: pointer; }
+.btn[disabled] { background: none; color: var(--muted); border-color: var(--rule); cursor: default; }
+.sheet p { margin: 0; font-size: 13px; color: var(--muted); }
+</style>
+
+<div class="wrap">
+  <header class="head">
+    <h1>Fire bud på et world map</h1>
+    <p class="sub">Kortet afløser listen i Zones som indgang. Træk i kortet for at flytte det, og tryk på en zone for at se dens mobs. Skift fremskridt for at se låste zoner. Tallene er spillets egne, og figurerne er skitser.</p>
+  </header>
+
+  <div class="ctl">
+    <div class="row"><span class="lab">Bud</span><div class="seg" id="pick" role="group" aria-label="Vælg bud"></div></div>
+    <div class="row"><span class="lab">Fremskridt</span><div class="seg" id="prog" role="group" aria-label="Vælg fremskridt"></div></div>
+  </div>
+
+  <div class="stage">
+    <div class="phone">
+      <div class="hud"><span class="gold"><i></i>5,480</span><small>WORLD 1</small></div>
+      <div class="screen" id="screen"><div class="map" id="map"></div></div>
+      <div class="sheet" id="sheet" hidden></div>
+      <div class="bar"><span>Battle</span><span class="on">Map</span></div>
+    </div>
+  </div>
+
+  <div class="notes" id="notes"></div>
+</div>
+
+<script>
+(() => {
+  // ---------- data fra spillet ----------
+  const ZONES = [
+    { name: 'Meadow', lv: '1–12', boss: 'Meadow Brute', drops: [['sword', 1], ['chest', 1], ['amulet', 1]],
+      mobs: [['Slime', 1, [], 'sword', 1], ['Wolf', 6, [], 'chest', 1], ['Boar', 12, ['Armor 4'], 'amulet', 1]] },
+    { name: 'Forest', lv: '17–25', boss: 'Elder Treant', drops: [['shield', 1], ['sword', 2], ['amulet', 2]],
+      mobs: [['Spider', 17, ['Swift'], 'shield', 1], ['Bear', 21, [], 'sword', 2], ['Treant', 25, ['Regen 3%/s'], 'amulet', 2]] },
+    { name: 'Caves', lv: '30–46', boss: 'Cave Wyrm', drops: [['shield', 2], ['chest', 3], ['sword', 3]],
+      mobs: [['Bat', 30, ['Swift'], 'shield', 2], ['Golem', 38, ['Armor 106'], 'chest', 3], ['Wraith', 46, ['Swift', 'Regen 3%/s'], 'sword', 3]] },
+  ];
+  const ITEM = { sword: 'Sword', chest: 'Chestplate', amulet: 'Amulet', shield: 'Shield' };
+  const ICON = {
+    sword: '<path d="M14.5 4.5h5v5L9 20l-5-5z"/><path d="M6 13l5 5M3.5 20.5l2-2"/>',
+    chest: '<path d="M7 4l5 2 5-2 3 3-2 3v10H6V10L4 7z"/>',
+    amulet: '<path d="M6 3c0 6 3 8 6 8s6-2 6-8"/><path d="M12 11l4 5-4 5-4-5z"/>',
+    shield: '<path d="M12 3l7 3v5c0 4.6-3 8-7 10-4-2-7-5.4-7-10V6z"/><path d="M12 7v9"/>',
+    lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  };
+  const icon = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+
+  // progress: zoner 0..progress er åbne, og bosserne før dem er slået. hero: zonen, helten står i.
+  const state = { bud: 0, progress: 1, hero: 1 };
+
+  // ---------- små hjælpere ----------
+  const hash = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+  function vnoise(x, y) {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  const hex = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+  /** En blød kurve gennem punkterne (Catmull-Rom), som en tæt række af punkter. */
+  function spline(P, step = 0.02) {
+    const out = [];
+    for (let i = 0; i < P.length - 1; i++) {
+      const p0 = P[Math.max(0, i - 1)], p1 = P[i], p2 = P[i + 1], p3 = P[Math.min(P.length - 1, i + 2)];
+      for (let t = 0; t < 1; t += step) {
+        const t2 = t * t, t3 = t2 * t;
+        out.push([
+          0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+          0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
+        ]);
+      }
+    }
+    out.push(P[P.length - 1]);
+    return out;
+  }
+  /** Tegner en figur fra et tekstgitter. '.' er gennemsigtig. */
+  function spr(c, rows, pal, x, y) {
+    for (let j = 0; j < rows.length; j++) for (let i = 0; i < rows[j].length; i++) {
+      const k = rows[j][i];
+      if (k !== '.') { c.fillStyle = pal[k]; c.fillRect(Math.round(x) + i, Math.round(y) + j, 1, 1); }
+    }
+  }
+
+  // ---------- pixel art: paletter og figurer (Blend-reglerne: én skyggefarve pr. biome, aldrig sort) ----------
+  const PAL = [
+    ['#8fd16b', '#7cc462', '#69b458'],   // Meadow
+    ['#40906a', '#37805f', '#2f7056'],   // Forest
+    ['#6c5c9f', '#5e4f90', '#514380'],   // Caves
+    ['#2a2150', '#221a42', '#1b1436'],   // bag porten: World 2 i tåge
+  ];
+  const TREE = ['...o...', '..olo..', '..omo..', '.olmdo.', '.ommdo.', 'olmmddo', 'ommmddo', '..obo..', '..obo..'];
+  const TREE_PAL = { o: '#173f3a', l: '#52b07a', m: '#2f7d5c', d: '#1f5a49', b: '#6b4a3a' };
+  const ROCK = ['..ooo..', '.olmmo.', 'olmmddo', 'ommdddo', '.ooooo.'];
+  const MOUNT = ['......o......', '.....olo.....', '....ollmo....', '...olmmmdo...', '..olmmmdddo..', '.olmmkkkdddo.', 'olmmmkkkddddo', 'ommmmkkkddddo', '.ooooooooooo.'];
+  const PEAK = ['......o......', '.....owo.....', '....owwmo....', '...olmmmdo...', '..olmmmdddo..', '.olmmmmdddddo', 'olmmmmmdddddo', '.ooooooooooo.'];
+  const ROCK_PAL = { o: '#2b2050', l: '#a595d8', m: '#7767b0', d: '#473a78', k: '#1c1436', w: '#ece8ff' };
+  const CRYSTAL = ['.o.', 'oco', 'oco', 'oao', '.o.'];
+  const CRYSTAL_PAL = { o: '#22406a', c: '#d6f7ff', a: '#6fd8ff' };
+  const BUSH = ['.oooo.', 'ollmmo', 'ommmdo', '.oooo.'];
+  const BUSH_PAL = { o: '#2f6a4a', l: '#a9e07a', m: '#5fae58', d: '#4a9450' };
+  const HUT = ['....oo....', '...orro...', '..orrrro..', '.orrrrrro.', 'oooooooooo', '.owwwwwwo.', '.owwkkwwo.', '.owwkkwwo.', '.oooooooo.'];
+  const HUT_PAL = { o: '#2f6a4a', r: '#e0795a', w: '#f3e6c4', k: '#6b4a3a' };
+  const GATE = [
+    'ooooooooooooooooooooooo', 'ommmmmmmmmrrrmmmmmmmmmo', 'ommmmmmmmmrrrmmmmmmmmmo', 'oddddddddorrroddddddddo', 'ooooooooo.rrr.ooooooooo',
+    '.ommmo....r.r....ommmo.', '.ommmo...........ommmo.', '.ommdo...kkkkk...ommdo.', '.ommdo..kkkkkkk..ommdo.', '.ommdo..kkkkkkk..ommdo.',
+    '.ommdo..kkkkkkk..ommdo.', '.ommdo..kkkkkkk..ommdo.', '.ooooo..kkkkkkk..ooooo.',
+  ];
+  const GATE_PAL = { o: '#2b2050', m: '#8f80c4', d: '#5a4c92', k: '#140f2a', r: '#ff7f5f' };
+  const HERO = ['..ooo..', '.owwwo.', '.owkwo.', '..ooo..', '.ommmo.', 'ommmmmo', '.ommmo.', '.om.mo.', '.oo.oo.'];
+  const HERO_PAL = { o: '#17403a', w: '#e8fff6', k: '#1c2b3a', m: '#4fe0a8' };
+  const FLAG = ['oo...', 'orrro', 'orrro', 'orro.', 'o....', 'o....', 'o....'];
+  const FLAG_PAL = { o: '#3a2030', r: '#ff7f5f' };
+
+  const tone = (pal, n, s) => { const t = n + (s - 0.5) * 0.3; return pal[t > 0.63 ? 0 : t < 0.37 ? 2 : 1]; };
+  function path(c, pts, mask, W) {
+    for (const [col, r] of [['#a88b55', 2.6], ['#d9c184', 1.7], ['#ecd9a0', 0.9]]) {
+      c.fillStyle = col;
+      for (const [x, y] of pts) for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (i * i + j * j <= r * r) c.fillRect(Math.round(x) + i, Math.round(y) + j, 1, 1);
+    }
+    for (const [x, y] of pts) for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) {
+      const X = Math.round(x) + i, Y = Math.round(y) + j;
+      if (X >= 0 && X < W && Y >= 0) mask[Y * W + X] = 1;
+    }
+  }
+  /** Lægger tåge over de pixels, hvor `locked(x, y)` er over 0 (0 til 1 er en blød kant). */
+  function fog(c, W, H, locked) {
+    const img = c.getImageData(0, 0, W, H), d = img.data, f = hex('#150f2a'), mist = hex('#241b46');
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const a = Math.max(0, Math.min(1, locked(x, y)));
+      if (a <= 0) continue;
+      const k = a * 0.84, i = (y * W + x) * 4, m = vnoise(x / 16, y / 7) > 0.62 && hash(x >> 1, y >> 1) > 0.45 ? mist : f;
+      d[i] = d[i] * (1 - k) + m[0] * k; d[i + 1] = d[i + 1] * (1 - k) + m[1] * k; d[i + 2] = d[i + 2] * (1 - k) + m[2] * k;
+    }
+    c.putImageData(img, 0, 0);
+  }
+
+  // ---------- bud 1: stien (pixel art, kun op og ned) ----------
+  const TRAIL = {
+    W: 195, H: 560,
+    zones: [[52, 470], [140, 296], [56, 150]],
+    boss: [[100, 380], [100, 212], [118, 92], [97, 28]],
+    hero: [[128, 468], [62, 300], [142, 138]],
+    draw(cv) {
+      const { W, H } = this, c = cv.getContext('2d');
+      cv.width = W; cv.height = H;
+      const b1 = x => 392 + 5 * Math.sin(x / 15) + 3 * Math.sin(x / 6.3 + 1);
+      const b2 = x => 222 + 6 * Math.sin(x / 19 + 2) + 3 * Math.sin(x / 7);
+      const b3 = x => 56 + 3 * Math.sin(x / 11);
+      const zoneAt = (x, y) => (y > b1(x) ? 0 : y > b2(x) ? 1 : y > b3(x) ? 2 : 3);
+      const img = c.createImageData(W, H), d = img.data;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        let col = tone(PAL[zoneAt(x, y)], vnoise(x / 9, y / 9), hash(x, y));
+        const r = Math.abs(y - b1(x));
+        if (r < 3.6) col = hash(x >> 1, y) > 0.9 ? '#a8e0ff' : r < 2 ? '#5bb6e6' : '#4aa0d6';
+        else if (r < 4.6) col = '#3d7e5a';
+        const k = hex(col), i = (y * W + x) * 4;
+        d[i] = k[0]; d[i + 1] = k[1]; d[i + 2] = k[2]; d[i + 3] = 255;
+      }
+      c.putImageData(img, 0, 0);
+
+      const mask = new Uint8Array(W * (H + 10));
+      const pts = spline([[97, 556], [62, 522], [128, 478], [72, 430], [100, 392], [138, 352], [62, 306], [112, 256], [100, 222], [52, 182], [140, 142], [97, 98], [97, 62], [97, 44]]);
+      path(c, pts, mask, W);
+      // Broen over floden, hvor Meadow Brute står.
+      c.fillStyle = '#6b4a30'; c.fillRect(93, 385, 14, 13);
+      c.fillStyle = '#b07f52'; for (let y = 386; y < 397; y += 2) c.fillRect(94, y, 12, 1);
+      c.fillStyle = '#4e3524'; c.fillRect(93, 385, 1, 13); c.fillRect(106, 385, 1, 13);
+
+      const R = rng(7), free = (x, y) => !mask[Math.round(y) * W + Math.round(x)];
+      for (let i = 0; i < 150; i++) {
+        const x = 3 + R() * (W - 8), y = b1(x) + 8 + R() * (H - b1(x) - 14);
+        if (!free(x, y)) continue;
+        if (R() < 0.4) { c.fillStyle = ['#ffe27a', '#ff9fb0', '#ffffff'][i % 3]; c.fillRect(x | 0, y | 0, 1, 1); c.fillStyle = '#4f9a4e'; c.fillRect(x | 0, (y | 0) + 1, 1, 1); }
+        else { c.fillStyle = '#4f9a4e'; c.fillRect(x | 0, y | 0, 1, 1); c.fillRect((x | 0) + 1, (y | 0) - 1, 1, 1); c.fillRect((x | 0) + 2, y | 0, 1, 1); }
+      }
+      for (let i = 0; i < 9; i++) { const x = 6 + R() * (W - 18), y = b1(x) + 14 + R() * (H - b1(x) - 26); if (free(x + 3, y + 2)) spr(c, BUSH, BUSH_PAL, x, y); }
+      spr(c, HUT, HUT_PAL, 148, 512);
+      const trees = [];
+      for (let i = 0; i < 150; i++) { const x = 2 + R() * (W - 10), y = b2(x) + 6 + R() * (b1(x) - b2(x) - 24); if (free(x + 3, y + 7)) trees.push([x, y]); }
+      trees.sort((a, b) => a[1] - b[1]).forEach(([x, y]) => spr(c, TREE, TREE_PAL, x, y));
+      const rocks = [];
+      for (let i = 0; i < 16; i++) { const x = 2 + R() * (W - 16), y = b3(x) + 8 + R() * (b2(x) - b3(x) - 26); if (free(x + 6, y + 7) && free(x + 2, y + 7) && free(x + 11, y + 7)) rocks.push([x, y, i % 3 ? MOUNT : PEAK]); }
+      for (let i = 0; i < 26; i++) { const x = 2 + R() * (W - 10), y = b3(x) + 6 + R() * (b2(x) - b3(x) - 16); if (free(x + 3, y + 3)) rocks.push([x, y, i % 3 ? ROCK : CRYSTAL]); }
+      rocks.sort((a, b) => a[1] - b[1]).forEach(([x, y, s]) => spr(c, s, s === CRYSTAL ? CRYSTAL_PAL : ROCK_PAL, x, y));
+      spr(c, GATE, GATE_PAL, 86, 38);
+      this.boss.slice(0, 3).forEach(([x, y]) => spr(c, FLAG, FLAG_PAL, x - 12, y - 6));
+
+      const p = state.progress, line = p === 0 ? b1 : p === 1 ? b2 : b3;
+      fog(c, W, H, (x, y) => (line(x) - y) / 14);
+      const [hx, hy] = this.hero[state.hero];
+      c.fillStyle = 'rgba(20,14,40,.35)'; c.fillRect(hx - 3, hy + 4, 7, 2);
+      spr(c, HERO, HERO_PAL, hx - 3, hy - 5);
+    },
+  };
+
+  // ---------- bud 2: overworld (pixel art, en ø set oppefra, trækkes i begge retninger) ----------
+  const WORLD = {
+    W: 300, H: 380, wide: 600,
+    C: [[92, 292], [208, 214], [104, 120], [214, 60]],
+    zones: [[84, 252], [226, 176], [78, 88]],
+    boss: [[150, 268], [158, 150], [168, 78], [228, 34]],
+    hero: [[112, 302], [188, 228], [124, 134]],
+    draw(cv) {
+      const { W, H, C } = this, c = cv.getContext('2d');
+      cv.width = W; cv.height = H;
+      const land = (x, y) => {
+        const dx = (x - 150) / 132, dy = (y - 192) / 172, a = Math.atan2(dy, dx);
+        return 1 + 0.09 * Math.sin(3 * a + 0.6) + 0.06 * Math.sin(5 * a + 2) + 0.14 * (vnoise(x / 24, y / 24) - 0.5) - Math.hypot(dx, dy);
+      };
+      const zoneAt = (x, y) => {
+        let best = 0, bd = 1e9;
+        for (let i = 0; i < 4; i++) {
+          const dist = Math.hypot(x - C[i][0], y - C[i][1]) - 22 * vnoise(x / 19 + i * 7, y / 19) + (i === 3 ? 62 : 0);
+          if (dist < bd) { bd = dist; best = i; }
+        }
+        return best;
+      };
+      const river = spline([[122, 150], [148, 186], [138, 226], [158, 262], [150, 312], [168, 372]], 0.01);
+      const wet = new Uint8Array(W * H);
+      for (const [x, y] of river) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (i * i + j * j <= 4) { const X = Math.round(x) + i, Y = Math.round(y) + j; if (X >= 0 && X < W && Y >= 0 && Y < H) wet[Y * W + X] = 1; }
+      const zmap = new Uint8Array(W * H), img = c.createImageData(W, H), d = img.data;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const l = land(x, y), s = hash(x, y);
+        let col;
+        if (l < 0) { col = l > -0.035 ? '#6aa6de' : l > -0.12 ? '#3f73bd' : '#2f5aa3'; if (hash(x >> 2, y) > 0.972) col = '#9ccbf0'; zmap[y * W + x] = 9; }
+        else {
+          const z = zoneAt(x, y); zmap[y * W + x] = z;
+          col = l < 0.022 ? '#ecd9a0' : tone(z === 3 ? PAL[2] : PAL[z], vnoise(x / 9, y / 9), s);
+          if (wet[y * W + x] && l > 0.01) col = s > 0.9 ? '#a8e0ff' : '#5bb6e6';
+        }
+        const k = hex(col), i = (y * W + x) * 4;
+        d[i] = k[0]; d[i + 1] = k[1]; d[i + 2] = k[2]; d[i + 3] = 255;
+      }
+      c.putImageData(img, 0, 0);
+
+      const mask = new Uint8Array(W * (H + 10));
+      for (const [x, y] of river) for (let j = -5; j <= 5; j++) for (let i = -5; i <= 5; i++) { const X = Math.round(x) + i, Y = Math.round(y) + j; if (X >= 0 && X < W && Y >= 0) mask[Y * W + X] = 1; }
+      const pts = spline([[66, 338], [92, 300], [126, 276], [152, 268], [186, 252], [206, 220], [188, 176], [156, 150], [116, 128], [128, 94], [170, 76], [206, 66], [216, 48]]);
+      path(c, pts, mask, W);
+      c.fillStyle = '#6b4a30'; c.fillRect(150, 262, 13, 11);
+      c.fillStyle = '#b07f52'; for (let x = 151; x < 162; x += 2) c.fillRect(x, 263, 1, 9);
+
+      const R = rng(21), free = (x, y) => !mask[Math.round(y) * W + Math.round(x)], zat = (x, y) => zmap[Math.round(y) * W + Math.round(x)], inland = (x, y) => land(x, y) > 0.05;
+      const things = [];
+      for (let i = 0; i < 1500; i++) {
+        const x = 4 + R() * (W - 16), y = 4 + R() * (H - 16), z = zat(x + 3, y + 6);
+        if (z > 3 || !inland(x + 3, y + 6) || !free(x + 3, y + 6)) continue;
+        if (z === 0) { c.fillStyle = R() < 0.3 ? ['#ffe27a', '#ff9fb0', '#ffffff'][i % 3] : '#4f9a4e'; c.fillRect(x | 0, y | 0, 1, 1); if (R() < 0.04) things.push([x, y, BUSH, BUSH_PAL]); }
+        else if (z === 1) { if (R() < 0.42) things.push([x, y, TREE, TREE_PAL]); }
+        else if (R() < 0.22 && free(x + 10, y + 6)) things.push([x, y, R() < 0.3 ? PEAK : R() < 0.6 ? MOUNT : R() < 0.8 ? ROCK : CRYSTAL, null]);
+      }
+      things.push([72, 300, HUT, HUT_PAL]);
+      things.sort((a, b) => a[1] - b[1]).forEach(([x, y, s, pal]) => spr(c, s, pal || (s === CRYSTAL ? CRYSTAL_PAL : ROCK_PAL), x, y));
+      spr(c, GATE, GATE_PAL, 204, 30);
+      this.boss.slice(0, 3).forEach(([x, y]) => spr(c, FLAG, FLAG_PAL, x - 12, y - 4));
+
+      const p = state.progress;
+      fog(c, W, H, (x, y) => { const z = zmap[y * W + x]; return z !== 9 && z > p ? 1 : 0; });
+      const [hx, hy] = this.hero[state.hero];
+      c.fillStyle = 'rgba(20,14,40,.35)'; c.fillRect(hx - 3, hy + 4, 7, 2);
+      spr(c, HERO, HERO_PAL, hx - 3, hy - 5);
+    },
+  };
+
+  // ---------- bud 3: pergament (tegnet med blæk) ----------
+  const PARCH = {
+    W: 390, H: 940,
+    zones: [[250, 792], [128, 512], [262, 300]],
+    boss: [[238, 652], [126, 408], [160, 196], [262, 108]],
+    hero: [[150, 742], [246, 556], [150, 330]],
+    svg() {
+      const { W, H } = this, R = rng(5), p = state.progress, ink = 'var(--ink-brown)';
+      const route = spline([[196, 868], [150, 790], [176, 720], [206, 646], [250, 580], [226, 504], [150, 452], [150, 392], [182, 322], [230, 252], [206, 180], [196, 132]], 0.04);
+      const near = (x, y, r) => route.some(([a, b]) => (a - x) ** 2 + (b - y) ** 2 < r * r);
+      const dim = z => (z > p ? ' opacity=".26"' : '');
+      // Der tegnes ikke oven i zonernes navne.
+      const clear = (x, y) => this.zones.some(([a, b]) => ((x - a) / 70) ** 2 + ((y - b) / 40) ** 2 < 1);
+      let coast = '', sea = '';
+      for (let i = 0; i <= 90; i++) {
+        const a = (i / 90) * Math.PI * 2, r = 1 + 0.07 * Math.sin(3 * a + 1) + 0.05 * Math.sin(7 * a) + 0.04 * Math.sin(13 * a + 2);
+        coast += `${i ? 'L' : 'M'}${(195 + Math.cos(a) * 172 * r).toFixed(1)} ${(500 + Math.sin(a) * 420 * r).toFixed(1)}`;
+      }
+      const inside = (x, y) => ((x - 195) / 160) ** 2 + ((y - 500) / 405) ** 2 < 1;
+      for (let i = 0; i < 46; i++) { const x = 6 + R() * (W - 24), y = 20 + R() * (H - 40); if (((x - 195) / 196) ** 2 + ((y - 500) / 452) ** 2 > 1) sea += `<path d="M${x.toFixed(0)} ${y.toFixed(0)}q3 -3 6 0q3 3 6 0"/>`; }
+      let hills = '', trees = '', mounts = '';
+      for (let i = 0; i < 60; i++) {
+        const x = 60 + R() * 270, y = 690 + R() * 170;
+        if (!inside(x, y) || near(x, y, 16) || clear(x + 6, y - 4)) continue;
+        hills += i % 3 ? `<path d="M${x.toFixed(0)} ${y.toFixed(0)}l1.5 -5M${(x + 3).toFixed(0)} ${y.toFixed(0)}l0 -6M${(x + 6).toFixed(0)} ${y.toFixed(0)}l-1.5 -5"/>` : `<path d="M${x.toFixed(0)} ${y.toFixed(0)}q9 -12 18 0"/>`;
+      }
+      const tr = [];
+      for (let i = 0; i < 110; i++) { const x = 60 + R() * 270, y = 440 + R() * 170; if (inside(x, y) && !near(x, y, 13) && !clear(x + 5, y - 6) && ((x - 195) / 150) ** 2 + ((y - 525) / 92) ** 2 < 1) tr.push([x, y]); }
+      tr.sort((a, b) => a[1] - b[1]).forEach(([x, y]) => { trees += `<path d="M${x.toFixed(0)} ${y.toFixed(0)}l5 -13l5 13zM${(x + 5).toFixed(0)} ${y.toFixed(0)}v4" fill="var(--paper)"/>`; });
+      const mt = [];
+      for (let i = 0; i < 44; i++) { const x = 60 + R() * 260, y = 222 + R() * 150; if (inside(x, y) && !near(x + 10, y - 8, 15) && !clear(x + 10, y - 8) && ((x - 195) / 140) ** 2 + ((y - 300) / 84) ** 2 < 1) mt.push([x, y, 14 + R() * 9]); }
+      mt.sort((a, b) => a[1] - b[1]).forEach(([x, y, h]) => {
+        const w = h * 0.62;
+        mounts += `<path d="M${x.toFixed(0)} ${y.toFixed(0)}l${w.toFixed(0)} -${h.toFixed(0)}l${w.toFixed(0)} ${h.toFixed(0)}" fill="var(--paper)"/>`
+          + `<path d="M${(x + w * 1.15).toFixed(0)} ${(y - h * 0.62).toFixed(0)}l${(w * 0.3).toFixed(0)} ${(h * 0.5).toFixed(0)}M${(x + w * 1.3).toFixed(0)} ${(y - h * 0.38).toFixed(0)}l${(w * 0.22).toFixed(0)} ${(h * 0.32).toFixed(0)}" stroke-width=".8"/>`;
+      });
+      const d = route.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+      const cross = this.boss.slice(0, 3).map(([x, y], i) => `<path d="M${x - 5} ${y - 5}l10 10M${x + 5} ${y - 5}l-10 10" stroke="${i < p ? ink : 'var(--ink-red)'}" stroke-width="2.2"${i > p ? ' opacity=".3"' : ''}/>`).join('');
+      const [hx, hy] = this.hero[state.hero];
+      return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pergamentkort over World 1">
+        <defs>
+          <filter id="pp" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .3  0 0 0 0 .2  0 0 0 0 .08  0 0 0 .2 0"/></filter>
+          <filter id="blot" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".011" numOctaves="3" seed="9"/><feColorMatrix values="0 0 0 0 .4  0 0 0 0 .26  0 0 0 0 .1  0 0 0 .5 -.12"/></filter>
+          <filter id="hand"><feTurbulence type="fractalNoise" baseFrequency=".04" numOctaves="2" seed="3"/><feDisplacementMap in="SourceGraphic" scale="2.4"/></filter>
+          <radialGradient id="edge" cx="50%" cy="50%" r="72%"><stop offset=".62" stop-color="#6b4a26" stop-opacity="0"/><stop offset="1" stop-color="#6b4a26" stop-opacity=".42"/></radialGradient>
+        </defs>
+        <rect width="${W}" height="${H}" fill="var(--paper)"/>
+        <rect width="${W}" height="${H}" filter="url(#blot)"/><rect width="${W}" height="${H}" filter="url(#pp)"/>
+        <g fill="none" stroke="${ink}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" filter="url(#hand)">
+          <g stroke-width=".9" opacity=".55">${sea}</g>
+          <path d="${coast}Z" stroke-width="2"/><path d="${coast}Z" stroke-width="5" opacity=".13"/>
+          <path d="M34 642C110 606 190 676 356 628" stroke-width="5.5"/><path d="M34 642C110 606 190 676 356 628" stroke="var(--paper)" stroke-width="3"/>
+          <path d="M196 640l20 12M192 648l20 12" stroke-width="1.6"/>
+          <g${dim(0)}>${hills}</g><g${dim(1)}>${trees}</g><g${dim(2)}>${mounts}</g>
+          <g${dim(3)}><path d="M184 130v-30h6v-6h4v6h4v-6h4v6h6v30zM196 94v-16l11 4-11 4" fill="var(--paper)" stroke-width="1.6"/><path d="M192 130v-10a4 4 0 0 1 8 0v10" fill="${ink}"/></g>
+          <path d="${d}" stroke="var(--ink-red)" stroke-width="1.7" stroke-dasharray="6 5"/>
+          ${cross}
+          <g transform="translate(322 868)"><path d="M0 -26L5 -5L26 0L5 5L0 26L-5 5L-26 0L-5 -5Z" fill="var(--paper)"/><path d="M0 -26L0 26M-26 0L26 0" stroke-width=".8"/><circle r="15" stroke-width=".8"/></g>
+          <path d="M40 896h70M40 892v8M75 892v8M110 892v8" stroke-width="1.1"/>
+          <path d="M${hx} ${hy}v-17l12 5-12 5" fill="var(--ink-red)" stroke="var(--ink-red)" stroke-width="1.4"/>
+        </g>
+        <g fill="${ink}" font-family="IM Fell English, Georgia, serif" text-anchor="middle">
+          <text x="322" y="836" font-size="13">N</text>
+          <text x="75" y="914" font-size="11" font-style="italic">a day's march</text>
+          <text x="285" y="34" font-size="13" font-style="italic" opacity=".7">here lies World 2</text>
+          <text x="72" y="74" font-size="22" font-family="IM Fell English SC, Georgia, serif" letter-spacing="2">World I</text>
+        </g>
+      </svg>`;
+    },
+  };
+
+  // ---------- bud 4: atlas (mørkt, i UI'ets egne streger: level som højdekurver) ----------
+  const ATLAS = {
+    W: 390, H: 900,
+    C: [[150, 742], [246, 524], [140, 312], [214, 122]],
+    TINT: ['#9ad36a', '#3fbf9a', '#a58bff', '#ff7f5f'],
+    zones: [[262, 760], [118, 512], [272, 300]],
+    boss: [[214, 634], [196, 414], [170, 212], [214, 86]],
+    hero: [[128, 716], [270, 548], [116, 336]],
+    svg() {
+      const { W, H, C, TINT } = this, p = state.progress;
+      let grid = '', rings = '', lv = '';
+      for (let x = 32; x < W; x += 65) grid += `<path d="M${x} 0V${H}"/>`;
+      for (let y = 40; y < H; y += 65) grid += `<path d="M0 ${y}H${W}"/>`;
+      C.forEach(([cx, cy], z) => {
+        const n = z === 3 ? 3 : 6, locked = z > p;
+        for (let i = 1; i <= n; i++) {
+          let dd = '';
+          for (let k = 0; k <= 64; k++) {
+            const a = (k / 64) * Math.PI * 2, r = (z === 3 ? 12 : 16) + i * (z === 3 ? 13 : 17);
+            const w = r * (1 + 0.09 * Math.sin(3 * a + z * 2 + i * 0.4) + 0.06 * Math.sin(5 * a + z + i) + 0.05 * Math.sin(2 * a + i * 1.3));
+            dd += `${k ? 'L' : 'M'}${(cx + Math.cos(a) * w).toFixed(1)} ${(cy + Math.sin(a) * w * 0.86).toFixed(1)}`;
+          }
+          rings += `<path d="${dd}Z" stroke="${TINT[z]}" opacity="${((locked ? 0.26 : 0.85) - i * (locked ? 0.03 : 0.11)).toFixed(2)}"${locked ? ' stroke-dasharray="3 5"' : ''}/>`;
+        }
+        // Højdekurvernes tal er mobbenes levels: jo tættere på midten, jo højere level.
+        if (z < 3 && !locked) ZONES[z].mobs.forEach((m, i) => {
+          const r = 16 + (5 - i * 2) * 17, a = -0.5 + z * 0.9;
+          lv += `<text x="${(cx + Math.cos(a) * r).toFixed(0)}" y="${(cy + Math.sin(a) * r * 0.86).toFixed(0)}" fill="${TINT[z]}">${m[1]}</text>`;
+        });
+      });
+      const pts = spline([[150, 742], [226, 690], [214, 634], [246, 524], [232, 446], [196, 414], [140, 312], [128, 250], [170, 212], [214, 122]], 0.04);
+      const cut = [0.24, 0.57, 0.9][p] * pts.length | 0;
+      const seg = a => a.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+      const nodes = C.map(([x, y], z) => `<circle cx="${x}" cy="${y}" r="${z === 3 ? 7 : 6}" fill="var(--bg)" stroke="${TINT[z]}" stroke-width="2.4" opacity="${z > p ? 0.4 : 1}"/>`).join('');
+      const bosses = this.boss.slice(0, 3).map(([x, y], i) => `<path d="M${x} ${y - 7}l7 7-7 7-7-7z" fill="var(--bg)" stroke="${i < p ? 'var(--hero)' : 'var(--enemy)'}" stroke-width="2" opacity="${i > p ? 0.35 : 1}"/>`).join('');
+      const [hx, hy] = this.hero[state.hero];
+      return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Atlas over World 1">
+        <rect width="${W}" height="${H}" fill="var(--bg)"/>
+        <g stroke="var(--ink)" stroke-width="1" opacity=".06" fill="none">${grid}</g>
+        <g fill="none" stroke-width="1.2">${rings}</g>
+        <g font-family="Martian Mono, ui-monospace, monospace" font-size="8" font-weight="600" text-anchor="middle" opacity=".85">${lv}</g>
+        <path d="${seg(pts.slice(cut - 1))}" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="2 6" stroke-linecap="round" opacity=".7"/>
+        <path d="${seg(pts.slice(0, cut))}" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        ${nodes}${bosses}
+        <circle class="ping" cx="${hx}" cy="${hy}" r="5" fill="none" stroke="var(--hero)" stroke-width="1.5"/>
+        <circle cx="${hx}" cy="${hy}" r="5" fill="var(--hero)"/>
+        <g font-family="Martian Mono, ui-monospace, monospace" font-size="8" font-weight="600" fill="var(--muted)" opacity=".7">
+          <text x="8" y="16">WORLD 1 · 1:25 000</text><text x="${W - 8}" y="16" text-anchor="end">CONTOURS = MOB LEVEL</text>
+          <text x="214" y="42" text-anchor="middle" fill="var(--enemy)" opacity=".9">WORLD 2 ▲</text>
+        </g>
+      </svg>`;
+    },
+  };
+
+  const BUDS = [
+    { id: 'sti', name: 'Sti', cls: 'px', def: TRAIL },
+    { id: 'verden', name: 'Overworld', cls: 'px', def: WORLD },
+    { id: 'pergament', name: 'Pergament', cls: 'pg', def: PARCH },
+    { id: 'atlas', name: 'Atlas', cls: 'at', def: ATLAS },
+  ];
+  const NOTES = [
+    { h: 'Bud 1: Stien', idea: 'Et højt kort i pixel art, hvor en sti snor sig op gennem Meadow, over floden, gennem Forest og ind i Caves til The Wardens port. Man scroller kun op og ned.',
+      good: ['Læses med det samme: nederst er start, øverst er målet.', 'Bosserne står på stien, så det ses, at de spærrer vejen (Meadow Brute på broen).', 'Passer til telefonen, og nye worlds lægges bare ovenpå.', 'Samme pixel art og farver som banen.'],
+      hard: ['Ligner mere en rute end et landkort.', 'Hver ny zone skal have sit eget stykke landskab tegnet.'],
+      verdict: '<b>Mit valg.</b> Det er det bud, der bedst viser fremdrift, og det billigste at holde ved lige.' },
+    { h: 'Bud 2: Overworld', idea: 'En ø set oppefra i pixel art med hav, kyst, flod og bjerge. Zonerne er egne af øen, og man trækker kortet i begge retninger.',
+      good: ['Ligner mest et rigtigt landkort i spillets egen stil.', 'Giver verden en form, man kan huske, og plads til hemmeligheder (øer, huler).', 'Tågen over låste egne gør det tydeligt, hvor meget der er tilbage.'],
+      hard: ['At trække i to retninger er mere bøvlet på en telefon.', 'World 2 skal enten være en ny ø eller have plads fra start.', 'Mest tegnearbejde af de fire.'],
+      verdict: '<b>Det flotteste bud</b>, hvis kortet må være en ting i sig selv og ikke kun en menu.' },
+    { h: 'Bud 3: Pergament', idea: 'Et klassisk tegnet kort: blæk på pergament, bakker, træer og bjerge som små tegn, en stiplet rute, kryds ved bosserne og en kompasrose.',
+      good: ['Ingen er i tvivl om, at det er et landkort.', 'Billigt at udvide: nye zoner er bare flere tegn.', 'Låste egne kan stå svagt optegnet, som ukendt land.'],
+      hard: ['Bryder med reglen om, at kun bane og figurer er pixel art, og med den mørke bund.', 'Den lyse flade er hård ved siden af resten af UI\'et.', 'Skriften (IM Fell) findes ikke andre steder i spillet.'],
+      verdict: '<b>Stærk stemning, men en fremmed stil.</b> Giver kun mening, hvis kortet må skille sig ud.' },
+    { h: 'Bud 4: Atlas', idea: 'Et mørkt kort i UI\'ets egne streger. Hver zone er et sæt højdekurver, og kurvernes tal er mobbenes levels, så en zone bogstaveligt talt er et bjerg, man går op ad.',
+      good: ['Passer uden videre til "Let + mørk": samme farver, streger og skrift.', 'Level som højde er en idé, der kun passer til dette spil.', 'Næsten gratis at lave nye zoner og worlds.'],
+      hard: ['Ligner mere et diagram end et landskab.', 'Ingen figurer eller biomes, så det er det mindst hyggelige.'],
+      verdict: '<b>Det roligste bud.</b> Godt, hvis kortet først og fremmest skal være et overblik.' },
+  ];
+
+  // ---------- tegn kortet og mærkerne ----------
+  const screen = document.getElementById('screen'), map = document.getElementById('map'), sheet = document.getElementById('sheet');
+  function render(keepScroll) {
+    const b = BUDS[state.bud], def = b.def, p = state.progress;
+    const pos = keepScroll ? [screen.scrollLeft, screen.scrollTop] : null;
+    map.className = 'map ' + b.cls;
+    map.style.width = def.wide ? def.wide + 'px' : '100%';
+    map.innerHTML = def.draw ? '<canvas></canvas>' : def.svg();
+    if (def.draw) def.draw(map.querySelector('canvas'));
+    const at = ([x, y]) => `left:${(x / def.W * 100).toFixed(2)}%;top:${(y / def.H * 100).toFixed(2)}%`;
+    let html = '';
+    ZONES.forEach((z, i) => {
+      const open = i <= p;
+      html += `<button type="button" class="zl ${open ? 'open' : 'locked'}" style="${at(def.zones[i])}" data-z="${i}">
+        <b class="zn">${z.name}</b><span class="zv">Lv ${z.lv}</span>
+        ${open ? `<span class="zd">${z.drops.map(([s, t]) => `<span class="d t${t}" title="${ITEM[s]} T${t}">${icon(s)}T${t}</span>`).join('')}</span>`
+          : `<span class="zk">${icon('lock')}Defeat ${ZONES[i - 1].boss}</span>`}
+      </button>`;
+    });
+    [...ZONES.map(z => z.boss), 'The Warden'].forEach((name, i) => {
+      if (i > p + (i === 3 ? 1 : 0)) return;
+      html += `<span class="bm ${i < p ? 'done' : ''}" style="${at(def.boss[i])}">${name}</span>`;
+    });
+    html += `<span class="hm" style="${at([def.hero[state.hero][0], def.hero[state.hero][1] - (b.cls === 'px' ? 8 : b.cls === 'pg' ? 18 : 9)])}">Aric</span>`;
+    map.insertAdjacentHTML('beforeend', html);
+    requestAnimationFrame(() => {
+      if (pos) { screen.scrollLeft = pos[0]; screen.scrollTop = pos[1]; return; }
+      const [hx, hy] = def.hero[state.hero], k = map.offsetWidth / def.W;
+      screen.scrollLeft = hx * k - screen.clientWidth / 2;
+      screen.scrollTop = hy * k - screen.clientHeight / 2;
+    });
+  }
+
+  function openSheet(i) {
+    const z = ZONES[i], open = i <= state.progress, here = state.hero === i;
+    sheet.hidden = false;
+    sheet.innerHTML = `<div class="sh-head"><b>${z.name}</b><span>Lv ${z.lv}</span><button type="button" data-close>Close</button></div>`
+      + (open ? z.mobs.map(([n, lv, tags, s, t]) => `<div class="mrow"><b>${n}<small>Lv ${lv}</small>${tags.map(x => `<span class="tag">${x}</span>`).join('')}</b>
+          <span class="d t${t}">${icon(s)}${ITEM[s]} T${t}</span></div>`).join('')
+        + `<div class="sh-boss">${z.boss}<span class="${i < state.progress ? 'done' : ''}">${i < state.progress ? 'Defeated' : 'Boss'}</span></div>
+           <button type="button" class="btn" data-send="${i}"${here ? ' disabled' : ''}>${here ? 'Aric is here' : 'Send Aric to ' + z.name}</button>`
+        : `<p>Locked. Defeat ${ZONES[i - 1].boss} in ${ZONES[i - 1].name} to open ${z.name}.</p>`);
+  }
+  sheet.addEventListener('click', e => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.send !== undefined) { state.hero = +t.dataset.send; render(true); }
+    sheet.hidden = true;
+  });
+
+  // Træk med musen flytter kortet. Fingre og hjul bruger browserens egen scroll.
+  let drag = null, moved = false;
+  screen.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse') { drag = [e.clientX, e.clientY, screen.scrollLeft, screen.scrollTop]; moved = false; } });
+  window.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const dx = e.clientX - drag[0], dy = e.clientY - drag[1];
+    if (Math.abs(dx) + Math.abs(dy) > 5) { moved = true; screen.classList.add('drag'); }
+    screen.scrollLeft = drag[2] - dx; screen.scrollTop = drag[3] - dy;
+  });
+  window.addEventListener('pointerup', () => { drag = null; screen.classList.remove('drag'); });
+  map.addEventListener('click', e => {
+    const z = e.target.closest('.zl');
+    if (z && !moved) openSheet(+z.dataset.z);
+    moved = false;
+  });
+
+  // ---------- valg ----------
+  function seg(el, labels, get, set) {
+    el.innerHTML = labels.map((l, i) => `<button type="button" data-i="${i}">${l}</button>`).join('');
+    const sync = () => el.querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === get())));
+    el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; set(+b.dataset.i); sync(); });
+    sync();
+  }
+  function notes() {
+    const n = NOTES[state.bud];
+    document.getElementById('notes').innerHTML = `<section class="note-card"><h2>${n.h}</h2><p>${n.idea}</p>
+      <h3>Det gode</h3><ul>${n.good.map(x => `<li>${x}</li>`).join('')}</ul>
+      <h3>Det svære</h3><ul>${n.hard.map(x => `<li>${x}</li>`).join('')}</ul>
+      <p class="verdict">${n.verdict}</p></section>
+      <section class="note-card"><h2>Fælles for alle fire</h2><ul>
+        <li>Hver zone viser navn, level-spænd og sine tre drops. Et tryk åbner zonens mobs og boss.</li>
+        <li>Låste zoner viser kravet, og deres drops er skjult, til zonen er åben.</li>
+        <li>Bossen står mellem to zoner og skifter til mint, når den er slået.</li>
+        <li>Helten står i den zone, den farmer. "Send Aric" i zonens ark flytter den.</li>
+      </ul></section>`;
+  }
+  seg(document.getElementById('pick'), BUDS.map(b => b.name), () => state.bud, i => { state.bud = i; sheet.hidden = true; try { history.replaceState(null, '', '#' + BUDS[i].id); } catch { /* uden historik virker siden stadig */ } render(false); notes(); });
+  seg(document.getElementById('prog'), ['Start', 'Forest åben', 'Caves åben'], () => state.progress, i => { state.progress = i; state.hero = i; sheet.hidden = true; render(false); });
+  const start = BUDS.findIndex(b => '#' + b.id === location.hash);
+  if (start >= 0) { state.bud = start; document.querySelectorAll('#pick button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === start))); }
+  // Et link med fx #atlas åbner det bud, også når siden allerede er åben.
+  window.addEventListener('hashchange', () => {
+    const i = BUDS.findIndex(b => '#' + b.id === location.hash);
+    if (i >= 0 && i !== state.bud) document.querySelectorAll('#pick button')[i].click();
+  });
+  notes();
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => render(false));
+})();
+</script>

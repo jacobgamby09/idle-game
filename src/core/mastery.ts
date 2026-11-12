@@ -7,8 +7,11 @@ import { ASCENSION_UNLOCK_LEVEL, MOBS, WORLDS, ZONES } from './data';
 import type { GameEvent } from './combat';
 import type { GameState } from './state';
 
-/** Hvad et trofæ giver. `power` er både Damage og Health. */
-export type BonusKind = 'damage' | 'health' | 'power' | 'speed' | 'loot' | 'gold' | 'xp' | 'essence';
+/**
+ * Hvad et trofæ giver. `power` er både Damage og Health. `pierce` ignorerer en andel af fjendens Armor,
+ * og `block` ganger heltens Block op.
+ */
+export type BonusKind = 'damage' | 'health' | 'power' | 'speed' | 'loot' | 'gold' | 'xp' | 'essence' | 'pierce' | 'block';
 export type MasteryGroup = 'mob' | 'set' | 'gear' | 'ascension';
 
 export interface MasteryDef {
@@ -33,11 +36,14 @@ export interface MasteryDef {
 export const TIER_NAMES = ['Wood', 'Bronze', 'Silver', 'Gold'] as const;
 /** Kills pr. trin for en mob. Det første trin kommer hurtigt, så systemet viser sig tidligt. */
 const MOB_TIERS = [100, 1000, 5000, 10000] as const;
-/** Hver mob giver sin egen slags bonus, så samlingen spreder sig over mange knapper. */
+/**
+ * Hver mob giver sin egen slags bonus, så samlingen spreder sig over mange knapper.
+ * En mob med en egenskab giver svaret på den: Boar og Golem (Armor) giver Pierce, og Spider og Bat (Swift) giver Block.
+ */
 const MOB_BONUS: Record<string, [BonusKind, number]> = {
-  slime: ['gold', 0.05], wolf: ['damage', 0.025], boar: ['health', 0.025],
-  spider: ['xp', 0.025], bear: ['damage', 0.025], treant: ['health', 0.025],
-  bat: ['speed', 0.01], golem: ['essence', 0.025], wraith: ['loot', 0.005],
+  slime: ['gold', 0.05], wolf: ['damage', 0.025], boar: ['pierce', 0.05],
+  spider: ['block', 0.05], bear: ['damage', 0.025], treant: ['health', 0.025],
+  bat: ['block', 0.05], golem: ['pierce', 0.05], wraith: ['loot', 0.005],
 };
 
 export const MASTERY: readonly MasteryDef[] = [
@@ -94,7 +100,7 @@ export const masteryTier = (s: GameState, d: MasteryDef): number => tierOf(maste
 
 /** Den samlede bonus fra alle trofæer. Bonusserne lægges sammen, de ganges ikke. */
 export function masteryBonus(s: GameState): Record<BonusKind, number> {
-  const out: Record<BonusKind, number> = { damage: 0, health: 0, power: 0, speed: 0, loot: 0, gold: 0, xp: 0, essence: 0 };
+  const out: Record<BonusKind, number> = { damage: 0, health: 0, power: 0, speed: 0, loot: 0, gold: 0, xp: 0, essence: 0, pierce: 0, block: 0 };
   for (const d of MASTERY) {
     const t = masteryTier(s, d);
     if (t) out[d.bonus] += d.step * t;

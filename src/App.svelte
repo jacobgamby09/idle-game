@@ -1,17 +1,20 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, MAX_TIER, SLOTS, ZONES, ASCENSION_UNLOCK_LEVEL, ascensionUnlocked, bossDef, bossStatus, canMerge, fmt, masteryDef, masteryUnlocked, traitsAffordable, type GameEvent } from './core/index';
+  import { BOSSES, MAX_TIER, SHOP_UNLOCK_GOLD, SLOTS, ZONES, ASCENSION_UNLOCK_LEVEL, ascensionUnlocked, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, masteryDef, masteryUnlocked, traitsAffordable, type GameEvent } from './core/index';
   import AscensionScreen from './ui/AscensionScreen.svelte';
+  import AwaySheet from './ui/AwaySheet.svelte';
   import Battle from './ui/battle/Battle.svelte';
-  import { laneEvent, stepFx } from './ui/battle/lane';
+  import { laneEvent, resetFx, stepFx } from './ui/battle/lane';
   import { signals } from './ui/battle/signals.svelte';
-  import { statsEvent, stepRates } from './ui/battle/stats.svelte';
+  import { resetStats, statsEvent, stepRates } from './ui/battle/stats.svelte';
   import GearScreen from './ui/GearScreen.svelte';
   import HeroScreen from './ui/HeroScreen.svelte';
   import Icon from './ui/Icon.svelte';
   import Menu from './ui/Menu.svelte';
+  import OptionsScreen from './ui/OptionsScreen.svelte';
+  import ShopScreen from './ui/ShopScreen.svelte';
   import ZonesScreen from './ui/ZonesScreen.svelte';
-  import { SPEEDS, game, go, onEvent, onFrame, startLoop, toggleMenu, ui } from './ui/game.svelte';
+  import { SPEEDS, away, game, go, onEvent, onFrame, onJump, startLoop, toggleMenu, ui } from './ui/game.svelte';
   import { bonusText, itemName, masteryBonusText, masteryTierName } from './ui/labels';
   import MasteryScreen from './ui/mastery/MasteryScreen.svelte';
   import TrophyScreen from './ui/mastery/TrophyScreen.svelte';
@@ -36,17 +39,22 @@
   const ascensionOpen = $derived(ascensionUnlocked(game));
   /** Mastery viser sig efter det første kill. */
   const masteryOpen = $derived(masteryUnlocked(game));
+  /** Gold-shoppen viser sig, når der er tjent Gold nok til den første upgrade. */
+  const shopOpen = $derived(shopUnlocked(game));
+  const buys = $derived(shopOpen ? shopAffordable(game) : 0);
   const locked = $derived<Partial<Record<Screen, string>>>({
     ...(ascensionOpen ? {} : { ascension: `Hero Lv ${ASCENSION_UNLOCK_LEVEL}` }),
     ...(masteryOpen ? {} : { mastery: 'First kill' }),
+    ...(shopOpen ? {} : { shop: `${SHOP_UNLOCK_GOLD} Gold` }),
   });
   const badges = $derived<Partial<Record<Screen, string>>>({
     ascension: traits ? String(traits) : ui.fresh.ascension ? 'NEW' : undefined,
     mastery: ui.fresh.mastery ? 'NEW' : undefined,
+    shop: ui.fresh.shop ? 'NEW' : buys ? String(buys) : undefined,
     gear: merges ? String(merges) : undefined,
     zones: bossReady ? '!' : undefined,
   });
-  const waiting = $derived(merges > 0 || bossReady || traits > 0 || Object.keys(ui.fresh).length > 0);
+  const waiting = $derived(merges > 0 || bossReady || traits > 0 || buys > 0 || Object.keys(ui.fresh).length > 0);
 
   $effect(() => {
     void ui.screen;
@@ -62,6 +70,10 @@
       const d = masteryDef(e.id);
       if (ui.screen !== 'mastery' && ui.screen !== 'trophies') ui.fresh.mastery = true;
       toast(`<b>${masteryTierName(d, e.tier)} · ${d.name}</b> · ${masteryBonusText(d.bonus, d.step * e.tier)}`, 5000);
+    }
+    if (e.t === 'unlock' && e.feature === 'shop') {
+      ui.fresh.shop = true;
+      toast('<b>Shop unlocked</b> · spend your Gold on upgrades', 6000);
     }
     if (e.t === 'unlock' && e.feature === 'ascension') {
       ui.fresh.ascension = true;
@@ -97,6 +109,8 @@
       onEvent(laneEvent),
       onEvent(statsEvent),
       onEvent(toastEvent),
+      // Efter offline-tid eller en nulstilling starter tællere og effekter forfra, og Gold springer til sit nye tal.
+      onJump(() => { resetFx(); resetStats(); shownGold = game.gold.toNumber(); }),
       onFrame((dt, real) => {
         stepFx(game, real, dt);
         stepRates(real);
@@ -131,12 +145,16 @@
       <MasteryScreen />
     {:else if ui.screen === 'trophies' && masteryOpen}
       <TrophyScreen />
+    {:else if ui.screen === 'shop' && shopOpen}
+      <ShopScreen />
     {:else if ui.screen === 'ascension' && ascensionOpen}
       <AscensionScreen />
     {:else if ui.screen === 'zones'}
       <ZonesScreen />
     {:else if ui.screen === 'gear'}
       <GearScreen />
+    {:else if ui.screen === 'options'}
+      <OptionsScreen />
     {:else}
       <div class="view-in">
         <div class="shead"><h1>{TITLES[ui.screen]}</h1></div>
@@ -150,6 +168,10 @@
       <div class="toast">{@html t.html}</div>
     {/each}
   </div>
+
+  {#if away.report}
+    <AwaySheet report={away.report} onclose={() => (away.report = null)} />
+  {/if}
 
   <nav class="bar" aria-label="Navigation">
     <div class="bar-in">

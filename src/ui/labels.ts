@@ -1,5 +1,8 @@
 // Små hjælpere til tekst i UI'et.
-import { SLOTS, TIER_NAMES, fmt, gearStat, parseItem, type BonusKind, type ItemKey, type MasteryDef, type SlotId } from '../core/index';
+import {
+  ENRAGE, RESPAWN_TIME, SLOTS, TIER_NAMES, WALK_HEAL, WALK_TIME, fmt, gearStat, parseItem, shopEffect,
+  type BonusKind, type EnemyStats, type ItemKey, type MasteryDef, type ShopId, type SlotId,
+} from '../core/index';
 
 export const slotDef = (slot: SlotId | string) => SLOTS.find(s => s.id === slot)!;
 
@@ -14,6 +17,17 @@ export const bonusText = (slot: SlotId | string, tier: number) => {
   return slot === 'amulet' ? `+${v.toFixed(2)}/s ${slotDef(slot).effect}` : `+${fmt(v)} ${slotDef(slot).effect}`;
 };
 
+export interface EnemyTag { id: 'armor' | 'swift' | 'regen' | 'enrage'; text: string; hint: string }
+/** En fjendes egenskaber som mærker med en kort forklaring: "Armor 12", "Swift", "Regen 3%/s" og "Enrage". */
+export function enemyTags(e: EnemyStats): EnemyTag[] {
+  const tags: EnemyTag[] = [];
+  if (e.armor > 0) tags.push({ id: 'armor', text: `Armor ${fmt(Math.round(e.armor))}`, hint: `Takes ${fmt(Math.round(e.armor))} off each of your hits. Hit harder. Attack speed does not help.` });
+  if (e.swift) tags.push({ id: 'swift', text: 'Swift', hint: 'Attacks twice as often. Block takes a fixed amount off every hit you take.' });
+  if (e.regen > 0) tags.push({ id: 'regen', text: `Regen ${+(e.regen * 100).toFixed(1)}%/s`, hint: 'Heals while you fight. Kill it fast, or it never goes down.' });
+  if (e.enrage) tags.push({ id: 'enrage', text: 'Enrage', hint: `Hits ${Math.round(ENRAGE.step * 100)}% harder for every ${ENRAGE.every} seconds the fight lasts. End it fast.` });
+  return tags;
+}
+
 export const fmtPct = (x: number) => `${Math.round(x * 100).toLocaleString('en-US')}%`;
 
 /** CSS-klasse til tier-mærker: t1 grå, t2 blå, t3 guld, t4+ rød. */
@@ -21,7 +35,7 @@ export const tierClass = (tier: number) => 't' + Math.max(1, Math.min(4, tier));
 
 const BONUS_NAME: Record<BonusKind, string> = {
   damage: 'Damage', health: 'Health', power: 'Damage and Health', speed: 'attack speed',
-  loot: 'loot chance', gold: 'Gold', xp: 'XP', essence: 'Essence',
+  loot: 'loot chance', gold: 'Gold', xp: 'XP', essence: 'Essence', pierce: 'Pierce', block: 'Block',
 };
 /** En bonus fra mastery som tekst: "+5% Damage" eller "+0.02/s attack speed". */
 export const masteryBonusText = (kind: BonusKind, value: number) =>
@@ -37,4 +51,21 @@ export const xpEffect = (mult: number) => {
 };
 
 /** Sekunder som "2.1s". */
+/** Hvad en upgrade i Gold-shoppen giver på et bestemt level: "2.4s", "21%" eller "+15%". */
+export function shopValue(id: ShopId, level: number): string {
+  const e = shopEffect(id, level);
+  if (id === 'stride') return `${(WALK_TIME - e).toFixed(1)}s`;
+  if (id === 'recovery') return `${(RESPAWN_TIME - e).toFixed(0)}s`;
+  if (id === 'rest') return `${Math.round((WALK_HEAL + e) * 100)}%`;
+  return `+${Math.round(e * 100)}%`;
+}
+
+/** En varighed i hele minutter: "45s", "12m", "2h 05m" eller "4h". */
+export function duration(seconds: number): string {
+  if (seconds < 60) return `${Math.max(0, Math.floor(seconds))}s`;
+  const m = Math.floor(seconds / 60), h = Math.floor(m / 60);
+  if (!h) return `${m}m`;
+  return m % 60 ? `${h}h ${String(m % 60).padStart(2, '0')}m` : `${h}h`;
+}
+
 export const fmtSec = (s: number) => `${Math.max(0, s).toFixed(1)}s`;

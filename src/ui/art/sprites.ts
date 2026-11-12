@@ -386,6 +386,7 @@ const ICONS: Record<SlotId, string[]> = {
   weapon: ['......oo', '.....oco', '....oco.', '.o.oco..', '.ooco...', '..ooo...', '.oaoo...', '.oo.....'],
   armor: ['.oo..oo.', 'occoocco', 'occcccco', '.occcco.', '.oaccao.', '.oaccao.', '.oaaaao.', '..oooo..'],
   amulet: ['.oo..oo.', 'o..oo..o', 'o......o', '.o....o.', '..o..o..', '..occo..', '..oaco..', '...oo...'],
+  shield: ['.oooooo.', 'occccaao', 'occccaao', 'occccaao', 'occccaao', '.occcao.', '..ocao..', '...oo...'],
 };
 /** Farve pr. tier, som i UI'et: T1 grå, T2 blå, T3 guld, T4 og op rød. */
 export const TIER_COLORS = ['#c3c7de', '#c3c7de', '#74aaff', '#ffd24a', '#ff7a8a'];
@@ -403,6 +404,9 @@ const TRAIT_ICONS: Record<string, { rows: string[]; c: string; a: string }> = {
   vigor: { rows: ['.oo..oo.', 'occoocco', 'occcccco', 'occcccao', '.occcao.', '..ocao..', '...oo...', '........'], c: '#6ff0be', a: '#2aa37c' },
   haste: { rows: ['....ooo.', '...occo.', '..occo..', '.occcoo.', '.ooccco.', '..occo..', '.occo...', '.ooo....'], c: '#ffe27a', a: '#e0a030' },
   fortune: { rows: ['..oooo..', '...oo...', '..occo..', '.occcco.', 'occcccao', 'occcccao', '.oaaaao.', '..oooo..'], c: '#ffd24a', a: '#c98a1e' },
+  // Precision er et sigtekorn, og Ferocity er en gnist.
+  precision: { rows: ['...oo...', '..occo..', '.oc..co.', 'oc.aa.co', 'oc.aa.co', '.oc..co.', '..occo..', '...oo...'], c: '#c9b6ff', a: '#ffffff' },
+  ferocity: { rows: ['...oo...', '...cc...', '..occo..', 'occaacco', 'occaacco', '..occo..', '...cc...', '...oo...'], c: '#ff7a8a', a: '#ffe27a' },
 };
 
 const uiIconCache = new Map<string, HTMLCanvasElement>();

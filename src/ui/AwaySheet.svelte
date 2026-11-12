@@ -1,0 +1,117 @@
+<script lang="ts">
+  // "While you were away": oversigten over, hvad heltene nåede, mens spillet var lukket eller skjult.
+  // Den vises efter mindst fem minutters fravær og ligger over skærmen, til den lukkes.
+  import { OFFLINE_CAP, bossDef, fmt, masteryDef, type OfflineReport } from '../core/index';
+  import Icon from './Icon.svelte';
+  import { duration, itemName, masteryTierName, slotDef, tierClass } from './labels';
+  import { TITLES } from './screens';
+
+  let { report, onclose }: { report: OfflineReport; onclose: () => void } = $props();
+
+  const drops = $derived(report.drops.reduce((n, d) => n + d.n, 0));
+  /** Nyt, der er værd at lægge mærke til: nye bedste tiers, trofæer, bosser og mekanikker. */
+  const news = $derived([
+    ...report.bosses.map(id => ({ kind: 'boss', label: 'Defeated', text: bossDef(id).name })),
+    ...report.unlocked.map(f => ({ kind: 'new', label: 'Unlocked', text: TITLES[f] })),
+    ...report.newBest.map(b => ({ kind: 'best', label: 'New best', text: `${slotDef(b.slot).name} · ${itemName(b.slot, b.tier)}` })),
+    ...report.trophies.map(t => {
+      const d = masteryDef(t.id);
+      return { kind: 'trophy', label: 'Trophy', text: `${masteryTierName(d, t.tier)} · ${d.name}` };
+    }),
+  ]);
+
+  let button: HTMLButtonElement | undefined = $state();
+  $effect(() => { button?.focus(); });
+</script>
+
+<svelte:window onkeydown={e => { if (e.key === 'Escape') onclose(); }} />
+
+<div class="scrim" role="dialog" aria-modal="true" aria-labelledby="away-title">
+  <section class="sheet">
+    <header>
+      <span class="eyebrow" id="away-title">While you were away</span>
+      <b class="time">{duration(report.away)}</b>
+      {#if report.capped}
+        <p class="cap">Your heroes fight for up to {OFFLINE_CAP / 3600} hours on their own. The rest did not count.</p>
+      {/if}
+    </header>
+
+    <div class="tiles">
+      <div class="tile gold"><span><Icon name="coin" size={14} /> Gold</span><b>+{fmt(report.gold)}</b></div>
+      <div class="tile"><span>Kills</span><b>+{fmt(report.kills)}</b></div>
+      <div class="tile"><span>Drops</span><b>{drops ? '+' + fmt(drops) : '—'}</b></div>
+    </div>
+
+    <div class="heroes">
+      {#each report.heroes as h (h.id)}
+        <div class="hero">
+          <b>{h.name}</b>
+          {#if h.to > h.from}
+            <span class="lv up">Lv {h.from} → {h.to}</span>
+          {:else}
+            <span class="lv">Lv {h.to}</span>
+          {/if}
+          <span class="xp">+{fmt(h.xp)} XP</span>
+        </div>
+      {/each}
+    </div>
+
+    {#if report.drops.length}
+      <div class="chips">
+        {#each report.drops as d (d.slot + d.tier)}
+          <span class="chip"><span class="tier {tierClass(d.tier)}">T{d.tier}</span>{slotDef(d.slot).item} ×{d.n}</span>
+        {/each}
+      </div>
+    {/if}
+
+    {#if news.length}
+      <ul class="news">
+        {#each news as n (n.label + n.text)}
+          <li class={n.kind}><span>{n.label}</span><b>{n.text}</b></li>
+        {/each}
+      </ul>
+    {/if}
+
+    {#if report.deaths > report.kills / 10 && report.deaths > 3}
+      <p class="warn">Your heroes fell {fmt(report.deaths)} times. An easier mob may farm faster.</p>
+    {/if}
+
+    <button type="button" class="btn primary block" bind:this={button} onclick={onclose}>Continue</button>
+  </section>
+</div>
+
+<style>
+  .scrim { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px var(--gutter-r) 16px var(--gutter-l); background: rgba(17, 12, 32, .78); animation: fade .18s ease-out; }
+  .sheet { width: 100%; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 14px; animation: rise .22s ease-out; }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes rise { from { transform: translateY(14px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .scrim, .sheet { animation: none; } }
+
+  header { display: flex; flex-direction: column; gap: 2px; }
+  .eyebrow { font: 700 11px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .time { font: 700 28px var(--f-mono); line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .cap { margin: 4px 0 0; font-size: 12px; color: var(--muted); text-wrap: pretty; }
+
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .tile { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--rule); border-radius: 10px; min-width: 0; }
+  .tile span { display: inline-flex; align-items: center; gap: 4px; font: 600 10px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .tile b { font: 700 15px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tile.gold span { color: var(--gold); }
+
+  .heroes { display: flex; flex-direction: column; }
+  .hero { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-top: 1px solid var(--rule); font: 600 12px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .hero:last-child { border-bottom: 1px solid var(--rule); }
+  .hero b { font-size: 13px; }
+  .lv { color: var(--muted); }
+  .lv.up { color: var(--hero); }
+  .xp { margin-left: auto; color: var(--hero); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .news { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+  .news li { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+  .news span { flex: none; min-width: 72px; font: 700 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+  .news .boss span { color: var(--enemy); }
+  .news .trophy span { color: var(--gold); }
+  .news b { font: 600 12px var(--f-mono); }
+  .warn { margin: 0; font-size: 12px; color: var(--enemy); text-wrap: pretty; }
+</style>

@@ -1,6 +1,7 @@
 <script lang="ts">
   // En boss med kill-krav som bjælker og en knap til at udfordre den. Bruges på Battle (næste boss) og i Zones.
   import { bossDef, bossStatus, canChallenge, challenge, estimate, fmt, mobDef, reqProgress } from '../core/index';
+  import EnemyTags from './EnemyTags.svelte';
   import SpriteIcon from './SpriteIcon.svelte';
   import { game } from './game.svelte';
   import { toast } from './toasts.svelte';
@@ -39,6 +40,8 @@
   </div>
 
   {#if status !== 'defeated'}
+    <!-- En låst boss viser ikke sine egenskaber: de skal ikke ses, før de kan mødes. -->
+    {#if status !== 'locked'}<EnemyTags enemy={boss} />{/if}
     {#if boss.after && status === 'locked'}
       <p class="sub">Defeat {bossDef(boss.after).name} first.</p>
     {/if}

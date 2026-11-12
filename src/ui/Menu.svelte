@@ -18,6 +18,7 @@
     { title: 'This Prestige', tiles: [
       { id: 'hero', label: 'Heroes', icon: 'hero' },
       { id: 'zones', label: 'Zones', icon: 'map' },
+      { id: 'shop', label: 'Shop', icon: 'coin' },
       { id: 'ascension', label: 'Ascension', icon: 'star' },
     ] },
     { title: 'Miscellaneous', tiles: [

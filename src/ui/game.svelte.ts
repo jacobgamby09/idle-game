@@ -1,9 +1,39 @@
-// Bindeleddet mellem kernen og UI'et: spillets tilstand, game loop og hændelser.
-import { advance, newGame, STEP, type GameEvent } from '../core/index';
-import type { Screen } from './screens';
+// Bindeleddet mellem kernen og UI'et: spillets tilstand, game loop, hændelser, gemning og offline-tid.
+import { advance, cloneState, fmt, fromSave, newGame, offlineProgress, STEP, toSave, type GameEvent, type OfflineReport } from '../core/index';
+import { duration } from './labels';
+import { TITLES, type Screen } from './screens';
+import { toast } from './toasts.svelte';
+
+// ---------- gemning ----------
+// Spillet gemmes i browserens localStorage. Gemmet følger altså browseren og enheden.
+// Lageret kan være lukket (privat vindue, blokeret site-data), så alle kald er pakket ind, og spillet kører videre uden.
+const SAVE_KEY = 'warden-prototype:save';
+/** Sekunder mellem to automatiske gem. */
+export const SAVE_EVERY = 10;
+/** Huller i tiden over dette (sekunder) regnes som fravær og spilles efter kernens regler for offline-tid. */
+const GAP = 1.5;
+/** Fravær fra et minut giver en kort besked, og fra fem minutter en oversigt. */
+const NOTE_AFTER = 60, SHEET_AFTER = 300;
+
+function readStore(): string | null {
+  try { return localStorage.getItem(SAVE_KEY); } catch { return null; }
+}
+function writeStore(key: string, text: string): boolean {
+  try { localStorage.setItem(key, text); return true; } catch { return false; }
+}
+
+const newSeed = () => Date.now() % 2147483647;
+
+const boot = (() => {
+  const raw = readStore();
+  const loaded = raw ? fromSave(raw) : null;
+  // Et gem, der ikke kan læses (fx fra en nyere version), lægges til side, før det bliver overskrevet.
+  if (raw && !loaded) writeStore(SAVE_KEY + ':unreadable', raw);
+  return loaded;
+})();
 
 /** Spillets tilstand. $state gør den reaktiv, så UI'et følger med, når kernen ændrer den. */
-export const game = $state(newGame(Date.now() % 2147483647));
+export const game = $state(boot?.state ?? newGame(newSeed()));
 
 /** UI-tilstand: aktuel skærm, skærmen menuen blev åbnet fra, valgt helt (deles af Hero, Gear og Zones) og test-hastighed. */
 export const ui = $state({
@@ -12,14 +42,21 @@ export const ui = $state({
   hero: 0,
   speed: 1,
   /** Skærme, der lige er låst op og ikke er åbnet endnu. De får et NEW-mærke i menuen. */
-  fresh: {} as Partial<Record<Screen, true>>,
+  fresh: Object.fromEntries((boot?.fresh ?? []).filter(k => k in TITLES).map(k => [k, true])) as Partial<Record<Screen, true>>,
 });
+
+/** Hvornår der sidst blev gemt (ms siden 1970, 0 = ikke endnu), og om det lykkedes. */
+export const saveInfo = $state({ at: 0, ok: true });
+
+/** Oversigten over, hvad der skete, mens spilleren var væk. Vises, til den lukkes. */
+export const away = $state({ report: null as OfflineReport | null });
 
 export const SPEEDS = [1, 4, 16] as const;
 
 type Listener = (e: GameEvent) => void;
 const listeners = new Set<Listener>();
 const frameHooks = new Set<(dt: number, real: number) => void>();
+const jumpHooks = new Set<() => void>();
 
 /** Lytter til hændelser fra kernen. Returnerer en funktion, der stopper lytningen. */
 export function onEvent(fn: Listener): () => void {
@@ -30,12 +67,19 @@ export function onEvent(fn: Listener): () => void {
 /** Sender en hændelse fra UI'et til de samme lyttere som kernens hændelser (fx en ascension, som spilleren selv udløser). */
 export function emit(e: GameEvent): void {
   for (const fn of listeners) guard(() => fn(e));
+  save();
 }
 
 /** Kaldes hvert frame efter kernen er fremskrevet (fx til at tegne banerne). dt er spiltid, real er rigtig tid. */
 export function onFrame(fn: (dt: number, real: number) => void): () => void {
   frameHooks.add(fn);
   return () => { frameHooks.delete(fn); };
+}
+
+/** Kaldes, når tilstanden er sprunget (offline-tid eller en nulstilling), så tællere og effekter kan starte forfra. */
+export function onJump(fn: () => void): () => void {
+  jumpHooks.add(fn);
+  return () => { jumpHooks.delete(fn); };
 }
 
 let running = false;
@@ -54,16 +98,66 @@ function guard(fn: () => void): void {
   }
 }
 
+/** Tidspunktet (ms siden 1970), tilstanden er regnet frem til. Et gem fra fremtiden (uret er stillet) giver ingen offline-tid. */
+let simulatedTo = boot && boot.at > 0 ? Math.min(boot.at, Date.now()) : Date.now();
+let sinceSave = 0;
+
+/** Gemmer spillet nu. Returnerer false, hvis browseren ikke tillader det. */
+export function save(): boolean {
+  sinceSave = 0;
+  const ok = writeStore(SAVE_KEY, JSON.stringify(toSave(game, simulatedTo, Object.keys(ui.fresh))));
+  saveInfo.ok = ok;
+  if (ok) saveInfo.at = Date.now();
+  return ok;
+}
+
+/** Spiller den tid, spilleren var væk (en lukket side, en skjult fane eller en computer i dvale), og fortæller om det. */
+function catchUp(seconds: number): void {
+  // Der regnes på en almindelig kopi, fordi den reaktive tilstand er langsom at fremskrive så mange skridt.
+  const copy = cloneState(game);
+  const r = offlineProgress(copy, seconds);
+  Object.assign(game, copy);
+  for (const f of r.unlocked) ui.fresh[f] = true;
+  if (r.trophies.length && ui.screen !== 'mastery' && ui.screen !== 'trophies') ui.fresh.mastery = true;
+  for (const fn of jumpHooks) guard(fn);
+  save();
+
+  if (r.away >= SHEET_AFTER) {
+    away.report = r;
+  } else if (r.away >= NOTE_AFTER) {
+    const levels = r.heroes.reduce((n, h) => n + Math.max(0, h.to - h.from), 0);
+    const drops = r.drops.reduce((n, d) => n + d.n, 0);
+    toast(
+      `<b>Away ${duration(r.away)}</b> · +${fmt(r.gold)} Gold`
+        + (levels ? ` · +${levels} Lv` : '')
+        + (drops ? ` · ${drops} drop${drops > 1 ? 's' : ''}` : ''),
+      5000,
+    );
+  }
+}
+
+/** Hændelser, der er værd at gemme med det samme, så de ikke kan gå tabt i de sidste sekunder før et gem. */
+const SAVE_ON = new Set<GameEvent['t']>(['bossWin', 'newTier', 'trophy', 'unlock', 'levelUp']);
+
 /**
- * Starter game loop. Den tegner med requestAnimationFrame, men en reserve-timer holder spillet i gang,
- * når der ikke tegnes (fx skjult fane eller panel). Lange huller begrænses indtil videre til 1 sekund;
- * rigtig offline-tid kommer senere.
+ * Starter game loop. Den tegner med requestAnimationFrame, og en reserve-timer holder spillet i gang, når der ikke tegnes.
+ * En skjult side står stille. Når den vises igen, spilles tiden, der er gået, som offline-tid (se catchUp),
+ * så en skjult fane og en lukket side giver det samme.
  */
 export function startLoop(): () => void {
   if (running) return () => {};
   running = true;
   let last = performance.now();
   const step = (now: number) => {
+    if (document.hidden) return;
+    const wall = Date.now();
+    const gap = (wall - simulatedTo) / 1000;
+    simulatedTo = wall;
+    if (gap > GAP) {
+      last = now;
+      catchUp(gap);
+      return;
+    }
     // Det første frame kan have et tidsstempel, der ligger før `last`, så tiden må aldrig gå baglæns.
     const real = Math.max(0, Math.min(1, (now - last) / 1000));
     last = Math.max(last, now);
@@ -73,6 +167,8 @@ export function startLoop(): () => void {
     // En fejl i én lytter eller tegner må ikke stoppe de andre.
     for (const e of ev) for (const fn of listeners) guard(() => fn(e));
     for (const fn of frameHooks) guard(() => fn(dt, real));
+    sinceSave += real;
+    if (sinceSave >= SAVE_EVERY || ev.some(e => SAVE_ON.has(e.t))) save();
   };
   let raf = 0;
   // Næste frame bestilles først, så løkken overlever, selv hvis et frame fejler.
@@ -82,7 +178,30 @@ export function startLoop(): () => void {
     const now = performance.now();
     if (now - last > 250) step(now);
   }, 250);
-  return () => { cancelAnimationFrame(raf); clearInterval(backup); running = false; };
+  // Der gemmes, når siden skjules eller lukkes. Tiden derfra bliver til offline-tid.
+  const hide = () => { if (document.hidden) save(); };
+  document.addEventListener('visibilitychange', hide);
+  window.addEventListener('pagehide', save);
+  return () => {
+    cancelAnimationFrame(raf);
+    clearInterval(backup);
+    document.removeEventListener('visibilitychange', hide);
+    window.removeEventListener('pagehide', save);
+    running = false;
+  };
+}
+
+/** Starter helt forfra. Det gamle gem bliver overskrevet. */
+export function resetGame(): void {
+  Object.assign(game, newGame(newSeed()));
+  simulatedTo = Date.now();
+  ui.screen = 'battle';
+  ui.back = 'battle';
+  ui.hero = 0;
+  ui.fresh = {};
+  away.report = null;
+  for (const fn of jumpHooks) guard(fn);
+  save();
 }
 
 export function go(screen: Screen, hero?: number) {

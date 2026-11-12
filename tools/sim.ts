@@ -1,14 +1,15 @@
 // Simulator: spiller kernen igennem i Node med en simpel "bot", så tempoet kan tunes.
-// Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n] [--stall=sek] [--quiet]
+// Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n] [--stall=sek] [--noshop] [--quiet]
 //   timer     hvor længe der simuleres (standard 8)
 //   --every   hvor tit botten kigger forbi og merger, tager bosser og vælger mobs (standard 120 sek)
 //   --heroes  antal helte fra start (standard 1)
+//   --noshop  botten køber ikke i Gold-shoppen (til sammenligning)
 //   --stall   botten ascender en helt, når den ikke er steget i level i så mange sekunder (standard 900, 0 slår det fra)
 // Loggen viser, hvad hver mur krævede: heltens level, gear og ascensions, når en boss bliver klar, og når den falder,
 // og hvor svære mobs i den næste zone er, når zonen åbner.
 import {
-  BOSSES, MAX_TIER, MOBS, SLOTS, TRAITS, ZONES,
-  addHero, advance, ascend, ascendGain, bossDef, bossStatus, buyTrait, canAscend, canBuyTrait, canMerge, challenge, estimate, traitCost, xpBoost,
+  BOSSES, MAX_TIER, MOBS, SHOP, SLOTS, TRAITS, ZONES,
+  addHero, advance, ascend, ascendGain, bossDef, bossStatus, buyShop, buyTrait, canBuyShop, shopCost, canAscend, canBuyTrait, canMerge, challenge, estimate, traitCost, xpBoost,
   fmt, heroStats, merge, mobDef, newGame, openZones, reqProgress, setTarget, xpMult,
   type GameEvent, type GameState, type Hero,
 } from '../src/core/index';
@@ -25,6 +26,7 @@ const seed = flag('seed', 1);
 const heroCount = flag('heroes', 1);
 const stall = flag('stall', 900);
 const quiet = args.includes('--quiet');
+const noShop = args.includes('--noshop');
 if (!(hours > 0) || !(every > 0)) {
   console.error('Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n]');
   process.exit(1);
@@ -53,7 +55,20 @@ function tryAscend(s: GameState): void {
 /** Heltens tilstand til loggen: level, gear-tiers, ascensions og traits. */
 function describe(s: GameState, h: Hero): string {
   const a = h.ascension, traits = TRAITS.reduce((n, t) => n + a.traits[t.id], 0);
-  return `Lv ${h.level} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} · ${a.count} asc · ${traits} traits`;
+  return `Lv ${h.level} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · ${a.count} asc · ${traits} traits · shop ${shopLevels(s)}`;
+}
+
+/** Shoppens levels i rækkefølge, fx "4/2/1/6/3/3" (Stride, Recovery, Rest, Bounty, Sharpen, Toughen). */
+const shopLevels = (s: GameState): string => SHOP.map(d => s.shop[d.id]).join('/');
+
+/** Køber den billigste upgrade i Gold-shoppen, der er råd til, igen og igen. */
+function buyShopUpgrades(s: GameState): void {
+  if (noShop) return;
+  for (;;) {
+    const options = SHOP.filter(d => canBuyShop(s, d.id)).sort((a, b) => shopCost(s, a.id) - shopCost(s, b.id));
+    if (!options.length) break;
+    buyShop(s, options[0]!.id);
+  }
 }
 
 /** Køber den billigste trait, helten har råd til, igen og igen. */
@@ -179,6 +194,7 @@ while (s.time < end) {
   tryBosses(s);
   tryAscend(s);
   buyTraits(s);
+  buyShopUpgrades(s);
   chooseTargets(s);
 }
 const ms = performance.now() - t0;
@@ -196,13 +212,14 @@ for (const h of s.heroes) {
   const m = mobDef(h.target);
   const a = h.ascension;
   console.log(`  ${h.name}: ${a.count} ascensions · Essence ${a.essence} (optjent ${a.earned}) · XP ×${xpBoost(h).toFixed(2)} · ${TRAITS.map(t => `${t.name} ${a.traits[t.id]}/${t.max}`).join(' · ')}`);
-  console.log(`  ${h.name} Lv ${h.level} · Dmg ${fmt(hs.damage)} · HP ${fmt(hs.maxHp)} · ${hs.speed.toFixed(2)}/s · farmer ${m.name} (Lv ${m.level}, XP ×${xpMult(h.level, m.level).toFixed(1)})`);
+  console.log(`  ${h.name} Lv ${h.level} · Dmg ${fmt(hs.damage)} · HP ${fmt(hs.maxHp)} · ${hs.speed.toFixed(2)}/s · Block ${fmt(hs.block)} · Crit ${Math.round(hs.critChance * 100)}% ×${hs.critMult.toFixed(1)} · Pierce ${Math.round(hs.pierce * 100)}% · farmer ${m.name} (Lv ${m.level}, XP ×${xpMult(h.level, m.level).toFixed(1)})`);
 }
 console.log('  Gear:  ' + SLOTS.map(sl => {
   const g = s.gear[sl.id];
   const stash = g.stash.map((n, t) => (n ? `T${t}×${n}` : '')).filter(Boolean).join(' ');
   return `${sl.name} T${g.best}${stash ? ` [${stash}]` : ''}`;
 }).join(' · '));
+console.log('  Shop:  ' + SHOP.map(d => `${d.name} ${s.shop[d.id]}/${d.max}`).join(' · ') + ` · Gold tjent i alt ${fmt(s.lifetime.gold)}`);
 console.log(`  Gold ${fmt(s.gold)} · kills ${fmt(s.lifetime.kills)} · dødsfald ${s.lifetime.deaths} · bossforsøg ${s.lifetime.bossAttempts} (${bossFails} tabt) · drops ${fmt(s.lifetime.drops)}`);
 console.log('  Kills: ' + MOBS.filter(m => s.kills[m.id]).map(m => `${m.name} ${fmt(s.kills[m.id]!)}`).join(' · '));
 const goal = currentGoal(s);

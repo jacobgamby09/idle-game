@@ -1,10 +1,11 @@
-export type Screen = 'battle' | 'menu' | 'gear' | 'hero' | 'ascension' | 'mastery' | 'trophies' | 'zones' | 'stats' | 'options' | 'logs';
+export type Screen = 'battle' | 'menu' | 'gear' | 'hero' | 'shop' | 'ascension' | 'mastery' | 'trophies' | 'zones' | 'stats' | 'options' | 'logs';
 
 export const TITLES: Record<Screen, string> = {
   battle: 'Battle',
   menu: 'Menu',
   gear: 'Gear',
   hero: 'Heroes',
+  shop: 'Shop',
   ascension: 'Ascension',
   mastery: 'Mastery',
   trophies: 'Trophy board',

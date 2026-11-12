@@ -3,7 +3,7 @@
   // Reglerne ligger i src/core/ascension.ts. Her er kun visning og følelse.
   import { onMount } from 'svelte';
   import {
-    ASCENSION_UNLOCK_LEVEL, ESSENCE, TRAITS, ascend, ascendGain, bossDef, buyTrait, canAscend, canBuyTrait, essenceFor, fmt, mobDef,
+    ASCENSION_UNLOCK_LEVEL, CRIT, ESSENCE, TRAITS, ascend, ascendGain, bossDef, buyTrait, canAscend, canBuyTrait, essenceFor, fmt, mobDef,
     traitCost, traitMaxed, xpBoost, zoneDef, type GameEvent, type TraitDef,
   } from '../core/index';
   import HeroSwitch from './HeroSwitch.svelte';
@@ -34,9 +34,11 @@
   /** Hvad en trait giver med n upgrades, fx "+30% Damage". */
   function effect(t: TraitDef, n: number): string {
     if (t.id === 'haste') return `+${(t.step * n).toFixed(2)}/s`;
+    // Ferocity vises som det, et crit ganger slaget med.
+    if (t.id === 'ferocity') return `×${(CRIT.mult + t.step * n).toFixed(1)}`;
     return `+${Math.round(t.step * n * 100)}%`;
   }
-  const UNIT: Record<string, string> = { might: 'Damage', vigor: 'Health', haste: 'attack speed', fortune: 'loot chance' };
+  const UNIT: Record<string, string> = { might: 'Damage', vigor: 'Health', haste: 'attack speed', fortune: 'loot chance', precision: 'crit chance', ferocity: 'crit damage' };
 
   // ---------- knappen, der holdes inde ----------
   let charge = $state(0);

@@ -11,6 +11,15 @@ const samples = new Map<string, Sample[]>();
 export const rates = $state<Record<string, Rates>>({});
 export const lastDrop = $state<Record<string, LastDrop>>({});
 
+/** Spiltiden, tællerne regner fra. Efter et gem, et spring i tid eller en nulstilling starter de forfra herfra. */
+let origin = game.time;
+export function resetStats(): void {
+  samples.clear();
+  origin = game.time;
+  for (const id of Object.keys(rates)) delete rates[id];
+  for (const id of Object.keys(lastDrop)) delete lastDrop[id];
+}
+
 let newTier: string | null = null;
 
 export function statsEvent(e: GameEvent): void {
@@ -33,7 +42,7 @@ export function stepRates(real: number): void {
   if (acc < 0.5) return;
   acc = 0;
   const now = game.time, from = now - WINDOW;
-  const span = Math.max(1, Math.min(WINDOW, now));
+  const span = Math.max(1, Math.min(WINDOW, now - origin));
   for (const h of game.heroes) {
     const list = (samples.get(h.id) ?? []).filter(x => x.t >= from);
     samples.set(h.id, list);

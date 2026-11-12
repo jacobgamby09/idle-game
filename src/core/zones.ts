@@ -1,4 +1,4 @@
-import { bossDef, mobDef, WORLDS, ZONES, zoneDef, type ZoneDef } from './data';
+import { bossDef, mobDef, SLOTS, WORLDS, ZONES, zoneDef, type SlotDef, type SlotId, type ZoneDef } from './data';
 import { spawn } from './combat';
 import { heroStats } from './hero';
 import type { GameState, Hero } from './state';
@@ -10,6 +10,16 @@ export function zoneOpen(s: GameState, zoneId: string): boolean {
 
 export function openZones(s: GameState): ZoneDef[] {
   return ZONES.filter(z => zoneOpen(s, z.id));
+}
+
+/** Om et gear-slot er i brug endnu. Shield er skjult, til Forest er åben (eller man har fundet et). */
+export function slotOpen(s: GameState, slot: SlotId): boolean {
+  const d = SLOTS.find(x => x.id === slot)!;
+  return !d.zone || zoneOpen(s, d.zone) || s.gear[slot].best > 0;
+}
+
+export function openSlots(s: GameState): SlotDef[] {
+  return SLOTS.filter(d => slotOpen(s, d.id));
 }
 
 export interface ReqProgress { mob: string; kills: number; need: number; done: boolean }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { BOSSES, bossDef, fmt, mobDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem } from '../../core/index';
+  import EnemyTags from '../EnemyTags.svelte';
   import { game, onFrame } from '../game.svelte';
   import Icon, { type IconName } from '../Icon.svelte';
   import { tierClass, slotDef, xpEffect } from '../labels';
@@ -9,7 +10,7 @@
   import { signals } from './signals.svelte';
   import { lastDrop, rates } from './stats.svelte';
 
-  const ICON: Record<string, IconName> = { weapon: 'sword', armor: 'chest', amulet: 'amulet' };
+  const ICON: Record<string, IconName> = { weapon: 'sword', armor: 'chest', amulet: 'amulet', shield: 'shield' };
 
   let { index }: { index: number } = $props();
 
@@ -68,6 +69,7 @@
       {:else}
         {mob.name} <span class="mlv">Lv {mob.level}</span>
       {/if}
+      <span class="props"><EnemyTags enemy={inBoss ? bossDef(hero.fight.boss!) : mob} /></span>
     </span>
   </div>
 
@@ -122,6 +124,8 @@
   .hc-zone { font: 600 11px var(--f-mono); color: var(--muted); text-align: right; }
   .hc-zone b { color: var(--ink); }
   .bossname { color: var(--enemy); font-weight: 700; }
+  .props { display: flex; justify-content: flex-end; margin-top: 3px; }
+  .props:empty { display: none; }
   canvas { display: block; width: 100%; height: 112px; border-top: 1.5px solid var(--ink); }
   .xp { height: 8px; background: var(--rule); border-top: 1.5px solid var(--ink); box-sizing: content-box; }
   .xp i { display: block; height: 100%; background: var(--hero); transition: width .15s linear; }

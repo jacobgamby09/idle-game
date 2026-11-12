@@ -1,9 +1,10 @@
 // Hero ascension: én helt starter forfra på level 1 og får Essence for det level, den nåede.
 // Essence købes der traits for, og al den Essence, helten har optjent, giver et XP-boost.
 // Zoner, bosser, gear og de andre helte røres ikke. Account prestige nulstiller det hele senere.
-import { ASCENSION_UNLOCK_LEVEL, ESSENCE, TRAITS, WALK_TIME, essenceFor, type TraitDef, type TraitId } from './data';
+import { ASCENSION_UNLOCK_LEVEL, ESSENCE, TRAITS, essenceFor, type TraitDef, type TraitId } from './data';
 import type { GameEvent } from './combat';
 import { addMastery, masteryBonus } from './mastery';
+import { walkTime } from './shop';
 import type { GameState, Hero } from './state';
 
 export function traitDef(id: TraitId): TraitDef {
@@ -40,7 +41,7 @@ export function ascend(s: GameState, h: Hero, ev?: GameEvent[]): number {
   h.level = 1;
   h.xp = 0;
   // Helten bliver i sin zone og går frem mod en ny fjende med fuldt liv (hp sættes til max ved næste tick).
-  h.fight = { mode: 'farm', boss: null, phase: 'walk', timer: WALK_TIME, hp: Infinity, atk: 0, enemy: null };
+  h.fight = { mode: 'farm', boss: null, phase: 'walk', timer: walkTime(s), hp: Infinity, atk: 0, enemy: null };
   addMastery(s, 'ascension:count', ev);
   return gain;
 }

@@ -1,11 +1,14 @@
 <script lang="ts">
-  import { MAX_TIER, SLOTS, canMerge, merge, mergeCost, type GameEvent, type SlotId } from '../core/index';
+  import { MAX_TIER, MOBS, canMerge, merge, mergeCost, openSlots, zoneOpen, type GameEvent, type SlotId } from '../core/index';
   import Icon, { type IconName } from './Icon.svelte';
   import { emit, game } from './game.svelte';
   import { bonusText, itemName, tierClass } from './labels';
   import { toast } from './toasts.svelte';
 
-  const ICON: Record<string, IconName> = { weapon: 'sword', armor: 'chest', amulet: 'amulet' };
+  const ICON: Record<string, IconName> = { weapon: 'sword', armor: 'chest', amulet: 'amulet', shield: 'shield' };
+
+  /** De mobs i åbne zoner, der dropper et slot, fx "Spider". */
+  const droppedBy = (slot: SlotId) => MOBS.filter(m => m.drop.slot === slot && zoneOpen(game, m.zone)).map(m => m.name).join(', ');
 
   /** Tiers, der skal vises for en slot: fra T1 til den højeste, man har eller har haft. */
   function tiers(slot: SlotId): number[] {
@@ -31,7 +34,7 @@
   <p class="sub">Gear is shared by all heroes. Each slot always uses the best tier you have ever found or merged, and a hero's level multiplies what it gives.</p>
   <p class="sub">Items of the same tier merge into 1 of the next tier. Higher tiers need more items.</p>
 
-  {#each SLOTS as sl (sl.id)}
+  {#each openSlots(game) as sl (sl.id)}
     {@const g = game.gear[sl.id]}
     <section class="card slot">
       <div class="s-head">
@@ -57,7 +60,7 @@
           {/each}
         </div>
       {:else}
-        <p class="sub">Find {sl.item.toLowerCase()}s by hunting the mobs that drop them (see Zones).</p>
+        <p class="sub">Find {sl.item.toLowerCase()}s by hunting {droppedBy(sl.id) || 'the mobs that drop them'} (see Zones).</p>
       {/if}
     </section>
   {/each}

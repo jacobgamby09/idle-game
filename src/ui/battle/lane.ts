@@ -2,7 +2,7 @@
 // Tekst (skadetal, LEVEL UP) tegnes bagefter i fuld opløsning, så den står skarpt.
 // Effekterne lever kun her: kernen sender hændelser, og banen gør dem synlige.
 import {
-  WALK_TIME, bossDef, fmt, heroStats, mobDef, parseItem, xpToNext,
+  bossDef, fmt, heroStats, mobDef, parseItem, walkTime, xpToNext,
   type GameEvent, type GameState, type Hero,
 } from '../../core/index';
 import { G, LANE_H, LAYER_W, R, getScene } from '../art/biomes';
@@ -31,6 +31,8 @@ export interface LaneFx {
   /** Tid siden heltens seneste træffer og siden helten selv blev ramt (tæller ned). */
   hit: number;
   hurt: number;
+  /** Pause, før "ARMOR" må vises igen, så den ikke står ved hvert slag. */
+  armor: number;
   /** Lysring ved level up, 1 → 0. */
   glow: number;
   banner: { text: string; t: number } | null;
@@ -46,14 +48,19 @@ const fxs = new Map<string, LaneFx>();
 export function laneFx(heroId: string): LaneFx {
   let f = fxs.get(heroId);
   if (!f) {
-    f = { id: heroId, dist: 0, t: 0, hit: 0, hurt: 0, glow: 0, banner: null, floats: [], parts: [], fly: [], W: 194, hx: 43, ex: 130, xp: 0, buf: null };
+    f = { id: heroId, dist: 0, t: 0, hit: 0, hurt: 0, armor: 0, glow: 0, banner: null, floats: [], parts: [], fly: [], W: 194, hx: 43, ex: 130, xp: 0, buf: null };
     fxs.set(heroId, f);
   }
   return f;
 }
 
+/** Smider alle effekter væk, fx efter et spring i tid eller en nulstilling. */
+export function resetFx(): void {
+  fxs.clear();
+}
+
 const MAX_FLOATS = 14, MAX_PARTS = 70, MAX_FLY = 26;
-const WHITE = '#ffffff', MINT = '#4fe0a8', GOLD = '#ffe27a', HURT = '#ff9a8a';
+const WHITE = '#ffffff', MINT = '#4fe0a8', GOLD = '#ffe27a', HURT = '#ff9a8a', DULL = '#a9a4c4';
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 function float(fx: LaneFx, text: string, col: string, x: number, y: number, big = false) {
@@ -86,8 +93,20 @@ export function laneEvent(e: GameEvent): void {
   switch (e.t) {
     case 'hit':
       fx.hit = .12;
-      float(fx, fmt(e.dmg), WHITE, fx.ex, G - 22);
-      burst(fx, fx.ex - 7, G - 9, [WHITE, GOLD], 3, 34);
+      if (e.crit) {
+        // Et crit er gyldent, større og kaster flere gnister.
+        float(fx, fmt(e.dmg) + '!', GOLD, fx.ex, G - 24, true);
+        burst(fx, fx.ex - 7, G - 9, [WHITE, GOLD, GOLD], 9, 58);
+        break;
+      }
+      // Et slag, som fjendens Armor tog det meste af, er gråt og giver ingen gnister.
+      float(fx, fmt(e.dmg), e.weak ? DULL : WHITE, fx.ex, G - 22);
+      if (!e.weak) burst(fx, fx.ex - 7, G - 9, [WHITE, GOLD], 3, 34);
+      else if (fx.armor <= 0) { float(fx, 'ARMOR', DULL, fx.ex, G - 20, true); fx.armor = 2.5; }
+      break;
+    case 'enrage':
+      float(fx, 'ENRAGE ×' + e.stacks, HURT, fx.ex, G - 28, true);
+      burst(fx, fx.ex, G - 12, [HURT, WHITE], 8, 50);
       break;
     case 'hurt':
       fx.hurt = .12;
@@ -150,6 +169,7 @@ export function stepFx(s: GameState, real: number, dt: number): void {
     fx.t += real;
     fx.hit = Math.max(0, fx.hit - real);
     fx.hurt = Math.max(0, fx.hurt - real);
+    fx.armor = Math.max(0, fx.armor - real);
     fx.glow = Math.max(0, fx.glow - real * 1.4);
     if (h.fight.phase === 'walk') fx.dist += dt;
     if (fx.banner && (fx.banner.t -= real) <= 0) fx.banner = null;
@@ -260,7 +280,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero): void {
     b.drawImage(fx.hit > .05 ? art.flash : frame, mx - half, G - art.size - lift);
   } else if (f.phase === 'walk') {
     // Den næste fjende kommer ind fra højre.
-    const p = 1 - Math.max(0, f.timer) / WALK_TIME;
+    const p = 1 - Math.max(0, f.timer) / walkTime(s);
     b.drawImage(frame, Math.round(ex + (Wi + half + 4 - ex) * (1 - p)) - half, G - art.size - lift);
   }
 
