@@ -2,12 +2,12 @@
 // Tekst (skadetal, LEVEL UP) tegnes bagefter i fuld opløsning, så den står skarpt.
 // Effekterne lever kun her: kernen sender hændelser, og banen gør dem synlige.
 import {
-  bossDef, fmt, heroStats, mobDef, parseItem, walkTime, xpToNext,
+  bossDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, mobDef, mountDef, parseItem, walkTime, xpToNext,
   type GameEvent, type GameState, type Hero,
 } from '../../core/index';
 import { G, LANE_H, LAYER_W, R, getScene } from '../art/biomes';
 import { mk } from '../art/pixels';
-import { ESSENCE_COLORS, HERO_COLORS, enemyArt, heroArt, itemIcon, tierColor } from '../art/sprites';
+import { ESSENCE_COLORS, HERO_COLORS, chestArt, enemyArt, heroArt, itemIcon, mountArt, tierColor } from '../art/sprites';
 import { bonusText, itemName, itemNameOf } from '../labels';
 import { bump, signals } from './signals.svelte';
 
@@ -35,6 +35,14 @@ export interface LaneFx {
   armor: number;
   /** Lysring ved level up, 1 → 0. */
   glow: number;
+  /** Mountets Charge: et ekstra ryk frem (tæller ned), og en pause, før ordet "CHARGE" må vises igen. */
+  rush: number;
+  chargeCd: number;
+  /** Fangsten af et mount: en gylden ring og et hvidt glimt over banen, begge 1 → 0. */
+  ring: number;
+  flash: number;
+  /** Støv bag mountet, når det løber. */
+  dust: number;
   banner: { text: string; t: number } | null;
   floats: Float[];
   parts: Particle[];
@@ -48,7 +56,7 @@ const fxs = new Map<string, LaneFx>();
 export function laneFx(heroId: string): LaneFx {
   let f = fxs.get(heroId);
   if (!f) {
-    f = { id: heroId, dist: 0, t: 0, hit: 0, hurt: 0, armor: 0, glow: 0, banner: null, floats: [], parts: [], fly: [], W: 194, hx: 43, ex: 130, xp: 0, buf: null };
+    f = { id: heroId, dist: 0, t: 0, hit: 0, hurt: 0, armor: 0, glow: 0, rush: 0, chargeCd: 0, ring: 0, flash: 0, dust: 0, banner: null, floats: [], parts: [], fly: [], W: 194, hx: 43, ex: 130, xp: 0, buf: null };
     fxs.set(heroId, f);
   }
   return f;
@@ -93,6 +101,14 @@ export function laneEvent(e: GameEvent): void {
   switch (e.t) {
     case 'hit':
       fx.hit = .12;
+      if (e.charge) {
+        // Charge: mountet løber ind i fjenden. Tallet er gyldent, og ordet vises kun en gang imellem, så det ikke står ved hvert kill.
+        fx.rush = .2;
+        burst(fx, fx.ex - 7, G - 9, [WHITE, GOLD, GOLD], 10, 70);
+        if (fx.chargeCd <= 0) { float(fx, 'CHARGE', GOLD, fx.ex, G - 30, true); fx.chargeCd = 6; }
+        float(fx, fmt(e.dmg) + (e.crit ? '!' : ''), e.weak ? DULL : GOLD, fx.ex, G - 22);
+        break;
+      }
       if (e.crit) {
         // Et crit er gyldent, større og kaster flere gnister.
         float(fx, fmt(e.dmg) + '!', GOLD, fx.ex, G - 24, true);
@@ -104,6 +120,27 @@ export function laneEvent(e: GameEvent): void {
       if (!e.weak) burst(fx, fx.ex - 7, G - 9, [WHITE, GOLD], 3, 34);
       else if (fx.armor <= 0) { float(fx, 'ARMOR', DULL, fx.ex, G - 20, true); fx.armor = 2.5; }
       break;
+    case 'chest': {
+      // Kisten springer op: mønter flyver hjem til Gold, og tallet er gyldent.
+      fx.hit = .12;
+      const gold = e.rewards.reduce((n, r) => n + (r.kind === 'gold' ? r.amount : 0), 0);
+      burst(fx, fx.ex, G - 9, [WHITE, GOLD, GOLD, '#d99a56'], 16, 75);
+      coins(fx, 6);
+      if (gold > 0) float(fx, '+' + fmt(gold), GOLD, fx.ex, G - 26, true);
+      break;
+    }
+    case 'mountSeen':
+      float(fx, '!', GOLD, fx.W - 16, G - 30, true);
+      break;
+    case 'mount': {
+      const art = mountArt(e.mount, '#2a1b3d'), name = mountDef(e.mount).name.toUpperCase();
+      fx.hit = .12;
+      fx.ring = 1;
+      fx.flash = e.level === 1 ? 1 : .5;
+      burst(fx, e.from === 'battle' ? fx.ex : fx.hx, G - 10, [WHITE, GOLD, ...art.colors], 26, 90);
+      fx.banner = { text: e.level === 1 ? `MOUNT FOUND · ${name}` : `${name} · LEVEL ${e.level}`, t: 2.6 };
+      break;
+    }
     case 'enrage':
       float(fx, 'ENRAGE ×' + e.stacks, HURT, fx.ex, G - 28, true);
       burst(fx, fx.ex, G - 12, [HURT, WHITE], 8, 50);
@@ -121,7 +158,7 @@ export function laneEvent(e: GameEvent): void {
       if (e.drop) {
         const p = parseItem(e.drop);
         fx.fly.push({ kind: 'item', t: 0, x0: fx.ex, y0: G - 10, x1: Math.round((fx.hx + fx.ex) / 2) + rnd(-8, 8), y1: G - 6, d1: .42, arc: 15, wait: .75, x2: fx.W - 18, y2: LANE_H + 5, d2: .3, icon: itemIcon(p.slot, p.tier) });
-        float(fx, '+ ' + itemNameOf(e.drop), tierColor(p.tier), fx.ex, G - 30, true);
+        float(fx, '+ ' + itemNameOf(e.drop) + (e.double ? ' ×2' : ''), tierColor(p.tier), fx.ex, G - 30, true);
         if (newTier === e.drop) fx.banner = { text: `NEW BEST · ${itemName(p.slot, p.tier)} · ${bonusText(p.slot, p.tier)}`, t: 2.6 };
       }
       newTier = null;
@@ -171,7 +208,22 @@ export function stepFx(s: GameState, real: number, dt: number): void {
     fx.hurt = Math.max(0, fx.hurt - real);
     fx.armor = Math.max(0, fx.armor - real);
     fx.glow = Math.max(0, fx.glow - real * 1.4);
-    if (h.fight.phase === 'walk') fx.dist += dt;
+    fx.rush = Math.max(0, fx.rush - real);
+    fx.chargeCd = Math.max(0, fx.chargeCd - real);
+    fx.ring = Math.max(0, fx.ring - real * 1.3);
+    fx.flash = Math.max(0, fx.flash - real * 2.5);
+    if (h.fight.phase === 'walk') {
+      fx.dist += dt;
+      // Et mount sparker lidt støv op, når det løber.
+      if (heroMount(s, h) && !reduceMotion) {
+        fx.dust += real * 12;
+        while (fx.dust > 1 && fx.parts.length < MAX_PARTS) {
+          fx.dust -= 1;
+          fx.parts.push({ x: fx.hx - 9 - Math.random() * 5, y: G - 2, vx: -16 - Math.random() * 12, vy: -34 - Math.random() * 14, t: 0, life: .22 + Math.random() * .14, col: '#e8e0ff', size: 1 });
+        }
+        fx.dust %= 1;
+      }
+    }
     if (fx.banner && (fx.banner.t -= real) <= 0) fx.banner = null;
 
     for (const f of fx.floats) f.t += real;
@@ -197,6 +249,18 @@ const frameAt = <T>(frames: readonly T[], i: number): T => frames[((Math.floor(i
 const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MONO = '"Martian Mono", ui-monospace, monospace';
 type Ctx = CanvasRenderingContext2D;
+
+/** Små glimt om et vildt mount, så det læses som sjældent. */
+export function twinkles(b: Ctx, x: number, y: number, w: number, h: number, t: number, still = false): void {
+  for (let i = 0; i < 5; i++) {
+    const ph = (t * (.7 + R(i) * .5) + R(i + 7)) % 1;
+    if (ph > .55 && !still) continue;
+    const px = Math.round(x - 3 + R(i + 3) * (w + 6)), py = Math.round(y - 4 + R(i + 11) * (h + 2));
+    b.fillStyle = i % 2 ? GOLD : WHITE;
+    b.fillRect(px, py, 1, 1);
+    if (ph > .15 && ph < .4) { b.fillRect(px - 1, py, 3, 1); b.fillRect(px, py - 1, 1, 3); }
+  }
+}
 
 function bar(b: Ctx, x: number, y: number, w: number, h: number, p: number, bg: string, col: string) {
   b.fillStyle = bg; b.fillRect(x, y, w, h);
@@ -243,7 +307,9 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero): void {
 
   // Helten: trækker sig tilbage lige før slaget, springer frem i slaget og rykker tilbage, når den bliver ramt.
   const dead = f.phase === 'dead';
-  const hero = heroArt(sc.sh);
+  // Hver helt har sin egen dragt, og kun den, der rider mountet, tegnes til hest.
+  const variant = Math.max(0, s.heroes.indexOf(h));
+  const hero = heroArt(sc.sh, variant);
   const still = reduceMotion;
   let hdx = 0;
   if (!still) {
@@ -259,8 +325,20 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero): void {
     b.globalAlpha = 1;
   }
   b.globalAlpha = dead ? .35 : 1;
-  const hframe = frameAt(hero.frames, f.phase === 'walk' && !still ? fx.t * 7 : 0);
-  b.drawImage(fx.hurt > .05 ? hero.flash : hframe, hx - 8 + hdx, G - 16);
+  // Med et mount rider helten: mountet springer, når helten er på vej, og rykker længere frem i sit Charge.
+  const mount = heroMount(s, h);
+  const mart = mount ? mountArt(mount.def.id, sc.sh, variant) : null;
+  let htop = G - 16;
+  if (mart) {
+    const moving = f.phase === 'walk' && !still;
+    const fr = moving ? Math.floor(fx.t * 9) % 2 : 0;
+    if (!still && fx.rush > 0) hdx += Math.round(5 * fx.rush / .2);
+    htop = G - mart.rh;
+    b.drawImage(fx.hurt > .05 ? mart.riddenFlash : mart.ridden[fr]!, hx - 8 - mart.seat + hdx, htop + (moving && fr === 1 ? -1 : 0));
+  } else {
+    const hframe = frameAt(hero.frames, f.phase === 'walk' && !still ? fx.t * 7 : 0);
+    b.drawImage(fx.hurt > .05 ? hero.flash : hframe, hx - 8 + hdx, G - 16);
+  }
   b.globalAlpha = 1;
 
   // Fjenden: blinker og skubbes tilbage, når den rammes, og læner sig frem før sit eget slag.
@@ -269,7 +347,23 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero): void {
   const frame = frameAt(art.frames, art.fps && !still ? fx.t * art.fps : 0);
   const half = art.size / 2;
   let mx = -99;
-  if (f.phase === 'fight' && f.enemy) {
+  // Et særligt møde (et vildt mount eller en kiste): det kommer ind fra højre i stedet for mobben og står stille, til helten har slået.
+  const special = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : f.phase === 'walk' && f.mode === 'farm' ? f.next : null;
+  const wildId = special && isMountEnemy(special) ? special : null;
+  if (special && !wildId) {
+    const chest = chestArt(sc.sh);
+    const p = f.phase === 'walk' ? 1 - Math.max(0, f.timer) / walkTime(s, h) : 1;
+    const cx = Math.round(ex + (Wi + 12 - ex) * (1 - p)) - 8;
+    b.drawImage(chest.frame, cx, G - chest.size);
+    twinkles(b, cx + 2, G - 12, 12, 8, fx.t, still);
+  } else if (wildId) {
+    const wild = mountArt(mountDef(wildId).id, sc.sh);
+    const p = f.phase === 'walk' ? 1 - Math.max(0, f.timer) / walkTime(s, h) : 1;
+    const wx = Math.round(ex + (Wi + 16 - ex) * (1 - p)) - Math.round(wild.w / 2);
+    const fr = f.phase === 'walk' && !still ? Math.floor(fx.t * 6) % 2 : 0;
+    b.drawImage(wild.wild[fr]!, wx, G - wild.h);
+    twinkles(b, wx, G - wild.h, wild.w, wild.h, fx.t, still);
+  } else if (f.phase === 'fight' && f.enemy) {
     let edx = 0;
     if (!still) {
       if (fx.hit > 0) edx = 2;
@@ -280,8 +374,16 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero): void {
     b.drawImage(fx.hit > .05 ? art.flash : frame, mx - half, G - art.size - lift);
   } else if (f.phase === 'walk') {
     // Den næste fjende kommer ind fra højre.
-    const p = 1 - Math.max(0, f.timer) / walkTime(s);
+    const p = 1 - Math.max(0, f.timer) / walkTime(s, h);
     b.drawImage(frame, Math.round(ex + (Wi + half + 4 - ex) * (1 - p)) - half, G - art.size - lift);
+  }
+
+  // Ringen ved en fangst.
+  if (fx.ring > 0) {
+    const r = Math.round(5 + (1 - fx.ring) * 22);
+    b.fillStyle = GOLD; b.globalAlpha = fx.ring * .9;
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; b.fillRect(Math.round(hx + 4 + Math.cos(a) * r), Math.round(G - 10 + Math.sin(a) * r * .8), 1, 1); }
+    b.globalAlpha = 1;
   }
 
   // Gnister, mønter, XP og drops.
@@ -302,13 +404,15 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero): void {
   }
 
   // Liv over hovedet og angrebsbjælker under fødderne.
-  bar(b, hx - 8, G - 21, 16, 2, dead ? 0 : Number.isFinite(f.hp) ? f.hp / hs.maxHp : 1, sc.sh, MINT);
+  bar(b, hx - 8, htop - 5, 16, 2, dead ? 0 : Number.isFinite(f.hp) ? f.hp / hs.maxHp : 1, sc.sh, MINT);
   bar(b, hx - 8, G + 5, 16, 1, f.phase === 'fight' ? f.atk : 0, sc.sh, WHITE);
-  if (f.phase === 'fight' && f.enemy) {
+  if (f.phase === 'fight' && f.enemy && !special) {
     bar(b, mx - half, G - art.size - lift - 5, art.size, 2, f.enemy.hp / f.enemy.maxHp, sc.sh, '#ff6a5a');
     bar(b, ex - 8, G + 5, 16, 1, f.enemy.atk, sc.sh, '#ff6a5a');
   }
   if (dead) { b.fillStyle = sc.sh; b.globalAlpha = .55; b.fillRect(0, 0, Wi, LANE_H); b.globalAlpha = 1; }
+  // Det hvide glimt, når et mount er fanget.
+  if (fx.flash > 0 && !still) { b.fillStyle = WHITE; b.globalAlpha = Math.min(1, fx.flash) * .8; b.fillRect(0, 0, Wi, LANE_H); b.globalAlpha = 1; }
 
   // Skalér scenen op uden udjævning, og tegn teksten skarpt ovenpå.
   c.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -1,5 +1,5 @@
 import Decimal from 'break_eternity.js';
-import { MAX_TIER, MOBS, SHOP, SLOTS, TRAITS, type ShopId, type SlotId, type TraitId } from './data';
+import { HERO_NAMES, MAX_TIER, MOBS, PERKS, SHOP, SKILLS, SLOTS, type BountyGoal, type PerkId, type ShopId, type SkillId, type SlotId } from './data';
 
 // Hele spillets tilstand. Kernen kender ikke til DOM'en, så den kan køre i både browser og Node.
 // Gold er Decimal, fordi den kan vokse sig stor. Kamptal er almindelige tal indtil videre.
@@ -22,6 +22,8 @@ export interface Enemy {
   atk: number;
   /** Sekunder, kampen har varet. Driver Enrage. */
   t: number;
+  /** Antal slag, helten har ramt med i kampen. Det første slag er mountets Charge. */
+  hits: number;
 }
 
 export interface Fight {
@@ -35,18 +37,25 @@ export interface Fight {
   /** Heltens angrebsbjælke, 0 til 1. */
   atk: number;
   enemy: Enemy | null;
+  /** Et særligt møde, der venter for enden af turen (fx 'mount:stag' eller 'chest:wooden'). null er heltens mob. */
+  next: string | null;
 }
 
-export interface Ascension {
-  /** Antal gange helten har ascended. */
-  count: number;
-  /** Essence, der kan bruges på traits. */
-  essence: number;
-  /** Essence optjent i alt. Giver heltens XP-boost, også når den er brugt. */
-  earned: number;
-  /** Antal upgrades pr. trait. */
-  traits: Record<TraitId, number>;
+/** Heltens skill points: hvor de står, og rækkefølgen, de er sat i (se skills.ts). */
+export interface Build {
+  /** Points pr. skill i denne ascension. */
+  points: Record<SkillId, number>;
+  /** Rækkefølgen, de er sat i siden sidste ascension. Længden er antallet af points, der er brugt. */
+  order: SkillId[];
+  /** Rækkefølgen fra forrige ascension, som Repeat last build følger. */
+  last: SkillId[];
+  /** Det, der er tilbage af `last` at sætte i denne ascension. */
+  queue: SkillId[];
+  /** Repeat last build: points sættes af sig selv i samme rækkefølge som sidst. */
+  repeat: boolean;
 }
+export const emptyPoints = (): Record<SkillId, number> => Object.fromEntries(SKILLS.map(k => [k.id, 0])) as Record<SkillId, number>;
+export const newBuild = (): Build => ({ points: emptyPoints(), order: [], last: [], queue: [], repeat: false });
 
 export interface Hero {
   id: string;
@@ -54,7 +63,11 @@ export interface Hero {
   level: number;
   /** XP mod næste level. */
   xp: number;
-  ascension: Ascension;
+  /** Heltens ascension: antal gange, den har ascended. Giver XP og Damage og Health til helten selv og åbner dens skills (se ascension.ts). */
+  ascensions: number;
+  build: Build;
+  /** Det mount, helten rider (mount-id), eller null. Et mount har kun én rytter (se mount.ts). */
+  mount: string | null;
   /** Mob-id, helten farmer. */
   target: string;
   fight: Fight;
@@ -74,8 +87,45 @@ export interface Lifetime {
   bossAttempts: number;
   /** Gold tjent i alt. Låser Gold-shoppen op. */
   gold: number;
+  /** Kister åbnet i alt. Den første låser sektionen Treasure op i shoppen. */
+  chests: number;
   /** Det højeste level, en helt har nået. Låser mekanikker op (fx ascension) og falder ikke igen ved en ascension. */
   maxLevel: number;
+  /** Levels vundet i alt, på tværs af helte og ascensions. */
+  levels: number;
+}
+
+/** En opgave på tavlen (se bounty.ts). Den gemmer sit mål og tællerens værdi, da den kom. Fremskridtet læses fra spillets egne tællere. */
+export interface Bounty extends BountyGoal {
+  base: number;
+  /** Marks, den giver. */
+  marks: number;
+  /** Trinnets nummer, når opgaven hører til kæden i starten. */
+  chain?: number;
+}
+
+/** Bounties. Marks og perks er permanente. */
+export interface BountyState {
+  /** Marks, der kan bruges på perks. */
+  marks: number;
+  /** Marks tjent i alt. */
+  earned: number;
+  /** Hvor mange af kædens trin der er hentet. */
+  chain: number;
+  /** Opgaver hentet i alt. */
+  claimed: number;
+  /** Én opgave pr. plads. null er en plads, der er låst eller venter på en ny opgave. */
+  slots: (Bounty | null)[];
+  /** Udskiftninger tilbage pr. plads. */
+  swaps: number[];
+  /** Level pr. perk. */
+  perks: Record<PerkId, number>;
+  /**
+   * Spillerens tempo over den sidste halve times tid: kills og Gold pr. minut som et glidende gennemsnit.
+   * Nye opgaver får deres størrelse herfra, så det ikke kan betale sig at stille helten et dårligt sted, lige før en ny opgave kommer.
+   * `time`, `seenKills` og `seenGold` er den seneste måling.
+   */
+  pace: { kills: number; gold: number; time: number; seenKills: number; seenGold: number };
 }
 
 /** Tællere til mastery. De ligger for sig, så de kan overleve en prestige. */
@@ -103,7 +153,10 @@ export interface GameState {
   defeated: Record<string, true>;
   /** Levels pr. upgrade i Gold-shoppen. Nulstilles ved prestige. */
   shop: Record<ShopId, number>;
+  /** Level pr. mount-id. 0 eller ingenting betyder, at det ikke er fundet. Mounts er permanente og fælles: man ejer dem, og én helt rider hvert (Hero.mount). */
+  mounts: Record<string, number>;
   mastery: MasteryCounts;
+  bounties: BountyState;
   lifetime: Lifetime;
 }
 
@@ -111,10 +164,23 @@ export function newHero(id: string, name: string, target = MOBS[0]!.id): Hero {
   return {
     id, name,
     level: 1, xp: 0,
-    ascension: { count: 0, essence: 0, earned: 0, traits: Object.fromEntries(TRAITS.map(t => [t.id, 0])) as Record<TraitId, number> },
+    ascensions: 0,
+    build: newBuild(),
+    mount: null,
     target,
     // hp sættes til max-liv ved første tick.
-    fight: { mode: 'farm', boss: null, phase: 'walk', timer: 0, hp: Infinity, atk: 0, enemy: null },
+    fight: { mode: 'farm', boss: null, phase: 'walk', timer: 0, hp: Infinity, atk: 0, enemy: null, next: null },
+  };
+}
+
+/** En tom tavle. Den har plads til den fjerde plads fra start, så listerne aldrig skal vokse. */
+export function newBounties(): BountyState {
+  return {
+    marks: 0, earned: 0, chain: 0, claimed: 0,
+    slots: [null, null, null, null],
+    swaps: [1, 1, 1, 1],
+    perks: Object.fromEntries(PERKS.map(p => [p.id, 0])) as Record<PerkId, number>,
+    pace: { kills: 0, gold: 0, time: 0, seenKills: 0, seenGold: 0 },
   };
 }
 
@@ -126,12 +192,14 @@ export function newGame(seed = 1): GameState {
     time: 0,
     seed,
     gold: new Decimal(0),
-    heroes: [newHero('hero-1', 'Aric')],
+    heroes: [newHero('hero-1', HERO_NAMES[0]!)],
     gear,
     kills: Object.fromEntries(MOBS.map(m => [m.id, 0])),
     defeated: {},
     shop: Object.fromEntries(SHOP.map(d => [d.id, 0])) as Record<ShopId, number>,
+    mounts: {},
     mastery: { kills: {}, bosses: {}, merges: 0, ascensions: 0 },
-    lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0, gold: 0, maxLevel: 1 },
+    bounties: newBounties(),
+    lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0, gold: 0, chests: 0, maxLevel: 1, levels: 0 },
   };
 }

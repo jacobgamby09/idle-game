@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CRIT, ENRAGE, MASTERY, TRAITS,
-  addItems, advance, bossDef, buyTrait, challenge, enrageMult, estimate, fromSave, heroStats, masteryBonus, masteryDef, mobDef, newGame, setTarget, soak, toSave,
-  type GameEvent, type GameState, type TraitId,
+  CRIT, ENRAGE, MASTERY, SKILLS,
+  addItems, addPoint, advance, bossDef, challenge, enrageMult, estimate, fromSave, heroStats, masteryBonus, masteryDef, mobDef, newGame, setTarget, soak, toSave,
+  type GameEvent, type GameState, type SkillId,
 } from './index';
 
 /** Et spil, hvor alle zoner er åbne, og helten står klar til at slås mod en bestemt mob. */
@@ -15,16 +15,13 @@ function facing(mob: string, level = 1): GameState {
   return s;
 }
 
-/** Køber en trait helt op. */
-function max(s: GameState, id: TraitId) {
-  const h = s.heroes[0]!;
-  h.ascension.essence = 1e9;
-  while (buyTrait(h, id)) { /* til den er fyldt */ }
-  h.ascension.essence = 0;
+/** Fylder en skill helt op, uden at røre heltens level eller den fælles ascension. */
+function max(s: GameState, id: SkillId) {
+  s.heroes[0]!.build.points[id] = SKILLS.find(k => k.id === id)!.max;
 }
 
 describe('crit', () => {
-  it('en helt uden traits critter ikke', () => {
+  it('en helt uden points critter ikke', () => {
     const s = facing('bear', 25), h = s.heroes[0]!;
     expect(heroStats(s, h).critChance).toBe(CRIT.chance);
     expect(heroStats(s, h).critMult).toBe(CRIT.mult);
@@ -35,8 +32,7 @@ describe('crit', () => {
 
   it('Precision giver chancen, og Ferocity gør hvert crit større', () => {
     const s = newGame(), h = s.heroes[0]!;
-    h.ascension.essence = 1000;
-    buyTrait(h, 'precision'); buyTrait(h, 'precision'); buyTrait(h, 'ferocity');
+    h.build.points.precision = 2; h.build.points.ferocity = 1;
     expect(heroStats(s, h).critChance).toBeCloseTo(0.04);
     expect(heroStats(s, h).critMult).toBeCloseTo(1.6);
     max(s, 'precision'); max(s, 'ferocity');
@@ -75,21 +71,17 @@ describe('crit', () => {
     expect(estimate(s, h, 'golem').timeToKill).toBeLessThan(before);
   });
 
-  it('de nye traits gemmes, og gamle gem får dem på 0', () => {
+  it('points i Precision og Ferocity gemmes, og en ny helt har 0 i hver skill', () => {
     const s = newGame(), h = s.heroes[0]!;
-    h.ascension.essence = 1000; h.ascension.earned = 1000;
-    buyTrait(h, 'precision'); buyTrait(h, 'ferocity'); buyTrait(h, 'ferocity');
+    // Ferocity åbner ved ascension 3, og Lv 10 giver 9 points.
+    h.ascensions = 3; h.level = 10;
+    expect(addPoint(h, 'precision')).toBe(1);
+    expect(addPoint(h, 'ferocity', 2)).toBe(2);
     const r = fromSave(JSON.stringify(toSave(s, 1)))!.state.heroes[0]!;
-    expect(r.ascension.traits.precision).toBe(1);
-    expect(r.ascension.traits.ferocity).toBe(2);
-    const old = toSave(s, 1);
-    const traits = old.state.heroes[0]!.ascension.traits as Record<string, number>;
-    delete traits.precision; delete traits.ferocity;
-    const o = fromSave(old)!.state.heroes[0]!;
-    expect(o.ascension.traits.precision).toBe(0);
-    expect(o.ascension.traits.ferocity).toBe(0);
-    // Hver trait har et felt hos en ny helt.
-    for (const t of TRAITS) expect(newGame().heroes[0]!.ascension.traits[t.id]).toBe(0);
+    expect(r.build.points.precision).toBe(1);
+    expect(r.build.points.ferocity).toBe(2);
+    expect(r.build.order).toEqual(['precision', 'ferocity', 'ferocity']);
+    for (const k of SKILLS) expect(newGame().heroes[0]!.build.points[k.id]).toBe(0);
   });
 });
 

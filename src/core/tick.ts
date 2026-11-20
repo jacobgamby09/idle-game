@@ -1,3 +1,4 @@
+import { fillBounties, trackPace } from './bounty';
 import { tickHero, type GameEvent } from './combat';
 import type { GameState } from './state';
 
@@ -9,6 +10,8 @@ export function tick(state: GameState, dt: number, ev?: GameEvent[]): void {
   if (!(dt > 0)) return;
   state.time += dt;
   for (const h of state.heroes) tickHero(state, h, dt, ev);
+  trackPace(state);
+  fillBounties(state, ev);
 }
 
 /** Fremskriver spillet i faste skridt, fx til simulatoren eller til offline-tid. */

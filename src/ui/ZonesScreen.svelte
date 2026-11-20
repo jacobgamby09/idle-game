@@ -2,13 +2,14 @@
   // Zones: et overworld-kort som indgang. Et tryk på en zone åbner dens mobs og boss, og "Map" fører tilbage til kortet.
   import { WORLDS, ZONES, bossDef, estimate, fmt, heroStats, setTarget, soak, xpMult, zoneLevels, zoneOpen, type Difficulty } from '../core/index';
   import BossBlock from './BossBlock.svelte';
+  import BountyStrip from './bounty/BountyStrip.svelte';
   import EnemyTags from './EnemyTags.svelte';
   import HeroSwitch from './HeroSwitch.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import SpriteIcon from './SpriteIcon.svelte';
   import WorldMap from './WorldMap.svelte';
   import { game, ui } from './game.svelte';
-  import { fmtPct, slotDef, tierClass, xpEffect } from './labels';
+  import { slotDef, tierClass, xpEffect } from './labels';
   import { toast } from './toasts.svelte';
 
   const hero = $derived(game.heroes[Math.min(ui.hero, game.heroes.length - 1)]!);
@@ -52,7 +53,8 @@
   <div class="mapview">
     <div class="maphead">
       <div class="shead"><h1>Zones</h1><span class="sub">World 1 · This Prestige</span></div>
-      <p class="sub">Drag the map to look around. Tap a zone to see its mobs and send a hero there.</p>
+      <p class="sub">Drag the map to look around. Tap <b>Open</b> on a zone to see its mobs and send a hero there.</p>
+      <BountyStrip screen="zones" />
     </div>
     <WorldMap onpick={pick} />
   </div>
@@ -62,6 +64,7 @@
       <button type="button" class="back" onclick={() => (picked = null)}>‹ Map</button>
       <span class="sub">World 1 · This Prestige</span>
     </div>
+    <BountyStrip screen="zones" />
     {#if seen.armor || seen.swift || seen.regen || seen.enrage}
       <p class="sub">
         {#if seen.armor}<b class="prop">Armor</b> is taken off each of your hits, so hit harder. {/if}
@@ -108,7 +111,8 @@
                 <span class="chip drop">
                   <Icon name={ICON[m.drop.slot]!} size={13} />
                   {slotDef(m.drop.slot).item} <span class="tier {tierClass(m.drop.tier)}">T{m.drop.tier}</span>
-                  <span class="muted">{fmtPct(m.drop.chance * hs.lootMult)}</span>
+                  <!-- Én decimal, så en lille bonus til gear drops (trofæer, Fortune) kan ses: 5% bliver til 5.1%. -->
+                  <span class="muted">{+(m.drop.chance * hs.lootMult * 100).toFixed(1)}%</span>
                 </span>
               </div>
               <div class="m-info">

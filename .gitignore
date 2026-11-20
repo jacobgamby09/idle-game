@@ -6,3 +6,6 @@ Thumbs.db
 
 # Logs og sidedumps fra Playwright-testbrowseren
 .playwright-mcp/
+
+# Mock-sider bygget til én fil (art/mount-bud/vite.config.ts)
+dist-bud/

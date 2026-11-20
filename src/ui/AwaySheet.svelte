@@ -1,7 +1,8 @@
 <script lang="ts">
   // "While you were away": oversigten over, hvad heltene nåede, mens spillet var lukket eller skjult.
   // Den vises efter mindst fem minutters fravær og ligger over skærmen, til den lukkes.
-  import { OFFLINE_CAP, bossDef, fmt, masteryDef, type OfflineReport } from '../core/index';
+  import { bossDef, fmt, masteryDef, mountDef, offlineCap, type OfflineReport } from '../core/index';
+  import { game } from './game.svelte';
   import Icon from './Icon.svelte';
   import { duration, itemName, masteryTierName, slotDef, tierClass } from './labels';
   import { TITLES } from './screens';
@@ -11,6 +12,9 @@
   const drops = $derived(report.drops.reduce((n, d) => n + d.n, 0));
   /** Nyt, der er værd at lægge mærke til: nye bedste tiers, trofæer, bosser og mekanikker. */
   const news = $derived([
+    ...(report.bounties ? [{ kind: 'new', label: 'Bounties', text: `${report.bounties} ready to claim` }] : []),
+    ...report.mounts.map(m => ({ kind: 'trophy', label: m.from ? 'Mount' : 'Mount found', text: m.from ? `${mountDef(m.id).name} · Lv ${m.from} → ${m.to}` : mountDef(m.id).name + (m.to > 1 ? ` · Lv ${m.to}` : '') })),
+    ...(report.chests ? [{ kind: 'trophy', label: 'Chests', text: `${fmt(report.chests)} opened` + (report.firstChest ? ' · Treasure unlocked in the Shop' : '') }] : []),
     ...report.bosses.map(id => ({ kind: 'boss', label: 'Defeated', text: bossDef(id).name })),
     ...report.unlocked.map(f => ({ kind: 'new', label: 'Unlocked', text: TITLES[f] })),
     ...report.newBest.map(b => ({ kind: 'best', label: 'New best', text: `${slotDef(b.slot).name} · ${itemName(b.slot, b.tier)}` })),
@@ -32,7 +36,7 @@
       <span class="eyebrow" id="away-title">While you were away</span>
       <b class="time">{duration(report.away)}</b>
       {#if report.capped}
-        <p class="cap">Your heroes fight for up to {OFFLINE_CAP / 3600} hours on their own. The rest did not count.</p>
+        <p class="cap">Your heroes fight for up to {offlineCap(game) / 3600} hours on their own. The rest did not count.</p>
       {/if}
     </header>
 

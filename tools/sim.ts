@@ -1,16 +1,23 @@
 // Simulator: spiller kernen igennem i Node med en simpel "bot", så tempoet kan tunes.
-// Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n] [--stall=sek] [--noshop] [--quiet]
+// Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n] [--solo] [--ascend=stall] [--stall=sek] [--noshop] [--nomount] [--nochest] [--nobounty] [--mount=n] [--quiet]
 //   timer     hvor længe der simuleres (standard 8)
 //   --every   hvor tit botten kigger forbi og merger, tager bosser og vælger mobs (standard 120 sek)
-//   --heroes  antal helte fra start (standard 1)
+//   --heroes  antal helte fra start (standard 1). Hero 2 kommer ellers af sig selv ved 50 hentede bounties.
+//   --solo    Hero 2 kommer aldrig (til sammenligning)
 //   --noshop  botten køber ikke i Gold-shoppen (til sammenligning)
-//   --stall   botten ascender en helt, når den ikke er steget i level i så mange sekunder (standard 900, 0 slår det fra)
+//   --nomount  mountet dukker ikke op i banen (til at vise, at hver boss kan falde uden)
+//   --nochest  ingen kister i banen (til sammenligning)
+//   --nobounty  botten henter ikke bounties og køber ingen perks (til sammenligning)
+//   --mount   start med mountet på dette level (standard 0)
+//   --ascend  stall: botten venter med at ascende, til helten ikke er steget i level i --stall sekunder (standard 900).
+//             Uden flaget ascender botten, så snart en helt har nået kravet. Det er langt det hurtigste (målt 19. nov. 2026).
 // Loggen viser, hvad hver mur krævede: heltens level, gear og ascensions, når en boss bliver klar, og når den falder,
 // og hvor svære mobs i den næste zone er, når zonen åbner.
 import {
-  BOSSES, MAX_TIER, MOBS, SHOP, SLOTS, TRAITS, ZONES,
-  addHero, advance, ascend, ascendGain, bossDef, bossStatus, buyShop, buyTrait, canBuyShop, shopCost, canAscend, canBuyTrait, canMerge, challenge, estimate, traitCost, xpBoost,
-  fmt, heroStats, merge, mobDef, newGame, openZones, reqProgress, setTarget, xpMult,
+  BOSSES, MAX_TIER, MOBS, SHOP, SKILLS, SLOTS, ZONES,
+  addHero, addPoint, advance, ascend, ascendReq, bossDef, canRide, ride, rider, seatMounts, bossStatus, buyShop, canBuyShop, shopCost, canAscend, canMerge, challenge, estimate, pointsFree, pointsSpent, skillRoom, xpBoost,
+  fmt, heroStats, merge, mobDef, chestTuning, mountDef, mountLevel, mountTuning, newGame, openZones, reqProgress, setTarget, xpMult,
+  BOUNTY, MOUNTS, PERKS, bountiesReady, bountyDone, buyPerk, canBuyPerk, canSwapBounty, claimBounty, heroRecruited, perkCost, perkOpen, swapBounty,
   type GameEvent, type GameState, type Hero,
 } from '../src/core/index';
 
@@ -25,8 +32,23 @@ const every = flag('every', 120);
 const seed = flag('seed', 1);
 const heroCount = flag('heroes', 1);
 const stall = flag('stall', 900);
+const asap = !args.includes('--ascend=stall');
 const quiet = args.includes('--quiet');
 const noShop = args.includes('--noshop');
+const noMount = args.includes('--nomount');
+const noBounty = args.includes('--nobounty');
+const solo = args.includes('--solo');
+if (solo) (BOUNTY as { recruitAt: number }).recruitAt = Infinity;
+const startMount = flag('mount', 0);
+if (noMount) mountTuning.chance = 0;
+if (args.includes('--nochest')) chestTuning.chance = 0;
+// Til tuning: --mwalk=0.15,0.025 --mcharge=2,0.2 --mpower=0.1,0.03 overstyrer Stags tal (grundtal,tillæg pr. level).
+for (const key of ['walk', 'charge', 'power'] as const) {
+  const a = args.find(x => x.startsWith(`--m${key}=`));
+  if (!a) continue;
+  const [base, step] = a.split('=')[1]!.split(',').map(Number);
+  Object.assign(mountDef('stag')[key], { base: base ?? 0, step: step ?? 0 });
+}
 if (!(hours > 0) || !(every > 0)) {
   console.error('Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n]');
   process.exit(1);
@@ -37,25 +59,25 @@ if (!(hours > 0) || !(every > 0)) {
 const lastLevelUp = new Map<string, number>();
 
 /**
- * Ascension: helten ascender, når den ikke er steget i level i `stall` sekunder, og det giver mindst 5 Essence.
- * Botten venter, hvis en boss er klar, og helten ville vinde over den.
+ * Ascension: helten ascender, så snart den har nået kravet (eller først, når den ikke er steget i level i `stall` sekunder,
+ * med --ascend=stall). Botten venter, hvis en boss er klar, og helten ville vinde over den.
  */
 function tryAscend(s: GameState): void {
-  if (stall <= 0) return;
+  if (stall <= 0 && !asap) return;
   for (const h of s.heroes) {
-    if (!canAscend(h) || ascendGain(h) < 5) continue;
-    if (s.time - (lastLevelUp.get(h.id) ?? 0) < stall) continue;
+    if (!canAscend(h)) continue;
+    if (!asap && s.time - (lastLevelUp.get(h.id) ?? 0) < stall) continue;
     if (BOSSES.some(b => bossStatus(s, b.id) === 'ready' && estimate(s, h, b.id).wins)) continue;
-    const from = h.level, gain = ascend(s, h);
+    const from = h.level, need = ascendReq(h);
+    ascend(s, h);
     lastLevelUp.set(h.id, s.time);
-    mark(s, `${h.name} ascender fra Lv ${from} (+${gain} Essence, XP ×${xpBoost(h).toFixed(2)})`);
+    mark(s, `${h.name} ascender fra Lv ${from} (krav ${need}) → Ascension ${h.ascensions}, XP ×${xpBoost(h).toFixed(2)}`);
   }
 }
 
-/** Heltens tilstand til loggen: level, gear-tiers, ascensions og traits. */
+/** Heltens tilstand til loggen: level, gear-tiers, heltens ascension og points sat. */
 function describe(s: GameState, h: Hero): string {
-  const a = h.ascension, traits = TRAITS.reduce((n, t) => n + a.traits[t.id], 0);
-  return `Lv ${h.level} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · ${a.count} asc · ${traits} traits · shop ${shopLevels(s)}`;
+  return `Lv ${h.level} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · asc ${h.ascensions}${h.mount ? ' · rider' : ''} · ${pointsSpent(h)} points · shop ${shopLevels(s)}`;
 }
 
 /** Shoppens levels i rækkefølge, fx "4/2/1/6/3/3" (Stride, Recovery, Rest, Bounty, Sharpen, Toughen). */
@@ -71,15 +93,57 @@ function buyShopUpgrades(s: GameState): void {
   }
 }
 
-/** Køber den billigste trait, helten har råd til, igen og igen. */
-function buyTraits(s: GameState): void {
+/**
+ * Henter de bounties, der er klar, skifter en opgave ud, hvis den handler om en mob, ingen helt står på,
+ * og køber perks: den billigste, der er råd til, igen og igen.
+ */
+function doBounties(s: GameState): void {
+  if (noBounty) return;
+  const b = s.bounties;
+  for (let i = 0; i < b.slots.length; i++) {
+    // En plads kan blive klar igen med det samme (kædens trin er ofte allerede klaret).
+    for (let n = 0; n < 20 && b.slots[i] && bountyDone(s, b.slots[i]!); n++) {
+      const c = claimBounty(s, i);
+      if (c?.chainDone) mark(s, 'Bounties: kæden i starten er slut');
+      if (c?.recruited) mark(s, `Bounties: Hero 2 er rekrutteret (${b.claimed} hentet) · ${b.earned} Marks tjent`);
+    }
+    const cur = b.slots[i];
+    if (cur && cur.kind === 'mob' && !s.heroes.some(h => h.target === cur.ref) && canSwapBounty(s, i)) swapBounty(s, i);
+  }
+  for (;;) {
+    const options = PERKS.filter(p => canBuyPerk(s, p.id)).sort((a, c) => perkCost(s, a.id) - perkCost(s, c.id));
+    if (!options.length) break;
+    buyPerk(s, options[0]!.id);
+  }
+  for (const p of PERKS) {
+    if (seenPerks.has(p.id) || !perkOpen(s, p.id)) continue;
+    seenPerks.add(p.id);
+    if (p.opens !== 'start') mark(s, `Bounties: ${p.name} kan købes · ${b.earned} Marks tjent`);
+  }
+}
+/** De perks, botten har set åbne, så loggen kun nævner hver én gang. */
+const seenPerks = new Set<string>();
+
+/**
+ * Sætter heltens frie points efter en fast prioritet: mest Might, så Vigor og crit, og lidt Haste og Fortune.
+ * Efter den første ascension står Repeat last build for det meste, og botten sætter kun de points, der er til overs.
+ */
+const PRIORITY = ['might', 'vigor', 'might', 'precision', 'haste', 'ferocity', 'vigor', 'fortune'] as const;
+function placePoints(s: GameState): void {
   for (const h of s.heroes) {
-    for (;;) {
-      const options = TRAITS.filter(t => canBuyTrait(h, t.id)).sort((a, b) => traitCost(h, a.id) - traitCost(h, b.id));
-      if (!options.length) break;
-      buyTrait(h, options[0]!.id);
+    for (let i = 0; pointsFree(h) > 0 && SKILLS.some(k => skillRoom(h, k.id) > 0) && i < 500; i++) {
+      addPoint(h, PRIORITY[i % PRIORITY.length]!);
     }
   }
+}
+
+/** Helten, der fører an: den med flest ascensions og derefter højest level. Den tager bosserne og rider mountet. */
+const lead = (s: GameState): Hero => s.heroes.reduce((a, h) => (h.ascensions > a.ascensions || (h.ascensions === a.ascensions && h.level > a.level) ? h : a));
+
+/** Mountet står hos den helt, der fører an (Bond hjælper mest mod bosserne). */
+function seatMount(s: GameState): void {
+  const h = lead(s);
+  for (const d of MOUNTS) if (rider(s, d.id) !== h && canRide(s, h, d.id)) { ride(s, h, d.id); break; }
 }
 
 function mergeEverything(s: GameState) {
@@ -127,6 +191,8 @@ function chooseTargets(s: GameState) {
       const maxKpm = Math.max(...options.map(o => o.e.killsPerMinute));
       const slots = [...SLOTS].sort((a, b) => s.gear[a.id].best - s.gear[b.id].best);
       for (const sl of slots) {
+        // To helte grinder hver sin slot, når der er noget at vælge imellem.
+        if (s.heroes.some(x => x !== h && taken.has(x.target) && mobDef(x.target).drop.slot === sl.id)) continue;
         const c = options
           .filter(o => o.m.drop.slot === sl.id && o.e.killsPerMinute >= maxKpm * 0.4)
           .sort((a, b) => b.m.drop.tier - a.m.drop.tier || b.e.killsPerMinute - a.e.killsPerMinute)[0];
@@ -160,13 +226,14 @@ const log: string[] = [];
 const mark = (s: GameState, text: string) => log.push(`${fmtTime(s.time).padStart(8)}  ${text}`);
 
 const s = newGame(seed);
-for (let i = 1; i < heroCount; i++) addHero(s, `Hero ${i + 1}`);
+for (let i = 1; i < heroCount; i++) addHero(s);
+if (startMount > 0) { s.mounts.stag = Math.min(mountDef('stag').maxLevel, startMount); seatMounts(s); }
 const end = hours * 3600;
 let bossFails = 0;
 const seenReady = new Set<string>();
 const t0 = performance.now();
 
-while (s.time < end) {
+while (s.time < end - 1e-6) {
   const ev: GameEvent[] = [];
   advance(s, Math.min(every, end - s.time), undefined, ev);
   // Hændelserne samles pr. besøg, så milepæle får besøgets tidspunkt.
@@ -178,6 +245,7 @@ while (s.time < end) {
       if (next) mark(s, `  ${next.name} åbner: ${next.mobs.map(m => `${m.name} ${estimate(s, h, m.id).difficulty}`).join(' · ')}`);
     }
     if (e.t === 'bossLose') bossFails++;
+    if (e.t === 'mount') mark(s, `♞ ${mountDef(e.mount).name} Lv ${e.level}${e.from === 'warden' ? ' (fra The Warden)' : ''}`);
     if (e.t === 'levelUp') lastLevelUp.set(e.hero, s.time);
     if (e.t === 'levelUp' && e.level % 10 === 0) mark(s, `${s.heroes.find(h => h.id === e.hero)!.name} Lv ${e.level}`);
     if (e.t === 'newTier') mark(s, `${e.slot} T${e.tier} (drop)`);
@@ -185,22 +253,24 @@ while (s.time < end) {
   for (const b of BOSSES) {
     if (seenReady.has(b.id) || bossStatus(s, b.id) !== 'ready') continue;
     seenReady.add(b.id);
-    const h = s.heroes[0]!;
+    const h = lead(s);
     mark(s, `${b.name} er klar: ${estimate(s, h, b.id).wins ? 'kan slås med det samme' : 'for stærk endnu'} (${describe(s, h)})`);
   }
   const bestBefore = Object.fromEntries(SLOTS.map(sl => [sl.id, s.gear[sl.id].best]));
+  doBounties(s);
   mergeEverything(s);
   for (const sl of SLOTS) if (s.gear[sl.id].best > bestBefore[sl.id]!) mark(s, `${sl.id} T${s.gear[sl.id].best} (merge)`);
+  seatMount(s);
   tryBosses(s);
   tryAscend(s);
-  buyTraits(s);
+  placePoints(s);
   buyShopUpgrades(s);
   chooseTargets(s);
 }
 const ms = performance.now() - t0;
 
 // ---------- rapport ----------
-console.log(`\nSimulering: ${hours} t, seed ${seed}, botten kigger forbi hver ${every} s, ${heroCount} helt(e). Tog ${ms.toFixed(0)} ms.\n`);
+console.log(`\nSimulering: ${hours} t, seed ${seed}, botten kigger forbi hver ${every} s, ${s.heroes.length} helt(e)${solo ? ' (uden Hero 2)' : ''}. Tog ${ms.toFixed(0)} ms.\n`);
 if (!quiet) {
   console.log('Milepæle');
   console.log(log.join('\n') || '  (ingen)');
@@ -210,8 +280,7 @@ console.log('Slutstatus');
 for (const h of s.heroes) {
   const hs = heroStats(s, h);
   const m = mobDef(h.target);
-  const a = h.ascension;
-  console.log(`  ${h.name}: ${a.count} ascensions · Essence ${a.essence} (optjent ${a.earned}) · XP ×${xpBoost(h).toFixed(2)} · ${TRAITS.map(t => `${t.name} ${a.traits[t.id]}/${t.max}`).join(' · ')}`);
+  console.log(`  ${h.name}: ${h.ascensions} ascensions (næste kræver Lv ${ascendReq(h)}) · XP ×${xpBoost(h).toFixed(2)}${h.mount ? ` · rider ${mountDef(h.mount).name}` : ''} · ${SKILLS.map(k => `${k.name} ${h.build.points[k.id]}/${k.max}`).join(' · ')}`);
   console.log(`  ${h.name} Lv ${h.level} · Dmg ${fmt(hs.damage)} · HP ${fmt(hs.maxHp)} · ${hs.speed.toFixed(2)}/s · Block ${fmt(hs.block)} · Crit ${Math.round(hs.critChance * 100)}% ×${hs.critMult.toFixed(1)} · Pierce ${Math.round(hs.pierce * 100)}% · farmer ${m.name} (Lv ${m.level}, XP ×${xpMult(h.level, m.level).toFixed(1)})`);
 }
 console.log('  Gear:  ' + SLOTS.map(sl => {
@@ -219,6 +288,10 @@ console.log('  Gear:  ' + SLOTS.map(sl => {
   const stash = g.stash.map((n, t) => (n ? `T${t}×${n}` : '')).filter(Boolean).join(' ');
   return `${sl.name} T${g.best}${stash ? ` [${stash}]` : ''}`;
 }).join(' · '));
+console.log('  Mount: ' + (MOUNTS.map(d => mountLevel(s, d.id) ? `${d.name} Lv ${mountLevel(s, d.id)}/${d.maxLevel}` : '').filter(Boolean).join(' · ') || 'intet') + (noMount ? ' (slået fra)' : ''));
+console.log(`  Kister: ${fmt(s.lifetime.chests)} åbnet`);
+console.log(`  Bounties: ${s.bounties.claimed} hentet · ${s.bounties.marks} Marks (tjent ${s.bounties.earned}) · Hero 2 ${heroRecruited(s) ? 'rekrutteret' : `${s.bounties.claimed}/${BOUNTY.recruitAt}`} · ${bountiesReady(s)} klar · `
+  + PERKS.map(p => `${p.name} ${s.bounties.perks[p.id]}/${p.max}`).join(' · ') + (noBounty ? ' (slået fra)' : ''));
 console.log('  Shop:  ' + SHOP.map(d => `${d.name} ${s.shop[d.id]}/${d.max}`).join(' · ') + ` · Gold tjent i alt ${fmt(s.lifetime.gold)}`);
 console.log(`  Gold ${fmt(s.gold)} · kills ${fmt(s.lifetime.kills)} · dødsfald ${s.lifetime.deaths} · bossforsøg ${s.lifetime.bossAttempts} (${bossFails} tabt) · drops ${fmt(s.lifetime.drops)}`);
 console.log('  Kills: ' + MOBS.filter(m => s.kills[m.id]).map(m => `${m.name} ${fmt(s.kills[m.id]!)}`).join(' · '));

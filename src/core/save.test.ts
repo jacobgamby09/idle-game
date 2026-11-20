@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  Decimal, MAX_TIER, MOBS, OFFLINE_CAP, SAVE_VERSION, ZONES,
+  Decimal, MAX_TIER, MOBS, OFFLINE_CAP, SAVE_VERSION, ZONES, addPoint,
   addItems, advance, challenge, cloneState, fromSave, newGame, offlineProgress, toSave, type GameState,
 } from './index';
 
@@ -18,7 +18,10 @@ function played(seconds = 900): GameState {
 describe('gemning', () => {
   it('giver samme tilstand tilbage', () => {
     const s = played();
-    s.heroes[0]!.ascension = { count: 2, essence: 3, earned: 9, traits: { might: 2, vigor: 1, haste: 0, fortune: 0, precision: 0, ferocity: 0 } };
+    const hero = s.heroes[0]!;
+    hero.ascensions = 2; hero.level = Math.max(hero.level, 6);
+    addPoint(hero, 'might', 2); addPoint(hero, 'precision');
+    hero.build.last = ['might', 'vigor', 'might']; hero.build.queue = ['vigor']; hero.build.repeat = true;
     s.mastery.merges = 4;
     s.defeated[ZONES[0]!.boss.id] = true;
     const r = roundTrip(s, 123456);
@@ -34,7 +37,8 @@ describe('gemning', () => {
     expect(r.state.lifetime).toEqual(s.lifetime);
     const a = r.state.heroes[0]!, b = s.heroes[0]!;
     expect([a.id, a.name, a.level, a.xp, a.target]).toEqual([b.id, b.name, b.level, b.xp, b.target]);
-    expect(a.ascension).toEqual(b.ascension);
+    expect(a.ascensions).toBe(2);
+    expect(a.build).toEqual(b.build);
   });
 
   it('gemmer store tal i Gold', () => {
@@ -91,13 +95,16 @@ describe('gemning', () => {
     file.state.gold = 'NaN';
     file.state.heroes[0]!.level = -3;
     file.state.heroes[0]!.xp = Number.NaN;
-    file.state.heroes[0]!.ascension.traits.might = 999;
+    // Flere points, end level og loft tillader, og en skill, der ikke findes.
+    file.state.heroes[0]!.build.order = [...Array(40).fill('might'), 'nonsense'];
     file.state.gear.weapon = { best: 99, stash: [5, -2] };
     const s = fromSave(JSON.parse(JSON.stringify(file)))!.state;
     expect(s.gold.eq(0)).toBe(true);
     expect(s.heroes[0]!.level).toBe(1);
     expect(s.heroes[0]!.xp).toBe(0);
-    expect(s.heroes[0]!.ascension.traits.might).toBe(10);
+    // Level er rettet til 1, så der er ingen points at sætte.
+    expect(s.heroes[0]!.build.points.might).toBe(0);
+    expect(s.heroes[0]!.build.order).toEqual([]);
     expect(s.gear.weapon.best).toBe(MAX_TIER);
     expect(s.gear.weapon.stash).toHaveLength(MAX_TIER + 1);
     expect(s.gear.weapon.stash.every(n => n === 0)).toBe(true);

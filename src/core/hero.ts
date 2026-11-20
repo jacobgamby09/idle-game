@@ -1,6 +1,8 @@
-import { CRIT, HERO_BASE, TRAITS, levelMult, xpToNext, type TraitId } from './data';
+import { CRIT, HERO_BASE, HERO_NAMES, SKILLS, levelMult, xpToNext, type SkillId } from './data';
+import { ascensionPower } from './ascension';
 import { slotStat } from './gear';
 import { masteryBonus } from './mastery';
+import { mountCharge, mountPower, seatMounts } from './mount';
 import { damageMult, healthMult } from './shop';
 import { newHero, type GameState, type Hero } from './state';
 
@@ -9,28 +11,33 @@ export interface HeroStats {
   maxHp: number;
   /** Angreb pr. sekund. */
   speed: number;
-  /** Ganger mobbens dropchance. Kommer fra traitten Fortune. */
+  /** Ganger mobbens dropchance. Kommer fra skillen Fortune. */
   lootMult: number;
   /** Fast tal, der trækkes fra hvert slag, helten får. Kommer fra Shield og ganges op af level og mastery. */
   block: number;
-  /** Chancen for et kritisk slag, og hvad det ganger slaget med. Kommer fra traits. */
+  /** Chancen for et kritisk slag, og hvad det ganger slaget med. Kommer fra skill points. */
   critChance: number;
   critMult: number;
   /** Andel af fjendens Armor, helten ignorerer. Kommer fra mastery. */
   pierce: number;
+  /** Charge: hvad det første slag i hver kamp ganges med. 1 uden mount. */
+  charge: number;
 }
 
-const STEP = Object.fromEntries(TRAITS.map(t => [t.id, t.step])) as Record<TraitId, number>;
+const STEP = Object.fromEntries(SKILLS.map(k => [k.id, k.step])) as Record<SkillId, number>;
 
 /**
  * Heltens afledte tal. Det fælles gear giver grundtallene, og heltens level ganger Damage og Health op.
- * En ny helt på level 1 starter derfor med alt det, gearet giver. Traits fra ascension, trofæer fra mastery og Gold-shoppen ganges på.
+ * En ny helt på level 1 starter derfor med alt det, gearet giver. Heltens skill points, heltens egen ascension, trofæer fra mastery, Gold-shoppen
+ * og det mount, helten rider, ganges på.
  */
 export function heroStats(s: GameState, h: Hero): HeroStats {
-  const mult = levelMult(h.level), t = h.ascension.traits, m = masteryBonus(s);
+  const mult = levelMult(h.level), t = h.build.points, m = masteryBonus(s), mount = 1 + mountPower(s, h);
+  // Ascensionen er heltens egen: hvert trin lægger til dens Damage og Health.
+  const asc = 1 + ascensionPower(h);
   return {
-    damage: (HERO_BASE.damage + slotStat(s, 'weapon')) * mult * (1 + STEP.might * t.might) * (1 + m.damage + m.power) * damageMult(s),
-    maxHp: (HERO_BASE.health + slotStat(s, 'armor')) * mult * (1 + STEP.vigor * t.vigor) * (1 + m.health + m.power) * healthMult(s),
+    damage: (HERO_BASE.damage + slotStat(s, 'weapon')) * mult * (1 + STEP.might * t.might) * asc * (1 + m.damage + m.power) * damageMult(s) * mount,
+    maxHp: (HERO_BASE.health + slotStat(s, 'armor')) * mult * (1 + STEP.vigor * t.vigor) * asc * (1 + m.health + m.power) * healthMult(s) * mount,
     // Level giver ikke attack speed. Den kommer fra amuletten, Haste og mastery som faste tillæg.
     speed: HERO_BASE.speed + slotStat(s, 'amulet') + STEP.haste * t.haste + m.speed,
     lootMult: 1 + STEP.fortune * t.fortune + m.loot,
@@ -38,6 +45,7 @@ export function heroStats(s: GameState, h: Hero): HeroStats {
     critChance: CRIT.chance + STEP.precision * t.precision,
     critMult: CRIT.mult + STEP.ferocity * t.ferocity,
     pierce: Math.min(1, m.pierce),
+    charge: mountCharge(s, h),
   };
 }
 
@@ -47,10 +55,12 @@ export function findHero(s: GameState, id: string): Hero {
   return h;
 }
 
-/** Tilføjer en helt. Hvordan helte låses op, er ikke besluttet endnu. */
-export function addHero(s: GameState, name: string, target?: string): Hero {
-  const h = newHero('hero-' + (s.heroes.length + 1), name, target);
+/** Tilføjer en helt på level 1. Den starter på worldens første mob og får et mount, hvis et står uden rytter. */
+export function addHero(s: GameState, name?: string, target?: string): Hero {
+  const n = s.heroes.length + 1;
+  const h = newHero('hero-' + n, name ?? HERO_NAMES[n - 1] ?? 'Hero ' + n, target);
   s.heroes.push(h);
+  seatMounts(s);
   return h;
 }
 

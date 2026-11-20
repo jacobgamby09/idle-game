@@ -11,7 +11,7 @@ import type { GameState } from './state';
  * Hvad et trofæ giver. `power` er både Damage og Health. `pierce` ignorerer en andel af fjendens Armor,
  * og `block` ganger heltens Block op.
  */
-export type BonusKind = 'damage' | 'health' | 'power' | 'speed' | 'loot' | 'gold' | 'xp' | 'essence' | 'pierce' | 'block';
+export type BonusKind = 'damage' | 'health' | 'power' | 'speed' | 'loot' | 'gold' | 'xp' | 'pierce' | 'block';
 export type MasteryGroup = 'mob' | 'set' | 'gear' | 'ascension';
 
 export interface MasteryDef {
@@ -61,7 +61,8 @@ export const MASTERY: readonly MasteryDef[] = [
     thresholds: [1, 2, 3, 4], bonus: 'power', step: 0.03,
   })),
   { id: 'gear:merges', group: 'gear', name: 'Merges', unit: 'merges', thresholds: [10, 50, 200, 500], bonus: 'gold', step: 0.05 },
-  { id: 'ascension:count', group: 'ascension', name: 'Ascensions', unit: 'ascensions', thresholds: [1, 5, 15, 30], bonus: 'essence', step: 0.025 },
+  // Ascension giver selv XP, så trofæet giver noget andet: flere gear drops (en andel af mobbens dropchance, som Fortune).
+  { id: 'ascension:count', group: 'ascension', name: 'Ascensions', unit: 'ascensions', thresholds: [1, 5, 15, 30], bonus: 'loot', step: 0.02 },
 ];
 
 const BY_ID = new Map(MASTERY.map(d => [d.id, d]));
@@ -100,7 +101,7 @@ export const masteryTier = (s: GameState, d: MasteryDef): number => tierOf(maste
 
 /** Den samlede bonus fra alle trofæer. Bonusserne lægges sammen, de ganges ikke. */
 export function masteryBonus(s: GameState): Record<BonusKind, number> {
-  const out: Record<BonusKind, number> = { damage: 0, health: 0, power: 0, speed: 0, loot: 0, gold: 0, xp: 0, essence: 0, pierce: 0, block: 0 };
+  const out: Record<BonusKind, number> = { damage: 0, health: 0, power: 0, speed: 0, loot: 0, gold: 0, xp: 0, pierce: 0, block: 0 };
   for (const d of MASTERY) {
     const t = masteryTier(s, d);
     if (t) out[d.bonus] += d.step * t;

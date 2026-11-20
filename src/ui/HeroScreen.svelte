@@ -1,11 +1,12 @@
 <script lang="ts">
   // Overblik over alle helte: det fælles gear øverst og én boks pr. helt med level, XP og de vigtigste tal.
-  // Nederst i boksen fører en linje til heltens Ascension-skærm, når ascension er låst op.
-  // Der er ingen stat points. Gear giver grundtallene, og hvert level ganger Damage og Health op (LEVEL_BONUS).
-  import { LEVEL_BONUS, ascendGain, ascensionUnlocked, bossDef, fmt, heroStats, levelMult, mobDef, slotOpen, xpBoost, xpToNext, zoneDef } from '../core/index';
+  // Boksen har heltens skill points (ét pr. level, se SkillPoints.svelte), og nederst fører en linje til Ascension, når den er låst op.
+  // Gear giver grundtallene, og hvert level ganger Damage og Health op (LEVEL_BONUS).
+  import { LEVEL_BONUS, heroMount, ascendReq, ascensionUnlocked, bossDef, canAscend, fmt, heroStats, levelMult, mobDef, slotOpen, xpBoost, xpToNext, zoneDef } from '../core/index';
   import GearSlots from './GearSlots.svelte';
   import PixelIcon from './PixelIcon.svelte';
-  import { essenceIcon, starIcon } from './art/sprites';
+  import SkillPoints from './SkillPoints.svelte';
+  import { essenceIcon } from './art/sprites';
   import { game, go } from './game.svelte';
 </script>
 
@@ -39,24 +40,26 @@
         <div class="st"><small>{slotOpen(game, 'shield') ? 'Speed' : 'Attack speed'}</small><b>{d.speed.toFixed(2)}/s</b></div>
         {#if slotOpen(game, 'shield')}<div class="st" title="Taken off every hit the hero takes"><small>Block</small><b>{fmt(d.block)}</b></div>{/if}
       </div>
-      {#if d.critChance > 0 || d.pierce > 0}
+      {#if d.critChance > 0 || d.pierce > 0 || heroMount(game, hero)}
+        {@const mount = heroMount(game, hero)}
         <div class="more">
+          {#if mount}<span title="{hero.name} rides this mount. Charge multiplies the first hit of every fight">Rides {mount.def.name} <b>Lv {mount.level}</b> · Charge ×<b>{d.charge.toFixed(2)}</b></span>{/if}
           {#if d.critChance > 0}<span title="Chance for a hit to be critical, and what a critical hit is multiplied by">Crit <b>{Math.round(d.critChance * 100)}%</b> ×<b>{d.critMult.toFixed(1)}</b></span>{/if}
           {#if d.pierce > 0}<span title="Share of an enemy's Armor that is ignored">Pierce <b>{Math.round(d.pierce * 100)}%</b></span>{/if}
         </div>
       {/if}
+      <SkillPoints index={i} />
       {#if ascensionUnlocked(game)}
       <button type="button" class="asc" onclick={() => go('ascension', i)}>
-        <span class="a-stat gold"><PixelIcon src={starIcon()} /> {hero.ascension.count}</span>
-        <span class="a-stat ess"><PixelIcon src={essenceIcon()} /> {fmt(hero.ascension.essence)}</span>
-        <span class="a-stat xp">+{Math.round((xpBoost(hero) - 1) * 100)}% XP</span>
-        <span class="a-go">{ascendGain(hero, game) >= 1 ? `Ascend +${fmt(ascendGain(hero, game))}` : 'Ascension'} ›</span>
+        <span class="a-stat ess"><PixelIcon src={essenceIcon()} /> Ascension {hero.ascensions}</span>
+        <span class="a-stat xp">XP ×{xpBoost(hero).toFixed(2)}</span>
+        <span class="a-go">{canAscend(hero) ? 'Ascend' : `Lv ${hero.level} / ${ascendReq(hero)}`} ›</span>
       </button>
       {/if}
     </section>
   {/each}
 
-  <p class="sub">Gear gives the base numbers. Each level adds +{Math.round(LEVEL_BONUS * 100)}% Damage and Health on top. Levels reset on Prestige. Gear stays.</p>
+  <p class="sub">Gear gives the base numbers. Each level adds +{Math.round(LEVEL_BONUS * 100)}% Damage and Health on top, and one skill point. Points stay where you put them until the hero ascends. Level, points and ascension are each hero's own.</p>
 </div>
 
 <style>
@@ -73,7 +76,6 @@
   .st small { display: block; font: 600 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
   .asc { display: flex; align-items: center; gap: 12px; margin: 0 -12px; padding: 10px 12px; border: 0; border-top: 1px solid var(--rule); background: var(--essence-soft); cursor: pointer; text-align: left; }
   .a-stat { display: inline-flex; align-items: center; gap: 5px; font: 700 12px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .a-stat.gold { color: var(--gold); }
   .a-stat.ess { color: var(--essence); }
   .a-stat.xp { color: var(--hero); }
   .a-go { margin-left: auto; font: 700 12px var(--f-mono); color: var(--essence); white-space: nowrap; }

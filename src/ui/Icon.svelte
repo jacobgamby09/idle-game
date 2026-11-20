@@ -18,6 +18,15 @@
     boot: '<path d="M8 3h5v9l5 2a3 3 0 0 1 2 2.8V20H5v-4l3-2z"/><path d="M5 17h15"/>',
     heart: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
     flame: '<path d="M12 3c.6 3 4 4.6 4 8.6a4 4 0 0 1-8 0c0-1.6.7-2.7 1.5-3.4.4 1.2 1 1.8 1.6 1.8-.1-2.4-.4-4.6.9-7z"/><path d="M5 20h14"/>',
+    mount: '<path d="M7 20v-8a5 5 0 0 1 10 0v8"/><path d="M4.5 20h5M14.5 20h5M7 15h2M15 15h2"/>',
+    mark: '<path d="M12 3l8 9-8 9-8-9z"/><path d="M12 8.5l3 3.5-3 3.5-3-3.5z"/>',
+    scroll: '<path d="M7 4h11v13a3 3 0 0 1-3 3H6a2 2 0 0 1-2-2v-1h10v1a2 2 0 0 0 2 2"/><path d="M7 4v12M10 8h5M10 12h5"/>',
+    swap: '<path d="M5 9h13l-3-3M19 15H6l3 3"/>',
+    skull: '<path d="M6 11a6 6 0 0 1 12 0v3l-2 1v3H8v-3l-2-1z"/><circle cx="9.5" cy="11.5" r="1.2"/><circle cx="14.5" cy="11.5" r="1.2"/>',
+    clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+    double: '<rect x="4" y="9" width="9" height="9" rx="1.5"/><rect x="11" y="5" width="9" height="9" rx="1.5"/>',
+    plus: '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M12 9v6M9 12h6"/>',
+    wind: '<path d="M4 9h10a2.5 2.5 0 1 0-2.5-2.5M4 13h14a2.5 2.5 0 1 1-2.5 2.5M4 17h7"/>',
     star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>',
   } as const;
   export type IconName = keyof typeof PATHS;

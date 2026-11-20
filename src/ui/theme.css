@@ -20,6 +20,9 @@
   /* Essence fra ascension: isblå som krystallerne i Caves. */
   --essence: #6fd8ff;
   --essence-soft: #1b3350;
+  /* Marks fra Bounties: rosa, så de ikke ligner Gold, Essence eller handling. */
+  --mark: #ff8fc7;
+  --mark-soft: #4a2748;
   /* Tiers i samme farver som drop-ikonerne i banen (TIER_COLORS i src/ui/art/sprites.ts). */
   --t1: #c3c7de;
   --t2: #74aaff;
@@ -82,6 +85,9 @@ h2 { font: 600 11px var(--f-mono); letter-spacing: .14em; text-transform: upperc
 .meter.accent > i { background: var(--accent); }
 .meter.xp > i { background: var(--hero); }
 .meter.done > i { background: var(--hero); }
+
+/* Marks, der flyver fra en Claim-knap op til tælleren i HUD'en (src/ui/bounty/claim.ts). */
+.mark-fly { position: absolute; z-index: 40; width: 10px; height: 10px; background: var(--mark); transform: rotate(45deg); border-radius: 2px; pointer-events: none; }
 
 .card { background: var(--surface); border: 1.5px solid var(--ink); border-radius: 12px; }
 .card.soft { border: 1px solid var(--rule); }

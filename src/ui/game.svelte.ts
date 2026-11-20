@@ -1,5 +1,5 @@
 // Bindeleddet mellem kernen og UI'et: spillets tilstand, game loop, hændelser, gemning og offline-tid.
-import { advance, cloneState, fmt, fromSave, newGame, offlineProgress, STEP, toSave, type GameEvent, type OfflineReport } from '../core/index';
+import { advance, chestTuning, cloneState, fmt, fromSave, mountTuning, newGame, offlineProgress, STEP, toSave, type GameEvent, type OfflineReport } from '../core/index';
 import { duration } from './labels';
 import { TITLES, type Screen } from './screens';
 import { toast } from './toasts.svelte';
@@ -34,6 +34,9 @@ const boot = (() => {
 
 /** Spillets tilstand. $state gør den reaktiv, så UI'et følger med, når kernen ændrer den. */
 export const game = $state(boot?.state ?? newGame(newSeed()));
+
+// Kun på udviklingsserveren: en dør ind til tilstanden, så sjældne ting (fx et mount) kan prøves i browseren.
+if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (globalThis as Record<string, unknown>).__warden = { game, mountTuning, chestTuning };
 
 /** UI-tilstand: aktuel skærm, skærmen menuen blev åbnet fra, valgt helt (deles af Hero, Gear og Zones) og test-hastighed. */
 export const ui = $state({
@@ -119,6 +122,8 @@ function catchUp(seconds: number): void {
   Object.assign(game, copy);
   for (const f of r.unlocked) ui.fresh[f] = true;
   if (r.trophies.length && ui.screen !== 'mastery' && ui.screen !== 'trophies') ui.fresh.mastery = true;
+  if (r.mounts.length && ui.screen !== 'mounts') ui.fresh.mounts = true;
+  if (r.firstChest && ui.screen !== 'shop') ui.fresh.shop = true;
   for (const fn of jumpHooks) guard(fn);
   save();
 
@@ -137,7 +142,7 @@ function catchUp(seconds: number): void {
 }
 
 /** Hændelser, der er værd at gemme med det samme, så de ikke kan gå tabt i de sidste sekunder før et gem. */
-const SAVE_ON = new Set<GameEvent['t']>(['bossWin', 'newTier', 'trophy', 'unlock', 'levelUp']);
+const SAVE_ON = new Set<GameEvent['t']>(['bossWin', 'newTier', 'trophy', 'unlock', 'levelUp', 'mount']);
 
 /**
  * Starter game loop. Den tegner med requestAnimationFrame, og en reserve-timer holder spillet i gang, når der ikke tegnes.

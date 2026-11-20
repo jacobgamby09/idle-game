@@ -8,8 +8,11 @@ export const OFFLINE_CAP = 4 * 3600;
 // Tempoet starter langsomt og købes hurtigere i Gold-shoppen (se SHOP). Tallene her er uden upgrades.
 /** Sekunder, helten går mellem to kampe. Helten heler imens. */
 export const WALK_TIME = 3;
-/** Andel af max-liv, helten heler på én tur mellem to kampe. Den er fast pr. tur, så en kortere tur ikke giver mindre heling. */
-export const WALK_HEAL = 0.15;
+/**
+ * Andel af max-liv, helten heler på én tur mellem to kampe. Den er fast pr. tur, så en kortere tur ikke giver mindre heling.
+ * Holdt lav (Jacobs ønske efter at have spillet): helten skal ikke hele sig ud af alt fra start, og Rest i shoppen har meget at give.
+ */
+export const WALK_HEAL = 0.06;
 /** Sekunder, før en død helt starter igen mod samme mob. */
 export const RESPAWN_TIME = 10;
 /** Skade svinger ±10 %. */
@@ -17,7 +20,7 @@ export const DAMAGE_SPREAD = 0.1;
 /** Et slag gør altid mindst denne andel af sin skade, uanset fjendens Armor eller heltens Block. */
 export const MIN_HIT = 0.1;
 /**
- * Kritiske slag. Chancen er 0 fra start, og et crit ganger slaget med `mult`. Begge dele hæves af traits (Precision og Ferocity).
+ * Kritiske slag. Chancen er 0 fra start, og et crit ganger slaget med `mult`. Begge dele hæves af skill points (Precision og Ferocity).
  * Crit ganges på, før fjendens Armor trækkes fra, så et crit slår igennem, hvor et almindeligt slag bliver spist.
  */
 export const CRIT = { chance: 0, mult: 1.5 };
@@ -26,15 +29,15 @@ export const CRIT = { chance: 0, mult: 1.5 };
 // Gold køber upgrades, der gælder alle helte. Hver upgrade har et maks, og level n koster cost × growth^n.
 // Tempoet (Stride, Recovery, Rest) har et loft, så det ikke stikker af. Bounty er den lange gold sink.
 // Sharpen og Toughen er små og dyre, så gear og ascension stadig er vejen forbi en mur.
-export type ShopId = 'stride' | 'recovery' | 'rest' | 'bounty' | 'sharpen' | 'toughen';
+export type ShopId = 'stride' | 'recovery' | 'rest' | 'bounty' | 'sharpen' | 'toughen' | 'scout' | 'haul' | 'tracker';
 export interface ShopDef {
   id: ShopId;
   name: string;
-  /** Sektionen i shoppen. Nye systemer får deres egen sektion senere. */
-  section: 'battle';
+  /** Sektionen i shoppen. Treasure viser sig, når den første kiste er åbnet. */
+  section: 'battle' | 'treasure';
   /** Hvad upgraden gør, til visning. */
   desc: string;
-  /** Effekten pr. level: sekunder for Stride og Recovery, andele for resten. */
+  /** Effekten pr. level: sekunder for Stride og Recovery, andele for resten (Scout og Tracker er tillæg til en chance). */
   step: number;
   max: number;
   /** Prisen for det første level og faktoren, den vokser med pr. level. */
@@ -44,14 +47,20 @@ export interface ShopDef {
 export const SHOP: readonly ShopDef[] = [
   { id: 'stride', name: 'Stride', section: 'battle', desc: 'Time between enemies', step: 0.2, max: 10, cost: 25, growth: 2.8 },
   { id: 'recovery', name: 'Recovery', section: 'battle', desc: 'Wait after a hero dies', step: 1, max: 8, cost: 30, growth: 2.3 },
-  { id: 'rest', name: 'Rest', section: 'battle', desc: 'Health restored between fights', step: 0.03, max: 5, cost: 40, growth: 3 },
+  { id: 'rest', name: 'Rest', section: 'battle', desc: 'Health restored between fights', step: 0.02, max: 10, cost: 40, growth: 2.4 },
   { id: 'bounty', name: 'Bounty', section: 'battle', desc: 'Gold from kills', step: 0.05, max: 20, cost: 30, growth: 1.6 },
   { id: 'sharpen', name: 'Sharpen', section: 'battle', desc: 'Damage for all heroes', step: 0.03, max: 10, cost: 60, growth: 3 },
   { id: 'toughen', name: 'Toughen', section: 'battle', desc: 'Health for all heroes', step: 0.03, max: 10, cost: 60, growth: 3 },
+  // Treasure: sjældne møder i banen. Scout tager chest chance fra 2 % til 4 %, og Tracker tager mount chance fra 1 ud af 4.000 til 1 ud af 2.000.
+  { id: 'scout', name: 'Scout', section: 'treasure', desc: 'Chance to find a chest', step: 0.002, max: 10, cost: 120, growth: 2.2 },
+  { id: 'haul', name: 'Haul', section: 'treasure', desc: 'Gold in chests', step: 0.1, max: 10, cost: 100, growth: 2 },
+  { id: 'tracker', name: 'Tracker', section: 'treasure', desc: 'Chance to meet a mount', step: 1 / 40000, max: 10, cost: 300, growth: 2.5 },
 ];
 
 // ---------- helte ----------
-export const HERO_BASE = { damage: 10, health: 60, speed: 0.8 };
+export const HERO_BASE = { damage: 8, health: 50, speed: 0.8 };
+/** Heltenes navne i den rækkefølge, de kommer. Pladsholdere. */
+export const HERO_NAMES: readonly string[] = ['Aric', 'Bryn'];
 /**
  * Hvert level over 1 lægger dette til en bonus, der ganger heltens Damage og Health op (Lv 11 giver +80 %).
  * Gear giver grundtallene, og level ganger dem. Der er ingen stat points.
@@ -59,7 +68,7 @@ export const HERO_BASE = { damage: 10, health: 60, speed: 0.8 };
 export const LEVEL_BONUS = 0.08;
 export const levelMult = (level: number): number => 1 + LEVEL_BONUS * (level - 1);
 /** XP, der skal til for at gå fra `level` til `level + 1`. */
-export const xpToNext = (level: number): number => Math.round(12 * Math.pow(1.2, level - 1));
+export const xpToNext = (level: number): number => Math.round(16 * Math.pow(1.2, level - 1));
 
 /**
  * XP efter level-forskel. Hver mob har et vejledende level.
@@ -75,42 +84,56 @@ export function xpMult(heroLevel: number, mobLevel: number): number {
   return Math.max(XP_RULE.overFloor, 1 - XP_RULE.overStep * over);
 }
 
-// ---------- ascension ----------
+// ---------- ascension og skill points ----------
 /**
- * Essence for at ascende på et level: (level - fromLevel) i anden, delt med divisor og rundet ned. Kurven er stejl,
- * så de høje levels giver klart mest, og under level 14 giver en ascension ingenting.
- * Hver optjent Essence giver xpPerEssence ekstra XP til den helt, også efter den er brugt på traits.
+ * Ascensionen er fælles for alle helte og er et tal, ikke en valuta (som prestige i NGU Idle: "bare" en multiplier).
+ * Hver ascension ganger al XP med xpMult og lægger power til Damage og Health. Kravet vokser: den første kræver firstLevel,
+ * og hver ascension derefter levelStep levels mere (14, 19, 24 ...), så det kræver ca. 2,5 gange så meget XP for hver gang.
+ * respec er prisen i Gold pr. point for at få sine points tilbage uden at ascende, ganget med (ascension + 1).
+ * Tallene er sat efter simulatoren (19. nov. 2026): med 3 levels pr. trin, XP ×1,25 og +5 % faldt The Warden efter 5 timer
+ * for en spiller, der ascender, så snart kravet er nået.
  */
-export const ESSENCE = { fromLevel: 10, divisor: 15, xpPerEssence: 0.02 };
-export const essenceFor = (level: number): number =>
-  Math.floor(Math.pow(Math.max(0, level - ESSENCE.fromLevel), 2) / ESSENCE.divisor);
+export const ASCENSION = { firstLevel: 14, levelStep: 5, xpMult: 1.15, power: 0.03, respec: 10 };
+/** Det level, en helt skal nå for at ascende, når den fælles ascension står på `ascension`. */
+export const ascendLevel = (ascension: number): number => ASCENSION.firstLevel + ASCENSION.levelStep * ascension;
+/** Indtil en helt har nået det level, den første ascension kræver, er ascension skjult i UI'et, så nye mekanikker bliver introduceret løbende. */
+export const ASCENSION_UNLOCK_LEVEL: number = ASCENSION.firstLevel;
 
-/**
- * Det første level, hvor en ascension giver Essence. Indtil en helt har nået det, er ascension skjult i UI'et,
- * så nye mekanikker bliver introduceret løbende.
- */
-export const ASCENSION_UNLOCK_LEVEL: number = (() => { let l = 1; while (essenceFor(l) < 1) l++; return l; })();
-
-export type TraitId = 'might' | 'vigor' | 'haste' | 'fortune' | 'precision' | 'ferocity';
-export interface TraitDef {
-  id: TraitId; name: string;
-  /** Maks antal upgrades. Man får dem alle før eller siden. */
+export type SkillId = 'might' | 'vigor' | 'haste' | 'precision' | 'ferocity' | 'fortune';
+export interface SkillDef {
+  id: SkillId; name: string;
+  /** Det, skillen hæver, til tekst i UI'et. */
+  desc: string;
+  /** Maks antal points. */
   max: number;
-  /** Hvad én upgrade giver: andel af Damage, Health, loot chance eller crit chance, angreb pr. sekund for Haste, eller tillæg til crit-faktoren for Ferocity. */
+  /** Hvad ét point giver: andel af Damage, Health, loot chance eller crit chance, angreb pr. sekund for Haste, eller tillæg til crit-faktoren for Ferocity. */
   step: number;
-  /** Prisen for den første upgrade. Upgrade nr. n koster cost gange n i anden, så de sidste upgrades er dyre. */
-  cost: number;
+  /** Den ascension, der åbner skillen. 0 er åben fra start. */
+  opens: number;
 }
-/** Tallene er pladsholdere. Haste er holdt lav, og Fortune er sjælden og dyr, fordi loot chance skal være svær at få. */
-export const TRAITS: readonly TraitDef[] = [
-  { id: 'might', name: 'Might', max: 10, step: 0.1, cost: 2 },
-  { id: 'vigor', name: 'Vigor', max: 10, step: 0.1, cost: 2 },
-  { id: 'haste', name: 'Haste', max: 5, step: 0.05, cost: 5 },
-  { id: 'fortune', name: 'Fortune', max: 5, step: 0.01, cost: 10 },
-  // Crit: Precision giver chancen (op til 20 %), og Ferocity gør hvert crit større (fra ×1,5 til ×2,5).
-  { id: 'precision', name: 'Precision', max: 10, step: 0.02, cost: 3 },
-  { id: 'ferocity', name: 'Ferocity', max: 10, step: 0.1, cost: 3 },
+/**
+ * Det, skill points sættes i: ét point pr. level. Tallene er pladsholdere. Et point i Might eller Vigor giver 5 % (10 % gjorde helten
+ * dobbelt så stærk allerede ved level 21, og bosserne holdt op med at være mure). Haste er holdt lav, så attack speed ikke stikker af,
+ * og Fortune er sjælden og sen, fordi loot chance skal være svær at få.
+ * Crit: Precision giver chancen (op til 20 %), og Ferocity gør hvert crit større (fra ×1,5 til ×2,5).
+ */
+export const SKILLS: readonly SkillDef[] = [
+  { id: 'might', name: 'Might', desc: 'Damage', max: 10, step: 0.05, opens: 0 },
+  { id: 'vigor', name: 'Vigor', desc: 'Health', max: 10, step: 0.05, opens: 0 },
+  { id: 'haste', name: 'Haste', desc: 'attack speed', max: 5, step: 0.03, opens: 0 },
+  { id: 'precision', name: 'Precision', desc: 'crit chance', max: 10, step: 0.02, opens: 1 },
+  { id: 'ferocity', name: 'Ferocity', desc: 'bigger crits', max: 10, step: 0.1, opens: 3 },
+  { id: 'fortune', name: 'Fortune', desc: 'gear drops', max: 5, step: 0.01, opens: 5 },
 ];
+/** Head start: fra disse ascensions har helten så mange points fra level 1. */
+export const HEAD_START: readonly { at: number; points: number }[] = [{ at: 8, points: 5 }, { at: 12, points: 10 }];
+
+/** Et breakpoint: noget, en bestemt ascension åbner. Listen vises på Ascension-skærmen. */
+export interface Breakpoint { at: number; name: string; desc: string }
+export const BREAKPOINTS: readonly Breakpoint[] = [
+  ...SKILLS.filter(k => k.opens > 0).map(k => ({ at: k.opens, name: k.name, desc: `A new skill for your points: ${k.desc}` })),
+  ...HEAD_START.map((x, i) => ({ at: x.at, name: i ? 'Head start II' : 'Head start', desc: `Start every ascension with ${x.points} points` })),
+].sort((a, b) => a.at - b.at);
 
 // ---------- gear ----------
 export type SlotId = 'weapon' | 'armor' | 'amulet' | 'shield';
@@ -282,7 +305,7 @@ const MEADOW: ZoneDef = {
     mob('wolf', 'Wolf', 'meadow', 2, pw(0, 1), 6, 'armor', 1),
     mob('boar', 'Boar', 'meadow', 3, pw(0, 2), 12, 'amulet', 1, { armor: 0.25 }),
   ],
-  boss: boss('meadow-boss', 'Meadow Brute', 'meadow', pw(0, 2) + 0.5, [{ mob: 'wolf', kills: 90 }, { mob: 'boar', kills: 45 }], { armor: 0.3 }),
+  boss: boss('meadow-boss', 'Meadow Brute', 'meadow', pw(0, 2) + 0.55, [{ mob: 'wolf', kills: 90 }, { mob: 'boar', kills: 45 }], { armor: 0.3 }),
 };
 const FOREST: ZoneDef = {
   id: 'forest', name: 'Forest', world: 1, unlockedBy: 'meadow-boss',
@@ -291,7 +314,7 @@ const FOREST: ZoneDef = {
     mob('bear', 'Bear', 'forest', 2, pw(1, 1), 21, 'weapon', 2),
     mob('treant', 'Treant', 'forest', 3, pw(1, 2), 25, 'amulet', 2, { regen: 0.03 }),
   ],
-  boss: boss('forest-boss', 'Elder Treant', 'forest', pw(1, 2) - 0.4, [{ mob: 'bear', kills: 80 }, { mob: 'treant', kills: 40 }], { armor: 0.3, regen: 0.005 }),
+  boss: boss('forest-boss', 'Elder Treant', 'forest', pw(1, 2) - 0.2, [{ mob: 'bear', kills: 80 }, { mob: 'treant', kills: 40 }], { armor: 0.3, regen: 0.005 }),
 };
 const CAVES: ZoneDef = {
   id: 'caves', name: 'Caves', world: 1, unlockedBy: 'forest-boss',
@@ -300,14 +323,14 @@ const CAVES: ZoneDef = {
     mob('golem', 'Golem', 'caves', 2, pw(2, 1), 38, 'armor', 3, { armor: 0.5 }),
     mob('wraith', 'Wraith', 'caves', 3, pw(2, 2), 46, 'weapon', 3, { swift: true, regen: 0.03 }),
   ],
-  boss: boss('caves-boss', 'Cave Wyrm', 'caves', pw(2, 2) - 1.8, [{ mob: 'golem', kills: 120 }, { mob: 'wraith', kills: 60 }], { armor: 0.5, enrage: true }),
+  boss: boss('caves-boss', 'Cave Wyrm', 'caves', pw(2, 2) - 1.5, [{ mob: 'golem', kills: 120 }, { mob: 'wraith', kills: 60 }], { armor: 0.5, enrage: true }),
 };
 
 export const WORLDS: readonly WorldDef[] = [
   {
     id: 1, name: 'World 1',
     zones: [MEADOW, FOREST, CAVES],
-    warden: boss('warden-1', 'The Warden', 'caves', pw(2, 2) - 0.3, [{ mob: 'wraith', kills: 150 }], { armor: 0.5, swift: true, regen: 0.005, enrage: true }, 'warden', 'caves-boss'),
+    warden: boss('warden-1', 'The Warden', 'caves', pw(2, 2), [{ mob: 'wraith', kills: 150 }], { armor: 0.5, swift: true, regen: 0.005, enrage: true }, 'warden', 'caves-boss'),
   },
 ];
 
@@ -340,3 +363,145 @@ export function bossDef(id: string): BossDef {
   if (!b) throw new Error('Unknown boss: ' + id);
   return b;
 }
+
+// ---------- mounts ----------
+// Et mount er en sjælden mob i banen, ét pr. world. Det fanges med ét slag, og hver ny fangst løfter dets level.
+// Det gør farming hurtigere (kortere tur mellem fjender og Charge på det første slag), men bosserne skal kunne slås uden.
+// Kurven er tung i starten (Jacobs ønske): at få mountet er et spring, og hvert level derefter er et mindre, men mærkbart skridt.
+// Level 1 giver godt halvdelen af det, level 10 giver.
+export interface MountCurve { base: number; step: number }
+export interface MountDef {
+  id: string;
+  name: string;
+  world: number;
+  maxLevel: number;
+  /** Andel, turen mellem to fjender bliver kortere: grundtallet på level 1 og tillægget pr. level derefter. */
+  walk: MountCurve;
+  /** Charge: hvad det første slag i hver kamp ganges med. */
+  charge: MountCurve;
+  /** Tillæg til Damage og Health. Holdt lille, fordi det er den del, der flytter bosserne (målt i simulatoren). */
+  power: MountCurve;
+}
+/** Chancen for, at det næste møde er worldens mount i stedet for en mob: 1 ud af 4.000. */
+export const MOUNT_CHANCE = 1 / 4000;
+export const MOUNTS: readonly MountDef[] = [
+  { id: 'stag', name: 'Stag', world: 1, maxLevel: 10, walk: { base: 0.25, step: 0.015 }, charge: { base: 2.5, step: 0.15 }, power: { base: 0.1, step: 0.01 } },
+];
+
+// ---------- kister ----------
+// En kiste er et sjældent møde i banen. Indholdet kommer fra en loot-tabel, så nyt indhold er data og ikke kode:
+// en ny slags belønning er et nyt led i Reward og LootEntry (og en gren i chest.ts), og en ny slags kiste er en ny linje i CHESTS.
+/** Det, en kiste (eller senere andre kilder) kan give. */
+export type Reward =
+  | { kind: 'gold'; amount: number };
+/** En linje i en loot-tabel. For Gold er min og max antal kills på den mob, helten står på. */
+export type LootEntry =
+  | { kind: 'gold'; weight: number; min: number; max: number };
+export interface ChestDef {
+  id: string;
+  name: string;
+  /** Hvor tit denne slags kiste dukker op i forhold til de andre. */
+  weight: number;
+  /** Én linje vælges ud fra vægten, hver gang kisten åbnes. */
+  loot: readonly LootEntry[];
+}
+/** Chancen for, at det næste møde er en kiste i stedet for en mob. */
+export const CHEST_CHANCE = 0.02;
+export const CHESTS: readonly ChestDef[] = [
+  { id: 'wooden', name: 'Chest', weight: 1, loot: [{ kind: 'gold', weight: 1, min: 6, max: 12 }] },
+];
+
+// ---------- Bounties ----------
+// En tavle med opgaver, der tæller af sig selv og hentes med Claim (bounty.ts). Belønningen er Marks, som køber perks (perks.ts).
+/** Hvad en opgave tæller. `level` er det højeste level, en helt har nået, og `levels` er levels vundet. */
+export type BountyKind = 'kills' | 'mob' | 'gold' | 'level' | 'levels' | 'drops' | 'buys' | 'merges' | 'trophies' | 'bossreq' | 'attempts' | 'chests';
+export interface BountyGoal {
+  kind: BountyKind;
+  need: number;
+  /** Mobben (for `mob`) eller bossen (for `bossreq`), opgaven handler om. */
+  ref?: string;
+  /** Målet er tællerens værdi i alt (fx "Reach Hero Lv 6") og ikke det, der er sket, siden opgaven kom. */
+  abs?: boolean;
+}
+export interface ChainStep extends BountyGoal { text: string }
+export const BOUNTY: {
+  unlockKills: number; slots: number; minutes: readonly number[]; marks: readonly number[]; labels: readonly string[];
+  opens: readonly number[]; chainBonusFrom: number; minTempo: number; luck: number; levelsUpTo: number;
+  paceEvery: number; paceWindow: number; gilded: number; recruitAt: number;
+} = {
+  /** World 1's gulerod: når så mange bounties er hentet, er Hero 2 rekrutteret. Det koster ingen Marks. */
+  recruitAt: 50,
+  /** Hvad en opgave, der rammer Gilded, ganges med. */
+  gilded: 2,
+  /** Tavlen åbner efter så mange kills. */
+  unlockKills: 10,
+  /** Pladser fra start. Perken Fourth slot giver én mere. */
+  slots: 3,
+  /** Pr. plads (Quick, Standard, Long og den fjerde): hvor lang en opgave er i minutter, og hvad den giver i Marks. */
+  minutes: [5, 30, 180, 30],
+  marks: [1, 6, 40, 6],
+  labels: ['Quick', 'Standard', 'Long', 'Standard'],
+  /** Hvor mange af kædens trin der skal være hentet, før hver plads åbner. */
+  opens: [0, 4, 8],
+  /** Kædens trin giver 1 Mark, og fra dette trin 2. */
+  chainBonusFrom: 8,
+  /** Det laveste tempo (kills pr. minut), en opgaves størrelse regnes efter. */
+  minTempo: 4,
+  /** Opgaver, der hænger på held (drops, kister, levels), sættes til denne andel af gennemsnittet. */
+  luck: 0.8,
+  /** "Gain N levels" kommer kun på pladser, der højst er så mange minutter lange. */
+  levelsUpTo: 30,
+  /** Tempoet måles hvert `paceEvery` sekund og glattes over ca. `paceWindow` målinger (en halv time). */
+  paceEvery: 60,
+  paceWindow: 30,
+};
+const FIRST_BOSS = BOSSES[0]!;
+/**
+ * Kæden i starten: faste trin i den første plads, som lærer spillet fra sig. Det første er klaret, når tavlen åbner, så man lærer Claim.
+ * Ingen trin hænger på held, så kæden kan ikke gå i stå. Alle trin tæller i alt (`abs`), så en spiller, der allerede er forbi et trin,
+ * ikke skal tilbage til en mob, helten er vokset fra.
+ */
+export const BOUNTY_CHAIN: readonly ChainStep[] = [
+  { text: 'Kill 10 enemies', kind: 'kills', need: 10, abs: true },
+  { text: 'Kill 25 Slimes', kind: 'mob', ref: 'slime', need: 25, abs: true },
+  { text: 'Buy an upgrade in the Shop', kind: 'buys', need: 1, abs: true },
+  { text: 'Reach Hero Lv 6', kind: 'level', need: 6, abs: true },
+  { text: 'Find a gear drop', kind: 'drops', need: 1, abs: true },
+  { text: 'Kill 10 Wolves', kind: 'mob', ref: 'wolf', need: 10, abs: true },
+  { text: 'Buy 3 upgrades', kind: 'buys', need: 3, abs: true },
+  { text: 'Merge an item', kind: 'merges', need: 1, abs: true },
+  { text: 'Reach Hero Lv 10', kind: 'level', need: 10, abs: true },
+  { text: 'Earn a Wood trophy', kind: 'trophies', need: 1, abs: true },
+  { text: `Meet the ${FIRST_BOSS.name}'s kill requirement`, kind: 'bossreq', ref: FIRST_BOSS.id, need: FIRST_BOSS.req.reduce((n, r) => n + r.kills, 0), abs: true },
+  { text: `Challenge the ${FIRST_BOSS.name}`, kind: 'attempts', need: 1, abs: true },
+];
+
+export type PerkId = 'gilded' | 'double' | 'offline' | 'boss' | 'swap' | 'slot' | 'lure';
+/** Hvornår en perk viser sig: når tavlen åbner, når den første boss kan udfordres, eller når kæden i starten er slut. */
+export type PerkOpens = 'start' | 'boss' | 'chain';
+export interface PerkDef {
+  id: PerkId;
+  name: string;
+  desc: string;
+  /** Effekten pr. level: en andel for Boss damage, Gilded og Double drop, sekunder for Offline time og et tillæg til mount chance for Lure. */
+  step: number;
+  max: number;
+  /** Prisen i Marks for det første level. Level n koster grundprisen gange n². */
+  cost: number;
+  opens: PerkOpens;
+}
+/**
+ * World 1's perks. Der er ingen fast rækkefølge: Marks bruges frit på de perks, der er åbne (som Contracts i Idle Obelisk Miner),
+ * så man kan blive stærkere, få mere offline-tid eller få tavlen til at give mere. Listen skal koste langt mere, end World 1 giver.
+ * Hero 2 er ikke en perk: den er belønningen for et antal hentede bounties (BOUNTY.recruitAt).
+ */
+export const PERKS: readonly PerkDef[] = [
+  { id: 'gilded', name: 'Gilded', desc: 'Chance that a bounty pays double', step: 0.05, max: 5, cost: 3, opens: 'start' },
+  { id: 'double', name: 'Double drop', desc: 'Chance that a gear drop gives two items', step: 0.02, max: 10, cost: 4, opens: 'start' },
+  { id: 'offline', name: 'Offline time', desc: 'Farming time while you are away', step: 3600, max: 8, cost: 3, opens: 'start' },
+  { id: 'boss', name: 'Boss damage', desc: 'Damage against bosses', step: 0.05, max: 10, cost: 2, opens: 'boss' },
+  { id: 'swap', name: 'Swap', desc: 'Free swaps per bounty', step: 1, max: 3, cost: 4, opens: 'chain' },
+  { id: 'slot', name: 'Fourth slot', desc: 'One more bounty on the board', step: 1, max: 1, cost: 150, opens: 'chain' },
+  // Lure tager mount chance det meste af vejen fra 0,05 % (med Tracker fyldt op) mod 0,1 %. Resten kommer fra mastery.
+  { id: 'lure', name: 'Lure', desc: 'Chance to meet a mount', step: 0.00003, max: 10, cost: 12, opens: 'chain' },
+];

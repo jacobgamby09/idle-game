@@ -66,7 +66,7 @@ export function stepPortrait(fx: PortraitFx, real: number, charge: number, calm:
   fx.sparks = fx.sparks.filter(p => p.t < p.life);
 }
 
-export function drawPortrait(cv: HTMLCanvasElement, zoneId: string, stars: number, fx: PortraitFx, charge: number): void {
+export function drawPortrait(cv: HTMLCanvasElement, zoneId: string, stars: number, fx: PortraitFx, charge: number, variant = 0): void {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const W = cv.clientWidth, H = cv.clientHeight;
   if (!W || !H) return;
@@ -106,7 +106,7 @@ export function drawPortrait(cv: HTMLCanvasElement, zoneId: string, stars: numbe
   }
 
   // Helten ryster lidt, når knappen er næsten holdt i bund, og blinker hvidt i selve glimtet.
-  const hero = heroArt(sc.sh);
+  const hero = heroArt(sc.sh, variant);
   const shake = charge > .6 ? Math.round(Math.sin(fx.t * 70) * (charge - .5) * 2) : 0;
   const white = fx.burst > .7 || (charge > .9 && Math.sin(fx.t * 40) > 0);
   b.drawImage(white ? hero.flash : hero.frames[0]!, cx - 8 + shake, GROUND - 16);

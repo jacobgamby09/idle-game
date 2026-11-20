@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, bossDef, fmt, mobDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem } from '../../core/index';
+  import { BOSSES, ascensionUnlocked, bossDef, canAscend, chestDef, fmt, pointsToPlace, isChestEnemy, isMountEnemy, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
-  import { game, onFrame } from '../game.svelte';
+  import { game, go, onFrame } from '../game.svelte';
   import Icon, { type IconName } from '../Icon.svelte';
   import { tierClass, slotDef, xpEffect } from '../labels';
   import { pulse } from '../pulse';
@@ -17,11 +17,20 @@
   const hero = $derived(game.heroes[index]!);
   const inBoss = $derived(hero.fight.mode === 'boss' && !!hero.fight.boss);
   const mob = $derived(mobDef(hero.target));
+  /** Et særligt møde (et vildt mount eller en kiste), der er på vej ind i banen eller står foran helten. */
+  const wild = $derived.by(() => {
+    const f = hero.fight, id = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : f.mode === 'farm' ? f.next : null;
+    if (!id) return null;
+    return isMountEnemy(id) ? `${mountDef(id).name} · rare` : chestDef(id).name;
+  });
   const zone = $derived(zoneDef(inBoss ? bossDef(hero.fight.boss!).zone : mob.zone));
   const xpPct = $derived(Math.min(100, (hero.xp / xpToNext(hero.level)) * 100));
   /** Hvad level-forskellen til mobben gør ved heltens XP. 1 er fuld XP. */
   const xm = $derived(inBoss ? 1 : xpMult(hero.level, mob.level));
   const rate = $derived(rates[hero.id]);
+  /** Beslutninger, der venter på helten: points at sætte, og om den kan ascende. Vises som små mærker under navnet. */
+  const toPlace = $derived(pointsToPlace(hero));
+  const canAsc = $derived(ascensionUnlocked(game) && canAscend(hero));
   const drop = $derived(lastDrop[hero.id]);
   const dropItem = $derived(drop ? parseItem(drop.key) : null);
 
@@ -58,18 +67,28 @@
 
 <article class="card hcard" class:boss={inBoss} bind:this={card}>
   <div class="hc-head">
-    <span class="hc-name">
-      {hero.name} <span class="lv">Lv {hero.level}</span>
-      {#if hero.ascension.count > 0}<span class="stars" title="Ascensions">★{hero.ascension.count}</span>{/if}
-    </span>
+    <div class="hc-left">
+      <span class="hc-name">
+        {hero.name} <span class="lv">Lv {hero.level}</span>
+        {#if hero.ascensions > 0}<span class="stars" title="Ascensions">★{hero.ascensions}</span>{/if}
+      </span>
+      {#if toPlace > 0 || canAsc}
+        <div class="hc-flags">
+          {#if toPlace > 0}<button type="button" class="flag" aria-label="{toPlace} skill points to place" onclick={() => go('hero', index)}>{toPlace} {toPlace === 1 ? 'point' : 'points'}</button>{/if}
+          {#if canAsc}<button type="button" class="flag ready" aria-label="Ready to ascend" onclick={() => go('ascension', index)}>Ascend</button>{/if}
+        </div>
+      {/if}
+    </div>
     <span class="hc-zone">
       <b>{zone.name}</b><br>
       {#if inBoss}
         <span class="bossname">{bossDef(hero.fight.boss!).name}</span>
+      {:else if wild}
+        <span class="wild">{wild}</span>
       {:else}
         {mob.name} <span class="mlv">Lv {mob.level}</span>
       {/if}
-      <span class="props"><EnemyTags enemy={inBoss ? bossDef(hero.fight.boss!) : mob} /></span>
+      {#if !wild}<span class="props"><EnemyTags enemy={inBoss ? bossDef(hero.fight.boss!) : mob} /></span>{/if}
     </span>
   </div>
 
@@ -117,13 +136,19 @@
 <style>
   .hcard { overflow: hidden; }
   .hcard.boss { border-color: var(--enemy); }
-  .hc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 12px 6px; }
+  .hc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 10px 12px 6px; }
+  .hc-left { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .hc-flags { display: flex; gap: 6px; flex-wrap: wrap; }
+  /* Små mærker i samme form som tier-mærkerne, så de ikke fylder en række for sig. */
+  .flag { font: 700 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; line-height: 1; border-radius: 5px; padding: 3px 6px; border: 1.5px solid var(--accent); background: none; color: var(--accent); cursor: pointer; white-space: nowrap; }
+  .flag.ready { color: var(--essence); border-color: var(--essence); }
   .hc-name { font: 700 14px var(--f-mono); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .lv { font-weight: 600; color: var(--muted); font-size: 12px; }
   .stars { font-size: 12px; color: var(--gold); }
   .hc-zone { font: 600 11px var(--f-mono); color: var(--muted); text-align: right; }
   .hc-zone b { color: var(--ink); }
   .bossname { color: var(--enemy); font-weight: 700; }
+  .wild { color: var(--gold); font-weight: 700; }
   .props { display: flex; justify-content: flex-end; margin-top: 3px; }
   .props:empty { display: none; }
   canvas { display: block; width: 100%; height: 112px; border-top: 1.5px solid var(--ink); }

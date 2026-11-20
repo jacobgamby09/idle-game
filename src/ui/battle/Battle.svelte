@@ -1,6 +1,7 @@
 <script lang="ts">
   import { BOSSES, bossDef, bossStatus, zoneDef } from '../../core/index';
   import BossBlock from '../BossBlock.svelte';
+  import BountyStrip from '../bounty/BountyStrip.svelte';
   import { game, go } from '../game.svelte';
   import HeroCard from './HeroCard.svelte';
 
@@ -12,6 +13,7 @@
 </script>
 
 <div class="view-in">
+  <BountyStrip screen="battle" />
   {#if goal}
     <section class="card goal">
       <div class="g-top">

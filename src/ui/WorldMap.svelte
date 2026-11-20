@@ -3,10 +3,10 @@
   // Hver zone har et mærke med navn, level-spænd og drops, bossen står på stien ud af zonen, og heltene står, hvor de farmer.
   // Låste egne ligger i tåge og viser kun kravet. Et tryk på et mærke eller på selve egnen vælger zonen.
   import { onMount } from 'svelte';
-  import { BOSSES, WORLDS, ZONES, bossDef, bossStatus, mobDef, zoneLevels, zoneOpen } from '../core/index';
+  import { BOSSES, WORLDS, ZONES, bossDef, heroMount, bossStatus, mobDef, zoneLevels, zoneOpen } from '../core/index';
   import Icon, { type IconName } from './Icon.svelte';
   import { shadowOf } from './art/biomes';
-  import { heroArt } from './art/sprites';
+  import { heroArt, mountArt } from './art/sprites';
   import { MAP_H, MAP_SCALE, MAP_W, SPOTS, WARDEN_SPOT, worldMap } from './art/worldmap';
   import { game, ui } from './game.svelte';
   import { slotDef, tierClass } from './labels';
@@ -23,11 +23,13 @@
   /** The Warden kan først ses, når alle zoner er åbne. */
   const wardenOpen = $derived(open.length === zones.length);
 
-  /** Hvor hver helt står: i den zone, den farmer, eller i bossens zone under et bossforsøg. */
+  /** Hvor hver helt står: i den zone, den farmer, eller i bossens zone under et bossforsøg. Helten, der har et mount, rider på kortet. */
   const heroes = $derived(game.heroes.flatMap((h, i) => {
     const zone = h.fight.mode === 'boss' && h.fight.boss ? bossDef(h.fight.boss).zone : mobDef(h.target).zone;
     const s = SPOTS[zone];
-    return s ? [{ h, zone, x: s.hero[0] + i * 11, y: s.hero[1] }] : [];
+    // To helte i samme zone står ved siden af hinanden.
+    const n = game.heroes.slice(0, i).filter(o => (o.fight.mode === 'boss' && o.fight.boss ? bossDef(o.fight.boss).zone : mobDef(o.target).zone) === zone).length;
+    return s ? [{ h, zone, x: s.hero[0] + n * 26, y: s.hero[1], mount: heroMount(game, h)?.def.id ?? null, variant: i }] : [];
   }));
 
   let box: HTMLElement;
@@ -42,16 +44,17 @@
   });
 
   /** Tegner helten i zonens skyggefarve på et lille lærred. */
-  function paint(node: HTMLCanvasElement, zone: string) {
-    const draw = (z: string) => {
-      const f = heroArt(shadowOf(z)).frames[0]!, x = node.getContext('2d');
+  function paint(node: HTMLCanvasElement, at: { zone: string; mount: string | null; variant: number }) {
+    const draw = (p: { zone: string; mount: string | null; variant: number }) => {
+      const sh = shadowOf(p.zone);
+      const f = p.mount ? mountArt(p.mount, sh, p.variant).ridden[0]! : heroArt(sh, p.variant).frames[0]!, x = node.getContext('2d');
       node.width = f.width;
       node.height = f.height;
       node.style.width = f.width * MAP_SCALE + 'px';
       node.style.height = f.height * MAP_SCALE + 'px';
       x?.drawImage(f, 0, 0);
     };
-    draw(zone);
+    draw(at);
     return { update: draw };
   }
 
@@ -113,6 +116,7 @@
               <span class="d {tierClass(m.drop.tier)}" title="{m.name}: {slotDef(m.drop.slot).item} T{m.drop.tier}"><Icon name={ICON[m.drop.slot]!} size={12} />T{m.drop.tier}</span>
             {/each}
           </span>
+          <span class="go">Open <b>›</b></span>
         {:else}
           <span class="zk"><Icon name="lock" size={12} />Defeat {bossDef(z.unlockedBy!).name}</span>
         {/if}
@@ -128,12 +132,13 @@
       {#if !wardenOpen}<span class="zk"><Icon name="lock" size={12} />Beyond Caves</span>
       {:else if game.defeated[warden.id]}<span class="zv ok">Defeated</span>
       {:else}<span class="zv enemy">Warden</span>{/if}
+      {#if wardenOpen}<span class="go">Open <b>›</b></span>{/if}
     </button>
 
     {#each heroes as m (m.h.id)}
       <span class="hm" style={at(m.x, m.y)}>
         <i>{m.h.name}</i>
-        <canvas use:paint={m.zone}></canvas>
+        <canvas use:paint={{ zone: m.zone, mount: m.mount, variant: m.variant }}></canvas>
       </span>
     {/each}
   </div>
@@ -150,6 +155,13 @@
   .zl { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 6px 9px 7px; text-align: left; white-space: nowrap; cursor: pointer;
     background: color-mix(in srgb, var(--bg) 88%, transparent); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 10px; }
   .zl.locked { border-style: dashed; border-color: var(--rule); color: var(--muted); }
+  /* En åben zone har en fyldt knap i handlingens farve, så det er tydeligt, at mærket kan trykkes. */
+  .go { align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 5px; margin-top: 4px; padding: 5px 10px; border-radius: 7px;
+    background: var(--accent); color: var(--on-accent); font: 700 11px var(--f-mono); letter-spacing: .04em; }
+  .go b { font-size: 14px; line-height: .8; }
+  .zl:hover .go, .zl:focus-visible .go { filter: brightness(1.12); }
+  .zl:active { transform: translate(-50%, -50%) scale(.97); }
+  .zl.small .go { padding: 3px 8px; font-size: 10px; }
   .zl.small { padding: 4px 8px 5px; }
   .zn { font: 700 14px var(--f-mono); line-height: 1.1; }
   .zl.small .zn { font-size: 12px; }

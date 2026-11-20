@@ -1,7 +1,7 @@
 <script lang="ts">
   // Options: gemning, offline-tid og nulstilling af spillet.
-  import { OFFLINE_CAP } from '../core/index';
-  import { SAVE_EVERY, resetGame, save, saveInfo } from './game.svelte';
+  import { offlineCap } from '../core/index';
+  import { SAVE_EVERY, game, resetGame, save, saveInfo } from './game.svelte';
   import { duration } from './labels';
   import { toast } from './toasts.svelte';
 
@@ -48,7 +48,7 @@
 
   <section class="card box">
     <h2>Offline progress</h2>
-    <p class="sub">Your heroes keep fighting while the game is closed or hidden, for up to <b>{OFFLINE_CAP / 3600} hours</b> at a time. When you come back, you get what they earned.</p>
+    <p class="sub">Your heroes keep fighting while the game is closed or hidden, for up to <b>{offlineCap(game) / 3600} hours</b> at a time. When you come back, you get what they earned.</p>
   </section>
 
   <section class="card box">

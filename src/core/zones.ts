@@ -1,6 +1,8 @@
 import { bossDef, mobDef, SLOTS, WORLDS, ZONES, zoneDef, type SlotDef, type SlotId, type ZoneDef } from './data';
 import { spawn } from './combat';
 import { heroStats } from './hero';
+import { isChestEnemy } from './chest';
+import { isMountEnemy } from './mount';
 import type { GameState, Hero } from './state';
 
 export function zoneOpen(s: GameState, zoneId: string): boolean {
@@ -51,6 +53,8 @@ export function bossStatus(s: GameState, bossId: string): BossStatus {
 export function canChallenge(s: GameState, h: Hero, bossId: string): boolean {
   if (bossStatus(s, bossId) !== 'ready') return false;
   if (h.fight.mode === 'boss' || h.fight.phase === 'dead') return false;
+  // Et mount i banen skal fanges først, så det ikke går tabt i et bossforsøg.
+  if ((h.fight.next && isMountEnemy(h.fight.next)) || (h.fight.enemy && isMountEnemy(h.fight.enemy.id))) return false;
   return !s.heroes.some(x => x.fight.mode === 'boss' && x.fight.boss === bossId);
 }
 
@@ -73,6 +77,8 @@ export function setTarget(s: GameState, h: Hero, mobId: string): boolean {
   h.target = mobId;
   const f = h.fight;
   if (f.phase === 'fight') {
+    // Et mount eller en kiste, helten står over for, bliver stående som det næste møde, så det ikke kan mistes ved at skifte mob.
+    f.next = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : null;
     f.enemy = null;
     f.phase = 'walk';
     f.timer = 0;

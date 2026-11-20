@@ -18,7 +18,7 @@
   const bonus = $derived(masteryBonus(game));
   const active = $derived((Object.keys(bonus) as BonusKind[]).filter(k => bonus[k] > 0));
   const top = $derived(game.heroes.reduce((a, h) => (h.level > a.level ? h : a)));
-  const ascensions = $derived(game.heroes.reduce((n, h) => n + h.ascension.count, 0));
+  const ascensions = $derived(game.heroes.reduce((n, h) => n + h.ascensions, 0));
   const played = $derived.by(() => {
     const m = Math.floor(game.time / 60), h = Math.floor(m / 60);
     return h ? `${h}h ${String(m % 60).padStart(2, '0')}m` : `${m}m`;

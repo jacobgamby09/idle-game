@@ -1,64 +1,63 @@
-// Hero ascension: én helt starter forfra på level 1 og får Essence for det level, den nåede.
-// Essence købes der traits for, og al den Essence, helten har optjent, giver et XP-boost.
+// Ascension: en helt starter forfra på level 1 og får sine skill points tilbage, og heltens ascension stiger med én.
+// Ascensionen er heltens egen og et tal, ikke en valuta: hvert trin ganger heltens XP og lægger til dens Damage og Health,
+// og bestemte trin (breakpoints) åbner nye skills for den. Kravet vokser for hver gang, så det kræver mere og mere XP at ascende.
 // Zoner, bosser, gear og de andre helte røres ikke. Account prestige nulstiller det hele senere.
-import { ASCENSION_UNLOCK_LEVEL, ESSENCE, TRAITS, essenceFor, type TraitDef, type TraitId } from './data';
+import { ASCENSION, ASCENSION_UNLOCK_LEVEL, ZONES, ascendLevel, mobDef, zoneDef } from './data';
+import { isChestEnemy } from './chest';
 import type { GameEvent } from './combat';
-import { addMastery, masteryBonus } from './mastery';
+import { addMastery } from './mastery';
+import { isMountEnemy } from './mount';
 import { walkTime } from './shop';
-import type { GameState, Hero } from './state';
-
-export function traitDef(id: TraitId): TraitDef {
-  const d = TRAITS.find(t => t.id === id);
-  if (!d) throw new Error('Unknown trait: ' + id);
-  return d;
-}
+import { autoFill } from './skills';
+import { emptyPoints, type GameState, type Hero } from './state';
 
 /**
- * Om ascension er låst op: en helt har nået det level, hvor en ascension giver Essence.
+ * Om ascension er låst op: en helt har nået det level, den første ascension kræver.
  * Når den først er låst op, bliver den ved med at være det, også når helten starter forfra på level 1.
  */
 export const ascensionUnlocked = (s: GameState): boolean =>
-  s.lifetime.maxLevel >= ASCENSION_UNLOCK_LEVEL || s.heroes.some(h => h.level >= ASCENSION_UNLOCK_LEVEL || h.ascension.count > 0);
+  s.lifetime.maxLevel >= ASCENSION_UNLOCK_LEVEL || s.heroes.some(h => h.ascensions > 0 || h.level >= ASCENSION_UNLOCK_LEVEL);
 
-/** Hvad helten får i Essence ved at ascende nu. Med `s` regnes bonussen fra mastery med. */
-export const ascendGain = (h: Hero, s?: GameState): number =>
-  Math.floor(essenceFor(h.level) * (1 + (s ? masteryBonus(s).essence : 0)));
+/** Det level, helten skal nå for at ascende nu. Det vokser for hver af heltens ascensions. */
+export const ascendReq = (h: Hero): number => ascendLevel(h.ascensions);
 
-/** Man kan ascende, når det giver mindst 1 Essence, og helten ikke er midt i et bossforsøg. */
-export const canAscend = (h: Hero): boolean => ascendGain(h) >= 1 && h.fight.mode !== 'boss';
+/** En helt kan ascende, når den har nået sit krav og ikke er midt i et bossforsøg. */
+export const canAscend = (h: Hero): boolean => h.level >= ascendReq(h) && h.fight.mode !== 'boss';
 
-/** Hvad heltens XP ganges med: 1 plus et boost pr. Essence, helten har optjent i alt (også den, der er brugt). */
-export const xpBoost = (h: Hero): number => 1 + ESSENCE.xpPerEssence * h.ascension.earned;
+/** Hvad al XP ganges med på et bestemt trin af ascensionen. */
+export const xpBoostAt = (ascension: number): number => ASCENSION.xpMult ** ascension;
+export const xpBoost = (h: Hero): number => xpBoostAt(h.ascensions);
+/** Tillægget til Damage og Health på et bestemt trin, fx 0,15 på trin 5. */
+export const ascensionPowerAt = (ascension: number): number => ASCENSION.power * ascension;
+export const ascensionPower = (h: Hero): number => ascensionPowerAt(h.ascensions);
 
-/** Ascender helten. Returnerer den Essence, det gav, eller 0, hvis det ikke kunne lade sig gøre. */
-export function ascend(s: GameState, h: Hero, ev?: GameEvent[]): number {
-  if (!canAscend(h)) return 0;
-  const gain = ascendGain(h, s);
-  const a = h.ascension;
-  a.count++;
-  a.essence += gain;
-  a.earned += gain;
+/** Den første mob i den world, helten står i. Dér starter helten forfra, så den ikke står på en mob, den ikke kan klare på level 1. */
+export function homeMob(h: Hero): string {
+  const world = zoneDef(mobDef(h.target).zone).world;
+  return (ZONES.find(z => z.world === world) ?? ZONES[0]!).mobs[0]!.id;
+}
+
+/** Ascender helten. Returnerer false, hvis det ikke kunne lade sig gøre. */
+export function ascend(s: GameState, h: Hero, ev?: GameEvent[]): boolean {
+  if (!canAscend(h)) return false;
+  const b = h.build, f = h.fight;
+  h.ascensions++;
+  // Rækkefølgen gemmes, så Repeat last build kan sætte de samme points igen. Første gang slås den til af sig selv.
+  b.last = b.order;
+  b.queue = b.last.slice();
+  b.order = [];
+  b.points = emptyPoints();
+  if (h.ascensions === 1) b.repeat = true;
   h.level = 1;
   h.xp = 0;
-  // Helten bliver i sin zone og går frem mod en ny fjende med fuldt liv (hp sættes til max ved næste tick).
-  h.fight = { mode: 'farm', boss: null, phase: 'walk', timer: walkTime(s), hp: Infinity, atk: 0, enemy: null };
+  h.target = homeMob(h);
+  // Et mount eller en kiste i banen går ikke tabt: det bliver stående som det næste møde.
+  const special = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : f.next;
+  // Helten går frem mod en ny fjende med fuldt liv (hp sættes til max ved næste tick).
+  h.fight = { mode: 'farm', boss: null, phase: 'walk', timer: walkTime(s, h), hp: Infinity, atk: 0, enemy: null, next: special };
+  // Points fra Head start sættes med det samme, hvis Repeat last build er slået til.
+  autoFill(h);
+  // Trofæet tæller alle heltes ascensions sammen, for mastery er fælles.
   addMastery(s, 'ascension:count', ev);
-  return gain;
-}
-
-/** Hvad den næste upgrade af en trait koster: grundprisen gange upgradens nummer i anden. */
-export const traitCost = (h: Hero, id: TraitId): number => traitDef(id).cost * Math.pow(h.ascension.traits[id] + 1, 2);
-
-export const traitMaxed = (h: Hero, id: TraitId): boolean => h.ascension.traits[id] >= traitDef(id).max;
-
-export const canBuyTrait = (h: Hero, id: TraitId): boolean => !traitMaxed(h, id) && h.ascension.essence >= traitCost(h, id);
-
-export function buyTrait(h: Hero, id: TraitId): boolean {
-  if (!canBuyTrait(h, id)) return false;
-  h.ascension.essence -= traitCost(h, id);
-  h.ascension.traits[id]++;
   return true;
 }
-
-/** Antal traits, helten har råd til lige nu. Bruges til mærker for beslutninger, der venter. */
-export const traitsAffordable = (h: Hero): number => TRAITS.filter(t => canBuyTrait(h, t.id)).length;

@@ -13,10 +13,8 @@ type P = readonly [number, number];
 export interface ZoneSpot {
   /** Egnens midte. Bestemmer, hvilke pixels der hører til zonen. */
   center: P;
-  /** Midten af zonens mærke (navn, level og drops). */
+  /** Midten af zonens mærke (navn, level, drops og knappen Open). */
   label: P;
-  /** Hvor zonens mobs står (figurens midte ved fødderne), i samme rækkefølge som i zonen. */
-  mobs: readonly P[];
   /** Hvor zonens boss står på stien ud af zonen. */
   boss: P;
   /** Hvor en helt, der farmer i zonen, står. */
@@ -25,9 +23,9 @@ export interface ZoneSpot {
 
 /** Pladserne på kortet. Zoner, der ikke står her, tegnes ikke (World 2 får sit eget kort). */
 export const SPOTS: Record<string, ZoneSpot> = {
-  meadow: { center: [104, 300], label: [70, 262], mobs: [[52, 318], [100, 340], [138, 316]], boss: [160, 262], hero: [106, 304] },
-  forest: { center: [212, 208], label: [236, 168], mobs: [[238, 232], [256, 198], [232, 270]], boss: [168, 146], hero: [206, 240] },
-  caves: { center: [98, 118], label: [70, 76], mobs: [[60, 132], [96, 158], [138, 108]], boss: [176, 74], hero: [112, 128] },
+  meadow: { center: [104, 300], label: [62, 254], boss: [160, 262], hero: [106, 304] },
+  forest: { center: [212, 208], label: [236, 168], boss: [168, 146], hero: [206, 240] },
+  caves: { center: [98, 118], label: [70, 76], boss: [176, 74], hero: [112, 128] },
 };
 /** The Warden står ved porten i nordøst. */
 export const WARDEN_SPOT = { center: [218, 58] as P, boss: [220, 54] as P, label: [226, 22] as P };
@@ -191,10 +189,9 @@ function buildBase(): Base {
   for (const [x, y] of path) block(x, y, 8);
   for (const id of ZONE_IDS) {
     const s = SPOTS[id]!;
-    for (const m of s.mobs) block(m[0], m[1] - 6, 11, 10);
     block(s.boss[0], s.boss[1] - 8, 15, 14);
     block(s.hero[0], s.hero[1] - 6, 10, 9);
-    block(s.label[0], s.label[1], 32, 15);
+    block(s.label[0], s.label[1], 34, 21);
   }
   block(WARDEN_SPOT.boss[0], WARDEN_SPOT.boss[1] - 8, 16, 16);
 
@@ -255,7 +252,7 @@ function stand(c: Ctx, id: string, x: number, y: number): void {
 
 /**
  * Kortet, som det ser ud nu. `open` er de åbne zoners id'er, og `defeated` de slåede bossers id'er.
- * Mobs står i de åbne zoner, den næste boss står på stien ud af sin zone, og låste egne ligger i tåge.
+ * Den næste boss står på stien ud af sin zone, og låste egne ligger i tåge. Zonens mobs vises ikke på kortet, kun i zonens detalje.
  */
 export function worldMap(open: readonly string[], defeated: readonly string[]): WorldMap {
   const key = open.join(',') + '|' + defeated.join(',');
@@ -280,7 +277,6 @@ export function worldMap(open: readonly string[], defeated: readonly string[]): 
   for (const z of ZONES) {
     const s = SPOTS[z.id];
     if (!s || !open.includes(z.id)) continue;
-    z.mobs.forEach((m, i) => { const p = s.mobs[i]; if (p) stand(c, m.id, p[0], p[1]); });
     if (defeated.includes(z.boss.id)) spr(c, FLAG, FLAG_PAL, s.boss[0] - 2, s.boss[1] - 7);
     else stand(c, z.boss.id, s.boss[0], s.boss[1]);
   }

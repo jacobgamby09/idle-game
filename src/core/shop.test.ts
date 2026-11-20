@@ -32,6 +32,8 @@ describe('Gold-shop', () => {
 
   it('stopper ved maks', () => {
     const s = newGame();
+    // Treasure er først åben, når en kiste er fundet.
+    s.lifetime.chests = 1;
     for (const d of SHOP) {
       max(s, d.id);
       expect(s.shop[d.id]).toBe(d.max);
@@ -42,24 +44,24 @@ describe('Gold-shop', () => {
   });
 
   it('gør tempoet hurtigere, men aldrig for hurtigt', () => {
-    const s = newGame();
-    expect([walkTime(s), respawnTime(s), walkHeal(s)]).toEqual([WALK_TIME, RESPAWN_TIME, WALK_HEAL]);
+    const s = newGame(), h = s.heroes[0]!;
+    expect([walkTime(s, h), respawnTime(s), walkHeal(s)]).toEqual([WALK_TIME, RESPAWN_TIME, WALK_HEAL]);
     max(s, 'stride'); max(s, 'recovery'); max(s, 'rest');
-    expect(walkTime(s)).toBeCloseTo(1, 5);
+    expect(walkTime(s, h)).toBeCloseTo(1, 5);
     expect(respawnTime(s)).toBeCloseTo(2, 5);
-    expect(walkHeal(s)).toBeCloseTo(0.3, 5);
+    expect(walkHeal(s)).toBeCloseTo(0.26, 5);
   });
 
   it('Stride giver flere kills i minuttet uden at koste heling', () => {
     const a = newGame(), b = newGame();
     max(b, 'stride'); b.gold = new Decimal(0);
     const ea = estimate(a, a.heroes[0]!, 'slime'), eb = estimate(b, b.heroes[0]!, 'slime');
-    expect(eb.killsPerMinute).toBeGreaterThan(ea.killsPerMinute * 1.3);
+    expect(eb.killsPerMinute).toBeGreaterThan(ea.killsPerMinute * 1.25);
     // Helten heler lige meget pr. tur, uanset hvor lang turen er.
     for (const s of [a, b]) {
       const h = s.heroes[0]!;
       tick(s, 0.05);
-      h.fight = { mode: 'farm', boss: null, phase: 'walk', timer: walkTime(s), hp: 10, atk: 0, enemy: null };
+      h.fight = { mode: 'farm', boss: null, phase: 'walk', timer: walkTime(s, h), hp: 10, atk: 0, enemy: null, next: null };
       for (let i = 0; i < 400 && h.fight.phase === 'walk'; i++) tick(s, 0.01);
       expect(h.fight.hp).toBeCloseTo(10 + heroStats(s, h).maxHp * WALK_HEAL, 0);
     }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { MAX_TIER, MOBS, canMerge, merge, mergeCost, openSlots, zoneOpen, type GameEvent, type SlotId } from '../core/index';
+  import BountyStrip from './bounty/BountyStrip.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { emit, game } from './game.svelte';
   import { bonusText, itemName, tierClass } from './labels';
@@ -31,6 +32,7 @@
 
 <div class="view-in">
   <div class="shead"><h1>Gear</h1><span class="sub">Permanent</span></div>
+  <BountyStrip screen="gear" />
   <p class="sub">Gear is shared by all heroes. Each slot always uses the best tier you have ever found or merged, and a hero's level multiplies what it gives.</p>
   <p class="sub">Items of the same tier merge into 1 of the next tier. Higher tiers need more items.</p>
 

@@ -1,8 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, MAX_TIER, SHOP_UNLOCK_GOLD, SLOTS, ZONES, ASCENSION_UNLOCK_LEVEL, ascensionUnlocked, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, masteryDef, masteryUnlocked, traitsAffordable, type GameEvent } from './core/index';
+  import { BOSSES, BOUNTY, MAX_TIER, SHOP_UNLOCK_GOLD, SLOTS, ZONES, ASCENSION_UNLOCK_LEVEL, ascensionUnlocked, canAscend, pointsToPlace, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, type GameEvent } from './core/index';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AwaySheet from './ui/AwaySheet.svelte';
+  import BountiesScreen from './ui/BountiesScreen.svelte';
   import Battle from './ui/battle/Battle.svelte';
   import { laneEvent, resetFx, stepFx } from './ui/battle/lane';
   import { signals } from './ui/battle/signals.svelte';
@@ -11,11 +12,12 @@
   import HeroScreen from './ui/HeroScreen.svelte';
   import Icon from './ui/Icon.svelte';
   import Menu from './ui/Menu.svelte';
+  import MountsScreen from './ui/MountsScreen.svelte';
   import OptionsScreen from './ui/OptionsScreen.svelte';
   import ShopScreen from './ui/ShopScreen.svelte';
   import ZonesScreen from './ui/ZonesScreen.svelte';
   import { SPEEDS, away, game, go, onEvent, onFrame, onJump, startLoop, toggleMenu, ui } from './ui/game.svelte';
-  import { bonusText, itemName, masteryBonusText, masteryTierName } from './ui/labels';
+  import { bonusText, bountyGoto, itemName, masteryBonusText, masteryTierName } from './ui/labels';
   import MasteryScreen from './ui/mastery/MasteryScreen.svelte';
   import TrophyScreen from './ui/mastery/TrophyScreen.svelte';
   import { pulse } from './ui/pulse';
@@ -33,28 +35,66 @@
   const bossReady = $derived(
     BOSSES.some(b => bossStatus(game, b.id) === 'ready') && !game.heroes.some(h => h.fight.mode === 'boss'),
   );
-  /** Traits, en helt har råd til. Selve tidspunktet for en ascension er spillerens valg og får intet mærke. */
-  const traits = $derived(game.heroes.reduce((n, h) => n + traitsAffordable(h), 0));
+  /** Skill points, der venter på at blive sat. */
+  const points = $derived(game.heroes.reduce((n, h) => n + pointsToPlace(h), 0));
   /** Ascension er skjult, til en helt har nået det level, hvor den giver noget. Feltet i menuen viser kravet. */
   const ascensionOpen = $derived(ascensionUnlocked(game));
+  /** En helt har nået kravet til den næste ascension. */
+  const ascendReady = $derived(ascensionOpen && game.heroes.some(h => canAscend(h)));
   /** Mastery viser sig efter det første kill. */
   const masteryOpen = $derived(masteryUnlocked(game));
   /** Gold-shoppen viser sig, når der er tjent Gold nok til den første upgrade. */
   const shopOpen = $derived(shopUnlocked(game));
   const buys = $derived(shopOpen ? shopAffordable(game) : 0);
+  /** Mounts står som et låst felt, til det første er fanget i banen. */
+  const mountsOpen = $derived(mountsUnlocked(game));
+  /** Bounties åbner efter de første kills. Mærket viser, hvor mange der er klar, ellers hvor mange perks der er råd til. */
+  const bountiesOpen = $derived(bountiesUnlocked(game));
+  const ready = $derived(bountiesOpen ? bountiesReady(game) : 0);
+  const perks = $derived(bountiesOpen ? perksAffordable(game) : 0);
   const locked = $derived<Partial<Record<Screen, string>>>({
+    ...(bountiesOpen ? {} : { bounties: `${BOUNTY.unlockKills} kills` }),
     ...(ascensionOpen ? {} : { ascension: `Hero Lv ${ASCENSION_UNLOCK_LEVEL}` }),
     ...(masteryOpen ? {} : { mastery: 'First kill' }),
     ...(shopOpen ? {} : { shop: `${SHOP_UNLOCK_GOLD} Gold` }),
+    ...(mountsOpen ? {} : { mounts: 'Rare find' }),
   });
   const badges = $derived<Partial<Record<Screen, string>>>({
-    ascension: traits ? String(traits) : ui.fresh.ascension ? 'NEW' : undefined,
+    ascension: ui.fresh.ascension ? 'NEW' : ascendReady ? 'READY' : undefined,
+    hero: ui.fresh.hero ? 'NEW' : points ? String(points) : undefined,
     mastery: ui.fresh.mastery ? 'NEW' : undefined,
+    mounts: ui.fresh.mounts ? 'NEW' : undefined,
+    bounties: ready ? String(ready) : ui.fresh.bounties ? 'NEW' : perks ? String(perks) : undefined,
     shop: ui.fresh.shop ? 'NEW' : buys ? String(buys) : undefined,
     gear: merges ? String(merges) : undefined,
     zones: bossReady ? '!' : undefined,
   });
-  const waiting = $derived(merges > 0 || bossReady || traits > 0 || buys > 0 || Object.keys(ui.fresh).length > 0);
+  const waiting = $derived(merges > 0 || bossReady || points > 0 || ascendReady || buys > 0 || ready > 0 || perks > 0 || Object.keys(ui.fresh).length > 0);
+
+  // En bounty, der bliver klar, mens man står et andet sted end Battle og Bounties, får en besked. Den hentes kun på Bounties.
+  // Det første tal er udgangspunktet (fx efter en genindlæsning) og giver ingen besked.
+  let wasReady = Infinity;
+  $effect(() => {
+    const n = ready;
+    // Står linjen med opgaven allerede på skærmen (fx i Shop efter et køb), er beskeden overflødig.
+    const here = game.bounties.slots.some(b => b && bountyDone(game, b) && bountyGoto(game, b) === ui.screen);
+    if (n > wasReady && ui.screen !== 'battle' && ui.screen !== 'bounties' && !here && !away.report) toast('<b>Bounty ready</b> · claim it in Bounties', 4000);
+    wasReady = n;
+  });
+
+  // En perk, der viser sig (Boss damage, når den første boss kan udfordres, og tavlens egne, når kæden er slut), får en besked.
+  // Den første liste er udgangspunktet og giver ingen besked.
+  let seenPerks: Set<string> | null = null;
+  $effect(() => {
+    const open = PERKS.filter(p => perkOpen(game, p.id));
+    const fresh = seenPerks ? open.filter(p => !seenPerks!.has(p.id)) : [];
+    // Når tavlen åbner, kommer de første perks sammen med den, og den har sin egen besked.
+    if (fresh.length && seenPerks!.size > 0) {
+      toast(`<b>New ${fresh.length > 1 ? 'perks' : 'perk'}</b> · ${fresh.map(p => p.name).join(', ')}`, 6000);
+      if (ui.screen !== 'bounties') ui.fresh.bounties = true;
+    }
+    seenPerks = new Set(open.map(p => p.id));
+  });
 
   $effect(() => {
     void ui.screen;
@@ -75,9 +115,25 @@
       ui.fresh.shop = true;
       toast('<b>Shop unlocked</b> · spend your Gold on upgrades', 6000);
     }
+    if (e.t === 'unlock' && e.feature === 'bounties') {
+      ui.fresh.bounties = true;
+      toast('<b>Bounties unlocked</b> · your first reward is ready', 6000);
+    }
     if (e.t === 'unlock' && e.feature === 'ascension') {
       ui.fresh.ascension = true;
       toast('<b>Ascension unlocked</b> · find it in the menu', 6000);
+    }
+    if (e.t === 'chest' && e.first) {
+      if (ui.screen !== 'shop') ui.fresh.shop = true;
+      toast('<b>First chest</b> · Treasure upgrades are now in the Shop', 7000);
+    }
+    if (e.t === 'mount') {
+      const name = mountDef(e.mount).name;
+      if (ui.screen !== 'mounts') ui.fresh.mounts = true;
+      const gift = e.from === 'warden' ? ' · guarded by The Warden' : '';
+      const who = game.heroes.find(h => h.mount === e.mount)?.name ?? 'your hero';
+      if (e.level === 1) toast(`<b>Mount found · ${name}</b>${gift} · ${who} rides from now on`, 8000);
+      else toast(`<b>${name} Lv ${e.level}</b>${gift} · faster, and a harder Charge`, 6000);
     }
     if (e.t === 'newTier') toast(`<b>New best</b> · ${itemName(e.slot, e.tier)} · ${bonusText(e.slot, e.tier)}`);
     if (e.t === 'bossWin') {
@@ -130,6 +186,7 @@
   <header class="hud">
     <div class="hud-in">
       <span class="cur gold" title="Gold" bind:this={goldEl}><Icon name="coin" size={18} /><b>{fmt(shownGold)}</b></span>
+      {#if bountiesOpen}<span class="cur mark" id="hud-marks" title="Marks"><Icon name="mark" size={18} /><b>{fmt(game.bounties.marks)}</b></span>{/if}
       <button type="button" class="tag" title="Test speed (only for testing)" onclick={cycleSpeed}>Speed ×{ui.speed}</button>
     </div>
   </header>
@@ -145,6 +202,10 @@
       <MasteryScreen />
     {:else if ui.screen === 'trophies' && masteryOpen}
       <TrophyScreen />
+    {:else if ui.screen === 'bounties' && bountiesOpen}
+      <BountiesScreen />
+    {:else if ui.screen === 'mounts' && mountsOpen}
+      <MountsScreen />
     {:else if ui.screen === 'shop' && shopOpen}
       <ShopScreen />
     {:else if ui.screen === 'ascension' && ascensionOpen}
@@ -199,6 +260,8 @@
   .cur { display: inline-flex; align-items: center; gap: 6px; font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; }
   .cur.gold { color: var(--gold); }
   .cur.gold b { color: var(--ink); }
+  .cur.mark { color: var(--mark); }
+  .cur.mark b { color: var(--ink); }
   .tag { margin-left: auto; font: 600 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); background: none; border: 1px dashed var(--rule); border-radius: 6px; padding: 3px 6px; cursor: pointer; }
 
   .view { flex: 1; overflow-y: auto; overscroll-behavior: contain; }

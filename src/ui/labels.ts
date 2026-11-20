@@ -1,8 +1,10 @@
 // Små hjælpere til tekst i UI'et.
 import {
-  ENRAGE, RESPAWN_TIME, SLOTS, TIER_NAMES, WALK_HEAL, WALK_TIME, fmt, gearStat, parseItem, shopEffect,
-  type BonusKind, type EnemyStats, type ItemKey, type MasteryDef, type ShopId, type SlotId,
+  BOUNTY, BOUNTY_CHAIN, CHEST_CHANCE, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RESPAWN_TIME, SLOTS, TIER_NAMES, WALK_HEAL, WALK_TIME, bountyDone, fmt, gearStat,
+  lureChance, mountChance, parseItem, perkDef, perkEffect, shopEffect, skillDef,
+  type Bounty, type BonusKind, type EnemyStats, type GameState, type ItemKey, type MasteryDef, type PerkId, type ShopId, type SkillId, type SlotId,
 } from '../core/index';
+import type { Screen } from './screens';
 
 export const slotDef = (slot: SlotId | string) => SLOTS.find(s => s.id === slot)!;
 
@@ -28,6 +30,19 @@ export function enemyTags(e: EnemyStats): EnemyTag[] {
   return tags;
 }
 
+/**
+ * Hvad n points i en skill giver, fx "+25% Damage", "+0.06 attacks/s" eller "Crit ×1.7".
+ * `short` er uden ordene, til det næste tal efter en pil.
+ */
+export function skillValue(id: SkillId, n: number, short = false): string {
+  const k = skillDef(id), v = k.step * n;
+  if (id === 'haste') return `+${v.toFixed(2)}${short ? '' : ' attacks/s'}`;
+  // Ferocity vises som det, et crit ganger slaget med.
+  if (id === 'ferocity') return `${short ? '' : 'Crit '}×${(CRIT.mult + v).toFixed(1)}`;
+  if (id === 'precision') return `${Math.round(v * 100)}%${short ? '' : ' crit chance'}`;
+  return `+${Math.round(v * 100)}%${short ? '' : ' ' + k.desc}`;
+}
+
 export const fmtPct = (x: number) => `${Math.round(x * 100).toLocaleString('en-US')}%`;
 
 /** CSS-klasse til tier-mærker: t1 grå, t2 blå, t3 guld, t4+ rød. */
@@ -35,7 +50,8 @@ export const tierClass = (tier: number) => 't' + Math.max(1, Math.min(4, tier));
 
 const BONUS_NAME: Record<BonusKind, string> = {
   damage: 'Damage', health: 'Health', power: 'Damage and Health', speed: 'attack speed',
-  loot: 'loot chance', gold: 'Gold', xp: 'XP', essence: 'Essence', pierce: 'Pierce', block: 'Block',
+  // "gear drops" og ikke "loot chance": +2 % af en chance kan læses som procentpoint, mens +2 % drops kun kan betyde 2 % flere.
+  loot: 'gear drops', gold: 'Gold', xp: 'XP', pierce: 'Pierce', block: 'Block',
 };
 /** En bonus fra mastery som tekst: "+5% Damage" eller "+0.02/s attack speed". */
 export const masteryBonusText = (kind: BonusKind, value: number) =>
@@ -57,6 +73,8 @@ export function shopValue(id: ShopId, level: number): string {
   if (id === 'stride') return `${(WALK_TIME - e).toFixed(1)}s`;
   if (id === 'recovery') return `${(RESPAWN_TIME - e).toFixed(0)}s`;
   if (id === 'rest') return `${Math.round((WALK_HEAL + e) * 100)}%`;
+  if (id === 'scout') return `${((CHEST_CHANCE + e) * 100).toFixed(1)}%`;
+  if (id === 'tracker') return `1 in ${Math.round(1 / (MOUNT_CHANCE + e)).toLocaleString('en-US')}`;
   return `+${Math.round(e * 100)}%`;
 }
 
@@ -69,3 +87,35 @@ export function duration(seconds: number): string {
 }
 
 export const fmtSec = (s: number) => `${Math.max(0, s).toFixed(1)}s`;
+
+// ---------- Bounties ----------
+/** Hvad en perk giver på et bestemt level: "+15%", "6 h" eller "1 in 3,200". */
+export function perkValue(s: GameState, id: PerkId, level: number): string {
+  const e = perkEffect(id, level);
+  if (id === 'boss') return `+${Math.round(e * 100)}%`;
+  if (id === 'swap') return String(1 + level);
+  if (id === 'offline') return `${(OFFLINE_CAP + e) / 3600} h`;
+  if (id === 'gilded' || id === 'double') return `${Math.round(e * 100)}%`;
+  // Lure lægges til den chance, spilleren har uden den (med Tracker fra shoppen).
+  if (id === 'lure') return `1 in ${Math.round(1 / (mountChance(s) - lureChance(s) + e)).toLocaleString('en-US')}`;
+  if (id === 'slot') return `${BOUNTY.slots + level} slots`;
+  return `${level}/${perkDef(id).max}`;
+}
+
+/** Kravet på en perk, der ikke har vist sig endnu. */
+export const perkRequirement = (id: PerkId): string =>
+  (perkDef(id).opens === 'boss' ? 'First boss ready' : 'Finish Getting started');
+
+/** Skærmen, en opgave løses på, når den kræver et tryk et andet sted end Battle. null, når den bare skal have tid. */
+export function bountyGoto(s: GameState, b: Bounty): Screen | null {
+  if (b.kind === 'buys') return 'shop';
+  if (b.kind === 'merges') return 'gear';
+  if (b.kind === 'bossreq' || b.kind === 'attempts') return 'zones';
+  // En opgave om en bestemt mob peger kun på Zones, så længe ingen helt står der.
+  if (b.kind === 'mob') return bountyDone(s, b) || s.heroes.some(h => h.target === b.ref) ? null : 'zones';
+  return null;
+}
+
+/** Det korte mærke foran en opgave: "3/12" for kædens trin, ellers pladsens navn. */
+export const bountyShort = (b: Bounty, slot: number): string =>
+  (b.chain !== undefined ? `${b.chain + 1}/${BOUNTY_CHAIN.length}` : BOUNTY.labels[slot] ?? '');

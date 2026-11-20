@@ -1,13 +1,16 @@
 import Decimal from 'break_eternity.js';
 import { ascensionUnlocked } from './ascension';
-import { BOSSES, MAX_TIER, OFFLINE_CAP, SLOTS, xpToNext, type SlotId } from './data';
+import { bountiesReady, bountiesStarted } from './bounty';
+import { BOSSES, MAX_TIER, MOUNTS, SLOTS, xpToNext, type SlotId } from './data';
 import { MASTERY, masteryTier, masteryUnlocked } from './mastery';
+import { mountLevel, mountsUnlocked } from './mount';
+import { offlineCap } from './perks';
 import { shopUnlocked } from './shop';
 import type { GameState, Hero } from './state';
 import { advance, STEP } from './tick';
 
 // Offline-tid. Når spilleren kommer tilbage, spiller kernen den tid, der er gået, med de samme regler som ellers,
-// og rapporten fortæller, hvad der skete imens. Der er et loft (OFFLINE_CAP), som senere kan blive en upgrade.
+// og rapporten fortæller, hvad der skete imens. Der er et loft (OFFLINE_CAP), som perken Offline time hæver.
 // Heltene farmer kun: ingen merges, ascensions eller nye bossforsøg sker af sig selv.
 
 export interface OfflineReport {
@@ -27,8 +30,15 @@ export interface OfflineReport {
   trophies: { id: string; tier: number }[];
   /** Bosser, der faldt (kun hvis et forsøg var i gang, da spilleren gik). */
   bosses: string[];
+  /** Kister, der blev åbnet, og om den allerførste var imellem (den låser Treasure op i shoppen). */
+  chests: number;
+  firstChest: boolean;
+  /** Mounts, der blev fanget eller steg i level. `from` er 0, når mountet er nyt. */
+  mounts: { id: string; from: number; to: number }[];
+  /** Bounties, der er klar til at blive hentet. */
+  bounties: number;
   /** Mekanikker, der blev låst op. */
-  unlocked: ('ascension' | 'mastery' | 'shop')[];
+  unlocked: ('ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties')[];
 }
 
 /** Al XP, helten har fået siden level 1 (i denne ascension). */
@@ -39,16 +49,18 @@ function totalXp(h: Hero): number {
 }
 
 /** Spiller `away` sekunder (højst loftet) og fortæller, hvad der skete. */
-export function offlineProgress(s: GameState, away: number, cap = OFFLINE_CAP): OfflineReport {
+export function offlineProgress(s: GameState, away: number, cap = offlineCap(s)): OfflineReport {
   const gone = away > 0 ? away : 0;
   const seconds = Math.min(cap, gone);
 
-  const gold = s.gold, kills = s.lifetime.kills, deaths = s.lifetime.deaths;
+  const gold = s.gold, kills = s.lifetime.kills, deaths = s.lifetime.deaths, chests = s.lifetime.chests;
   const heroes = s.heroes.map(h => ({ id: h.id, level: h.level, xp: totalXp(h) }));
   const gear = SLOTS.map(sl => ({ slot: sl.id, best: s.gear[sl.id].best, stash: [...s.gear[sl.id].stash] }));
   const tiers = MASTERY.map(d => masteryTier(s, d));
   const defeated = new Set(Object.keys(s.defeated));
-  const hadAscension = ascensionUnlocked(s), hadMastery = masteryUnlocked(s), hadShop = shopUnlocked(s);
+  const hadAscension = ascensionUnlocked(s), hadMastery = masteryUnlocked(s), hadShop = shopUnlocked(s), hadMounts = mountsUnlocked(s);
+  const mounts = MOUNTS.map(d => mountLevel(s, d.id));
+  const hadBounties = bountiesStarted(s);
 
   // Ingen hændelser samles, så selv fire timer er regnet på et øjeblik.
   advance(s, seconds, STEP);
@@ -58,7 +70,10 @@ export function offlineProgress(s: GameState, away: number, cap = OFFLINE_CAP): 
     gold: s.gold.sub(gold),
     kills: s.lifetime.kills - kills,
     deaths: s.lifetime.deaths - deaths,
-    heroes: [], drops: [], newBest: [], trophies: [], bosses: [], unlocked: [],
+    chests: s.lifetime.chests - chests,
+    firstChest: chests === 0 && s.lifetime.chests > 0,
+    bounties: bountiesReady(s),
+    heroes: [], drops: [], newBest: [], trophies: [], bosses: [], mounts: [], unlocked: [],
   };
   for (const b of heroes) {
     const h = s.heroes.find(x => x.id === b.id);
@@ -77,8 +92,14 @@ export function offlineProgress(s: GameState, away: number, cap = OFFLINE_CAP): 
     if (t > tiers[i]!) r.trophies.push({ id: d.id, tier: t });
   });
   for (const b of BOSSES) if (s.defeated[b.id] && !defeated.has(b.id)) r.bosses.push(b.id);
+  MOUNTS.forEach((d, i) => {
+    const to = mountLevel(s, d.id);
+    if (to > mounts[i]!) r.mounts.push({ id: d.id, from: mounts[i]!, to });
+  });
   if (!hadMastery && masteryUnlocked(s)) r.unlocked.push('mastery');
   if (!hadShop && shopUnlocked(s)) r.unlocked.push('shop');
   if (!hadAscension && ascensionUnlocked(s)) r.unlocked.push('ascension');
+  if (!hadMounts && mountsUnlocked(s)) r.unlocked.push('mounts');
+  if (!hadBounties && bountiesStarted(s)) r.unlocked.push('bounties');
   return r;
 }

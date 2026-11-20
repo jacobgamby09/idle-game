@@ -1,14 +1,16 @@
 <script lang="ts">
   // Gold-shoppen: Gold køber upgrades, der gælder alle helte. En sektion pr. system; den første er Battle.
-  import { SHOP, buyShop, canBuyShop, fmt, shopCost, shopMaxed, type ShopDef, type ShopId } from '../core/index';
+  import { SHOP, buyShop, canBuyShop, fmt, shopCost, shopMaxed, shopSectionOpen, type ShopDef, type ShopId } from '../core/index';
+  import BountyStrip from './bounty/BountyStrip.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { game, save } from './game.svelte';
   import { shopValue } from './labels';
   import { pulse } from './pulse';
 
-  const ICON: Record<ShopId, IconName> = { stride: 'boot', recovery: 'heart', rest: 'flame', bounty: 'coin', sharpen: 'sword', toughen: 'chest' };
+  const ICON: Record<ShopId, IconName> = { stride: 'boot', recovery: 'heart', rest: 'flame', bounty: 'coin', sharpen: 'sword', toughen: 'chest', scout: 'map', haul: 'coin', tracker: 'mount' };
   const SECTIONS: { id: ShopDef['section']; title: string; sub: string }[] = [
     { id: 'battle', title: 'Battle', sub: 'Faster fights and stronger heroes' },
+    { id: 'treasure', title: 'Treasure', sub: 'Chests and rare finds' },
   ];
 
   function buy(d: ShopDef, card: HTMLElement | null) {
@@ -20,9 +22,11 @@
 
 <div class="view-in">
   <div class="shead"><h1>Shop</h1><span class="sub">This Prestige</span></div>
+  <BountyStrip screen="shop" />
   <p class="sub">Spend Gold on upgrades for all your heroes. Every level costs more than the last, so pick what helps you most right now.</p>
 
-  {#each SECTIONS as sec (sec.id)}
+  <!-- En sektion viser sig først, når dens system er låst op. -->
+  {#each SECTIONS.filter(x => shopSectionOpen(game, x.id)) as sec (sec.id)}
     <div class="sec"><h2>{sec.title}</h2><span class="sub">{sec.sub}</span></div>
     {#each SHOP.filter(d => d.section === sec.id) as d (d.id)}
       {@const n = game.shop[d.id]}

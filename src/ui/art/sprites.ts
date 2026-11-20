@@ -29,6 +29,12 @@ const HERO = [
 ];
 const HERO_PAL: Pal = { m: '#d9dcea', n: '#8a8fb5', e: '#ffffff', x: '#4fe0a8', b: '#3f46a0', a: '#2b2c68', s: '#f2c4a0', c: '#fff0c8' };
 export const HERO_COLORS = ['#4fe0a8', '#d9dcea'];
+/**
+ * Hver helt har sine egne farver på fjer og dragt, så de kan skelnes i banen: helt nr. 1 i mint og indigo, nr. 2 i blå og petrol.
+ * Alle er kølige (Blendens regel: helten i kølige farver, fjender i varme). Pladsholdere.
+ */
+const HERO_VARIANTS: Pal[] = [{}, { x: '#7fb2ff', b: '#2c7f86', a: '#1c5560' }];
+const heroPal = (variant: number): Pal => ({ ...HERO_PAL, ...HERO_VARIANTS[variant % HERO_VARIANTS.length] });
 
 // ---------- mobs (16 × 16, vender mod venstre) ----------
 const SLIME_LOW = [
@@ -370,13 +376,157 @@ export function enemyArt(id: string): EnemyArt {
 
 export interface HeroArt { frames: HTMLCanvasElement[]; flash: HTMLCanvasElement }
 const heroCache = new Map<string, HeroArt>();
-/** Helten med konturer i biomets skyggefarve. */
-export function heroArt(sh: string): HeroArt {
-  let art = heroCache.get(sh);
+/** Helten med konturer i biomets skyggefarve. `variant` er heltens nummer (0 er den første helt). */
+export function heroArt(sh: string, variant = 0): HeroArt {
+  const key = sh + variant;
+  let art = heroCache.get(key);
   if (!art) {
-    const pal = { ...HERO_PAL, o: sh };
+    const pal = { ...heroPal(variant), o: sh };
     art = { frames: HERO.map(f => raster(f, pal)), flash: rasterFlat(HERO[0]!, '#ffffff') };
-    heroCache.set(sh, art);
+    heroCache.set(key, art);
+  }
+  return art;
+}
+
+// ---------- mounts (24 brede, tegnet mod højre) ----------
+// Et mount er hverken mint (helten) eller varmt (fjender). Det vilde mount vender mod venstre som en mob,
+// og når helten rider det, får det et mint sadeldække, så de to læses som én figur.
+const STAG_TOP = [
+  '.............d.d...d.d..',
+  '.............d.d...d.d..',
+  '.............ddd...ddd..',
+  '..............d.....d...',
+  '..............dd...dd...',
+  '...............d...d....',
+  '..............oo.oooo...',
+  '..............obobbbbo..',
+  '...............oobbebbo.',
+  '................obbbbcco',
+  '...............oabbbbooo',
+  '..oooooooooooooabbboo...',
+  '.ocobbbbbbbbbbbbbbbo....',
+  '.ooobbbbbbbbbbbbbbo.....',
+  '...obbbbbbbbbbbbbbo.....',
+  '...oabbbbbbbbbbbcco.....',
+  '...oaabbbccccbbbco......',
+  '...oaoaooooooobobo......',
+];
+interface MountSprite {
+  /** To frames: stående og i spring. */
+  frames: string[][];
+  pal: Pal;
+  /** Rækken, hvor ryggen er. Heltens bælte ligger her. */
+  back: number;
+  /** Hvor heltens gitter starter vandret. */
+  seat: number;
+  colors: [string, string];
+}
+const MOUNT_SPRITES: Record<string, MountSprite> = {
+  stag: {
+    frames: [
+      [...STAG_TOP, '...oaoao.....obobo......', '...oaoao.....obobo......', '...ohoho.....ohoho......', '...ooooo.....ooooo......'],
+      [...STAG_TOP, '..oaooao....oboobo......', '.oao..oao..obo...obo....', '.oho..oho..oho...oho....', '.ooo..ooo..ooo...ooo....'],
+    ],
+    pal: { a: '#a8957a', b: '#d9c8a8', c: '#f6ecd6', e: '#2a1b3d', d: '#ffd24a', h: '#5a4a52' },
+    back: 11, seat: 0, colors: ['#f6ecd6', '#ffd24a'],
+  },
+};
+for (const [id, d] of Object.entries(MOUNT_SPRITES)) d.frames.forEach((f, i) => {
+  if (f.some(r => r.length !== f[0]!.length)) console.warn('Mount har skæve rækker:', id, i, f.map(r => r.length).join(','));
+});
+
+export interface MountArt {
+  /** Det vilde mount, vendt mod venstre som en mob. */
+  wild: HTMLCanvasElement[];
+  wildFlash: HTMLCanvasElement;
+  /** Mountet med helten på, vendt mod højre. */
+  ridden: HTMLCanvasElement[];
+  riddenFlash: HTMLCanvasElement;
+  /** Mørk silhuet af det vilde mount, til et mount, der ikke er fundet endnu. */
+  shade: HTMLCanvasElement;
+  w: number; h: number; rw: number; rh: number;
+  /** Hvor heltens gitter starter i billedet med helten på. */
+  seat: number;
+  colors: [string, string];
+}
+function flipped(c: HTMLCanvasElement): HTMLCanvasElement {
+  const s = mk(c.width, c.height);
+  s.x.translate(c.width, 0); s.x.scale(-1, 1); s.x.drawImage(c, 0, 0);
+  return s.c;
+}
+function tinted(c: HTMLCanvasElement, col: string): HTMLCanvasElement {
+  const s = mk(c.width, c.height);
+  s.x.drawImage(c, 0, 0);
+  s.x.globalCompositeOperation = 'source-in';
+  s.x.fillStyle = col; s.x.fillRect(0, 0, c.width, c.height);
+  return s.c;
+}
+const mountCache = new Map<string, MountArt>();
+/** Grafikken for et mount med konturer i biomets skyggefarve. Ukendte id'er får Stag. `variant` er nummeret på helten, der rider. */
+export function mountArt(id: string, sh: string, variant = 0): MountArt {
+  const key = id + sh + variant, hp = heroPal(variant);
+  let art = mountCache.get(key);
+  if (!art) {
+    const d = MOUNT_SPRITES[id] ?? MOUNT_SPRITES.stag!;
+    const pal: Pal = { ...d.pal, o: sh };
+    const right = d.frames.map(f => raster(f, pal));
+    const w = right[0]!.width, h = right[0]!.height;
+    const hero = raster(HERO[0]!, { ...hp, o: sh });
+    // Helten sidder med bæltet (række 12) på ryggen. Sidder han højere end mountet, får billedet luft foroven.
+    const padT = Math.max(0, 12 - d.back), hy = d.back - 12 + padT;
+    const rw = Math.max(w, d.seat + 16), rh = h + padT;
+    const ridden = right.map(fr => {
+      const s = mk(rw, rh), x = s.x;
+      x.drawImage(fr, 0, padT);
+      // Sadeldækket i heltens farve.
+      const cx = d.seat + 3, cy = padT + d.back;
+      x.fillStyle = hp.x!; x.fillRect(cx, cy, 8, 2);
+      x.fillStyle = mix(hp.x!, sh, 0.35); x.fillRect(cx, cy + 2, 8, 1);
+      x.fillStyle = sh; x.fillRect(cx - 1, cy, 1, 3); x.fillRect(cx + 8, cy, 1, 3); x.fillRect(cx, cy + 3, 8, 1);
+      // Heltens overkrop, og benet nærmest os ned over siden.
+      x.drawImage(hero, 0, 0, 16, 13, d.seat, hy, 16, 13);
+      const lx = d.seat + 6, ly = hy + 13;
+      x.fillStyle = sh; x.fillRect(lx, ly, 4, 4);
+      x.fillStyle = hp.n!; x.fillRect(lx + 1, ly, 2, 2);
+      x.fillStyle = hp.a!; x.fillRect(lx + 1, ly + 2, 2, 1);
+      return s.c;
+    });
+    const wild = right.map(flipped);
+    art = {
+      wild, wildFlash: tinted(wild[0]!, '#ffffff'),
+      ridden, riddenFlash: tinted(ridden[0]!, '#ffffff'),
+      shade: tinted(wild[0]!, mix(sh, '#000000', 0.2)),
+      w, h, rw, rh, seat: d.seat, colors: d.colors,
+    };
+    mountCache.set(key, art);
+  }
+  return art;
+}
+
+// ---------- kister (16 × 16) ----------
+// En kiste er et sjældent møde i banen. Træet er varmt som jorden, og guldet siger, hvad der er i den.
+const CHEST = [
+  E, E, E, E, E, E,
+  '..oooooooooooo..',
+  '.occcccccccccco.',
+  '.obbbbbbbbbbbbo.',
+  '.oddddddddddddo.',
+  '.obbbbbddbbbbbo.',
+  '.oaaaaaddaaaaao.',
+  '.obbbbbbbbbbbbo.',
+  '.obbbbbbbbbbbbo.',
+  '.oaaaaaaaaaaaao.',
+  '.oooooooooooooo.',
+];
+const CHEST_PAL: Pal = { a: '#7a4a26', b: '#b0703a', c: '#d99a56', d: '#ffd24a' };
+export interface ChestArt { frame: HTMLCanvasElement; flash: HTMLCanvasElement; size: number; colors: [string, string] }
+const chestCache = new Map<string, ChestArt>();
+/** Grafikken for en kiste med konturer i biomets skyggefarve. */
+export function chestArt(sh: string): ChestArt {
+  let art = chestCache.get(sh);
+  if (!art) {
+    art = { frame: raster(CHEST, { ...CHEST_PAL, o: sh }), flash: rasterFlat(CHEST, '#ffffff'), size: 16, colors: [CHEST_PAL.d!, CHEST_PAL.c!] };
+    chestCache.set(sh, art);
   }
   return art;
 }
@@ -392,7 +542,7 @@ const ICONS: Record<SlotId, string[]> = {
 export const TIER_COLORS = ['#c3c7de', '#c3c7de', '#74aaff', '#ffd24a', '#ff7a8a'];
 export const tierColor = (tier: number): string => TIER_COLORS[Math.max(1, Math.min(4, tier))]!;
 
-// ---------- ascension: Essence, stjerne og traits ----------
+// ---------- ascension: krystallen, stjernen og skills ----------
 /** Essence er isblå som krystallerne i Caves, så den ikke kan forveksles med Gold eller heltens mint. */
 export const ESSENCE_COLORS = ['#d6f7ff', '#6fd8ff'] as const;
 /** Kontur til ikoner, der vises på UI'ets mørke flader. */
@@ -418,12 +568,12 @@ function uiIcon(key: string, rows: readonly string[], pal: Pal): HTMLCanvasEleme
   }
   return c;
 }
-/** Krystallen, der står for Essence. */
+/** Krystallen, der står for ascension (isblå, som farven --essence). */
 export const essenceIcon = (): HTMLCanvasElement => uiIcon('essence', ESSENCE_ICON, { c: ESSENCE_COLORS[0], a: ESSENCE_COLORS[1] });
 /** En stjerne pr. ascension. `sh` er konturen, så stjernen kan tegnes i en zones skyggefarve. */
 export const starIcon = (sh: string = UI_OUTLINE): HTMLCanvasElement => uiIcon('star:' + sh, STAR_ICON, { o: sh, c: '#ffe27a' });
-/** Ikonet for en trait (Might, Vigor, Haste, Fortune). Ukendte id'er får Essence-krystallen. */
-export function traitIcon(id: string): HTMLCanvasElement {
+/** Ikonet for en skill (Might, Vigor, Haste osv.). Ukendte id'er får krystallen. */
+export function skillIcon(id: string): HTMLCanvasElement {
   const d = TRAIT_ICONS[id];
   return d ? uiIcon('trait:' + id, d.rows, { c: d.c, a: d.a }) : essenceIcon();
 }

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Warden Mount-bud</title>
+<!-- Fire bud på World 1's mount: vildt (som den sjældne mob), med helten på, og i banen (kamp med Charge, og fangsten).
+     Siden bruger spillets egne sprites og biomes. Fra udviklingsserveren: npm run dev, og åbn http://localhost:5173/art/mount-bud.html.
+     En selvstændig fil til artifact bygges med: npx vite build --config art/mount-bud/vite.config.ts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Martian+Mono:wdth,wght@75..112.5,400..700&display=swap">
+<style>
+  /* Layout: én kolonne på telefon, to kort ved siden af hinanden på bred skærm. Farver og skrift er spillets egne (src/ui/theme.css). */
+  :root {
+    --outer: #110c20; --bg: #1a1330; --surface: #271f45; --ink: #f0eaff; --muted: #a99fc8; --rule: #41366a;
+    --hero: #4fe0a8; --enemy: #ff7f5f; --accent: #8e96ff; --on-accent: #17112b; --gold: #ffcf4a;
+    --f-ui: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-mono: "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--outer); color: var(--ink); font: 15px/1.5 var(--f-ui); }
+  .wrap { max-width: 900px; margin: 0 auto; padding-block: 22px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 16px; }
+  h1 { font: 700 22px/1.2 var(--f-mono); margin: 0; text-wrap: balance; }
+  h2 { font: 700 16px/1.2 var(--f-mono); margin: 0; }
+  p { margin: 0; max-width: 65ch; }
+  .sub { color: var(--muted); font-size: 14px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  .seg { display: inline-flex; align-items: center; gap: 8px; }
+  .seg > span { font: 600 10px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .seg > div { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 10px; overflow: hidden; }
+  .seg button { font: 700 12px var(--f-mono); color: var(--ink); background: none; border: 0; padding: 7px 12px; cursor: pointer; }
+  .seg button + button { border-left: 1.5px solid var(--ink); }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .seg button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 760px) { .grid { grid-template-columns: 1fr 1fr; } }
+  .card { min-width: 0; background: var(--bg); border: 1.5px solid var(--ink); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .chead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .tag { font: 600 10px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .pair { display: flex; gap: 10px; }
+  figure { margin: 0; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+  /* Figurerne vises i en hel skala (4 eller 5 gange), så hver pixel er lige stor. */
+  .por { width: 136px; height: 136px; border: 1.5px solid var(--rule); border-radius: 10px; image-rendering: crisp-edges; image-rendering: pixelated; }
+  @media (min-width: 440px) { .por { width: 170px; height: 170px; } }
+  figcaption { font: 600 10px var(--f-mono); color: var(--muted); text-align: center; }
+  .lane { display: block; width: 100%; height: 112px; border: 1.5px solid var(--rule); border-radius: 10px; }
+  .notes { background: var(--bg); border: 1.5px dashed var(--rule); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .notes ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; max-width: 70ch; }
+  .notes b { color: var(--ink); }
+</style>
+</head>
+<body>
+<div class="wrap" id="root"></div>
+<script type="module" src="./mount-bud/main.ts"></script>
+</body>
+</html>

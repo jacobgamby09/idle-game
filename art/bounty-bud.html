@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Warden Bounty-bud</title>
+<!-- Klikbar mockup af Bounties: linjen øverst på Battle, den faste kæde i starten, tavlen med tre pladser, Marks, Rank og perks.
+     Kampen, Gold, levels, drops, shoppen og merges kører på spillets rigtige kerne og bane. Bounties findes kun her (art/bounty-bud/main.ts).
+     Fra udviklingsserveren: npm run dev, og åbn http://localhost:5173/art/bounty-bud.html.
+     En selvstændig fil til artifact bygges med: npx vite build --config art/bounty-bud/vite.config.ts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Martian+Mono:wdth,wght@75..112.5,400..700&display=swap">
+<style>
+  /* Layout: en telefon i spillets størrelse, med fart og spring over den og noter ved siden af (under den på smalle skærme).
+     Farver og skrift er spillets egne (src/ui/theme.css). Marks har fået sin egen farve, rosa, som forslag. */
+  :root {
+    --outer: #110c20; --bg: #1a1330; --surface: #271f45; --ink: #f0eaff; --muted: #a99fc8; --rule: #41366a;
+    --hero: #4fe0a8; --enemy: #ff7f5f; --accent: #8e96ff; --accent-soft: #322c66; --on-accent: #17112b; --gold: #ffcf4a;
+    --mark: #ff8fc7; --mark-soft: #4a2748;
+    --t1: #c3c7de; --t2: #74aaff; --t3: #ffd24a; --t4: #ff7a8a;
+    --f-ui: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-mono: "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--outer); color: var(--ink); font: 15px/1.45 var(--f-ui); }
+  button { font: inherit; color: inherit; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .muted { color: var(--muted); }
+
+  .wrap { max-width: 900px; margin: 0 auto; padding-block: 20px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
+  .head h1 { font: 700 20px/1.2 var(--f-mono); font-stretch: 112.5%; letter-spacing: .03em; margin: 0 0 6px; text-wrap: balance; }
+  .head p, .notes p, .notes li { font-size: 14px; color: var(--muted); margin: 0; max-width: 62ch; text-wrap: pretty; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  .pick { display: inline-flex; align-items: center; gap: 8px; }
+  .pick > span { font: 600 10px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .pick > div { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 10px; overflow: hidden; }
+  .pick button { font: 700 12px var(--f-mono); background: none; border: 0; padding: 8px 12px; cursor: pointer; }
+  .pick button + button { border-left: 1.5px solid var(--ink); }
+  .pick button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .pick button:focus-visible { outline-offset: -3px; }
+
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+  @media (min-width: 800px) { .cols { grid-template-columns: 400px minmax(0, 1fr); } }
+  .notes { display: flex; flex-direction: column; gap: 14px; }
+  .notes h2 { font: 700 11px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--ink); margin: 0 0 6px; }
+  .notes ol, .notes ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 5px; }
+  .notes b { color: var(--ink); font-weight: 600; }
+
+  /* ---------- telefonen: spillets skal ---------- */
+  .phone { position: relative; width: 100%; max-width: 400px; height: 680px; margin: 0 auto; display: flex; flex-direction: column; background: var(--bg); border: 1.5px solid var(--rule); border-radius: 18px; overflow: hidden; }
+  .hud { flex: none; background: var(--surface); border-bottom: 1.5px solid var(--ink); padding: 10px 16px; display: flex; align-items: center; gap: 16px; }
+  .cur { display: inline-flex; align-items: center; gap: 6px; font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .cur.gold { color: var(--gold); } .cur.mark { color: var(--mark); }
+  .cur b { color: var(--ink); }
+  .view { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
+  .view-in { padding: 14px 16px 28px; display: flex; flex-direction: column; gap: 12px; }
+  .shead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .shead h1 { font: 700 18px var(--f-mono); font-stretch: 112.5%; letter-spacing: .04em; margin: 0; }
+  .sub { font-size: 13px; color: var(--muted); margin: 0; text-wrap: pretty; }
+  .view h2 { font: 600 11px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; margin: 6px 0 0; color: var(--muted); }
+  .sec { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+  .sec h2 { margin: 0; }
+
+  .btn { font: 600 14px var(--f-ui); padding: 10px 14px; border-radius: 9px; border: 1.5px solid var(--ink); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.sm { padding: 5px 9px; font-size: 12px; border-radius: 7px; }
+  .btn:disabled { cursor: not-allowed; border-color: var(--rule); color: var(--muted); }
+  .card { background: var(--surface); border: 1.5px solid var(--ink); border-radius: 12px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font: 600 11px var(--f-mono); border: 1px solid var(--rule); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
+  .chip.ok { color: var(--hero); border-color: currentColor; }
+  .chip.bad { color: var(--enemy); border-color: currentColor; }
+  .tier { font: 700 10px var(--f-mono); border: 1.5px solid currentColor; border-radius: 5px; padding: 0 4px; white-space: nowrap; }
+  .t1 { color: var(--t1); } .t2 { color: var(--t2); } .t3 { color: var(--t3); } .t4 { color: var(--t4); }
+  .meter { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
+  .meter > i { display: block; height: 100%; background: var(--accent); transition: width .2s linear; }
+  .meter.done > i { background: var(--hero); }
+  .meter.mark > i { background: var(--mark); }
+  .meter.enemy > i { background: var(--enemy); }
+  svg.ic { flex: none; display: block; }
+
+  .bar { flex: none; background: var(--surface); border-top: 1.5px solid var(--ink); padding: 8px 16px 10px; display: flex; justify-content: center; gap: 12px; }
+  .navbtn { position: relative; flex: 1; max-width: 170px; height: 52px; border-radius: 12px; border: 1.5px solid var(--ink); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; font: 600 11px var(--f-mono); letter-spacing: .04em; }
+  .navbtn[aria-current="page"] { background: var(--ink); color: var(--surface); }
+  .dot { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+
+  @keyframes up { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
+  .toast-box { position: absolute; left: 0; right: 0; bottom: 78px; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 16px; pointer-events: none; }
+  .toast { background: var(--ink); color: var(--surface); border-radius: 10px; padding: 9px 12px; font-size: 13px; max-width: 100%; animation: up .2s ease-out; }
+  .toast b { font-family: var(--f-mono); font-size: 12px; }
+  .fly { position: absolute; z-index: 40; width: 10px; height: 10px; background: var(--mark); transform: rotate(45deg); border-radius: 2px; pointer-events: none; }
+
+  /* ---------- Battle: linjen med den nærmeste bounty ---------- */
+  .strip { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 12px 12px; border-radius: 12px; border: 1.5px solid var(--mark); background: var(--surface); cursor: pointer; overflow: hidden; }
+  .strip .lab { font: 700 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--mark); }
+  .strip .txt { font: 600 13px var(--f-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .strip .num { font: 700 12px var(--f-mono); font-variant-numeric: tabular-nums; color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+  .strip .num em { font-style: normal; color: var(--accent); }
+  .strip .prog { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--rule); }
+  .strip .prog i { display: block; height: 100%; background: var(--mark); transition: width .2s linear; }
+  .strip.ready { background: var(--mark); border-color: var(--mark); color: var(--on-accent); padding-bottom: 9px; animation: nudge 1.6s ease-in-out infinite; }
+  .strip.ready .lab { color: var(--on-accent); }
+  .strip.ready .num { color: var(--on-accent); font-size: 13px; }
+  @keyframes nudge { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 143, 199, .55); } 50% { box-shadow: 0 0 0 7px rgba(255, 143, 199, 0); } }
+  .more { font: 600 11px var(--f-mono); color: var(--mark); background: none; border: 0; padding: 0; cursor: pointer; text-align: right; margin-top: -6px; }
+
+  /* ---------- Battle: heltekortet (som i spillet) ---------- */
+  .hcard { overflow: hidden; }
+  .hcard.boss { border-color: var(--enemy); }
+  .hc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 10px 12px 6px; }
+  .hc-name { font: 700 14px var(--f-mono); display: flex; align-items: center; gap: 8px; }
+  .lv { font-weight: 600; color: var(--muted); font-size: 12px; }
+  .hc-zone { font: 600 11px var(--f-mono); color: var(--muted); text-align: right; }
+  .hc-zone b { color: var(--ink); }
+  .hc-zone .mlv { color: var(--ink); }
+  .bossname { color: var(--enemy); font-weight: 700; }
+  .wild { color: var(--gold); font-weight: 700; }
+  .hcard canvas { display: block; width: 100%; height: 112px; border-top: 1.5px solid var(--ink); }
+  .xp { height: 8px; background: var(--rule); border-top: 1.5px solid var(--ink); box-sizing: content-box; }
+  .xp i { display: block; height: 100%; background: var(--hero); transition: width .15s linear; }
+  .counters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--rule); }
+  .ctr { padding: 8px 10px; border-right: 1px solid var(--rule); min-width: 0; }
+  .ctr:last-child { border-right: 0; }
+  .ctr small { display: block; font: 600 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .ctr b { display: block; font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ctr .note { font: 600 9px var(--f-mono); letter-spacing: .06em; display: block; min-height: 12px; white-space: nowrap; color: var(--enemy); }
+  .ctr .note.up { color: var(--hero); }
+
+  /* ---------- Menu ---------- */
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; border-radius: 12px; border: 1.5px solid var(--ink); background: var(--surface); cursor: pointer; text-align: left; font: 700 13px var(--f-mono); }
+  .tile.locked { border: 1.5px dashed var(--rule); background: transparent; color: var(--muted); cursor: default; }
+  .tile small { font: 600 10px var(--f-mono); color: var(--muted); letter-spacing: .04em; }
+  .badge { position: absolute; top: 8px; right: 8px; font: 700 10px var(--f-mono); background: var(--accent); color: var(--on-accent); border-radius: 999px; padding: 2px 7px; }
+  .badge.mark { background: var(--mark); }
+
+  /* ---------- Bounties ---------- */
+  .rank { padding: 12px; display: flex; flex-direction: column; gap: 8px; border-color: var(--mark); }
+  .rank .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .rank .top b { font: 700 16px var(--f-mono); color: var(--mark); }
+  .rank .top span { font: 600 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .rank .next { font-size: 12px; color: var(--muted); }
+  .rank .next b { color: var(--ink); font-weight: 600; }
+  .bty { padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; border: 1px solid var(--rule); }
+  .bty.ready { border: 1.5px solid var(--mark); }
+  .bty .lab { font: 700 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--mark); display: flex; gap: 8px; align-items: center; }
+  .bty .lab span { color: var(--muted); letter-spacing: .06em; }
+  .bty .txt { font: 600 14px var(--f-ui); }
+  .bty .info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .bty .row { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+  .bty .row span { font: 600 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bty .side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .rew { display: inline-flex; align-items: center; gap: 5px; font: 700 12px var(--f-mono); color: var(--mark); }
+  .claim { background: var(--mark); border-color: var(--mark); color: var(--on-accent); font: 700 12px var(--f-mono); display: inline-flex; align-items: center; gap: 5px; }
+  .ghost { background: none; border: 1px solid var(--rule); color: var(--muted); font: 600 11px var(--f-mono); display: inline-flex; align-items: center; gap: 5px; }
+  .ghost.link { color: var(--accent); border-color: var(--accent); }
+  .empty { border: 1.5px dashed var(--rule); border-radius: 12px; padding: 12px; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+  .empty b { font: 700 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; }
+
+  /* ---------- kort som i shoppen (upgrades og perks) ---------- */
+  .up { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--rule); }
+  .up.can { border: 1.5px solid var(--gold); }
+  .up.perk.can { border-color: var(--mark); }
+  .up .icbox { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; background: var(--bg); border: 1px solid var(--rule); color: var(--muted); }
+  .up.can .icbox { color: var(--gold); } .up.perk.can .icbox { color: var(--mark); }
+  .up.maxed .icbox { color: var(--hero); }
+  .up .body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .up .top { display: flex; align-items: baseline; gap: 8px; }
+  .up .top b { font: 700 13px var(--f-mono); white-space: nowrap; }
+  .up .n { font: 600 10px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .up .desc { font-size: 12px; color: var(--muted); }
+  .up .val { font: 600 12px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .up .val i { font-style: normal; color: var(--muted); margin: 0 5px; }
+  .up .val em { font-style: normal; color: var(--hero); }
+  .buy { display: inline-flex; align-items: center; gap: 5px; min-width: 72px; justify-content: center; font: 700 12px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .perk .buy.primary { background: var(--mark); border-color: var(--mark); }
+  .max { font: 700 10px var(--f-mono); letter-spacing: .1em; color: var(--hero); border: 1.5px solid currentColor; border-radius: 6px; padding: 3px 8px; }
+  .lockrow { border: 1.5px dashed var(--rule); border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+  .lockrow b { font: 700 11px var(--f-mono); color: var(--ink); }
+  .lockrow span { margin-left: auto; font: 600 10px var(--f-mono); letter-spacing: .06em; white-space: nowrap; }
+
+  /* ---------- Zones og Gear (forenklet) ---------- */
+  .mob { padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; border: 1px solid var(--rule); }
+  .mob.here { border: 1.5px solid var(--hero); }
+  .mob .nm { font: 700 13px var(--f-mono); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .mob .nm span { color: var(--muted); font-weight: 600; font-size: 11px; }
+  .mob .ln { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .d-easy, .d-fair { color: var(--hero); } .d-hard { color: var(--gold); } .d-deadly { color: var(--enemy); }
+  .bossb { padding: 12px; display: flex; flex-direction: column; gap: 8px; border-color: var(--enemy); }
+  .bossb .nm { font: 700 14px var(--f-mono); color: var(--enemy); display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .req { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px; align-items: center; font: 600 11px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .slot { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--rule); }
+  .slot .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .slot .top b { font: 700 13px var(--f-mono); }
+  .slot .top span { font: 600 11px var(--f-mono); color: var(--muted); }
+  .stash { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 600 12px var(--f-mono); }
+  .stash > span { display: inline-flex; gap: 8px; align-items: center; }
+
+  @media (prefers-reduced-motion: reduce) { .toast, .strip.ready { animation: none; } .meter > i, .strip .prog i, .xp i { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="head">
+    <h1>Bounties: klikbar mockup</h1>
+    <p>Starten af spillet med Bounties lagt ovenpå. Kampen kører på spillets rigtige kerne, så ved ×1 er tempoet det, spillet har i dag.</p>
+  </header>
+
+  <div class="ctl">
+    <div class="pick"><span>Fart</span><div id="speed">
+      <button type="button" data-speed="1" aria-pressed="false">×1</button>
+      <button type="button" data-speed="4" aria-pressed="true">×4</button>
+      <button type="button" data-speed="16" aria-pressed="false">×16</button>
+    </div></div>
+    <div class="pick"><span>Hop til</span><div id="jump">
+      <button type="button" data-jump="start" aria-pressed="true">Forfra</button>
+      <button type="button" data-jump="after" aria-pressed="false">Efter kæden</button>
+    </div></div>
+  </div>
+
+  <div class="cols">
+    <div class="phone" id="phone">
+      <header class="hud" id="hud"></header>
+      <main class="view" id="view"></main>
+      <div class="toast-box" id="toasts" aria-live="polite"></div>
+      <nav class="bar" id="bar" aria-label="Navigation"></nav>
+    </div>
+
+    <aside class="notes">
+      <div>
+        <h2>Prøv det</h2>
+        <ol>
+          <li>Lad helten slå 10 fjender. Så åbner Bounties, og den første er klar.</li>
+          <li>Tryk <b>Claim</b> på linjen øverst på Battle.</li>
+          <li>Følg kæden. Når et trin kræver et køb, en anden mob eller et merge, fører linjen dig til Shop, Zones eller Gear.</li>
+          <li>Brug dine Marks på perks nederst på skærmen Bounties (Menu → Bounties).</li>
+          <li><b>Efter kæden</b> hopper til tavlen med tre pladser, Swap og Rank 3.</li>
+        </ol>
+      </div>
+      <div>
+        <h2>Ægte og mock</h2>
+        <ul>
+          <li><b>Ægte:</b> kampen, Gold, levels, drops, shoppen, merges og bossens krav.</li>
+          <li><b>Mock:</b> Bounties, Marks, Rank og perks. Swap og Gilded virker. De andre perks viser kun deres tal.</li>
+          <li>Intet gemmes. En genindlæsning starter forfra.</li>
+        </ul>
+      </div>
+      <div>
+        <h2>Det, jeg gerne vil have dit blik på</h2>
+        <ul>
+          <li>Er linjen på Battle nok til, at starten føles mindre passiv, eller fylder den for meget?</li>
+          <li>Kommer trinene i kæden i et godt tempo ved ×1?</li>
+          <li>Er rosa den rigtige farve til Marks?</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+</div>
+<script type="module" src="./bounty-bud/main.ts"></script>
+</body>
+</html>
