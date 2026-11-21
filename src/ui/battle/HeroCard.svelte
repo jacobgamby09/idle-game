@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, ascensionUnlocked, bossDef, canAscend, chestDef, fmt, pointsToPlace, isChestEnemy, isMountEnemy, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem } from '../../core/index';
+  import { BOSSES, ascensionPending, ascensionUnlocked, bossDef, canAscend, chestDef, fmt, pointsToPlace, isChestEnemy, isMountEnemy, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
-  import { game, go, onFrame } from '../game.svelte';
+  import { game, go, onFrame, ui } from '../game.svelte';
   import Icon, { type IconName } from '../Icon.svelte';
   import { tierClass, slotDef, xpEffect } from '../labels';
   import { pulse } from '../pulse';
@@ -31,6 +31,8 @@
   /** Beslutninger, der venter på helten: points at sætte, og om den kan ascende. Vises som små mærker under navnet. */
   const toPlace = $derived(pointsToPlace(hero));
   const canAsc = $derived(ascensionUnlocked(game) && canAscend(hero));
+  /** Ascension levels, der venter på at blive indløst. */
+  const waiting = $derived(ascensionPending(hero));
   const drop = $derived(lastDrop[hero.id]);
   const dropItem = $derived(drop ? parseItem(drop.key) : null);
 
@@ -70,26 +72,35 @@
     <div class="hc-left">
       <span class="hc-name">
         {hero.name} <span class="lv">Lv {hero.level}</span>
-        {#if hero.ascensions > 0}<span class="stars" title="Ascensions">★{hero.ascensions}</span>{/if}
+        {#if hero.ascensions > 0}<span class="stars" title="Ascension level">★{hero.ascensions}</span>{/if}
       </span>
       {#if toPlace > 0 || canAsc}
         <div class="hc-flags">
           {#if toPlace > 0}<button type="button" class="flag" aria-label="{toPlace} skill points to place" onclick={() => go('hero', index)}>{toPlace} {toPlace === 1 ? 'point' : 'points'}</button>{/if}
-          {#if canAsc}<button type="button" class="flag ready" aria-label="Ready to ascend" onclick={() => go('ascension', index)}>Ascend</button>{/if}
+          {#if canAsc}<button type="button" class="flag ready" aria-label="Ready to ascend, {waiting} {waiting === 1 ? 'level' : 'levels'} waiting" onclick={() => go('ascension', index)}>Ascend +{waiting}</button>{/if}
         </div>
       {/if}
     </div>
-    <span class="hc-zone">
+    <!-- Feltet med zone og mob er en knap, der åbner mob-arket (MobSheet.svelte), så helten kan sendes videre uden om kortet. -->
+    {#snippet where()}
       <b>{zone.name}</b><br>
       {#if inBoss}
         <span class="bossname">{bossDef(hero.fight.boss!).name}</span>
       {:else if wild}
         <span class="wild">{wild}</span>
       {:else}
-        {mob.name} <span class="mlv">Lv {mob.level}</span>
+        {mob.name}
       {/if}
       {#if !wild}<span class="props"><EnemyTags enemy={inBoss ? bossDef(hero.fight.boss!) : mob} /></span>{/if}
-    </span>
+    {/snippet}
+    {#if !inBoss}
+      <button type="button" class="hc-zone pick" aria-label="{zone.name}, {mob.name}. Change mob" onclick={() => (ui.mobSheet = index)}>
+        <span>{@render where()}</span>
+        <svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+    {:else}
+      <span class="hc-zone">{@render where()}</span>
+    {/if}
   </div>
 
   <canvas bind:this={canvas} aria-label="{hero.name} fighting in {zone.name}"></canvas>
@@ -147,6 +158,8 @@
   .stars { font-size: 12px; color: var(--gold); }
   .hc-zone { font: 600 11px var(--f-mono); color: var(--muted); text-align: right; }
   .hc-zone b { color: var(--ink); }
+  .hc-zone.pick { display: flex; align-items: center; gap: 8px; background: var(--bg); border: 1.5px solid var(--accent); border-radius: 10px; padding: 5px 7px 5px 10px; cursor: pointer; }
+  .chev { flex: none; color: var(--accent); }
   .bossname { color: var(--enemy); font-weight: 700; }
   .wild { color: var(--gold); font-weight: 700; }
   .props { display: flex; justify-content: flex-end; margin-top: 3px; }
@@ -164,7 +177,6 @@
   .note.boss { color: var(--enemy); }
   .note.xpm { color: var(--enemy); }
   .note.xpm.up { color: var(--hero); }
-  .mlv { color: var(--ink); }
   .note.new { color: var(--accent); }
   .mini { height: 3px; background: var(--rule); border-radius: 2px; overflow: hidden; margin-top: 3px; }
   .mini i { display: block; height: 100%; background: var(--enemy); }

@@ -2,7 +2,7 @@
   // Overblik over alle helte: det fælles gear øverst og én boks pr. helt med level, XP og de vigtigste tal.
   // Boksen har heltens skill points (ét pr. level, se SkillPoints.svelte), og nederst fører en linje til Ascension, når den er låst op.
   // Gear giver grundtallene, og hvert level ganger Damage og Health op (LEVEL_BONUS).
-  import { LEVEL_BONUS, heroMount, ascendReq, ascensionUnlocked, bossDef, canAscend, fmt, heroStats, levelMult, mobDef, slotOpen, xpBoost, xpToNext, zoneDef } from '../core/index';
+  import { LEVEL_BONUS, heroMount, ascensionPending, ascensionProgress, ascensionUnlocked, bossDef, canAscend, fmt, heroStats, levelMult, mobDef, slotOpen, xpBoost, xpToNext, zoneDef } from '../core/index';
   import GearSlots from './GearSlots.svelte';
   import PixelIcon from './PixelIcon.svelte';
   import SkillPoints from './SkillPoints.svelte';
@@ -11,7 +11,7 @@
 </script>
 
 <div class="view-in">
-  <div class="shead"><h1>Heroes</h1><span class="sub">This Prestige</span></div>
+  <div class="shead"><h1>Heroes</h1></div>
 
   <div class="shead"><h2>Shared gear</h2><button type="button" class="btn sm" onclick={() => go('gear')}>Manage gear</button></div>
   <GearSlots />
@@ -22,6 +22,7 @@
     {@const need = xpToNext(hero.level)}
     {@const boss = hero.fight.mode === 'boss' && hero.fight.boss ? bossDef(hero.fight.boss) : null}
     {@const mob = mobDef(hero.target)}
+    {@const asc = ascensionProgress(hero)}
     <section class="card hero">
       <div class="row">
         <span class="name">{hero.name}</span>
@@ -53,13 +54,13 @@
       <button type="button" class="asc" onclick={() => go('ascension', i)}>
         <span class="a-stat ess"><PixelIcon src={essenceIcon()} /> Ascension {hero.ascensions}</span>
         <span class="a-stat xp">XP ×{xpBoost(hero).toFixed(2)}</span>
-        <span class="a-go">{canAscend(hero) ? 'Ascend' : `Lv ${hero.level} / ${ascendReq(hero)}`} ›</span>
+        <span class="a-go">{canAscend(hero) ? `Ascend +${ascensionPending(hero)}` : ascensionPending(hero) ? `+${ascensionPending(hero)} waiting` : `Next ${Math.floor((asc.have / asc.need) * 100)}%`} ›</span>
       </button>
       {/if}
     </section>
   {/each}
 
-  <p class="sub">Gear gives the base numbers. Each level adds +{Math.round(LEVEL_BONUS * 100)}% Damage and Health on top, and one skill point. Points stay where you put them until the hero ascends. Level, points and ascension are each hero's own.</p>
+  <p class="sub">Gear gives the base numbers. Each level adds +{Math.round(LEVEL_BONUS * 100)}% Damage and Health on top, and one skill point. Points stay where you put them until the hero ascends. All XP also counts toward the hero's ascension level. Level, points and ascension are each hero's own.</p>
 </div>
 
 <style>

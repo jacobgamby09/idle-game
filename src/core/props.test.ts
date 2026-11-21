@@ -55,6 +55,7 @@ describe('fjendernes egenskaber', () => {
   it('Armor gør hårde slag mere værd end attack speed', () => {
     const s = facing('golem', 30), h = s.heroes[0]!;
     addItems(s, 'weapon', 4);
+    h.ascensions = 12;
     const hs = heroStats(s, h);
     const fast = estimate(s, h, 'golem', { ...hs, speed: hs.speed * 2 }).timeToKill;
     const hard = estimate(s, h, 'golem', { ...hs, damage: hs.damage * 2 }).timeToKill;
@@ -81,6 +82,7 @@ describe('fjendernes egenskaber', () => {
     // Fjenden kommer aldrig over sit fulde liv, og en stærk helt får den ned.
     const s2 = facing('treant', 40), h2 = s2.heroes[0]!;
     addItems(s2, 'weapon', 4);
+    h2.ascensions = 6;
     for (let i = 0; i < 600; i++) {
       tick(s2, 0.05);
       const e = h2.fight.enemy;

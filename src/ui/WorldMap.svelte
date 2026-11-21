@@ -1,9 +1,9 @@
 <script lang="ts">
   // Overworld-kortet: World 1 som en ø i pixel art, som man trækker rundt på. Indgangen til Zones.
-  // Hver zone har et mærke med navn, level-spænd og drops, bossen står på stien ud af zonen, og heltene står, hvor de farmer.
+  // Hver zone har et mærke med navn og drops, bossen står på stien ud af zonen, og heltene står, hvor de farmer.
   // Låste egne ligger i tåge og viser kun kravet. Et tryk på et mærke eller på selve egnen vælger zonen.
   import { onMount } from 'svelte';
-  import { BOSSES, WORLDS, ZONES, bossDef, heroMount, bossStatus, mobDef, zoneLevels, zoneOpen } from '../core/index';
+  import { BOSSES, WORLDS, ZONES, bossDef, heroMount, bossStatus, mobDef, zoneOpen } from '../core/index';
   import Icon, { type IconName } from './Icon.svelte';
   import { shadowOf } from './art/biomes';
   import { heroArt, mountArt } from './art/sprites';
@@ -104,12 +104,10 @@
     <canvas bind:this={canvas} onclick={tap} aria-label="Map of World 1"></canvas>
 
     {#each zones as z (z.id)}
-      {@const lv = zoneLevels(z)}
       {@const isOpen = open.includes(z.id)}
       {@const s = SPOTS[z.id]!}
       <button type="button" class="zl" class:locked={!isOpen} style={at(s.label[0], s.label[1])} onclick={() => pick(z.id)}>
         <b class="zn">{z.name}</b>
-        <span class="zv">Lv {lv.min}–{lv.max}</span>
         {#if isOpen}
           <span class="zd">
             {#each z.mobs as m (m.id)}

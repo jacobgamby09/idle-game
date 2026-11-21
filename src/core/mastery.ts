@@ -61,8 +61,9 @@ export const MASTERY: readonly MasteryDef[] = [
     thresholds: [1, 2, 3, 4], bonus: 'power', step: 0.03,
   })),
   { id: 'gear:merges', group: 'gear', name: 'Merges', unit: 'merges', thresholds: [10, 50, 200, 500], bonus: 'gold', step: 0.05 },
+  // Trofæet tæller ascension levels på tværs af helte, ikke tryk på Ascend, så det ikke betaler sig at indløse ét level ad gangen.
   // Ascension giver selv XP, så trofæet giver noget andet: flere gear drops (en andel af mobbens dropchance, som Fortune).
-  { id: 'ascension:count', group: 'ascension', name: 'Ascensions', unit: 'ascensions', thresholds: [1, 5, 15, 30], bonus: 'loot', step: 0.02 },
+  { id: 'ascension:count', group: 'ascension', name: 'Ascensions', unit: 'ascension levels', thresholds: [1, 10, 30, 60], bonus: 'loot', step: 0.02 },
 ];
 
 const BY_ID = new Map(MASTERY.map(d => [d.id, d]));

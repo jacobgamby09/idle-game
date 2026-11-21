@@ -5,7 +5,7 @@ export * from './state';
 export { rand, randRange } from './rng';
 export { slotStat, addItems, canMerge, merge } from './gear';
 export { heroStats, findHero, addHero, gainXp, type HeroStats } from './hero';
-export { ascend, ascendReq, ascensionPower, ascensionPowerAt, ascensionUnlocked, canAscend, homeMob, xpBoost, xpBoostAt } from './ascension';
+export { ascend, ascensionCost, ascensionEarned, ascensionPending, ascensionPower, ascensionPowerAt, ascensionProgress, ascensionTotal, ascensionUnlocked, canAscend, homeMob, xpBoost, xpBoostAt } from './ascension';
 export {
   addPoint, autoFill, canAddPoint, canRespec, headStart, pointsFree, pointsSpent, pointsToPlace, pointsTotal, respec, respecCost, setRepeat,
   skillDef, skillOpen, skillRoom,

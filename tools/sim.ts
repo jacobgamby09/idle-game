@@ -1,5 +1,5 @@
 // Simulator: spiller kernen igennem i Node med en simpel "bot", så tempoet kan tunes.
-// Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n] [--solo] [--ascend=stall] [--stall=sek] [--noshop] [--nomount] [--nochest] [--nobounty] [--mount=n] [--quiet]
+// Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n] [--solo] [--redeem=n|stall|never] [--stall=sek] [--noshop] [--nomount] [--nochest] [--nobounty] [--mount=n] [--quiet]
 //   timer     hvor længe der simuleres (standard 8)
 //   --every   hvor tit botten kigger forbi og merger, tager bosser og vælger mobs (standard 120 sek)
 //   --heroes  antal helte fra start (standard 1). Hero 2 kommer ellers af sig selv ved 50 hentede bounties.
@@ -9,13 +9,18 @@
 //   --nochest  ingen kister i banen (til sammenligning)
 //   --nobounty  botten henter ikke bounties og køber ingen perks (til sammenligning)
 //   --mount   start med mountet på dette level (standard 0)
-//   --ascend  stall: botten venter med at ascende, til helten ikke er steget i level i --stall sekunder (standard 900).
-//             Uden flaget ascender botten, så snart en helt har nået kravet. Det er langt det hurtigste (målt 19. nov. 2026).
+//   --redeem  hvornår botten ascender (indløser de ascension levels, der venter): --redeem=n, når n levels venter (standard 1),
+//             --redeem=stall, når helten ikke er steget i level i --stall sekunder (standard 900), og --redeem=never aldrig
+//             (til at vise, at man går i stå uden ascension). Botten venter altid, hvis en boss er klar, og helten ville vinde over den.
+//   --cbase, --cgrow  overstyrer kurven: ascension level n koster cbase × cgrow^(n − 1) XP (776 og 1,5 i spillet).
+//   --cxp, --cpower   overstyrer, hvad et ascension level giver: XP lagt til (0,25) og faktoren på Damage og Health (1,08).
+//   --gap     gør fjenderne stærkere pr. zone oven i spillets tal: zone nr. z (0, 1, 2) får z × gap trin i power (mobs, boss og The Warden).
+//   --boss    trin i power oven i spillets tal til hver boss i rækkefølge, fx --boss=0.5,0,-0.5,0 (Meadow Brute, Elder Treant, Cave Wyrm, The Warden).
 // Loggen viser, hvad hver mur krævede: heltens level, gear og ascensions, når en boss bliver klar, og når den falder,
 // og hvor svære mobs i den næste zone er, når zonen åbner.
 import {
-  BOSSES, MAX_TIER, MOBS, SHOP, SKILLS, SLOTS, ZONES,
-  addHero, addPoint, advance, ascend, ascendReq, bossDef, canRide, ride, rider, seatMounts, bossStatus, buyShop, canBuyShop, shopCost, canAscend, canMerge, challenge, estimate, pointsFree, pointsSpent, skillRoom, xpBoost,
+  ASCENSION, BOSSES, CURVE, MAX_TIER, MOBS, SHOP, SKILLS, SLOTS, ZONES,
+  addHero, addPoint, advance, ascend, ascensionPending, bossDef, canRide, ride, rider, seatMounts, bossStatus, buyShop, canBuyShop, shopCost, canAscend, canMerge, challenge, estimate, pointsFree, pointsSpent, skillRoom, xpBoost,
   fmt, heroStats, merge, mobDef, chestTuning, mountDef, mountLevel, mountTuning, newGame, openZones, reqProgress, setTarget, xpMult,
   BOUNTY, MOUNTS, PERKS, bountiesReady, bountyDone, buyPerk, canBuyPerk, canSwapBounty, claimBounty, heroRecruited, perkCost, perkOpen, swapBounty,
   type GameEvent, type GameState, type Hero,
@@ -32,7 +37,6 @@ const every = flag('every', 120);
 const seed = flag('seed', 1);
 const heroCount = flag('heroes', 1);
 const stall = flag('stall', 900);
-const asap = !args.includes('--ascend=stall');
 const quiet = args.includes('--quiet');
 const noShop = args.includes('--noshop');
 const noMount = args.includes('--nomount');
@@ -49,6 +53,32 @@ for (const key of ['walk', 'charge', 'power'] as const) {
   const [base, step] = a.split('=')[1]!.split(',').map(Number);
   Object.assign(mountDef('stag')[key], { base: base ?? 0, step: step ?? 0 });
 }
+// Til tuning af ascension: kurven og hvad et level giver.
+Object.assign(ASCENSION, {
+  base: flag('cbase', ASCENSION.base), growth: flag('cgrow', ASCENSION.growth),
+  xp: flag('cxp', ASCENSION.xp), power: flag('cpower', ASCENSION.power),
+});
+const redeemArg = args.find(x => x.startsWith('--redeem='))?.split('=')[1] ?? '1';
+const redeemStall = redeemArg === 'stall';
+const redeemAt = redeemStall ? 1 : redeemArg === 'never' ? Infinity : Number(redeemArg);
+
+// Til tuning: stærkere eller svagere fjender. Tallene regnes om, som om fjendens power var højere (liv, skade, Armor, XP og Gold følger kurven).
+function shift(e: { power: number; hp: number; dmg: number; armor: number; xp?: number; gold?: number }, d: number): void {
+  if (!d) return;
+  e.power += d;
+  e.hp *= CURVE.hpGrowth ** d;
+  e.dmg *= CURVE.dmgGrowth ** d;
+  e.armor *= CURVE.hpGrowth ** d;
+  if (e.xp !== undefined) e.xp *= CURVE.xpGrowth ** d;
+  if (e.gold !== undefined) e.gold *= CURVE.goldGrowth ** d;
+}
+const gap = flag('gap', 0);
+const bossArg = (args.find(x => x.startsWith('--boss='))?.split('=')[1] ?? '').split(',').map(Number);
+ZONES.forEach((z, i) => { for (const m of z.mobs) shift(m, gap * i); });
+BOSSES.forEach((b, i) => shift(b, gap * ZONES.findIndex(z => z.id === b.zone) + (bossArg[i] || 0)));
+/** Hvor mange gange hver helt har ascended (ikke hvor mange levels). */
+const redeems = new Map<string, number>();
+
 if (!(hours > 0) || !(every > 0)) {
   console.error('Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n]');
   process.exit(1);
@@ -59,25 +89,25 @@ if (!(hours > 0) || !(every > 0)) {
 const lastLevelUp = new Map<string, number>();
 
 /**
- * Ascension: helten ascender, så snart den har nået kravet (eller først, når den ikke er steget i level i `stall` sekunder,
- * med --ascend=stall). Botten venter, hvis en boss er klar, og helten ville vinde over den.
+ * Ascension: helten indløser de levels, der venter, når der er nok af dem (--redeem=n), eller når den er gået i stå (--redeem=stall).
+ * Botten venter, hvis en boss er klar, og helten ville vinde over den.
  */
 function tryAscend(s: GameState): void {
-  if (stall <= 0 && !asap) return;
   for (const h of s.heroes) {
-    if (!canAscend(h)) continue;
-    if (!asap && s.time - (lastLevelUp.get(h.id) ?? 0) < stall) continue;
+    if (ascensionPending(h) < redeemAt || !canAscend(h)) continue;
+    if (redeemStall && s.time - (lastLevelUp.get(h.id) ?? 0) < stall) continue;
     if (BOSSES.some(b => bossStatus(s, b.id) === 'ready' && estimate(s, h, b.id).wins)) continue;
-    const from = h.level, need = ascendReq(h);
-    ascend(s, h);
+    const from = h.level, was = h.ascensions;
+    if (!ascend(s, h)) continue;
+    redeems.set(h.id, (redeems.get(h.id) ?? 0) + 1);
     lastLevelUp.set(h.id, s.time);
-    mark(s, `${h.name} ascender fra Lv ${from} (krav ${need}) → Ascension ${h.ascensions}, XP ×${xpBoost(h).toFixed(2)}`);
+    mark(s, `${h.name} ascender fra Lv ${from}: Ascension ${was} → ${h.ascensions}, XP ×${xpBoost(h).toFixed(2)}`);
   }
 }
 
 /** Heltens tilstand til loggen: level, gear-tiers, heltens ascension og points sat. */
 function describe(s: GameState, h: Hero): string {
-  return `Lv ${h.level} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · asc ${h.ascensions}${h.mount ? ' · rider' : ''} · ${pointsSpent(h)} points · shop ${shopLevels(s)}`;
+  return `Lv ${h.level} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · asc ${h.ascensions}${ascensionPending(h) ? ` (+${ascensionPending(h)} venter)` : ''}${h.mount ? ' · rider' : ''} · ${pointsSpent(h)} points · shop ${shopLevels(s)}`;
 }
 
 /** Shoppens levels i rækkefølge, fx "4/2/1/6/3/3" (Stride, Recovery, Rest, Bounty, Sharpen, Toughen). */
@@ -165,6 +195,9 @@ function chooseTargets(s: GameState) {
   // En boss, der er klar, men ikke taget, er for stærk endnu.
   const blocked = BOSSES.some(b => bossStatus(s, b.id) === 'ready');
   const taken = new Set<string>();
+  // Kædens trin om en bestemt mob (fx "Kill 25 Slimes"): en spiller går derhen, så det gør botten også.
+  // Ellers står kæden stille for en bot, der aldrig kommer forbi Slime, og Hero 2 kommer aldrig.
+  const step = noBounty ? undefined : s.bounties.slots.find(b => b && b.chain !== undefined && b.kind === 'mob' && !bountyDone(s, b));
   for (const h of s.heroes) {
     if (h.fight.mode === 'boss') continue;
     const hs = heroStats(s, h);
@@ -174,7 +207,8 @@ function chooseTargets(s: GameState) {
     if (!options.length) continue;
 
     let pick = undefined as (typeof options)[number] | undefined;
-    if (goal) {
+    if (step && !taken.has(step.ref!)) pick = options.find(o => o.m.id === step.ref);
+    if (!pick && goal) {
       // Farm den mob i målet, der tager længst tid at få på plads.
       const unmet = reqProgress(s, goal.id).filter(r => !r.done && !taken.has(r.mob));
       let worst = -1;
@@ -280,7 +314,7 @@ console.log('Slutstatus');
 for (const h of s.heroes) {
   const hs = heroStats(s, h);
   const m = mobDef(h.target);
-  console.log(`  ${h.name}: ${h.ascensions} ascensions (næste kræver Lv ${ascendReq(h)}) · XP ×${xpBoost(h).toFixed(2)}${h.mount ? ` · rider ${mountDef(h.mount).name}` : ''} · ${SKILLS.map(k => `${k.name} ${h.build.points[k.id]}/${k.max}`).join(' · ')}`);
+  console.log(`  ${h.name}: Ascension ${h.ascensions} (+${ascensionPending(h)} venter) efter ${redeems.get(h.id) ?? 0} indløsninger · ${fmt(h.ascXp)} XP i alt · XP ×${xpBoost(h).toFixed(2)}${h.mount ? ` · rider ${mountDef(h.mount).name}` : ''} · ${SKILLS.map(k => `${k.name} ${h.build.points[k.id]}/${k.max}`).join(' · ')}`);
   console.log(`  ${h.name} Lv ${h.level} · Dmg ${fmt(hs.damage)} · HP ${fmt(hs.maxHp)} · ${hs.speed.toFixed(2)}/s · Block ${fmt(hs.block)} · Crit ${Math.round(hs.critChance * 100)}% ×${hs.critMult.toFixed(1)} · Pierce ${Math.round(hs.pierce * 100)}% · farmer ${m.name} (Lv ${m.level}, XP ×${xpMult(h.level, m.level).toFixed(1)})`);
 }
 console.log('  Gear:  ' + SLOTS.map(sl => {

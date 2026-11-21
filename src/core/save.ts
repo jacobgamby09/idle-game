@@ -1,5 +1,6 @@
 import Decimal from 'break_eternity.js';
-import { BOSSES, BOUNTY_CHAIN, MAX_TIER, MOBS, ASCENSION, MOUNTS, PERKS, SHOP, SKILLS, SLOTS, type BountyKind, type PerkId, type ShopId, type SkillId, type SlotId } from './data';
+import { BOSSES, BOUNTY_CHAIN, MAX_TIER, MOBS, MOUNTS, PERKS, SHOP, SKILLS, SLOTS, xpToNext, type BountyKind, type PerkId, type ShopId, type SkillId, type SlotId } from './data';
+import { ascensionTotal } from './ascension';
 import { syncRecruits } from './bounty';
 import { seatMounts, wardenMount } from './mount';
 import { addPoint } from './skills';
@@ -12,7 +13,7 @@ import { zoneOpen } from './zones';
 // Kampen gemmes ikke. Helten starter på vej mod sin mob med fuldt liv, og et bossforsøg i gang er afbrudt (det er gratis at prøve igen).
 
 /** Hæves, når formatet ændres på en måde, der kræver en omskrivning i `migrate`. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export interface SavedHero {
   id: string;
@@ -21,6 +22,8 @@ export interface SavedHero {
   xp: number;
   target: string;
   ascensions: number;
+  /** Al XP, helten har tjent, nogensinde. */
+  ascXp?: number;
   /** Det mount, helten rider. */
   mount?: string | null;
   /** Heltens skill points som rækkefølgen, de er sat i. Tallene pr. skill regnes ud fra den ved indlæsning. */
@@ -61,7 +64,7 @@ export function toSave(s: GameState, at: number, fresh: string[] = []): SaveFile
       gold: s.gold.toString(),
       heroes: s.heroes.map(h => ({
         id: h.id, name: h.name, level: h.level, xp: h.xp, target: h.target,
-        ascensions: h.ascensions, mount: h.mount,
+        ascensions: h.ascensions, ascXp: h.ascXp, mount: h.mount,
         build: { order: [...h.build.order], last: [...h.build.last], queue: [...h.build.queue], repeat: h.build.repeat },
       })),
       gear: Object.fromEntries(SLOTS.map(sl => [sl.id, { best: s.gear[sl.id].best, stash: [...s.gear[sl.id].stash] }])),
@@ -112,6 +115,15 @@ const RECRUIT_STEPS = [0, 10, 30, 60, 100, 150];
 /** Hvad Recruit kostede i version 2, hvor den var ét køb. */
 const RECRUIT_PRICE = 150;
 
+/** Kravet til en ascension i version 4 og 5: Lv 14 første gang og 5 levels mere for hver. */
+const OLD_ASCEND = { first: 14, step: 5 };
+/** Den XP, det koster at gå fra level 1 til `level`. */
+function xpToLevel(level: number): number {
+  let xp = 0;
+  for (let l = 1; l < level; l++) xp += xpToNext(l);
+  return xp;
+}
+
 /**
  * Skriver et gem fra en ældre version om til den nuværende.
  * Hero 2 var en perk (Recruit) i version 1 og 2 og er nu belønningen for et antal hentede bounties,
@@ -142,7 +154,7 @@ function migrate(file: Obj): Obj {
       h.ascensions = n;
       delete h.ascension;
     }
-    const met = Math.max(0, Math.floor((top - ASCENSION.firstLevel) / ASCENSION.levelStep) + 1);
+    const met = Math.max(0, Math.floor((top - OLD_ASCEND.first) / OLD_ASCEND.step) + 1);
     if (st) st.ascension = Math.min(count, met);
     file.v = 4;
   }
@@ -155,6 +167,17 @@ function migrate(file: Obj): Obj {
     if (st) delete st.ascension;
     file.v = 5;
   }
+  if (file.v === 5) {
+    // Ascension level optjenes nu løbende af al XP, helten tjener. Et gammelt gem får den XP, helten mindst har tjent:
+    // det, hver af dens ascensions krævede, og det, den har nu. Dens ascensions bliver stående som indløste levels, og resten venter på Ascend.
+    const st = isObj(file.state) ? file.state : null;
+    for (const h of st && Array.isArray(st.heroes) ? st.heroes.filter(isObj) : []) {
+      let xp = xpToLevel(int(h.level, 1, 1)) + num(h.xp, 0);
+      for (let a = 0, n = int(h.ascensions, 0); a < n; a++) xp += xpToLevel(OLD_ASCEND.first + OLD_ASCEND.step * a);
+      h.ascXp = xp;
+    }
+    file.v = 6;
+  }
   return file;
 }
 
@@ -166,6 +189,8 @@ function loadHero(raw: unknown, i: number, s: GameState): Hero {
   h.level = int(o.level, 1, 1);
   h.xp = num(o.xp, 0);
   h.ascensions = int(o.ascensions, 0);
+  // Helten kan ikke have indløst flere ascension levels, end dens XP rækker til.
+  h.ascXp = Math.max(num(o.ascXp, 0), ascensionTotal(h.ascensions));
   h.mount = typeof o.mount === 'string' ? o.mount : null;
   // Points sættes i den gemte rækkefølge med de samme regler som i spillet, så de aldrig kan være flere, end level og lofter tillader.
   const b = isObj(o.build) ? o.build : {};

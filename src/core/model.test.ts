@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
   RESPAWN_TIME, addHero, addItems, advance, ascend, bossStatus, canAscend, canChallenge, canMerge, challenge,
-  ASCENSION, ASCENSION_UNLOCK_LEVEL, BREAKPOINTS, Decimal, HERO_BASE, SKILLS, addMastery, addPoint, ascendLevel, ascendReq, ascensionUnlocked, autoFill, canAddPoint,
+  ASCENSION, ASCENSION_UNLOCK_LEVEL, BREAKPOINTS, Decimal, HERO_BASE, SKILLS, addMastery, addPoint, ascensionCost, ascensionEarned, ascensionPending, ascensionPowerAt, ascensionProgress, ascensionTotal, ascensionUnlocked, autoFill, canAddPoint,
   canRespec, estimate, fromSave, gainXp, headStart, pointsFree, pointsToPlace, pointsTotal, respec, respecCost, setRepeat, skillOpen, toSave, xpBoost,
   MASTERY, MOBS, masteryBonus, masteryDef, masteryTier, masteryTotals, masteryUnlocked, masteryVisible, gearStat, heroStats, levelMult, merge, mergeCost, mobDef, newGame, reqProgress, setTarget, tick, xpMult, xpToNext, zoneLevels, zoneDef, zoneOpen,
-  type GameEvent, type GameState,
+  type GameEvent, type GameState, type Hero,
 } from './index';
 
 /** En helt på højt level. Level giver faste tal, så den er stærk nok til Meadow-bossen. */
 function strong(s: GameState, level = 60) {
   const h = s.heroes[0]!;
   h.level = level;
+  return h;
+}
+/** Giver helten XP nok til `levels` ascension levels mere, end den har indløst. */
+function earn(h: Hero, levels = 1) {
+  h.ascXp = ascensionTotal(h.ascensions + levels);
   return h;
 }
 
@@ -159,23 +164,55 @@ describe('kamp og belønninger', () => {
 });
 
 describe('ascension', () => {
-  it('kræver et level, der vokser for hver ascension', () => {
-    expect([0, 1, 2, 3].map(ascendLevel)).toEqual([14, 19, 24, 29]);
+  it('optjener ascension levels af al XP på en kurve, der vokser og aldrig nulstilles', () => {
+    expect([1, 2, 3].map(ascensionCost)).toEqual([ASCENSION.base, ASCENSION.base * ASCENSION.growth, ASCENSION.base * ASCENSION.growth ** 2]);
+    expect(ascensionTotal(3)).toBeCloseTo(ASCENSION.base * (1 + ASCENSION.growth + ASCENSION.growth ** 2));
+    expect(ascensionEarned(0)).toBe(0);
+    expect(ascensionEarned(ASCENSION.base - 1)).toBe(0);
+    expect(ascensionEarned(ASCENSION.base)).toBe(1);
+    expect(ascensionEarned(ascensionTotal(7))).toBe(7);
+    expect(ascensionEarned(ascensionTotal(7) - 1)).toBe(6);
+    // Det første level er optjent, omkring når helten når Lv 14 første gang.
+    let xp = 0;
+    for (let l = 1; l < ASCENSION_UNLOCK_LEVEL; l++) xp += xpToNext(l);
+    expect(ascensionEarned(xp)).toBe(1);
+    expect(ascensionEarned(xp - xpToNext(ASCENSION_UNLOCK_LEVEL - 1))).toBe(0);
+
     const s = newGame();
     const h = s.heroes[0]!;
-    h.level = 13;
     expect(canAscend(h)).toBe(false);
     expect(ascend(s, h)).toBe(false);
-    expect(h.level).toBe(13);
-    h.level = 14;
+    // XP tæller både mod level og mod ascension.
+    gainXp(h, ASCENSION.base + 10);
+    expect(h.ascXp).toBe(ASCENSION.base + 10);
+    expect(ascensionPending(h)).toBe(1);
+    expect(ascensionProgress(h)).toEqual({ level: 2, have: 10, need: ascensionCost(2) });
+    const level = h.level;
+    expect(level).toBeGreaterThan(1);
     expect(ascend(s, h)).toBe(true);
     expect(h.ascensions).toBe(1);
-    expect(ascendReq(h)).toBe(19);
-    // Det level, der var nok første gang, er ikke nok anden gang.
-    h.level = 14;
+    expect(h.level).toBe(1);
+    // Banken nulstilles ikke, så vejen mod det næste level fortsætter, hvor den slap.
+    expect(h.ascXp).toBe(ASCENSION.base + 10);
+    expect(ascensionPending(h)).toBe(0);
     expect(canAscend(h)).toBe(false);
-    h.level = 19;
-    expect(canAscend(h)).toBe(true);
+  });
+
+  it('indløser alle de levels, der venter, på én gang', () => {
+    const s = newGame();
+    const h = earn(strong(s, 20), 3);
+    expect(ascensionPending(h)).toBe(3);
+    const ev: GameEvent[] = [];
+    expect(ascend(s, h, ev)).toBe(true);
+    expect(h.ascensions).toBe(3);
+    expect(ascensionPending(h)).toBe(0);
+    // Trofæet tæller levels, ikke tryk på Ascend.
+    expect(s.mastery.ascensions).toBe(3);
+    // Repeat last build slås til ved heltens første ascension, uanset hvor mange levels den indløser.
+    expect(h.build.repeat).toBe(true);
+    // Precision og Ferocity åbner ved level 1 og 3.
+    expect(skillOpen(h, 'ferocity')).toBe(true);
+    expect(skillOpen(h, 'fortune')).toBe(false);
   });
 
   it('er låst, til en helt når kravet til den første ascension, og bliver ved med at være åben', () => {
@@ -201,7 +238,7 @@ describe('ascension', () => {
     setTarget(s, h, 'bear');
     h.xp = 5;
     addPoint(h, 'might', 3); addPoint(h, 'vigor', 2);
-    expect(ascend(s, h)).toBe(true);
+    expect(ascend(s, earn(h))).toBe(true);
     expect(h.level).toBe(1);
     expect(h.xp).toBe(0);
     expect(h.ascensions).toBe(1);
@@ -212,31 +249,35 @@ describe('ascension', () => {
     expect(s.gear.weapon.best).toBe(3);
     expect(zoneOpen(s, 'forest')).toBe(true);
     // Gearet giver stadig sine faste tal på level 1, ganget med ascensionens bonus.
-    expect(heroStats(s, h).damage).toBeCloseTo((HERO_BASE.damage + gearStat('weapon', 3)) * (1 + ASCENSION.power));
+    expect(heroStats(s, h).damage).toBeCloseTo((HERO_BASE.damage + gearStat('weapon', 3)) * ASCENSION.power);
   });
 
   it('kan ikke ascende midt i et bossforsøg', () => {
     const s = newGame();
-    const h = strong(s, 30);
+    const h = earn(strong(s, 30));
     s.kills.wolf = 100; s.kills.boar = 50;
     tick(s, 0.05);
+    expect(canAscend(h)).toBe(true);
     challenge(s, h, 'meadow-boss');
     expect(canAscend(h)).toBe(false);
   });
 
-  it('er heltens egen: XP, Damage, Health og kravet følger helten selv', () => {
+  it('er heltens egen: XP, Damage, Health og kurven følger helten selv', () => {
     const s = newGame(5);
     const h = strong(s, 30), other = addHero(s);
     const before = heroStats(s, other);
-    ascend(s, h);
-    expect(xpBoost(h)).toBeCloseTo(ASCENSION.xpMult);
+    ascend(s, earn(h));
+    expect(xpBoost(h)).toBeCloseTo(1 + ASCENSION.xp);
     expect(xpBoost(other)).toBe(1);
     expect(heroStats(s, other).damage).toBeCloseTo(before.damage);
     expect(heroStats(s, other).maxHp).toBeCloseTo(before.maxHp);
-    // Den anden helt er ikke nulstillet og har sit eget krav.
+    // Den anden helt er ikke nulstillet og har sin egen kurve.
     expect(other.ascensions).toBe(0);
-    expect(ascendReq(other)).toBe(ASCENSION.firstLevel);
-    expect(ascendReq(h)).toBe(ASCENSION.firstLevel + ASCENSION.levelStep);
+    expect(other.ascXp).toBe(0);
+    expect(ascensionPending(other)).toBe(0);
+    // Hvert level ganger Damage og Health og lægger til XP.
+    expect(ascensionPowerAt(2)).toBeCloseTo(ASCENSION.power ** 2);
+    expect(ascensionPowerAt(0)).toBe(1);
     const ev: GameEvent[] = [];
     advance(s, 10, undefined, ev);
     const xpOf = (id: string) => {
@@ -246,7 +287,7 @@ describe('ascension', () => {
     };
     // Level 1 mod Slime (Lv 1) giver fuld XP, ganget med heltens eget boost. Trofæet for ascensions giver ikke XP oveni.
     expect(masteryBonus(s).xp).toBe(0);
-    expect(xpOf(h.id)).toBeCloseTo(mobDef('slime').xp * ASCENSION.xpMult);
+    expect(xpOf(h.id)).toBeCloseTo(mobDef('slime').xp * (1 + ASCENSION.xp));
     expect(xpOf(other.id)).toBeCloseTo(mobDef('slime').xp);
     // Trofæet tæller alle heltes ascensions og giver alle flere gear drops: en andel af mobbens dropchance, ikke procentpoint.
     expect(masteryBonus(s).loot).toBeCloseTo(0.02);
@@ -305,7 +346,7 @@ describe('skill points', () => {
     const s = newGame(3), h = strong(s, 14);
     const order = ['might', 'vigor', 'haste', 'might', 'vigor'] as const;
     for (const id of order) addPoint(h, id);
-    ascend(s, h);
+    ascend(s, earn(h));
     // Første gang slås den til af sig selv.
     expect(h.build.repeat).toBe(true);
     expect(h.build.queue).toEqual([...order]);
@@ -316,7 +357,7 @@ describe('skill points', () => {
     // Slået fra sætter den intet, og slået til igen fortsætter den, hvor den slap.
     const t = newGame(), g = strong(t, 14);
     for (const id of order) addPoint(g, id);
-    ascend(t, g);
+    ascend(t, earn(g));
     setRepeat(g, false);
     g.level = 3;
     expect(autoFill(g)).toBe(0);
@@ -373,6 +414,27 @@ describe('skill points', () => {
     expect(h.ascensions).toBe(3);
     // Precision og Ferocity er åbne ved ascension 3, Fortune er ikke.
     expect(h.build.order).toEqual(['precision', 'ferocity']);
+  });
+
+  it('et gem fra før kurven får den XP, helten har tjent, og de levels, der venter', () => {
+    const file = JSON.parse(JSON.stringify(toSave(newGame(), 0)));
+    file.v = 5;
+    const o = file.state.heroes[0];
+    delete o.ascXp;
+    o.ascensions = 2; o.level = 20; o.xp = 7;
+    const h = fromSave(file)!.state.heroes[0]!;
+    const to = (level: number) => { let xp = 0; for (let l = 1; l < level; l++) xp += xpToNext(l); return xp; };
+    // De to ascensions krævede Lv 14 og Lv 19, og helten står på Lv 20.
+    expect(h.ascXp).toBeCloseTo(to(14) + to(19) + to(20) + 7);
+    expect(h.ascensions).toBe(2);
+    expect(h.level).toBe(20);
+    expect(ascensionPending(h)).toBe(ascensionEarned(h.ascXp) - 2);
+    expect(ascensionPending(h)).toBeGreaterThan(0);
+    // Et gem uden XP kan ikke have indløst flere levels, end XP'en rækker til.
+    const bare = JSON.parse(JSON.stringify(toSave(newGame(), 0)));
+    bare.state.heroes[0].ascensions = 4;
+    delete bare.state.heroes[0].ascXp;
+    expect(fromSave(bare)!.state.heroes[0]!.ascXp).toBeCloseTo(ascensionTotal(4));
   });
 });
 
@@ -451,7 +513,7 @@ describe('mastery', () => {
     merge(s, 'weapon', 1);
     expect(s.mastery.merges).toBe(1);
     const ev: GameEvent[] = [];
-    ascend(s, h, ev);
+    ascend(s, earn(h), ev);
     expect(s.mastery.ascensions).toBe(1);
     expect(ev).toEqual([{ t: 'trophy', id: 'ascension:count', tier: 1 }]);
     expect(masteryVisible(s, masteryDef('ascension:count'))).toBe(true);

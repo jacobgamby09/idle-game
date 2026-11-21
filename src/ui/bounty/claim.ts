@@ -1,8 +1,9 @@
-// Det, der sker i UI'et, når en bounty hentes: Marks flyver hjem til HUD'en, og nyt på tavlen (og Hero 2) får en besked.
+// Det, der sker i UI'et, når en bounty hentes: Marks flyver hjem til HUD'en, nyt på tavlen får en besked, og Hero 2 får et unlock-kort.
 // Claim sker kun på skærmen Bounties.
 import { BOUNTY, claimBounty } from '../../core/index';
 import { game, save, ui } from '../game.svelte';
 import { toast } from '../toasts.svelte';
+import { announce, heroUnlock } from '../unlocks.svelte';
 
 const calm = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -44,7 +45,7 @@ export function claim(slot: number, from: Element | null): void {
   if (c.recruited) {
     // Helten står på Battle med det samme. Heroes får et mærke, til skærmen er åbnet.
     if (ui.screen !== 'hero') ui.fresh.hero = true;
-    toast(`<b>${game.heroes[1]?.name ?? 'Hero 2'} recruited</b> · your second hero joins the fight at Lv 1`, 8000);
+    announce(heroUnlock(game.heroes[1]?.name ?? 'Hero 2', 1));
   }
   if (c.chainDone) toast('<b>Getting started complete</b> · the board keeps bringing new bounties', 6000);
   else if (c.opened !== null) toast(`<b>${BOUNTY.labels[c.opened]} slot</b> opened on the board`, 5000);

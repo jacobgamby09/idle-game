@@ -1,12 +1,12 @@
 import Decimal from 'break_eternity.js';
-import { ascensionUnlocked } from './ascension';
+import { ascensionEarned, ascensionUnlocked } from './ascension';
 import { bountiesReady, bountiesStarted } from './bounty';
-import { BOSSES, MAX_TIER, MOUNTS, SLOTS, xpToNext, type SlotId } from './data';
+import { BOSSES, MAX_TIER, MOUNTS, SLOTS, type SlotId } from './data';
 import { MASTERY, masteryTier, masteryUnlocked } from './mastery';
 import { mountLevel, mountsUnlocked } from './mount';
 import { offlineCap } from './perks';
 import { shopUnlocked } from './shop';
-import type { GameState, Hero } from './state';
+import type { GameState } from './state';
 import { advance, STEP } from './tick';
 
 // Offline-tid. Når spilleren kommer tilbage, spiller kernen den tid, der er gået, med de samme regler som ellers,
@@ -22,7 +22,8 @@ export interface OfflineReport {
   gold: Decimal;
   kills: number;
   deaths: number;
-  heroes: { id: string; name: string; from: number; to: number; xp: number }[];
+  /** Pr. helt: level før og efter, XP tjent, og hvor mange ascension levels den optjente imens (de venter på Ascend). */
+  heroes: { id: string; name: string; from: number; to: number; xp: number; ascension: number }[];
   drops: { slot: SlotId; tier: number; n: number }[];
   /** Slots, der fik en ny bedste tier. */
   newBest: { slot: SlotId; tier: number }[];
@@ -41,20 +42,13 @@ export interface OfflineReport {
   unlocked: ('ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties')[];
 }
 
-/** Al XP, helten har fået siden level 1 (i denne ascension). */
-function totalXp(h: Hero): number {
-  let xp = h.xp;
-  for (let l = 1; l < h.level; l++) xp += xpToNext(l);
-  return xp;
-}
-
 /** Spiller `away` sekunder (højst loftet) og fortæller, hvad der skete. */
 export function offlineProgress(s: GameState, away: number, cap = offlineCap(s)): OfflineReport {
   const gone = away > 0 ? away : 0;
   const seconds = Math.min(cap, gone);
 
   const gold = s.gold, kills = s.lifetime.kills, deaths = s.lifetime.deaths, chests = s.lifetime.chests;
-  const heroes = s.heroes.map(h => ({ id: h.id, level: h.level, xp: totalXp(h) }));
+  const heroes = s.heroes.map(h => ({ id: h.id, level: h.level, xp: h.ascXp }));
   const gear = SLOTS.map(sl => ({ slot: sl.id, best: s.gear[sl.id].best, stash: [...s.gear[sl.id].stash] }));
   const tiers = MASTERY.map(d => masteryTier(s, d));
   const defeated = new Set(Object.keys(s.defeated));
@@ -77,7 +71,7 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
   };
   for (const b of heroes) {
     const h = s.heroes.find(x => x.id === b.id);
-    if (h) r.heroes.push({ id: h.id, name: h.name, from: b.level, to: h.level, xp: totalXp(h) - b.xp });
+    if (h) r.heroes.push({ id: h.id, name: h.name, from: b.level, to: h.level, xp: h.ascXp - b.xp, ascension: ascensionEarned(h.ascXp) - ascensionEarned(b.xp) });
   }
   for (const g of gear) {
     const now = s.gear[g.slot];

@@ -21,7 +21,7 @@
 </script>
 
 <div class="view-in">
-  <div class="shead"><h1>Shop</h1><span class="sub">This Prestige</span></div>
+  <div class="shead"><h1>Shop</h1></div>
   <BountyStrip screen="shop" />
   <p class="sub">Spend Gold on upgrades for all your heroes. Every level costs more than the last, so pick what helps you most right now.</p>
 

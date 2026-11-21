@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, BOUNTY, MAX_TIER, SHOP_UNLOCK_GOLD, SLOTS, ZONES, ASCENSION_UNLOCK_LEVEL, ascensionUnlocked, canAscend, pointsToPlace, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, type GameEvent } from './core/index';
+  import { BOSSES, BOUNTY, MAX_TIER, SHOP_UNLOCK_GOLD, SLOTS, ZONES, ASCENSION_UNLOCK_LEVEL, ascensionUnlocked, canAscend, pointsToPlace, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, type GameEvent } from './core/index';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AwaySheet from './ui/AwaySheet.svelte';
   import BountiesScreen from './ui/BountiesScreen.svelte';
@@ -12,9 +12,13 @@
   import HeroScreen from './ui/HeroScreen.svelte';
   import Icon from './ui/Icon.svelte';
   import Menu from './ui/Menu.svelte';
+  import MobSheet from './ui/MobSheet.svelte';
   import MountsScreen from './ui/MountsScreen.svelte';
   import OptionsScreen from './ui/OptionsScreen.svelte';
   import ShopScreen from './ui/ShopScreen.svelte';
+  import StatsScreen from './ui/StatsScreen.svelte';
+  import UnlockCard from './ui/UnlockCard.svelte';
+  import { announceEvent, unlocks } from './ui/unlocks.svelte';
   import ZonesScreen from './ui/ZonesScreen.svelte';
   import { SPEEDS, away, game, go, onEvent, onFrame, onJump, startLoop, toggleMenu, ui } from './ui/game.svelte';
   import { bonusText, bountyGoto, itemName, masteryBonusText, masteryTierName } from './ui/labels';
@@ -39,7 +43,7 @@
   const points = $derived(game.heroes.reduce((n, h) => n + pointsToPlace(h), 0));
   /** Ascension er skjult, til en helt har nået det level, hvor den giver noget. Feltet i menuen viser kravet. */
   const ascensionOpen = $derived(ascensionUnlocked(game));
-  /** En helt har nået kravet til den næste ascension. */
+  /** En helt har et ascension level, der venter på at blive indløst. */
   const ascendReady = $derived(ascensionOpen && game.heroes.some(h => canAscend(h)));
   /** Mastery viser sig efter det første kill. */
   const masteryOpen = $derived(masteryUnlocked(game));
@@ -101,27 +105,18 @@
     if (view) view.scrollTop = 0;
   });
 
+  /** Om Shield-slottet var åbent før den seneste hændelse, så unlock-kortet kan se, hvornår det åbner. */
+  let shieldOpen = slotOpen(game, 'shield');
   function toastEvent(e: GameEvent) {
-    if (e.t === 'unlock' && e.feature === 'mastery') {
-      ui.fresh.mastery = true;
-      toast('<b>Mastery unlocked</b> · every kill counts towards a trophy', 6000);
-    }
+    // Det store nye (en ny skærm, en ny zone, Shield-slottet og det første mount) får et unlock-kort i stedet for en besked.
+    // Mærkerne i menuen sættes stadig, så "Later" ikke mister noget.
+    const carded = announceEvent(game, e, shieldOpen);
+    shieldOpen = slotOpen(game, 'shield');
+    if (e.t === 'unlock' && e.feature !== 'mounts') ui.fresh[e.feature] = true;
     if (e.t === 'trophy') {
       const d = masteryDef(e.id);
       if (ui.screen !== 'mastery' && ui.screen !== 'trophies') ui.fresh.mastery = true;
       toast(`<b>${masteryTierName(d, e.tier)} · ${d.name}</b> · ${masteryBonusText(d.bonus, d.step * e.tier)}`, 5000);
-    }
-    if (e.t === 'unlock' && e.feature === 'shop') {
-      ui.fresh.shop = true;
-      toast('<b>Shop unlocked</b> · spend your Gold on upgrades', 6000);
-    }
-    if (e.t === 'unlock' && e.feature === 'bounties') {
-      ui.fresh.bounties = true;
-      toast('<b>Bounties unlocked</b> · your first reward is ready', 6000);
-    }
-    if (e.t === 'unlock' && e.feature === 'ascension') {
-      ui.fresh.ascension = true;
-      toast('<b>Ascension unlocked</b> · find it in the menu', 6000);
     }
     if (e.t === 'chest' && e.first) {
       if (ui.screen !== 'shop') ui.fresh.shop = true;
@@ -131,15 +126,14 @@
       const name = mountDef(e.mount).name;
       if (ui.screen !== 'mounts') ui.fresh.mounts = true;
       const gift = e.from === 'warden' ? ' · guarded by The Warden' : '';
-      const who = game.heroes.find(h => h.mount === e.mount)?.name ?? 'your hero';
-      if (e.level === 1) toast(`<b>Mount found · ${name}</b>${gift} · ${who} rides from now on`, 8000);
-      else toast(`<b>${name} Lv ${e.level}</b>${gift} · faster, and a harder Charge`, 6000);
+      if (!carded) toast(`<b>${name} Lv ${e.level}</b>${gift} · faster, and a harder Charge`, 6000);
     }
     if (e.t === 'newTier') toast(`<b>New best</b> · ${itemName(e.slot, e.tier)} · ${bonusText(e.slot, e.tier)}`);
     if (e.t === 'bossWin') {
       const b = bossDef(e.boss);
       const z = ZONES.find(x => x.unlockedBy === b.id);
-      toast(`<b>${b.name}</b> defeated${z ? ` · ${z.name} unlocked` : b.kind === 'warden' ? ' · World 2 is coming' : ''}`, 4500);
+      // Den nye zone har sit eget kort, undtagen når spilleren allerede står i Zones, hvor kortet er overflødigt.
+      toast(`<b>${b.name}</b> defeated${z && ui.screen === 'zones' ? ` · ${z.name} unlocked` : b.kind === 'warden' ? ' · World 2 is coming' : ''}`, 4500);
     }
     if (e.t === 'bossLose') {
       const h = game.heroes.find(x => x.id === e.hero);
@@ -166,7 +160,7 @@
       onEvent(statsEvent),
       onEvent(toastEvent),
       // Efter offline-tid eller en nulstilling starter tællere og effekter forfra, og Gold springer til sit nye tal.
-      onJump(() => { resetFx(); resetStats(); shownGold = game.gold.toNumber(); }),
+      onJump(() => { resetFx(); resetStats(); shownGold = game.gold.toNumber(); shieldOpen = slotOpen(game, 'shield'); }),
       onFrame((dt, real) => {
         stepFx(game, real, dt);
         stepRates(real);
@@ -216,6 +210,8 @@
       <GearScreen />
     {:else if ui.screen === 'options'}
       <OptionsScreen />
+    {:else if ui.screen === 'stats'}
+      <StatsScreen />
     {:else}
       <div class="view-in">
         <div class="shead"><h1>{TITLES[ui.screen]}</h1></div>
@@ -224,11 +220,15 @@
     {/if}
   </main>
 
-  <div class="toast-box" aria-live="polite">
+  <UnlockCard />
+
+  <div class="toast-box" aria-live="polite" style:bottom={unlocks.cardH ? `${unlocks.cardH + 92}px` : undefined}>
     {#each toasts as t (t.id)}
       <div class="toast">{@html t.html}</div>
     {/each}
   </div>
+
+  {#if ui.mobSheet !== null}<MobSheet />{/if}
 
   {#if away.report}
     <AwaySheet report={away.report} onclose={() => (away.report = null)} />

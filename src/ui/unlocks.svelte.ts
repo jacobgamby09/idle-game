@@ -1,0 +1,95 @@
+// Unlock-kortet: når noget stort er låst op, kommer der et kort over bundbaren, som fører til skærmen og kan lukkes med "Later"
+// (Jacobs ønske 21. nov. 2026, prøvet som skitse i art/qol-bud.html). Her ligger køen og kortenes tekster. Kortet selv er UnlockCard.svelte.
+// Kun det store får et kort: en ny skærm, en ny zone, et nyt gear-slot, en ny helt og det første mount. Resten er beskeder.
+import { ZONES, mountDef, slotOpen, type GameEvent, type GameState } from '../core/index';
+import type { IconName } from './Icon.svelte';
+import type { Screen } from './screens';
+
+/** Et kort i køen. `art` er en figur i pixel art i stedet for ikonet (et mount eller en helt). */
+export interface Unlock {
+  key: string;
+  screen: Screen;
+  icon: IconName;
+  art?: { kind: 'mount'; id: string } | { kind: 'hero'; variant: number };
+  /** Ordet over titlen, fx "New" eller "Mount found". */
+  kicker: string;
+  title: string;
+  text: string;
+  /** En zone, Zones skal folde ud, når kortet åbnes. */
+  zone?: string;
+}
+
+export const unlocks = $state({
+  /** Kort, der venter. Det første vises. */
+  queue: [] as Unlock[],
+  /** Kortets højde, så beskederne kan stå over det. */
+  cardH: 0,
+});
+
+export const UNLOCKS = {
+  mastery: { key: 'mastery', screen: 'mastery', icon: 'trophy', kicker: 'New', title: 'Mastery', text: 'Every kill counts toward a trophy for that mob. Trophies give bonuses that stay for good.' },
+  bounties: { key: 'bounties', screen: 'bounties', icon: 'scroll', kicker: 'New', title: 'Bounties', text: 'Small goals that pay Marks, and Marks buy perks. Your first reward is ready to claim.' },
+  shop: { key: 'shop', screen: 'shop', icon: 'coin', kicker: 'New', title: 'Shop', text: 'Spend Gold on upgrades for all heroes: faster fights, more Gold, more Damage and Health.' },
+  ascension: { key: 'ascension', screen: 'ascension', icon: 'star', kicker: 'New', title: 'Ascension', text: 'All XP also earns ascension levels. Ascend to redeem them: the hero starts over, stronger and faster to level.' },
+  shield: { key: 'shield', screen: 'gear', icon: 'shield', kicker: 'New gear slot', title: 'Shield', text: 'Shields give Block, which is taken off every hit your heroes take. Forest spiders drop them.' },
+} satisfies Record<string, Unlock>;
+
+export const zoneUnlock = (zoneId: string): Unlock => {
+  const z = ZONES.find(x => x.id === zoneId)!;
+  return { key: 'zone:' + z.id, screen: 'zones', zone: z.id, icon: 'map', kicker: 'New zone', title: z.name, text: `Stronger mobs, better drops and a new boss. Send a hero to ${z.name} when it is ready.` };
+};
+export const mountUnlock = (mountId: string, rider: string, from: 'battle' | 'warden' = 'battle'): Unlock => {
+  const name = mountDef(mountId).name;
+  return {
+    key: 'mount:' + mountId, screen: 'mounts', icon: 'mount', art: { kind: 'mount', id: mountId },
+    kicker: from === 'warden' ? 'Guarded by The Warden' : 'Mount found', title: name,
+    text: `${rider} rides ${name} from now on: faster between fights, a Charge on the first hit, and more Damage and Health.`,
+  };
+};
+export const heroUnlock = (name: string, variant: number): Unlock =>
+  ({ key: 'hero:' + variant, screen: 'hero', icon: 'hero', art: { kind: 'hero', variant }, kicker: 'New hero', title: name, text: `${name} joins the fight at Lv 1 and shares your gear. Send both heroes where you need them.` });
+
+/** Lægger et kort i køen. Det samme kort ligger der kun én gang. */
+export function announce(u: Unlock): void {
+  if (!unlocks.queue.some(x => x.key === u.key)) unlocks.queue.push(u);
+}
+
+/** Fjerner det forreste kort (Later, eller fordi skærmen er åbnet). */
+export function dismiss(): void {
+  unlocks.queue.shift();
+}
+
+const riderOf = (s: GameState, mountId: string): string => s.heroes.find(h => h.mount === mountId)?.name ?? 'Your hero';
+
+/**
+ * Laver en hændelse fra kernen om til et kort. Returnerer true, når hændelsen har fået et kort.
+ * `shieldWasOpen` er, om Shield-slottet var åbent før hændelsen, så slottet får sit kort, når en boss åbner dets zone.
+ */
+export function announceEvent(s: GameState, e: GameEvent, shieldWasOpen: boolean): boolean {
+  if (e.t === 'unlock' && e.feature !== 'mounts') { announce(UNLOCKS[e.feature]); return true; }
+  // Kun det første mount får kortet. Når level stiger, er det en besked.
+  if (e.t === 'mount' && e.level === 1) { announce(mountUnlock(e.mount, riderOf(s, e.mount), e.from)); return true; }
+  if (e.t === 'bossWin') {
+    const z = ZONES.find(x => x.unlockedBy === e.boss);
+    if (!z) return false;
+    announce(zoneUnlock(z.id));
+    if (!shieldWasOpen && slotOpen(s, 'shield')) announce(UNLOCKS.shield);
+    return true;
+  }
+  return false;
+}
+
+/** Det samme efter et kort fravær, hvor der ikke er en oversigt: det nye, der skete imens, får sine kort. */
+export function announceAway(
+  s: GameState,
+  r: { unlocked: readonly string[]; mounts: readonly { id: string; from: number }[]; bosses: readonly string[] },
+  shieldWasOpen: boolean,
+): void {
+  for (const f of r.unlocked) if (f in UNLOCKS) announce(UNLOCKS[f as keyof typeof UNLOCKS]);
+  for (const m of r.mounts) if (m.from === 0) announce(mountUnlock(m.id, riderOf(s, m.id)));
+  for (const b of r.bosses) {
+    const z = ZONES.find(x => x.unlockedBy === b);
+    if (z) announce(zoneUnlock(z.id));
+  }
+  if (!shieldWasOpen && slotOpen(s, 'shield')) announce(UNLOCKS.shield);
+}

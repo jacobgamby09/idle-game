@@ -33,8 +33,8 @@ const STEP = Object.fromEntries(SKILLS.map(k => [k.id, k.step])) as Record<Skill
  */
 export function heroStats(s: GameState, h: Hero): HeroStats {
   const mult = levelMult(h.level), t = h.build.points, m = masteryBonus(s), mount = 1 + mountPower(s, h);
-  // Ascensionen er heltens egen: hvert trin lægger til dens Damage og Health.
-  const asc = 1 + ascensionPower(h);
+  // Ascensionen er heltens egen: hvert level ganger dens Damage og Health.
+  const asc = ascensionPower(h);
   return {
     damage: (HERO_BASE.damage + slotStat(s, 'weapon')) * mult * (1 + STEP.might * t.might) * asc * (1 + m.damage + m.power) * damageMult(s) * mount,
     maxHp: (HERO_BASE.health + slotStat(s, 'armor')) * mult * (1 + STEP.vigor * t.vigor) * asc * (1 + m.health + m.power) * healthMult(s) * mount,
@@ -64,9 +64,13 @@ export function addHero(s: GameState, name?: string, target?: string): Hero {
   return h;
 }
 
-/** Giver XP med det samme. Returnerer antal nye levels (hvert level gør helten stærkere, se LEVEL_BONUS). */
+/**
+ * Giver XP med det samme. Returnerer antal nye levels (hvert level gør helten stærkere, se LEVEL_BONUS).
+ * Den samme XP tæller mod heltens ascension level, som aldrig nulstilles (se ascension.ts).
+ */
 export function gainXp(h: Hero, amount: number): number {
   h.xp += amount;
+  h.ascXp += amount;
   let levels = 0;
   while (h.xp >= xpToNext(h.level)) {
     h.xp -= xpToNext(h.level);

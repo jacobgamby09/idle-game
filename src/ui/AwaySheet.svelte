@@ -1,28 +1,34 @@
 <script lang="ts">
   // "While you were away": oversigten over, hvad heltene nåede, mens spillet var lukket eller skjult.
   // Den vises efter mindst fem minutters fravær og ligger over skærmen, til den lukkes.
+  // Linjerne med det nye er links: et tryk lukker oversigten og åbner skærmen, hvor det bor (i stedet for et unlock-kort pr. linje).
   import { bossDef, fmt, masteryDef, mountDef, offlineCap, type OfflineReport } from '../core/index';
-  import { game } from './game.svelte';
+  import { game, go } from './game.svelte';
   import Icon from './Icon.svelte';
   import { duration, itemName, masteryTierName, slotDef, tierClass } from './labels';
-  import { TITLES } from './screens';
+  import { TITLES, type Screen } from './screens';
 
   let { report, onclose }: { report: OfflineReport; onclose: () => void } = $props();
 
   const drops = $derived(report.drops.reduce((n, d) => n + d.n, 0));
-  /** Nyt, der er værd at lægge mærke til: nye bedste tiers, trofæer, bosser og mekanikker. */
-  const news = $derived([
-    ...(report.bounties ? [{ kind: 'new', label: 'Bounties', text: `${report.bounties} ready to claim` }] : []),
-    ...report.mounts.map(m => ({ kind: 'trophy', label: m.from ? 'Mount' : 'Mount found', text: m.from ? `${mountDef(m.id).name} · Lv ${m.from} → ${m.to}` : mountDef(m.id).name + (m.to > 1 ? ` · Lv ${m.to}` : '') })),
-    ...(report.chests ? [{ kind: 'trophy', label: 'Chests', text: `${fmt(report.chests)} opened` + (report.firstChest ? ' · Treasure unlocked in the Shop' : '') }] : []),
-    ...report.bosses.map(id => ({ kind: 'boss', label: 'Defeated', text: bossDef(id).name })),
-    ...report.unlocked.map(f => ({ kind: 'new', label: 'Unlocked', text: TITLES[f] })),
-    ...report.newBest.map(b => ({ kind: 'best', label: 'New best', text: `${slotDef(b.slot).name} · ${itemName(b.slot, b.tier)}` })),
+  /** Nyt, der er værd at lægge mærke til: nye bedste tiers, trofæer, bosser og mekanikker. `to` er skærmen, linjen fører til. */
+  const news = $derived<{ kind: string; label: string; text: string; to?: Screen }[]>([
+    ...(report.bounties ? [{ kind: 'new', label: 'Bounties', text: `${report.bounties} ready to claim`, to: 'bounties' as const }] : []),
+    ...report.mounts.map(m => ({ kind: 'trophy', label: m.from ? 'Mount' : 'Mount found', text: m.from ? `${mountDef(m.id).name} · Lv ${m.from} → ${m.to}` : mountDef(m.id).name + (m.to > 1 ? ` · Lv ${m.to}` : ''), to: 'mounts' as const })),
+    ...(report.chests ? [{ kind: 'trophy', label: 'Chests', text: `${fmt(report.chests)} opened` + (report.firstChest ? ' · Treasure unlocked in the Shop' : ''), to: report.firstChest ? 'shop' as const : undefined }] : []),
+    ...report.bosses.map(id => ({ kind: 'boss', label: 'Defeated', text: bossDef(id).name, to: 'zones' as const })),
+    // Mounts har sin egen linje herover.
+    ...report.unlocked.filter(f => f !== 'mounts').map(f => ({ kind: 'new', label: 'Unlocked', text: TITLES[f], to: f })),
+    ...report.newBest.map(b => ({ kind: 'best', label: 'New best', text: `${slotDef(b.slot).name} · ${itemName(b.slot, b.tier)}`, to: 'gear' as const })),
     ...report.trophies.map(t => {
       const d = masteryDef(t.id);
-      return { kind: 'trophy', label: 'Trophy', text: `${masteryTierName(d, t.tier)} · ${d.name}` };
+      return { kind: 'trophy', label: 'Trophy', text: `${masteryTierName(d, t.tier)} · ${d.name}`, to: 'mastery' as const };
     }),
   ]);
+  function open(to: Screen) {
+    onclose();
+    go(to);
+  }
 
   let button: HTMLButtonElement | undefined = $state();
   $effect(() => { button?.focus(); });
@@ -56,6 +62,7 @@
             <span class="lv">Lv {h.to}</span>
           {/if}
           <span class="xp">+{fmt(h.xp)} XP</span>
+          {#if h.ascension > 0}<span class="asc">Ascension +{h.ascension}</span>{/if}
         </div>
       {/each}
     </div>
@@ -71,7 +78,14 @@
     {#if news.length}
       <ul class="news">
         {#each news as n (n.label + n.text)}
-          <li class={n.kind}><span>{n.label}</span><b>{n.text}</b></li>
+          <li class={n.kind}>
+            {#if n.to}
+              {@const to = n.to}
+              <button type="button" class="jump" onclick={() => open(to)}><span>{n.label}</span><b>{n.text}</b><i aria-hidden="true">›</i></button>
+            {:else}
+              <span>{n.label}</span><b>{n.text}</b>
+            {/if}
+          </li>
         {/each}
       </ul>
     {/if}
@@ -109,6 +123,7 @@
   .lv { color: var(--muted); }
   .lv.up { color: var(--hero); }
   .xp { margin-left: auto; color: var(--hero); }
+  .asc { color: var(--essence); font-weight: 700; }
 
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .news { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
@@ -117,5 +132,8 @@
   .news .boss span { color: var(--enemy); }
   .news .trophy span { color: var(--gold); }
   .news b { font: 600 12px var(--f-mono); }
+  .jump { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; text-align: left; background: none; border: 0; padding: 3px 0; cursor: pointer; font-size: 13px; }
+  .jump b { flex: 1; min-width: 0; }
+  .jump i { font: 700 14px var(--f-mono); font-style: normal; color: var(--accent); }
   .warn { margin: 0; font-size: 12px; color: var(--enemy); text-wrap: pretty; }
 </style>

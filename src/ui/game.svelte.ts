@@ -1,8 +1,9 @@
 // Bindeleddet mellem kernen og UI'et: spillets tilstand, game loop, hændelser, gemning og offline-tid.
-import { advance, chestTuning, cloneState, fmt, fromSave, mountTuning, newGame, offlineProgress, STEP, toSave, type GameEvent, type OfflineReport } from '../core/index';
+import { advance, chestTuning, cloneState, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, STEP, toSave, type GameEvent, type GameState, type OfflineReport } from '../core/index';
 import { duration } from './labels';
 import { TITLES, type Screen } from './screens';
 import { toast } from './toasts.svelte';
+import { announceAway, unlocks } from './unlocks.svelte';
 
 // ---------- gemning ----------
 // Spillet gemmes i browserens localStorage. Gemmet følger altså browseren og enheden.
@@ -15,10 +16,15 @@ const GAP = 1.5;
 /** Fravær fra et minut giver en kort besked, og fra fem minutter en oversigt. */
 const NOTE_AFTER = 60, SHEET_AFTER = 300;
 
+/** Testsider (art/qol-bud.html) kører spillet uden at læse eller skrive gemmet, så de ikke rører spillerens eget spil. */
+const SKETCH = !!(globalThis as { __wardenSketch?: boolean }).__wardenSketch;
+
 function readStore(): string | null {
+  if (SKETCH) return null;
   try { return localStorage.getItem(SAVE_KEY); } catch { return null; }
 }
 function writeStore(key: string, text: string): boolean {
+  if (SKETCH) return true;
   try { localStorage.setItem(key, text); return true; } catch { return false; }
 }
 
@@ -38,11 +44,15 @@ export const game = $state(boot?.state ?? newGame(newSeed()));
 // Kun på udviklingsserveren: en dør ind til tilstanden, så sjældne ting (fx et mount) kan prøves i browseren.
 if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (globalThis as Record<string, unknown>).__warden = { game, mountTuning, chestTuning };
 
-/** UI-tilstand: aktuel skærm, skærmen menuen blev åbnet fra, valgt helt (deles af Hero, Gear og Zones) og test-hastighed. */
+/** UI-tilstand: aktuel skærm, skærmen menuen blev åbnet fra, valgt helt (deles af Hero, Gear og Zones), mob-arket og test-hastighed. */
 export const ui = $state({
   screen: 'battle' as Screen,
   back: 'battle' as Screen,
   hero: 0,
+  /** Nummeret på helten, mob-arket på Battle er åbent for (se MobSheet.svelte), eller null. */
+  mobSheet: null as number | null,
+  /** En zone, Zones skal folde ud næste gang (sat af unlock-kortet for en ny zone). Zones nulstiller den. */
+  zone: null as string | null,
   speed: 1,
   /** Skærme, der lige er låst op og ikke er åbnet endnu. De får et NEW-mærke i menuen. */
   fresh: Object.fromEntries((boot?.fresh ?? []).filter(k => k in TITLES).map(k => [k, true])) as Partial<Record<Screen, true>>,
@@ -117,7 +127,7 @@ export function save(): boolean {
 /** Spiller den tid, spilleren var væk (en lukket side, en skjult fane eller en computer i dvale), og fortæller om det. */
 function catchUp(seconds: number): void {
   // Der regnes på en almindelig kopi, fordi den reaktive tilstand er langsom at fremskrive så mange skridt.
-  const copy = cloneState(game);
+  const copy = cloneState(game), hadShield = slotOpen(game, 'shield');
   const r = offlineProgress(copy, seconds);
   Object.assign(game, copy);
   for (const f of r.unlocked) ui.fresh[f] = true;
@@ -127,6 +137,8 @@ function catchUp(seconds: number): void {
   for (const fn of jumpHooks) guard(fn);
   save();
 
+  // Efter et kort fravær er der ingen oversigt, så det store nye får sine kort. I oversigten er linjerne links.
+  if (r.away < SHEET_AFTER) announceAway(game, r, hadShield);
   if (r.away >= SHEET_AFTER) {
     away.report = r;
   } else if (r.away >= NOTE_AFTER) {
@@ -196,14 +208,17 @@ export function startLoop(): () => void {
   };
 }
 
-/** Starter helt forfra. Det gamle gem bliver overskrevet. */
-export function resetGame(): void {
-  Object.assign(game, newGame(newSeed()));
+/** Starter helt forfra. Det gamle gem bliver overskrevet. En skitse kan give sin egen tilstand at starte fra. */
+export function resetGame(state: GameState = newGame(newSeed())): void {
+  Object.assign(game, state);
   simulatedTo = Date.now();
   ui.screen = 'battle';
   ui.back = 'battle';
   ui.hero = 0;
+  ui.mobSheet = null;
+  ui.zone = null;
   ui.fresh = {};
+  unlocks.queue.length = 0;
   away.report = null;
   for (const fn of jumpHooks) guard(fn);
   save();

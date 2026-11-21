@@ -63,8 +63,10 @@ export interface Hero {
   level: number;
   /** XP mod næste level. */
   xp: number;
-  /** Heltens ascension: antal gange, den har ascended. Giver XP og Damage og Health til helten selv og åbner dens skills (se ascension.ts). */
+  /** Heltens ascension level: de levels, den har indløst. Giver XP og Damage og Health til helten selv og åbner dens skills (se ascension.ts). */
   ascensions: number;
+  /** Al XP, helten har tjent, nogensinde. Den nulstilles aldrig og bestemmer, hvor mange ascension levels helten har optjent. */
+  ascXp: number;
   build: Build;
   /** Det mount, helten rider (mount-id), eller null. Et mount har kun én rytter (se mount.ts). */
   mount: string | null;
@@ -164,7 +166,7 @@ export function newHero(id: string, name: string, target = MOBS[0]!.id): Hero {
   return {
     id, name,
     level: 1, xp: 0,
-    ascensions: 0,
+    ascensions: 0, ascXp: 0,
     build: newBuild(),
     mount: null,
     target,

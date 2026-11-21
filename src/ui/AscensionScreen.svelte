@@ -1,9 +1,10 @@
 <script lang="ts">
-  // Ascension: én helt ad gangen. Heltens egen multiplier, kravet til den næste, Ascend-knappen (holdes inde) og heltens breakpoints.
+  // Ascension: én helt ad gangen. Heltens ascension level, de levels, der venter, vejen mod det næste, Ascend-knappen (holdes inde) og heltens breakpoints.
+  // Skærmen viser kun de tal, der vokser (XP og Damage og Health), og en kort liste over det, der nulstilles (Jacobs ønske 21. nov. 2026).
   // Reglerne ligger i src/core/ascension.ts. Her er kun visning og følelse.
   import { onMount } from 'svelte';
   import {
-    BREAKPOINTS, ascend, ascendReq, ascensionPowerAt, bossDef, canAscend, homeMob, mobDef, pointsSpent, xpBoostAt, type GameEvent,
+    BREAKPOINTS, ascend, ascensionPending, ascensionPowerAt, ascensionProgress, bossDef, canAscend, homeMob, mobDef, xpBoostAt, type GameEvent,
   } from '../core/index';
   import HeroSwitch from './HeroSwitch.svelte';
   import PixelIcon from './PixelIcon.svelte';
@@ -19,14 +20,21 @@
 
   const hero = $derived(game.heroes[Math.min(ui.hero, game.heroes.length - 1)]!);
   const level = $derived(hero.ascensions);
-  const need = $derived(ascendReq(hero));
+  /** Levels, helten har optjent, men ikke indløst, og det level, den står på efter en ascension. */
+  const pending = $derived(ascensionPending(hero));
+  const after = $derived(level + Math.max(1, pending));
+  /** Vejen mod det næste level, helten ikke har optjent endnu. */
+  const next = $derived(ascensionProgress(hero));
+  const pct = $derived(Math.min(100, (next.have / next.need) * 100));
   const ready = $derived(canAscend(hero));
   const inBoss = $derived(hero.fight.mode === 'boss' && !!hero.fight.boss);
   const mob = $derived(mobDef(hero.target));
   const zoneId = $derived(inBoss ? bossDef(hero.fight.boss!).zone : mob.zone);
   const home = $derived(mobDef(homeMob(hero)));
   const xp = (a: number) => `×${xpBoostAt(a).toFixed(2)}`;
-  const power = (a: number) => `+${Math.round(ascensionPowerAt(a) * 100)}%`;
+  const power = (a: number) => `×${ascensionPowerAt(a).toFixed(2)}`;
+  /** Det, en ascension nulstiller. Nye ting føjes til listen, når de kommer. */
+  const RESETS = ['Level', 'Skill points'];
 
   // ---------- knappen, der holdes inde ----------
   let charge = $state(0);
@@ -40,7 +48,7 @@
   let panel: HTMLElement | undefined = $state();
 
   function doAscend() {
-    const h = hero, ev: GameEvent[] = [];
+    const h = hero, ev: GameEvent[] = [], was = h.ascensions;
     if (!ascend(game, h, ev)) return;
     ev.forEach(emit);
     confirming = false;
@@ -50,7 +58,7 @@
     bannerT = 2.4;
     pulse(panel, 'gain', [{ boxShadow: '0 0 0 3px var(--essence)' }, { boxShadow: '0 0 0 12px transparent' }], { duration: 520, easing: 'ease-out' });
     if (calm) toast(`<b>Ascension ${h.ascensions}</b> · ${h.name} starts over at Lv 1`);
-    for (const b of BREAKPOINTS) if (b.at === h.ascensions) toast(`<b>${b.name}</b> · ${h.name} · ${b.desc}`, 7000);
+    for (const b of BREAKPOINTS) if (b.at > was && b.at <= h.ascensions) toast(`<b>${b.name}</b> · ${h.name} · ${b.desc}`, 7000);
   }
 
   const press = () => { if (!ready) return; if (calm) confirming = true; else holding = true; };
@@ -77,48 +85,42 @@
 </script>
 
 <div class="view-in">
-  <div class="shead"><h1>Ascension</h1><span class="sub">{game.heroes.length > 1 ? 'Each hero has its own' : 'This Prestige'}</span></div>
+  <div class="shead"><h1>Ascension</h1>{#if game.heroes.length > 1}<span class="sub">Each hero has its own</span>{/if}</div>
 
   <HeroSwitch />
 
   <section class="card asc" bind:this={panel}>
     <div class="big">
-      <b><PixelIcon src={essenceIcon()} scale={3} /> Ascension {level}</b>
-      <span>Next needs Lv {need}</span>
+      <b><PixelIcon src={essenceIcon()} scale={3} /><span>Ascension {level}{#if pending}&nbsp;<em>→ {after}</em>{/if}</span></b>
+      {#if pending}<span class="side">+{pending} waiting</span>{/if}
     </div>
     <div class="mults">
-      <div class="mult"><small>XP</small><b>{xp(level)}</b><em>→ {xp(level + 1)}</em></div>
-      <div class="mult"><small>Damage and Health</small><b>{power(level)}</b><em>→ {power(level + 1)}</em></div>
+      <div class="mult"><small>XP</small><b>{xp(level)}</b><em>→ {xp(after)}</em></div>
+      <div class="mult"><small>Damage and Health</small><b>{power(level)}</b><em>→ {power(after)}</em></div>
     </div>
-    <p class="sub">Every ascension raises these for {hero.name}. Each one needs a higher level than the last.</p>
+    <p class="sub">Earned from all XP. Levels wait until you ascend.</p>
   </section>
 
   <section class="card stage">
-    <canvas bind:this={canvas} aria-label="{hero.name}, ascended {hero.ascensions} time{hero.ascensions === 1 ? '' : 's'}"></canvas>
+    <canvas bind:this={canvas} aria-label="{hero.name}, ascension level {hero.ascensions}"></canvas>
     {#if banner !== null}
       <div class="banner" role="status">
         <b>ASCENSION {banner}</b>
-        <span>XP {xp(banner)} · {power(banner)} Damage and Health</span>
+        <span>XP {xp(banner)} · Damage and Health {power(banner)}</span>
       </div>
     {/if}
     <div class="who">
       <span class="name">{hero.name}</span>
-      <span class="chip">Lv {hero.level} / {need}</span>
+      <span class="chip" title="XP toward ascension level {next.level}">Next level · {Math.floor(pct)}%</span>
     </div>
-    <div class="meter ess"><i style="width:{Math.min(100, ((hero.level - 1) / (need - 1)) * 100)}%"></i></div>
+    <div class="meter ess"><i style="width:{pct}%"></i></div>
   </section>
 
   <section class="card go" class:ready>
-    {#if ready}
-      <div class="delta">
-        <span>Level</span><b>{hero.level}</b><i>→</i><b class="to">1</b>
-        <span>Skill points</span><b>{pointsSpent(hero)} placed</b><i>→</i><b class="to">place again</b>
-        <span>Fights</span><b>{mob.name}</b><i>→</i><b class="to">{home.name}</b>
-        <span>XP</span><b>{xp(level)}</b><i>→</i><b class="to up">{xp(level + 1)}</b>
-      </div>
-    {:else}
-      <p class="wait">{hero.name} can ascend at <b>Lv {need}</b>. {need - hero.level} {need - hero.level === 1 ? 'level' : 'levels'} to go.</p>
-    {/if}
+    <div class="resets">
+      <small>Resets</small>
+      {#each RESETS as r (r)}<span class="chip">{r}</span>{/each}
+    </div>
 
     {#if confirming}
       <div class="confirm">
@@ -133,17 +135,17 @@
         <i style="width:{charge * 100}%"></i>
         <span>
           {#if inBoss}Finish the boss attempt first
-          {:else if !ready}Reach Lv {need} first
+          {:else if !ready}Earn a level first
           {:else if holding}Keep holding…
-          {:else if calm}Ascend {hero.name}
-          {:else}Hold to ascend{/if}
+          {:else if calm}Ascend {hero.name} +{pending}
+          {:else}Hold to ascend +{pending}{/if}
         </span>
       </button>
     {/if}
-    <p class="sub">{hero.name} starts over at Lv 1 on {home.name} and gets every skill point back to place again. Gear, zones and your other heroes stay.</p>
+    <p class="sub">{hero.name} starts over on {home.name}. Everything else stays.</p>
   </section>
 
-  <div class="sec"><h2>Breakpoints</h2><span class="sub">Unlocked by {hero.name}'s ascension</span></div>
+  <div class="sec"><h2>Breakpoints</h2><span class="sub">Unlocked by {hero.name}'s ascension level</span></div>
   {#each BREAKPOINTS as b (b.at + b.name)}
     <div class="brk" class:todo={level < b.at}>
       <span class="at">{b.at}</span>
@@ -151,15 +153,15 @@
       {#if level >= b.at}<span class="chip ok">Open</span>{/if}
     </div>
   {/each}
-  <p class="sub">Ascension resets on Prestige.</p>
 </div>
 
 <style>
   /* heltens multiplier */
   .asc { padding: 14px 12px; display: flex; flex-direction: column; gap: 10px; border-color: var(--essence); }
-  .big { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .big b { display: inline-flex; align-items: center; gap: 8px; font: 700 20px var(--f-mono); color: var(--essence); }
-  .big span { font: 600 11px var(--f-mono); color: var(--muted); white-space: nowrap; }
+  .big { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+  .big b { display: inline-flex; align-items: center; gap: 8px; font: 700 20px var(--f-mono); color: var(--essence); white-space: nowrap; }
+  .big b em { font-style: normal; color: var(--ink); }
+  .big .side { font: 700 11px var(--f-mono); color: var(--essence); white-space: nowrap; }
   .mults { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .mult { background: var(--bg); border: 1px solid var(--rule); border-radius: 10px; padding: 8px 10px; min-width: 0; }
   .mult small { display: block; font: 600 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
@@ -181,14 +183,8 @@
   /* ascend */
   .go { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
   .go.ready { border-color: var(--essence); }
-  .wait { margin: 0; font-size: 13px; color: var(--muted); text-wrap: pretty; }
-  .wait b { color: var(--ink); font-family: var(--f-mono); font-size: 12px; }
-  .delta { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 5px 10px; align-items: baseline; font: 600 12px var(--f-mono); font-variant-numeric: tabular-nums; }
-  .delta span { color: var(--muted); font-weight: 500; }
-  .delta b { text-align: right; }
-  .delta i { font-style: normal; color: var(--muted); }
-  .delta .to { text-align: left; min-width: 84px; }
-  .delta .up { color: var(--essence); }
+  .resets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .resets small { font: 600 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin-right: 2px; }
 
   .hold { position: relative; overflow: hidden; height: 52px; border-radius: 10px; border: 1.5px solid var(--essence); background: var(--essence-soft); color: var(--ink); font: 700 14px var(--f-mono); letter-spacing: .06em; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   .hold > i { position: absolute; inset: 0 auto 0 0; background: var(--essence); opacity: .55; }

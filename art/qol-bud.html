@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Warden QoL-skitse</title>
+<!-- Klikbar skitse af to QoL-forsøg: mob-arket på Battle og unlock-kortet. Det er spillets egne skærme med forsøgene slået til
+     (src/ui/qol.svelte.ts) og et panel til at starte forskellige steder og vise kortene. Intet gemmes.
+     Fra udviklingsserveren: npm run dev, og åbn http://localhost:5173/art/qol-bud.html.
+     En selvstændig fil til artifact bygges med: npx vite build --config art/qol-bud/vite.config.ts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Martian+Mono:wdth,wght@75..112.5,400..700&display=swap">
+</head>
+<body>
+<div id="app"></div>
+<script type="module" src="./qol-bud/main.ts"></script>
+</body>
+</html>

@@ -86,18 +86,18 @@ export function xpMult(heroLevel: number, mobLevel: number): number {
 
 // ---------- ascension og skill points ----------
 /**
- * Ascensionen er fælles for alle helte og er et tal, ikke en valuta (som prestige i NGU Idle: "bare" en multiplier).
- * Hver ascension ganger al XP med xpMult og lægger power til Damage og Health. Kravet vokser: den første kræver firstLevel,
- * og hver ascension derefter levelStep levels mere (14, 19, 24 ...), så det kræver ca. 2,5 gange så meget XP for hver gang.
+ * Ascensionen er heltens egen og et tal, ikke en valuta. Al XP, helten tjener, tæller også mod dens ascension level på en kurve,
+ * der aldrig nulstilles: level n koster base × growth^(n − 1) XP. Optjente levels venter og virker først, når helten ascender
+ * (level og points nulstilles). Der er intet level-krav, og det koster ikke noget at vente med at indløse.
+ * Hvert level ganger Damage og Health med `power` og lægger `xp` til heltens XP (lagt sammen, ikke ganget, så den ikke løber løbsk).
+ * Grundprisen svarer til den XP, det koster at nå Lv 14 første gang.
  * respec er prisen i Gold pr. point for at få sine points tilbage uden at ascende, ganget med (ascension + 1).
- * Tallene er sat efter simulatoren (19. nov. 2026): med 3 levels pr. trin, XP ×1,25 og +5 % faldt The Warden efter 5 timer
- * for en spiller, der ascender, så snart kravet er nået.
+ * Tallene er sat efter simulatoren (20. nov. 2026), sammen med de stærkere zoner og bosser: en spiller, der aldrig ascender,
+ * går i stå i Forest, mens den, der gør, når The Warden på 5 til 8 timer.
  */
-export const ASCENSION = { firstLevel: 14, levelStep: 5, xpMult: 1.15, power: 0.03, respec: 10 };
-/** Det level, en helt skal nå for at ascende, når den fælles ascension står på `ascension`. */
-export const ascendLevel = (ascension: number): number => ASCENSION.firstLevel + ASCENSION.levelStep * ascension;
-/** Indtil en helt har nået det level, den første ascension kræver, er ascension skjult i UI'et, så nye mekanikker bliver introduceret løbende. */
-export const ASCENSION_UNLOCK_LEVEL: number = ASCENSION.firstLevel;
+export const ASCENSION = { base: 776, growth: 1.5, xp: 0.25, power: 1.08, respec: 10 };
+/** Indtil en helt har nået det level, hvor det første ascension level er optjent, er ascension skjult i UI'et, så nye mekanikker bliver introduceret løbende. */
+export const ASCENSION_UNLOCK_LEVEL = 14;
 
 export type SkillId = 'might' | 'vigor' | 'haste' | 'precision' | 'ferocity' | 'fortune';
 export interface SkillDef {
@@ -177,7 +177,8 @@ export function gearStat(slot: SlotId, tier: number): number {
 // ---------- fjender ----------
 // Fjendernes tal vokser eksponentielt med deres "power". Liv og skade vokser med samme faktor, så ét trin i power
 // kræver, at helten bliver 1,5 gange stærkere på både Damage og Health (ca. 2,2 gange målt på liv gange skade).
-// Inde i en zone er der ét trin mellem mobs, og mellem to zoner er der ZONE_GAP (ca. 3 gange stærkere).
+// Inde i en zone er der ét trin mellem mobs, og mellem to zoner er der ZONE_GAP (ca. 3 gange stærkere på hvert tal),
+// så en ny zone er et hop, der kræver ascension levels og ikke kun gear.
 export const CURVE = {
   hp: 28, hpGrowth: 1.5,
   dmg: 3.5, dmgGrowth: 1.5,
@@ -186,7 +187,7 @@ export const CURVE = {
   gold: 2, goldGrowth: 1.5,
 };
 /** Afstanden i power fra den sidste mob i en zone til den første i den næste. */
-export const ZONE_GAP = 1.7;
+export const ZONE_GAP = 2.7;
 /** Grundchance for at en mob dropper sit item. Luck ganger den op. */
 export const BASE_DROP_CHANCE = 0.05;
 const BOSS = { hp: 10, dmg: 1.6, speed: 0.9 };
@@ -288,9 +289,10 @@ function boss(id: string, name: string, zone: string, power: number, req: Requir
 }
 
 // ---------- World 1 ----------
-// En boss har samme power som zonens sidste mob, men ti gange så meget liv og hårdere slag.
+// En boss har ti gange så meget liv som en mob og hårdere slag, og sin egen power i forhold til zonens sidste mob.
+// Meadow Brute tester gear og level, og fra Elder Treant kræver bosserne ascension levels (20. nov. 2026).
 // Hver zone har tre mobs, der hver dropper én slot. Tallene i mob() er: rank, power, vejledende level, slot og tier.
-// De vejledende levels følger nogenlunde det level, en helt har, når den når til mobben. Zone n dropper tier n, så merge driver de højere tiers.
+// De vejledende levels vises ikke længere i spillet (ascension afgør, hvor en helt kan stå), men styrer stadig XP efter level-forskel. Zone n dropper tier n, så merge driver de højere tiers.
 // Slots roterer mellem zonerne, så bossernes kill-krav (på de to sværeste mobs) fører spilleren rundt i gear-sporene.
 // Der er fire slots og tre mobs pr. zone, så hver zone mangler ét slot: Meadow har ingen Shield, Forest ingen Armor og Caves ingen Amulet.
 // Egenskaberne kommer én zone ad gangen: Meadow lærer Armor, Forest tilføjer Swift og Regenerating, og Caves blander dem.
@@ -305,7 +307,7 @@ const MEADOW: ZoneDef = {
     mob('wolf', 'Wolf', 'meadow', 2, pw(0, 1), 6, 'armor', 1),
     mob('boar', 'Boar', 'meadow', 3, pw(0, 2), 12, 'amulet', 1, { armor: 0.25 }),
   ],
-  boss: boss('meadow-boss', 'Meadow Brute', 'meadow', pw(0, 2) + 0.55, [{ mob: 'wolf', kills: 90 }, { mob: 'boar', kills: 45 }], { armor: 0.3 }),
+  boss: boss('meadow-boss', 'Meadow Brute', 'meadow', pw(0, 2) + 1.75, [{ mob: 'wolf', kills: 90 }, { mob: 'boar', kills: 45 }], { armor: 0.3 }),
 };
 const FOREST: ZoneDef = {
   id: 'forest', name: 'Forest', world: 1, unlockedBy: 'meadow-boss',
@@ -314,7 +316,7 @@ const FOREST: ZoneDef = {
     mob('bear', 'Bear', 'forest', 2, pw(1, 1), 21, 'weapon', 2),
     mob('treant', 'Treant', 'forest', 3, pw(1, 2), 25, 'amulet', 2, { regen: 0.03 }),
   ],
-  boss: boss('forest-boss', 'Elder Treant', 'forest', pw(1, 2) - 0.2, [{ mob: 'bear', kills: 80 }, { mob: 'treant', kills: 40 }], { armor: 0.3, regen: 0.005 }),
+  boss: boss('forest-boss', 'Elder Treant', 'forest', pw(1, 2) + 1.3, [{ mob: 'bear', kills: 80 }, { mob: 'treant', kills: 40 }], { armor: 0.3, regen: 0.005 }),
 };
 const CAVES: ZoneDef = {
   id: 'caves', name: 'Caves', world: 1, unlockedBy: 'forest-boss',
@@ -323,14 +325,14 @@ const CAVES: ZoneDef = {
     mob('golem', 'Golem', 'caves', 2, pw(2, 1), 38, 'armor', 3, { armor: 0.5 }),
     mob('wraith', 'Wraith', 'caves', 3, pw(2, 2), 46, 'weapon', 3, { swift: true, regen: 0.03 }),
   ],
-  boss: boss('caves-boss', 'Cave Wyrm', 'caves', pw(2, 2) - 1.5, [{ mob: 'golem', kills: 120 }, { mob: 'wraith', kills: 60 }], { armor: 0.5, enrage: true }),
+  boss: boss('caves-boss', 'Cave Wyrm', 'caves', pw(2, 2) - 0.5, [{ mob: 'golem', kills: 120 }, { mob: 'wraith', kills: 60 }], { armor: 0.5, enrage: true }),
 };
 
 export const WORLDS: readonly WorldDef[] = [
   {
     id: 1, name: 'World 1',
     zones: [MEADOW, FOREST, CAVES],
-    warden: boss('warden-1', 'The Warden', 'caves', pw(2, 2), [{ mob: 'wraith', kills: 150 }], { armor: 0.5, swift: true, regen: 0.005, enrage: true }, 'warden', 'caves-boss'),
+    warden: boss('warden-1', 'The Warden', 'caves', pw(2, 2) + 1, [{ mob: 'wraith', kills: 150 }], { armor: 0.5, swift: true, regen: 0.005, enrage: true }, 'warden', 'caves-boss'),
   },
 ];
 

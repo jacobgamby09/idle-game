@@ -86,7 +86,14 @@ export function duration(seconds: number): string {
   return m % 60 ? `${h}h ${String(m % 60).padStart(2, '0')}m` : `${h}h`;
 }
 
-export const fmtSec = (s: number) => `${Math.max(0, s).toFixed(1)}s`;
+/** Spilletid med sekunder, så den kan ses tælle: "48s", "14m 05s" eller "2h 14m 05s". */
+export function playtime(seconds: number): string {
+  const t = Math.max(0, Math.floor(seconds)), s = t % 60, m = Math.floor(t / 60) % 60, h = Math.floor(t / 3600);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return h ? `${h}h ${pad(m)}m ${pad(s)}s` : m ? `${m}m ${pad(s)}s` : `${s}s`;
+}
+
+export const fmtSec =(s: number) => `${Math.max(0, s).toFixed(1)}s`;
 
 // ---------- Bounties ----------
 /** Hvad en perk giver på et bestemt level: "+15%", "6 h" eller "1 in 3,200". */
