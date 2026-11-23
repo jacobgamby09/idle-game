@@ -2,7 +2,7 @@
 // Tekst (skadetal, LEVEL UP) tegnes bagefter i fuld opløsning, så den står skarpt.
 // Effekterne lever kun her: kernen sender hændelser, og banen gør dem synlige.
 import {
-  bossDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, mobDef, mountDef, parseItem, walkTime, xpToNext,
+  bossDef, floorDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, mobDef, mountDef, parseItem, walkTime, xpToNext,
   type GameEvent, type GameState, type Hero,
 } from '../../core/index';
 import { G, LANE_H, LAYER_W, R, getScene } from '../art/biomes';
@@ -68,7 +68,7 @@ export function resetFx(): void {
 }
 
 const MAX_FLOATS = 14, MAX_PARTS = 70, MAX_FLY = 26;
-const WHITE = '#ffffff', MINT = '#4fe0a8', GOLD = '#ffe27a', HURT = '#ff9a8a', DULL = '#a9a4c4';
+const WHITE = '#ffffff', MINT = '#4fe0a8', GOLD = '#ffe27a', HURT = '#ff9a8a', DULL = '#a9a4c4', ACCENT = '#b9bfff';
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 function float(fx: LaneFx, text: string, col: string, x: number, y: number, big = false) {
@@ -96,7 +96,7 @@ let newTier: string | null = null;
 /** Oversætter kernens hændelser til effekter på banen. */
 export function laneEvent(e: GameEvent): void {
   if (e.t === 'newTier') { newTier = `${e.slot}:${e.tier}`; return; }
-  if (e.t === 'unlock' || e.t === 'trophy') return;
+  if (e.t === 'unlock' || e.t === 'trophy' || e.t === 'floorUnlock' || e.t === 'recruit') return;
   const fx = laneFx(e.hero);
   switch (e.t) {
     case 'hit':
@@ -164,6 +164,20 @@ export function laneEvent(e: GameEvent): void {
       newTier = null;
       break;
     }
+    case 'floor': {
+      // Et floor i dungeonen er klaret. Første gang giver det Gold og XP, som flyver hjem ligesom efter et kill.
+      burst(fx, fx.ex, G - 8, enemyArt(floorDef(e.floor).look).colors, e.guard ? 22 : 11, e.guard ? 85 : 62);
+      if (e.gold > 0) coins(fx, e.guard ? 6 : Math.max(1, Math.min(4, Math.round(Math.log10(e.gold + 1) * 1.6))));
+      for (let i = 0; e.xp > 0 && i < 3 && fx.fly.length < MAX_FLY; i++) {
+        fx.fly.push({ kind: 'xp', t: 0, x0: fx.ex, y0: G - 10, x1: fx.ex + rnd(-10, 10), y1: G - 14 - rnd(0, 8), d1: .16, arc: 0, wait: .06 * i, x2: Math.max(4, fx.xp * fx.W), y2: LANE_H + 2, d2: .4 });
+      }
+      if (e.guard) float(fx, 'GUARDIAN DOWN', GOLD, fx.ex, G - 34, true);
+      else if (e.first) float(fx, 'FLOOR ' + e.floor, ACCENT, fx.ex, G - 30, true);
+      break;
+    }
+    case 'dungeonEnd':
+      if (e.record && e.reached > 1) fx.banner = { text: `NEW RECORD · FLOOR ${e.reached}`, t: 2.6 };
+      break;
     case 'levelUp':
       fx.glow = 1;
       float(fx, 'LEVEL UP', MINT, fx.hx + 6, G - 25, true);
@@ -267,7 +281,8 @@ function bar(b: Ctx, x: number, y: number, w: number, h: number, p: number, bg: 
   b.fillStyle = col; b.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, p))), h);
 }
 
-export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero): void {
+/** Tegner heltens bane. `plain` udelader teksten over en død helt (åbningen har sin egen besked). */
+export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = false): void {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const W = cv.clientWidth, Hc = cv.clientHeight;
   if (!W || !Hc) return;
@@ -284,8 +299,10 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero): void {
   const b = fx.buf.x;
 
   const inBoss = f.mode === 'boss' && !!f.boss;
-  const enemyId = inBoss ? f.boss! : h.target;
-  const sc = getScene(inBoss ? bossDef(f.boss!).zone : mobDef(h.target).zone, Wi);
+  // I dungeonen låner floor'et sin figur og sin baggrund fra zonerne.
+  const fl = f.mode === 'dungeon' && f.floor > 0 ? floorDef(f.floor) : null;
+  const enemyId = fl ? fl.look : inBoss ? f.boss! : h.target;
+  const sc = getScene(fl ? fl.zone : inBoss ? bossDef(f.boss!).zone : mobDef(h.target).zone, Wi);
   const hx = Math.max(30, Math.round(Wi * .22)), ex = hx + Math.min(110, Math.round(Wi * .45));
   fx.W = Wi; fx.hx = hx; fx.ex = ex; fx.xp = h.xp / xpToNext(h.level);
 
@@ -304,6 +321,9 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero): void {
       b.fillRect(Math.floor(R(i + sc.motes.seed + 5) * Wi), 6 + Math.floor(R(i + sc.motes.seed + 9) * (G - 14)) + Math.round(Math.sin(fx.t + i) * 1.5), 1, 1);
     }
   }
+
+  // Dungeonen er zonens egen baggrund i mørke, så figurerne står frem.
+  if (fl) { b.fillStyle = '#0b0718'; b.globalAlpha = .6; b.fillRect(0, 0, Wi, LANE_H); b.globalAlpha = 1; }
 
   // Helten: trækker sig tilbage lige før slaget, springer frem i slaget og rykker tilbage, når den bliver ramt.
   const dead = f.phase === 'dead';
@@ -444,7 +464,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero): void {
     c.globalAlpha = 1;
   }
 
-  if (dead) {
+  if (dead && !plain) {
     c.fillStyle = WHITE; c.font = `700 12px ${MONO}`;
     c.fillText('DEFEATED', W / 2, Hc / 2 - 6);
     c.font = `600 10px ${MONO}`;

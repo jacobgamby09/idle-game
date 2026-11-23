@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { nextUnlock } from '../core/index';
+  import { game } from './game.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import type { Screen } from './screens';
 
@@ -24,14 +26,30 @@
       { id: 'ascension', label: 'Ascension', icon: 'star' },
     ] },
     { title: 'Miscellaneous', tiles: [
+      { id: 'wiki', label: 'Wiki', icon: 'book' },
       { id: 'stats', label: 'Stats', icon: 'stats' },
       { id: 'options', label: 'Options', icon: 'options' },
       { id: 'logs', label: 'Logs', icon: 'logs' },
     ] },
   ];
+  const next = $derived(nextUnlock(game));
 </script>
 
 <div class="view-in">
+  <!-- Endless Dungeon står øverst for sig selv: rekorden er målestokken for, hvor langt man er, og dens floors åbner felterne herunder. -->
+  <button type="button" class="dng" onclick={() => onopen('dungeon')}>
+    <span class="ic">
+      <Icon name="stairs" size={26} />
+      {#if badges.dungeon}<span class="badge">{badges.dungeon}</span>{/if}
+    </span>
+    <span class="dtxt">
+      <small>Endless Dungeon</small>
+      <b>{game.dungeon.record ? `Floor ${game.dungeon.record}` : 'No floor yet'}</b>
+      {#if next}<span>Next unlock · Floor {next.floor}</span>{/if}
+    </span>
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+  </button>
+
   {#each GROUPS as g (g.title)}
     <section class="grp">
       <div class="grp-title">{g.title}</div>
@@ -59,6 +77,13 @@
 </div>
 
 <style>
+  .dng { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 14px; cursor: pointer; text-align: left; color: var(--ink); }
+  .dng .ic { flex: none; background: var(--bg); color: var(--accent); }
+  .dng svg:last-child { flex: none; color: var(--muted); }
+  .dtxt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .dtxt small { font: 700 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .dtxt b { font: 700 18px var(--f-mono); font-stretch: 112.5%; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  .dtxt span { font: 600 11px var(--f-mono); color: var(--accent); }
   .grp { display: flex; flex-direction: column; gap: 10px; }
   .grp-title { font: 700 11px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
   .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 8px; }

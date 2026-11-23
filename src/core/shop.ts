@@ -1,7 +1,7 @@
 // Gold-shoppen: Gold køber upgrades, der gælder alle helte. Hver upgrade har et maks, og prisen stiger for hvert level.
 // Tempoet i Battle (tid mellem fjender, ventetid efter død, heling) starter langsomt og købes hurtigere her.
 // Shoppen nulstilles ved prestige. Tallene ligger i SHOP i data.ts.
-import { RESPAWN_TIME, SHOP, WALK_HEAL, WALK_TIME, type ShopDef, type ShopId } from './data';
+import { RESPAWN_TIME, SHOP, WALK_HEAL, WALK_TIME, unlockFloor, type ShopDef, type ShopId } from './data';
 import { mountWalkMult } from './mount';
 import type { GameState, Hero } from './state';
 
@@ -38,12 +38,9 @@ export function buyShop(s: GameState, id: ShopId): boolean {
 /** Antal upgrades, der er råd til lige nu. */
 export const shopAffordable = (s: GameState): number => SHOP.filter(d => canBuyShop(s, d.id)).length;
 
-/** Det Gold, der skal til, før shoppen viser sig: prisen på den billigste upgrade. */
-export const SHOP_UNLOCK_GOLD = Math.min(...SHOP.filter(d => d.section === 'battle').map(d => d.cost));
-
-/** Shoppen er skjult, til der er tjent Gold nok til den første upgrade. Derefter bliver den ved med at være åben. */
+/** Shoppen er skjult, til dens floor i dungeonen er klaret. Derefter bliver den ved med at være åben. */
 export const shopUnlocked = (s: GameState): boolean =>
-  s.lifetime.gold >= SHOP_UNLOCK_GOLD || s.gold.gte(SHOP_UNLOCK_GOLD) || SHOP.some(d => s.shop[d.id] > 0);
+  s.dungeon.record >= unlockFloor('shop') || SHOP.some(d => s.shop[d.id] > 0);
 
 // ---------- effekterne ----------
 /** Sekunder, helten går mellem to kampe. Stride trækker fra, og heltens mount ganger turen kortere. */

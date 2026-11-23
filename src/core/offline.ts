@@ -11,7 +11,8 @@ import { advance, STEP } from './tick';
 
 // Offline-tid. Når spilleren kommer tilbage, spiller kernen den tid, der er gået, med de samme regler som ellers,
 // og rapporten fortæller, hvad der skete imens. Der er et loft (OFFLINE_CAP), som perken Offline time hæver.
-// Heltene farmer kun: ingen merges, ascensions eller nye bossforsøg sker af sig selv.
+// Heltene farmer kun: ingen merges, ascensions, nye bossforsøg eller nye forsøg i dungeonen sker af sig selv.
+// Et forsøg, der var i gang, spilles færdigt.
 
 export interface OfflineReport {
   /** Sekunder, spilleren var væk. */
@@ -40,6 +41,10 @@ export interface OfflineReport {
   bounties: number;
   /** Mekanikker, der blev låst op. */
   unlocked: ('ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties')[];
+  /** Rekorden i dungeonen før og efter (kun forskellige, hvis et forsøg var i gang, da spilleren gik). */
+  record: { from: number; to: number };
+  /** Helte, der sluttede sig til imens (id). */
+  recruits: string[];
 }
 
 /** Spiller `away` sekunder (højst loftet) og fortæller, hvad der skete. */
@@ -54,7 +59,7 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
   const defeated = new Set(Object.keys(s.defeated));
   const hadAscension = ascensionUnlocked(s), hadMastery = masteryUnlocked(s), hadShop = shopUnlocked(s), hadMounts = mountsUnlocked(s);
   const mounts = MOUNTS.map(d => mountLevel(s, d.id));
-  const hadBounties = bountiesStarted(s);
+  const hadBounties = bountiesStarted(s), record = s.dungeon.record;
 
   // Ingen hændelser samles, så selv fire timer er regnet på et øjeblik.
   advance(s, seconds, STEP);
@@ -68,6 +73,8 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
     firstChest: chests === 0 && s.lifetime.chests > 0,
     bounties: bountiesReady(s),
     heroes: [], drops: [], newBest: [], trophies: [], bosses: [], mounts: [], unlocked: [],
+    record: { from: record, to: s.dungeon.record },
+    recruits: s.heroes.filter(h => !heroes.some(b => b.id === h.id)).map(h => h.id),
   };
   for (const b of heroes) {
     const h = s.heroes.find(x => x.id === b.id);

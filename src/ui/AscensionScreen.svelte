@@ -4,7 +4,7 @@
   // Reglerne ligger i src/core/ascension.ts. Her er kun visning og følelse.
   import { onMount } from 'svelte';
   import {
-    BREAKPOINTS, ascend, ascensionPending, ascensionPowerAt, ascensionProgress, bossDef, canAscend, homeMob, mobDef, xpBoostAt, type GameEvent,
+    BREAKPOINTS, ascend, ascensionPending, ascensionPowerAt, ascensionProgress, bossDef, canAscend, homeMob, mobDef, slotOpen, xpBoostAt, type GameEvent,
   } from '../core/index';
   import HeroSwitch from './HeroSwitch.svelte';
   import PixelIcon from './PixelIcon.svelte';
@@ -33,6 +33,8 @@
   const home = $derived(mobDef(homeMob(hero)));
   const xp = (a: number) => `×${xpBoostAt(a).toFixed(2)}`;
   const power = (a: number) => `×${ascensionPowerAt(a).toFixed(2)}`;
+  /** Det, ascension ganger op. Armor kommer med, når Shield er åben, så et nyt spil ikke ser et ord, det ikke kender. */
+  const powerName = $derived(slotOpen(game, 'shield') ? 'Damage, Health, Armor' : 'Damage and Health');
   /** Det, en ascension nulstiller. Nye ting føjes til listen, når de kommer. */
   const RESETS = ['Level', 'Skill points'];
 
@@ -96,7 +98,7 @@
     </div>
     <div class="mults">
       <div class="mult"><small>XP</small><b>{xp(level)}</b><em>→ {xp(after)}</em></div>
-      <div class="mult"><small>Damage and Health</small><b>{power(level)}</b><em>→ {power(after)}</em></div>
+      <div class="mult"><small>{powerName}</small><b>{power(level)}</b><em>→ {power(after)}</em></div>
     </div>
     <p class="sub">Earned from all XP. Levels wait until you ascend.</p>
   </section>
@@ -106,7 +108,7 @@
     {#if banner !== null}
       <div class="banner" role="status">
         <b>ASCENSION {banner}</b>
-        <span>XP {xp(banner)} · Damage and Health {power(banner)}</span>
+        <span>XP {xp(banner)} · {powerName} {power(banner)}</span>
       </div>
     {/if}
     <div class="who">
@@ -135,6 +137,7 @@
         <i style="width:{charge * 100}%"></i>
         <span>
           {#if inBoss}Finish the boss attempt first
+          {:else if hero.fight.mode === 'dungeon'}Finish the dungeon attempt first
           {:else if !ready}Earn a level first
           {:else if holding}Keep holding…
           {:else if calm}Ascend {hero.name} +{pending}
@@ -162,9 +165,10 @@
   .big b { display: inline-flex; align-items: center; gap: 8px; font: 700 20px var(--f-mono); color: var(--essence); white-space: nowrap; }
   .big b em { font-style: normal; color: var(--ink); }
   .big .side { font: 700 11px var(--f-mono); color: var(--essence); white-space: nowrap; }
-  .mults { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .mult { background: var(--bg); border: 1px solid var(--rule); border-radius: 10px; padding: 8px 10px; min-width: 0; }
-  .mult small { display: block; font: 600 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  /* XP-feltet er kun så bredt som sine tal, så "Damage, Health, Armor" kan stå på én linje på en smal telefon. */
+  .mults { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+  .mult { background: var(--bg); border: 1px solid var(--rule); border-radius: 10px; padding: 8px; min-width: 0; }
+  .mult small { display: block; font: 600 9px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mult b { font: 700 15px var(--f-mono); font-variant-numeric: tabular-nums; }
   .mult em { font: 600 11px var(--f-mono); font-style: normal; color: var(--hero); margin-left: 6px; white-space: nowrap; }
 

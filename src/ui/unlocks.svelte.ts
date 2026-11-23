@@ -27,11 +27,11 @@ export const unlocks = $state({
 });
 
 export const UNLOCKS = {
-  mastery: { key: 'mastery', screen: 'mastery', icon: 'trophy', kicker: 'New', title: 'Mastery', text: 'Every kill counts toward a trophy for that mob. Trophies give bonuses that stay for good.' },
-  bounties: { key: 'bounties', screen: 'bounties', icon: 'scroll', kicker: 'New', title: 'Bounties', text: 'Small goals that pay Marks, and Marks buy perks. Your first reward is ready to claim.' },
+  mastery: { key: 'mastery', screen: 'mastery', icon: 'trophy', kicker: 'New', title: 'Mastery', text: 'Every kill has counted toward a trophy for that mob. Trophies give bonuses that stay for good.' },
+  bounties: { key: 'bounties', screen: 'bounties', icon: 'scroll', kicker: 'New', title: 'Bounties', text: 'Small goals that pay Marks, and Marks buy perks. The first one is waiting on the board.' },
   shop: { key: 'shop', screen: 'shop', icon: 'coin', kicker: 'New', title: 'Shop', text: 'Spend Gold on upgrades for all heroes: faster fights, more Gold, more Damage and Health.' },
   ascension: { key: 'ascension', screen: 'ascension', icon: 'star', kicker: 'New', title: 'Ascension', text: 'All XP also earns ascension levels. Ascend to redeem them: the hero starts over, stronger and faster to level.' },
-  shield: { key: 'shield', screen: 'gear', icon: 'shield', kicker: 'New gear slot', title: 'Shield', text: 'Shields give Block, which is taken off every hit your heroes take. Forest spiders drop them.' },
+  shield: { key: 'shield', screen: 'gear', icon: 'shield', kicker: 'New gear slot', title: 'Shield', text: 'Shields give Armor, which is taken off every hit your heroes take. Forest spiders drop them.' },
 } satisfies Record<string, Unlock>;
 
 export const zoneUnlock = (zoneId: string): Unlock => {
@@ -67,6 +67,12 @@ const riderOf = (s: GameState, mountId: string): string => s.heroes.find(h => h.
  */
 export function announceEvent(s: GameState, e: GameEvent, shieldWasOpen: boolean): boolean {
   if (e.t === 'unlock' && e.feature !== 'mounts') { announce(UNLOCKS[e.feature]); return true; }
+  // En ny helt fra et floor i dungeonen.
+  if (e.t === 'recruit') {
+    const i = s.heroes.findIndex(h => h.id === e.hero);
+    if (i > 0) announce(heroUnlock(s.heroes[i]!.name, i));
+    return i > 0;
+  }
   // Kun det første mount får kortet. Når level stiger, er det en besked.
   if (e.t === 'mount' && e.level === 1) { announce(mountUnlock(e.mount, riderOf(s, e.mount), e.from)); return true; }
   if (e.t === 'bossWin') {
@@ -82,10 +88,14 @@ export function announceEvent(s: GameState, e: GameEvent, shieldWasOpen: boolean
 /** Det samme efter et kort fravær, hvor der ikke er en oversigt: det nye, der skete imens, får sine kort. */
 export function announceAway(
   s: GameState,
-  r: { unlocked: readonly string[]; mounts: readonly { id: string; from: number }[]; bosses: readonly string[] },
+  r: { unlocked: readonly string[]; mounts: readonly { id: string; from: number }[]; bosses: readonly string[]; recruits: readonly string[] },
   shieldWasOpen: boolean,
 ): void {
   for (const f of r.unlocked) if (f in UNLOCKS) announce(UNLOCKS[f as keyof typeof UNLOCKS]);
+  for (const id of r.recruits) {
+    const i = s.heroes.findIndex(h => h.id === id);
+    if (i > 0) announce(heroUnlock(s.heroes[i]!.name, i));
+  }
   for (const m of r.mounts) if (m.from === 0) announce(mountUnlock(m.id, riderOf(s, m.id)));
   for (const b of r.bosses) {
     const z = ZONES.find(x => x.unlockedBy === b);

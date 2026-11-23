@@ -14,16 +14,25 @@
 //             (til at vise, at man går i stå uden ascension). Botten venter altid, hvis en boss er klar, og helten ville vinde over den.
 //   --cbase, --cgrow  overstyrer kurven: ascension level n koster cbase × cgrow^(n − 1) XP (776 og 1,5 i spillet).
 //   --cxp, --cpower   overstyrer, hvad et ascension level giver: XP lagt til (0,25) og faktoren på Damage og Health (1,08).
+//   --noascarmor  ascension ganger ikke heltens Armor (som før 21. nov. 2026, til sammenligning)
+//   --shield  ganger det, Shield giver (grundtallet i GEAR_CURVE), fx --shield=2
+//   --armorlog  viser i loggen, hvor stor en del af et slag heltens Armor tager fra Swift-fjender
 //   --gap     gør fjenderne stærkere pr. zone oven i spillets tal: zone nr. z (0, 1, 2) får z × gap trin i power (mobs, boss og The Warden).
 //   --boss    trin i power oven i spillets tal til hver boss i rækkefølge, fx --boss=0.5,0,-0.5,0 (Meadow Brute, Elder Treant, Cave Wyrm, The Warden).
+//   --dbase, --dlin, --dquad  overstyrer dungeonens kurve: floor f har power dbase + dlin × (f − 1) + dquad × f² (1,2, 0,10 og 0,0005 i spillet).
+//   --dguard  hvor mange floors længere nede en vogter svarer til (4 i spillet).
+//   --dshop, --dbounty, --dmastery, --dasc, --dhero  flytter det floor, der åbner Shop, Bounties, Mastery, Ascension og Hero 2.
+//   --nodungeon  botten går aldrig i dungeonen, og alle systemer er åbne fra start med de gamle krav slået fra (til sammenligning).
+// Botten spiller åbningen i dungeonen og sender derefter en helt ind, når den står til at slå rekorden (dungeonReach).
 // Loggen viser, hvad hver mur krævede: heltens level, gear og ascensions, når en boss bliver klar, og når den falder,
 // og hvor svære mobs i den næste zone er, når zonen åbner.
 import {
-  ASCENSION, BOSSES, CURVE, MAX_TIER, MOBS, SHOP, SKILLS, SLOTS, ZONES,
+  ASCENSION, BOSSES, CURVE, GEAR_CURVE, MAX_TIER, MOBS, SHOP, SKILLS, SLOTS, ZONES,
   addHero, addPoint, advance, ascend, ascensionPending, bossDef, canRide, ride, rider, seatMounts, bossStatus, buyShop, canBuyShop, shopCost, canAscend, canMerge, challenge, estimate, pointsFree, pointsSpent, skillRoom, xpBoost,
   fmt, heroStats, merge, mobDef, chestTuning, mountDef, mountLevel, mountTuning, newGame, openZones, reqProgress, setTarget, xpMult,
-  BOUNTY, MOUNTS, PERKS, bountiesReady, bountyDone, buyPerk, canBuyPerk, canSwapBounty, claimBounty, heroRecruited, perkCost, perkOpen, swapBounty,
-  type GameEvent, type GameState, type Hero,
+  MOUNTS, PERKS, bountiesReady, bountyDone, buyPerk, canBuyPerk, canSwapBounty, claimBounty, heroRecruited, perkCost, perkOpen, swapBounty,
+  DUNGEON, DUNGEON_UNLOCKS, ascensionUnlocked, canEnterDungeon, dungeonReach, dungeonRunner, dungeonStart, endOpening, enterDungeon, resetFloors, shopUnlocked, startOpening, unlockFloor,
+  type DungeonUnlockId, type GameEvent, type GameState, type Hero,
 } from '../src/core/index';
 
 // ---------- argumenter ----------
@@ -42,7 +51,13 @@ const noShop = args.includes('--noshop');
 const noMount = args.includes('--nomount');
 const noBounty = args.includes('--nobounty');
 const solo = args.includes('--solo');
-if (solo) (BOUNTY as { recruitAt: number }).recruitAt = Infinity;
+// Dungeonens kurve og de floors, der åbner noget.
+Object.assign(DUNGEON, { base: flag('dbase', DUNGEON.base), lin: flag('dlin', DUNGEON.lin), quad: flag('dquad', DUNGEON.quad), guard: flag('dguard', DUNGEON.guard) });
+resetFloors();
+const noDungeon = args.includes('--nodungeon');
+const moveUnlock = (id: DungeonUnlockId, floor: number) => { (DUNGEON_UNLOCKS.find(u => u.id === id) as { floor: number }).floor = floor; };
+for (const [name, id] of [['dshop', 'shop'], ['dbounty', 'bounties'], ['dmastery', 'mastery'], ['dasc', 'ascension'], ['dhero', 'hero']] as const) moveUnlock(id, flag(name, unlockFloor(id)));
+if (solo) moveUnlock('hero', Infinity);
 const startMount = flag('mount', 0);
 if (noMount) mountTuning.chance = 0;
 if (args.includes('--nochest')) chestTuning.chance = 0;
@@ -58,6 +73,9 @@ Object.assign(ASCENSION, {
   base: flag('cbase', ASCENSION.base), growth: flag('cgrow', ASCENSION.growth),
   xp: flag('cxp', ASCENSION.xp), power: flag('cpower', ASCENSION.power),
 });
+if (args.includes('--noascarmor')) ASCENSION.armor = false;
+GEAR_CURVE.shield.base *= flag('shield', 1);
+const armorLog = args.includes('--armorlog');
 const redeemArg = args.find(x => x.startsWith('--redeem='))?.split('=')[1] ?? '1';
 const redeemStall = redeemArg === 'stall';
 const redeemAt = redeemStall ? 1 : redeemArg === 'never' ? Infinity : Number(redeemArg);
@@ -110,6 +128,14 @@ function describe(s: GameState, h: Hero): string {
   return `Lv ${h.level} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · asc ${h.ascensions}${ascensionPending(h) ? ` (+${ascensionPending(h)} venter)` : ''}${h.mount ? ' · rider' : ''} · ${pointsSpent(h)} points · shop ${shopLevels(s)}`;
 }
 
+/** Hvor stor en del af et slag heltens Armor tager fra hver Swift-fjende i de åbne zoner (og fra bosser med Swift, der er nået), fx "Spider 12%". */
+function armorShare(s: GameState, h: Hero): string {
+  const a = heroStats(s, h).block, open = openZones(s).map(z => z.id);
+  const share = (dmg: number) => Math.round((1 - Math.max(dmg - a, dmg * 0.1) / dmg) * 100) + '%';
+  const foes = [...MOBS.filter(m => m.swift && open.includes(m.zone)), ...BOSSES.filter(b => b.swift && open.includes(b.zone))];
+  return `Armor ${fmt(a)} (${describe(s, h)}): ` + (foes.map(f => `${f.name} ${share(f.dmg)} af ${fmt(f.dmg)}`).join(' · ') || 'ingen Swift endnu');
+}
+
 /** Shoppens levels i rækkefølge, fx "4/2/1/6/3/3" (Stride, Recovery, Rest, Bounty, Sharpen, Toughen). */
 const shopLevels = (s: GameState): string => SHOP.map(d => s.shop[d.id]).join('/');
 
@@ -135,7 +161,6 @@ function doBounties(s: GameState): void {
     for (let n = 0; n < 20 && b.slots[i] && bountyDone(s, b.slots[i]!); n++) {
       const c = claimBounty(s, i);
       if (c?.chainDone) mark(s, 'Bounties: kæden i starten er slut');
-      if (c?.recruited) mark(s, `Bounties: Hero 2 er rekrutteret (${b.claimed} hentet) · ${b.earned} Marks tjent`);
     }
     const cur = b.slots[i];
     if (cur && cur.kind === 'mob' && !s.heroes.some(h => h.target === cur.ref) && canSwapBounty(s, i)) swapBounty(s, i);
@@ -251,8 +276,29 @@ function tryBosses(s: GameState) {
   }
 }
 
+// ---------- Endless Dungeon ----------
+/** Rekorden på faste tidspunkter (minutter), til oversigten. */
+const D_TIMES = [2, 4, 6, 8, 10, 15, 20, 30, 40, 50, 60, 75, 90, 120, 150, 180, 240, 300, 360, 480, 600];
+const dSamples: string[] = [];
+/** Hvornår hvert 5. floor blev klaret første gang. */
+const dFirst: string[] = [];
+let dLongest = 0, dBeat = 0;
+/** Forsøget, der er i gang: hvornår det startede, rekorden dengang, og det, der gjorde helten stærkere siden sidst. */
+let run = null as { at: number; was: number; why: string } | null;
+/** Botten sender den helt ind, der står til at nå længst, hvis det slår rekorden. */
+function tryDungeon(s: GameState, why: string): void {
+  if (noDungeon || dungeonRunner(s)) return;
+  let best: Hero | null = null, reach = s.dungeon.record;
+  for (const h of s.heroes) {
+    if (!canEnterDungeon(s, h)) continue;
+    const r = dungeonReach(s, h);
+    if (r > reach) { reach = r; best = h; }
+  }
+  if (best && enterDungeon(s, best)) run = { at: s.time, was: s.dungeon.record, why };
+}
+
 // ---------- kørsel ----------
-const fmtTime = (sec: number) => {
+const fmtTime =(sec: number) => {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
   return h ? `${h}t ${String(m).padStart(2, '0')}m` : `${m}m ${String(Math.floor(sec % 60)).padStart(2, '0')}s`;
 };
@@ -264,26 +310,67 @@ for (let i = 1; i < heroCount; i++) addHero(s);
 if (startMount > 0) { s.mounts.stag = Math.min(mountDef('stag').maxLevel, startMount); seatMounts(s); }
 const end = hours * 3600;
 let bossFails = 0;
+let armorHour = 0;
 const seenReady = new Set<string>();
 const t0 = performance.now();
+// Spillet starter i dungeonen. Uden den (til sammenligning) er alle systemer åbne fra start.
+if (noDungeon) { s.dungeon.record = unlockFloor('ascension'); s.dungeon.seen = true; }
+else if (startOpening(s)) run = { at: 0, was: 0, why: '' };
 
-while (s.time < end - 1e-6) {
+/** Lader tiden gå, ét sekund ad gangen, så dungeonens hændelser får deres eget tidspunkt. Returnerer alt, der skete. */
+function pass(seconds: number): GameEvent[] {
   const ev: GameEvent[] = [];
-  advance(s, Math.min(every, end - s.time), undefined, ev);
-  // Hændelserne samles pr. besøg, så milepæle får besøgets tidspunkt.
+  for (let left = Math.min(seconds, end - s.time); left > 1e-6; left -= 1) {
+    const dv: GameEvent[] = [];
+    advance(s, Math.min(1, left), undefined, dv);
+    for (const e of dv) {
+      if (e.t === 'floor' && e.first && e.floor % 5 === 0) dFirst.push(`${e.floor}: ${fmtTime(s.time).trim()}`);
+      if (e.t === 'floorUnlock') mark(s, `▼ Floor ${e.floor} · ${DUNGEON_UNLOCKS.find(u => u.id === e.id)!.name} (${describe(s, dungeonRunner(s) ?? lead(s))})`);
+      if (e.t === 'recruit') mark(s, '▼ Hero 2 slutter sig til');
+      if (e.t === 'dungeonEnd') {
+        const took = run ? s.time - run.at : 0;
+        if (e.record) { dBeat++; dLongest = Math.max(dLongest, took); }
+        if (run?.was === 0) mark(s, `▼ Åbningen: floor ${e.reached} klaret, helten døde på floor ${e.reached + 1} efter ${Math.round(took)} s`);
+        else if (run?.why) mark(s, `▼ ${run.why}: floor ${run.was} → ${s.dungeon.record} (${Math.round(took)} s fra floor ${e.from})`);
+        run = null;
+      }
+    }
+    ev.push(...dv);
+    while (D_TIMES.length && s.time >= D_TIMES[0]! * 60 - 1e-6) dSamples.push(`${fmtTime(D_TIMES.shift()! * 60).trim()}: ${s.dungeon.record}`);
+  }
+  if (!s.dungeon.seen && !dungeonRunner(s)) endOpening(s);
+  return ev;
+}
+/** Skriver milepæle i loggen for det, der er sket. Returnerer det, der gjorde heltene stærkere (et mount eller en ny tier), til dungeonens log. */
+function note(ev: GameEvent[]): string {
+  let why = '';
   for (const e of ev) {
     if (e.t === 'bossWin') {
       const h = s.heroes.find(x => x.id === e.hero)!;
       mark(s, `★ ${bossDef(e.boss).name} klaret (${describe(s, h)})`);
       const next = ZONES.find(z => z.unlockedBy === e.boss);
       if (next) mark(s, `  ${next.name} åbner: ${next.mobs.map(m => `${m.name} ${estimate(s, h, m.id).difficulty}`).join(' · ')}`);
+      if (armorLog) mark(s, `  ${armorShare(s, h)}`);
     }
     if (e.t === 'bossLose') bossFails++;
     if (e.t === 'mount') mark(s, `♞ ${mountDef(e.mount).name} Lv ${e.level}${e.from === 'warden' ? ' (fra The Warden)' : ''}`);
+    if (e.t === 'mount') why = `${mountDef(e.mount).name} Lv ${e.level}`;
+    if (e.t === 'newTier') why ||= `${e.slot} T${e.tier}`;
     if (e.t === 'levelUp') lastLevelUp.set(e.hero, s.time);
     if (e.t === 'levelUp' && e.level % 10 === 0) mark(s, `${s.heroes.find(h => h.id === e.hero)!.name} Lv ${e.level}`);
     if (e.t === 'newTier') mark(s, `${e.slot} T${e.tier} (drop)`);
   }
+  return why;
+}
+/** Venter, mens `busy` er sandt (et bossforsøg eller et forsøg i dungeonen), som en spiller, der ser det til ende, før den går videre. */
+function watch(busy: () => boolean): void {
+  for (let n = 0; n < 900 && busy() && s.time < end - 1e-6; n++) note(pass(1));
+}
+
+while (s.time < end - 1e-6) {
+  let why = note(pass(every));
+  // Én gang i timen: hvad heltens Armor tager af et Swift-slag for helten, der fører an.
+  if (armorLog && Math.floor(s.time / 3600) > armorHour) { armorHour = Math.floor(s.time / 3600); mark(s, `  ${armorShare(s, lead(s))}`); }
   for (const b of BOSSES) {
     if (seenReady.has(b.id) || bossStatus(s, b.id) !== 'ready') continue;
     seenReady.add(b.id);
@@ -293,12 +380,20 @@ while (s.time < end - 1e-6) {
   const bestBefore = Object.fromEntries(SLOTS.map(sl => [sl.id, s.gear[sl.id].best]));
   doBounties(s);
   mergeEverything(s);
-  for (const sl of SLOTS) if (s.gear[sl.id].best > bestBefore[sl.id]!) mark(s, `${sl.id} T${s.gear[sl.id].best} (merge)`);
+  for (const sl of SLOTS) if (s.gear[sl.id].best > bestBefore[sl.id]!) { mark(s, `${sl.id} T${s.gear[sl.id].best} (merge)`); why ||= `${sl.id} T${s.gear[sl.id].best}`; }
   seatMount(s);
-  tryBosses(s);
-  tryAscend(s);
+  // Et besøg som en spiller ville gøre det: brug points og Gold, tag bossen, tag et forsøg i dungeonen på toppen, og ascend til sidst.
   placePoints(s);
-  buyShopUpgrades(s);
+  if (shopUnlocked(s)) buyShopUpgrades(s);
+  tryBosses(s);
+  watch(() => s.heroes.some(h => h.fight.mode === 'boss'));
+  tryDungeon(s, why);
+  watch(() => !!dungeonRunner(s));
+  // Det, forsøget åbnede, bruges med det samme.
+  doBounties(s);
+  if (shopUnlocked(s)) buyShopUpgrades(s);
+  if (ascensionUnlocked(s)) tryAscend(s);
+  placePoints(s);
   chooseTargets(s);
 }
 const ms = performance.now() - t0;
@@ -310,12 +405,16 @@ if (!quiet) {
   console.log(log.join('\n') || '  (ingen)');
   console.log();
 }
+console.log(`Dungeon: rekord floor ${s.dungeon.record} · ${s.dungeon.attempts} forsøg, ${dBeat} slog rekorden · længste forsøg ${Math.round(dLongest)} s · næste forsøg starter på floor ${dungeonStart(s)} · kurve ${DUNGEON.base} + ${DUNGEON.lin} × (f − 1) + ${DUNGEON.quad} × f² · vogter som ${DUNGEON.guard} floors længere nede`);
+console.log('  Rekord over tid: ' + dSamples.join(' · '));
+console.log('  Floor klaret: ' + dFirst.join(' · '));
+console.log();
 console.log('Slutstatus');
 for (const h of s.heroes) {
   const hs = heroStats(s, h);
   const m = mobDef(h.target);
   console.log(`  ${h.name}: Ascension ${h.ascensions} (+${ascensionPending(h)} venter) efter ${redeems.get(h.id) ?? 0} indløsninger · ${fmt(h.ascXp)} XP i alt · XP ×${xpBoost(h).toFixed(2)}${h.mount ? ` · rider ${mountDef(h.mount).name}` : ''} · ${SKILLS.map(k => `${k.name} ${h.build.points[k.id]}/${k.max}`).join(' · ')}`);
-  console.log(`  ${h.name} Lv ${h.level} · Dmg ${fmt(hs.damage)} · HP ${fmt(hs.maxHp)} · ${hs.speed.toFixed(2)}/s · Block ${fmt(hs.block)} · Crit ${Math.round(hs.critChance * 100)}% ×${hs.critMult.toFixed(1)} · Pierce ${Math.round(hs.pierce * 100)}% · farmer ${m.name} (Lv ${m.level}, XP ×${xpMult(h.level, m.level).toFixed(1)})`);
+  console.log(`  ${h.name} Lv ${h.level} · Dmg ${fmt(hs.damage)} · HP ${fmt(hs.maxHp)} · ${hs.speed.toFixed(2)}/s · Armor ${fmt(hs.block)} · Crit ${Math.round(hs.critChance * 100)}% ×${hs.critMult.toFixed(1)} · Pierce ${Math.round(hs.pierce * 100)}% · farmer ${m.name} (Lv ${m.level}, XP ×${xpMult(h.level, m.level).toFixed(1)})`);
 }
 console.log('  Gear:  ' + SLOTS.map(sl => {
   const g = s.gear[sl.id];
@@ -324,7 +423,7 @@ console.log('  Gear:  ' + SLOTS.map(sl => {
 }).join(' · '));
 console.log('  Mount: ' + (MOUNTS.map(d => mountLevel(s, d.id) ? `${d.name} Lv ${mountLevel(s, d.id)}/${d.maxLevel}` : '').filter(Boolean).join(' · ') || 'intet') + (noMount ? ' (slået fra)' : ''));
 console.log(`  Kister: ${fmt(s.lifetime.chests)} åbnet`);
-console.log(`  Bounties: ${s.bounties.claimed} hentet · ${s.bounties.marks} Marks (tjent ${s.bounties.earned}) · Hero 2 ${heroRecruited(s) ? 'rekrutteret' : `${s.bounties.claimed}/${BOUNTY.recruitAt}`} · ${bountiesReady(s)} klar · `
+console.log(`  Bounties: ${s.bounties.claimed} hentet · ${s.bounties.marks} Marks (tjent ${s.bounties.earned}) · Hero 2 ${heroRecruited(s) ? 'er kommet' : `ved floor ${unlockFloor('hero')}`} · ${bountiesReady(s)} klar · `
   + PERKS.map(p => `${p.name} ${s.bounties.perks[p.id]}/${p.max}`).join(' · ') + (noBounty ? ' (slået fra)' : ''));
 console.log('  Shop:  ' + SHOP.map(d => `${d.name} ${s.shop[d.id]}/${d.max}`).join(' · ') + ` · Gold tjent i alt ${fmt(s.lifetime.gold)}`);
 console.log(`  Gold ${fmt(s.gold)} · kills ${fmt(s.lifetime.kills)} · dødsfald ${s.lifetime.deaths} · bossforsøg ${s.lifetime.bossAttempts} (${bossFails} tabt) · drops ${fmt(s.lifetime.drops)}`);

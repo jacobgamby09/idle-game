@@ -538,9 +538,10 @@ const ICONS: Record<SlotId, string[]> = {
   amulet: ['.oo..oo.', 'o..oo..o', 'o......o', '.o....o.', '..o..o..', '..occo..', '..oaco..', '...oo...'],
   shield: ['.oooooo.', 'occccaao', 'occccaao', 'occccaao', 'occccaao', '.occcao.', '..ocao..', '...oo...'],
 };
-/** Farve pr. tier, som i UI'et: T1 grå, T2 blå, T3 guld, T4 og op rød. */
-export const TIER_COLORS = ['#c3c7de', '#c3c7de', '#74aaff', '#ffd24a', '#ff7a8a'];
-export const tierColor = (tier: number): string => TIER_COLORS[Math.max(1, Math.min(4, tier))]!;
+/** Farve pr. tier, som i UI'et (`--t1` til `--t5` i theme.css): T1 grå, T2 blå, T3 guld, T4 rød, T5 og op violet. */
+export const TIER_COLORS = ['#c3c7de', '#c3c7de', '#74aaff', '#ffd24a', '#ff7a8a', '#c98aff'];
+const TOP_TIER_COLOR = TIER_COLORS.length - 1;
+export const tierColor = (tier: number): string => TIER_COLORS[Math.max(1, Math.min(TOP_TIER_COLOR, tier))]!;
 
 // ---------- ascension: krystallen, stjernen og skills ----------
 /** Essence er isblå som krystallerne i Caves, så den ikke kan forveksles med Gold eller heltens mint. */
@@ -662,7 +663,7 @@ export function medalArt(mark: string, tier: number): HTMLCanvasElement {
 
 const iconCache = new Map<string, HTMLCanvasElement>();
 export function itemIcon(slot: SlotId, tier: number): HTMLCanvasElement {
-  const key = slot + ':' + Math.min(4, tier);
+  const key = slot + ':' + Math.min(TOP_TIER_COLOR, tier);
   let c = iconCache.get(key);
   if (!c) {
     const col = tierColor(tier), sh = '#2a1b3d';

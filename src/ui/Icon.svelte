@@ -27,6 +27,8 @@
     double: '<rect x="4" y="9" width="9" height="9" rx="1.5"/><rect x="11" y="5" width="9" height="9" rx="1.5"/>',
     plus: '<rect x="5" y="5" width="14" height="14" rx="2"/><path d="M12 9v6M9 12h6"/>',
     wind: '<path d="M4 9h10a2.5 2.5 0 1 0-2.5-2.5M4 13h14a2.5 2.5 0 1 1-2.5 2.5M4 17h7"/>',
+    book: '<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 0 7.5 21H19v-3M9 7.5h6M9 11h4"/>',
+    stairs: '<path d="M3 5h5v5h5v5h5v4h3"/><path d="M3 5v14"/>',
     star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>',
   } as const;
   export type IconName = keyof typeof PATHS;

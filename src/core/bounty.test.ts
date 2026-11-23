@@ -1,19 +1,21 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  BOUNTY, BOUNTY_CHAIN, CHEST_CHANCE, HERO_NAMES, MOBS, MOUNT_CHANCE, OFFLINE_CAP, PERKS, advance, bossDamageMult, bountiesReady, bountiesStarted, bountiesUnlocked,
+  BOUNTY, BOUNTY_CHAIN, CHEST_CHANCE, MOUNT_CHANCE, OFFLINE_CAP, PERKS, advance, bossDamageMult, bountiesReady, bountiesStarted, bountiesUnlocked,
   bountyDone, bountyProgress, bountySlotOpen, bountySlots, bountyText, buyPerk, canBuyPerk, canSwapBounty, chainDone, chestTuning, claimBounty,
   estimate, fillBounties, fromSave, merge, addItems, mountChance, mountTuning, newGame, offlineCap, offlineProgress, perkCost, perkOpen, perkPrice, heroRecruited,
-  perksAffordable, rollBounty, setTarget, swapBounty, tick, toSave, Decimal, buyShop, type GameEvent, type GameState,
+  perksAffordable, rollBounty, setTarget, swapBounty, tick, toSave, unlockFloor, Decimal, buyShop, type GameEvent, type GameState,
 } from './index';
 
 afterEach(() => { chestTuning.chance = CHEST_CHANCE; mountTuning.chance = MOUNT_CHANCE; });
 
-/** Et spil, hvor tavlen lige er åbnet: 10 kills og det første trin i kæden. */
+/** Et spil, hvor tavlen lige er åbnet: 10 kills, dens floor i dungeonen er klaret, og det første trin i kæden hænger på den. */
 function opened(seed = 1): GameState {
   const s = newGame(seed);
   chestTuning.chance = 0; mountTuning.chance = 0;
   const ev: GameEvent[] = [];
   for (let i = 0; i < 20000 && s.lifetime.kills < BOUNTY.unlockKills; i++) tick(s, 0.05, ev);
+  s.dungeon.record = unlockFloor('bounties');
+  tick(s, 0.05, ev);
   return s;
 }
 /** Et spil, hvor kæden er slut, så alle tre pladser har opgaver fra skabelonerne. */
@@ -32,19 +34,29 @@ function finish(s: GameState, slot: number): void {
 }
 
 describe('bounties: tavlen åbner', () => {
-  it('er lukket fra start og åbner efter 10 kills', () => {
+  it('er lukket fra start og åbner, når dens floor i dungeonen er klaret', () => {
     const s = newGame(1);
     expect(bountiesUnlocked(s)).toBe(false);
     expect(bountiesStarted(s)).toBe(false);
-    advance(s, 5);
+    advance(s, 120);
     expect(s.bounties.slots.every(b => b === null)).toBe(true);
     expect(bountySlotOpen(s, 0)).toBe(false);
+    s.dungeon.record = unlockFloor('bounties') - 1;
+    expect(bountiesUnlocked(s)).toBe(false);
+    s.dungeon.record = unlockFloor('bounties');
+    expect(bountiesUnlocked(s)).toBe(true);
+    tick(s, 0.05);
+    expect(bountiesStarted(s)).toBe(true);
+    expect(bountySlotOpen(s, 0)).toBe(true);
   });
 
   it('melder sig én gang, og det første trin er allerede klaret', () => {
     const s = newGame(1), ev: GameEvent[] = [];
     chestTuning.chance = 0; mountTuning.chance = 0;
     advance(s, 400, 0.05, ev);
+    expect(ev.some(e => e.t === 'unlock')).toBe(false);
+    s.dungeon.record = unlockFloor('bounties');
+    advance(s, 5, 0.05, ev);
     expect(ev.filter(e => e.t === 'unlock' && e.feature === 'bounties')).toHaveLength(1);
     const first = s.bounties.slots[0]!;
     expect(first.chain).toBe(0);
@@ -302,36 +314,14 @@ describe('bounties: perks købes frit', () => {
     expect(canBuyPerk(s, 'boss')).toBe(false);
   });
 
-  it('Hero 2 er belønningen for 50 hentede bounties og koster ingen Marks', () => {
+  it('et Claim rekrutterer ikke længere Hero 2: den kommer fra et floor i dungeonen', () => {
     const s = afterChain();
     expect(PERKS.some(p => (p.id as string) === 'recruit')).toBe(false);
-    s.bounties.claimed = BOUNTY.recruitAt - 2;
+    s.bounties.claimed = 200;
     finish(s, 1);
-    expect(claimBounty(s, 1)).toMatchObject({ recruited: false });
+    expect(claimBounty(s, 1)).not.toBeNull();
     expect(heroRecruited(s)).toBe(false);
-    const marks = s.bounties.marks;
-    finish(s, 1);
-    const c = claimBounty(s, 1)!;
-    // Det er den 50. opgave, der rekrutterer, og Marks fra den er der stadig.
-    expect(c.recruited).toBe(true);
-    expect(heroRecruited(s)).toBe(true);
-    expect(s.bounties.marks).toBe(marks + c.marks);
-    // Helten er der med det samme: level 1 på worldens første mob, med sin egen ascension og sine egne points.
-    expect(s.heroes.map(h => h.name)).toEqual(HERO_NAMES.slice(0, 2));
-    expect(s.heroes[1]).toMatchObject({ id: 'hero-2', level: 1, ascensions: 0, target: MOBS[0]!.id, mount: null });
-    finish(s, 1);
-    expect(claimBounty(s, 1)).toMatchObject({ recruited: false });
-    expect(heroRecruited(s)).toBe(true);
-    expect(s.heroes.length).toBe(2);
-    // Begge helte kæmper, og de kan stå på samme mob.
-    const ev: GameEvent[] = [];
-    advance(s, 60, undefined, ev);
-    expect(new Set(ev.filter(e => e.t === 'kill').map(e => (e.t === 'kill' ? e.hero : ''))).size).toBe(2);
-    // Helten gemmes, og et gem med 50 hentede bounties, men kun én helt, får den ved indlæsning.
-    expect(fromSave(JSON.stringify(toSave(s, 0)))!.state.heroes.length).toBe(2);
-    const file = JSON.parse(JSON.stringify(toSave(s, 0)));
-    file.state.heroes.length = 1;
-    expect(fromSave(file)!.state.heroes.map(h => h.name)).toEqual(HERO_NAMES.slice(0, 2));
+    expect(s.heroes).toHaveLength(1);
   });
 
   it('et gem fra dengang Hero 2 var en perk får de Marks tilbage, der er brugt på den', () => {
@@ -473,6 +463,7 @@ describe('bounties: gem og offline', () => {
   it('opgaver tæller, mens man er væk, og rapporten siger, hvor mange der er klar', () => {
     const s = newGame(3);
     chestTuning.chance = 0; mountTuning.chance = 0;
+    s.dungeon.record = unlockFloor('bounties');
     const r = offlineProgress(s, 1800);
     expect(r.unlocked).toContain('bounties');
     expect(r.bounties).toBe(1);

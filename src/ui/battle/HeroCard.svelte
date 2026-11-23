@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, ascensionPending, ascensionUnlocked, bossDef, canAscend, chestDef, fmt, pointsToPlace, isChestEnemy, isMountEnemy, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem } from '../../core/index';
+  import { BOSSES, ascensionPending, ascensionUnlocked, bossDef, canAscend, chestDef, floorDef, fmt, leaveDungeon, pointsToPlace, isChestEnemy, isMountEnemy, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem, type GameEvent } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
-  import { game, go, onFrame, ui } from '../game.svelte';
+  import { emit, game, go, onFrame, ui } from '../game.svelte';
   import Icon, { type IconName } from '../Icon.svelte';
   import { tierClass, slotDef, xpEffect } from '../labels';
   import { pulse } from '../pulse';
@@ -16,6 +16,8 @@
 
   const hero = $derived(game.heroes[index]!);
   const inBoss = $derived(hero.fight.mode === 'boss' && !!hero.fight.boss);
+  /** Det floor, helten står på i Endless Dungeon, eller null uden for den. */
+  const floor = $derived(hero.fight.mode === 'dungeon' && hero.fight.floor > 0 ? floorDef(hero.fight.floor) : null);
   const mob = $derived(mobDef(hero.target));
   /** Et særligt møde (et vildt mount eller en kiste), der er på vej ind i banen eller står foran helten. */
   const wild = $derived.by(() => {
@@ -26,7 +28,7 @@
   const zone = $derived(zoneDef(inBoss ? bossDef(hero.fight.boss!).zone : mob.zone));
   const xpPct = $derived(Math.min(100, (hero.xp / xpToNext(hero.level)) * 100));
   /** Hvad level-forskellen til mobben gør ved heltens XP. 1 er fuld XP. */
-  const xm = $derived(inBoss ? 1 : xpMult(hero.level, mob.level));
+  const xm = $derived(inBoss || floor ? 1 : xpMult(hero.level, mob.level));
   const rate = $derived(rates[hero.id]);
   /** Beslutninger, der venter på helten: points at sætte, og om den kan ascende. Vises som små mærker under navnet. */
   const toPlace = $derived(pointsToPlace(hero));
@@ -45,6 +47,12 @@
     }
     return null;
   });
+
+  /** Trækker helten ud af dungeonen, før den dør. */
+  function retreat() {
+    const ev: GameEvent[] = [];
+    if (leaveDungeon(game, hero, ev)) ev.forEach(emit);
+  }
 
   let canvas: HTMLCanvasElement;
   let card: HTMLElement;
@@ -67,15 +75,16 @@
   });
 </script>
 
-<article class="card hcard" class:boss={inBoss} bind:this={card}>
+<article class="card hcard" class:boss={inBoss} class:dungeon={!!floor} bind:this={card}>
   <div class="hc-head">
     <div class="hc-left">
       <span class="hc-name">
         {hero.name} <span class="lv">Lv {hero.level}</span>
         {#if hero.ascensions > 0}<span class="stars" title="Ascension level">★{hero.ascensions}</span>{/if}
       </span>
-      {#if toPlace > 0 || canAsc}
+      {#if toPlace > 0 || canAsc || floor}
         <div class="hc-flags">
+          {#if floor}<button type="button" class="flag out" onclick={retreat}>Retreat</button>{/if}
           {#if toPlace > 0}<button type="button" class="flag" aria-label="{toPlace} skill points to place" onclick={() => go('hero', index)}>{toPlace} {toPlace === 1 ? 'point' : 'points'}</button>{/if}
           {#if canAsc}<button type="button" class="flag ready" aria-label="Ready to ascend, {waiting} {waiting === 1 ? 'level' : 'levels'} waiting" onclick={() => go('ascension', index)}>Ascend +{waiting}</button>{/if}
         </div>
@@ -83,17 +92,19 @@
     </div>
     <!-- Feltet med zone og mob er en knap, der åbner mob-arket (MobSheet.svelte), så helten kan sendes videre uden om kortet. -->
     {#snippet where()}
-      <b>{zone.name}</b><br>
-      {#if inBoss}
+      <b>{floor ? 'Endless Dungeon' : zone.name}</b><br>
+      {#if floor}
+        <span class="floorname">Floor {floor.floor}{floor.guard ? ' · Guardian' : ''}</span>
+      {:else if inBoss}
         <span class="bossname">{bossDef(hero.fight.boss!).name}</span>
       {:else if wild}
         <span class="wild">{wild}</span>
       {:else}
         {mob.name}
       {/if}
-      {#if !wild}<span class="props"><EnemyTags enemy={inBoss ? bossDef(hero.fight.boss!) : mob} /></span>{/if}
+      {#if floor || !wild}<span class="props"><EnemyTags enemy={floor ?? (inBoss ? bossDef(hero.fight.boss!) : mob)} /></span>{/if}
     {/snippet}
-    {#if !inBoss}
+    {#if !inBoss && !floor}
       <button type="button" class="hc-zone pick" aria-label="{zone.name}, {mob.name}. Change mob" onclick={() => (ui.mobSheet = index)}>
         <span>{@render where()}</span>
         <svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
@@ -103,7 +114,7 @@
     {/if}
   </div>
 
-  <canvas bind:this={canvas} aria-label="{hero.name} fighting in {zone.name}"></canvas>
+  <canvas bind:this={canvas} aria-label="{hero.name} fighting in {floor ? `the dungeon, floor ${floor.floor}` : zone.name}"></canvas>
 
   <div class="xp" bind:this={xpBar} title="XP {fmt(hero.xp)} / {fmt(xpToNext(hero.level))}"><i style="width:{xpPct}%"></i></div>
 
@@ -147,12 +158,14 @@
 <style>
   .hcard { overflow: hidden; }
   .hcard.boss { border-color: var(--enemy); }
+  .hcard.dungeon { border-color: var(--accent); }
   .hc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 10px 12px 6px; }
   .hc-left { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .hc-flags { display: flex; gap: 6px; flex-wrap: wrap; }
   /* Små mærker i samme form som tier-mærkerne, så de ikke fylder en række for sig. */
   .flag { font: 700 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; line-height: 1; border-radius: 5px; padding: 3px 6px; border: 1.5px solid var(--accent); background: none; color: var(--accent); cursor: pointer; white-space: nowrap; }
   .flag.ready { color: var(--essence); border-color: var(--essence); }
+  .flag.out { color: var(--muted); border-color: var(--rule); }
   .hc-name { font: 700 14px var(--f-mono); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .lv { font-weight: 600; color: var(--muted); font-size: 12px; }
   .stars { font-size: 12px; color: var(--gold); }
@@ -161,6 +174,7 @@
   .hc-zone.pick { display: flex; align-items: center; gap: 8px; background: var(--bg); border: 1.5px solid var(--accent); border-radius: 10px; padding: 5px 7px 5px 10px; cursor: pointer; }
   .chev { flex: none; color: var(--accent); }
   .bossname { color: var(--enemy); font-weight: 700; }
+  .floorname { color: var(--accent); font-weight: 700; }
   .wild { color: var(--gold); font-weight: 700; }
   .props { display: flex; justify-content: flex-end; margin-top: 3px; }
   .props:empty { display: none; }

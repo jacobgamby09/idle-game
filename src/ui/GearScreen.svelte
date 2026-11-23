@@ -3,7 +3,7 @@
   import BountyStrip from './bounty/BountyStrip.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { emit, game } from './game.svelte';
-  import { bonusText, itemName, tierClass } from './labels';
+  import { bonusParts, itemName, tierClass } from './labels';
   import { toast } from './toasts.svelte';
 
   const ICON: Record<string, IconName> = { weapon: 'sword', armor: 'chest', amulet: 'amulet', shield: 'shield' };
@@ -42,10 +42,13 @@
       <div class="s-head">
         <span class={g.best ? tierClass(g.best) : 'muted'}><Icon name={ICON[sl.id]!} size={22} /></span>
         <div class="s-title">
-          <b>{sl.name}</b>
-          <span class="sub">{g.best ? `${itemName(sl.id, g.best)} · ${bonusText(sl.id, g.best)}` : 'Nothing found yet'}</span>
-          {#if g.best && g.best < MAX_TIER}<span class="next">Next: T{g.best + 1} · {bonusText(sl.id, g.best + 1)}</span>{/if}
+          <span class="s-name"><b>{sl.name}</b>{#if g.best}<span class="tier {tierClass(g.best)}">T{g.best}</span>{/if}</span>
+          <span class="next">{!g.best ? 'Nothing found yet' : g.best < MAX_TIER ? `Next: T${g.best + 1} · ${bonusParts(sl.id, g.best + 1).value}` : 'Highest tier'}</span>
         </div>
+        {#if g.best}
+          {@const now = bonusParts(sl.id, g.best)}
+          <div class="now" title="What {itemName(sl.id, g.best)} gives every hero, before level"><b>{now.value}</b><small>{now.label}</small></div>
+        {/if}
       </div>
       {#if tiers(sl.id).length}
         <div class="rows">
@@ -71,9 +74,14 @@
 <style>
   .slot { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
   .s-head { display: flex; gap: 10px; align-items: center; }
-  .s-title { display: flex; flex-direction: column; }
-  .s-title b { font: 700 14px var(--f-mono); }
+  .s-title { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+  .s-name { display: flex; align-items: center; gap: 7px; }
+  .s-name b { font: 700 14px var(--f-mono); }
   .next { font: 600 11px var(--f-mono); color: var(--muted); }
+  /* Det, slottet giver nu: det ene tal, der skal kunne ses med et hurtigt blik. */
+  .now { display: flex; flex-direction: column; align-items: flex-end; text-align: right; flex: none; }
+  .now b { font: 700 22px/1.05 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--hero); }
+  .now small { font: 600 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
   .rows { display: flex; flex-direction: column; }
   .trow { display: grid; grid-template-columns: 36px 52px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--rule); }
   .trow .tier { justify-self: start; }

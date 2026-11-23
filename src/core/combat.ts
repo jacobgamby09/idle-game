@@ -1,14 +1,17 @@
 import { chestEnemyId, chestChance, isChestEnemy, openChest, pickChest } from './chest';
-import { DAMAGE_SPREAD, ASCENSION_UNLOCK_LEVEL, ENRAGE, MIN_HIT, bossDef, enrageMult, mobDef, xpMult, BOSSES, type EnemyStats, type Reward } from './data';
+import {
+  BOSSES, DAMAGE_SPREAD, DUNGEON, DUNGEON_UNLOCKS, ENRAGE, MIN_HIT, bossDef, enrageMult, floorDef, floorEnemyId, isFloorEnemy, mobDef, xpMult,
+  FLOOR_PREFIX, type DungeonUnlockId, type EnemyStats, type Reward,
+} from './data';
 import { addItems } from './gear';
 import { xpBoost } from './ascension';
-import { gainXp, heroStats, type HeroStats } from './hero';
+import { addHero, gainXp, heroStats, type HeroStats } from './hero';
 import { addMastery, masteryBonus } from './mastery';
 import { autoFill } from './skills';
 import { bossDamageMult, doubleDropChance } from './perks';
 import { gainMount, isMountEnemy, mountChance, mountDef, mountEnemyId, mountFor, mountsUnlocked, wardenMount } from './mount';
 import { rand, randRange } from './rng';
-import { goldMult, respawnTime, shopUnlocked, walkHeal, walkTime } from './shop';
+import { goldMult, respawnTime, walkHeal, walkTime } from './shop';
 import { itemKey, type Fight, type GameState, type Hero, type ItemKey } from './state';
 
 /** Hændelser fra kampen. UI'et bruger dem til flydende tal, toasts og lyd. */
@@ -30,8 +33,16 @@ export type GameEvent =
   | { t: 'levelUp'; hero: string; level: number }
   /** Sendes af UI'et, når spilleren ascender en helt (se ascension.ts). `level` er heltens ascension bagefter. */
   | { t: 'ascend'; hero: string; level: number }
-  /** En mekanik er blevet låst op, fx ascension, første gang en helt når det krævede level. */
+  /** En mekanik er blevet låst op: et floor i dungeonen er klaret (eller det første mount er fanget). */
   | { t: 'unlock'; feature: 'ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties' }
+  /** Et floor i dungeonen er klaret. `first` er sat, første gang det sker: kun da giver det Gold, XP og (for en vogter) Marks. */
+  | { t: 'floor'; hero: string; floor: number; guard?: true; first?: true; gold: number; xp: number; marks: number }
+  /** Et floor har åbnet noget (se DUNGEON_UNLOCKS). Sendes for alle mærker, også dem, der ikke er bygget endnu. */
+  | { t: 'floorUnlock'; floor: number; id: DungeonUnlockId }
+  /** En ny helt har sluttet sig til (fra et floor i dungeonen). */
+  | { t: 'recruit'; hero: string }
+  /** Et forsøg i dungeonen er slut, fordi helten døde eller trak sig. `reached` er det sidste floor, den klarede, og `from` det, den startede på. */
+  | { t: 'dungeonEnd'; hero: string; reached: number; from: number; record: boolean; left?: true }
   /** Et trofæ har nået et nyt trin (se mastery.ts). */
   | { t: 'trophy'; id: string; tier: number }
   /** Et drop gav en ny bedste tier i en slot. (En merge returnerer den nye tier direkte.) */
@@ -42,12 +53,18 @@ export type GameEvent =
 
 const BOSS_IDS = new Set(BOSSES.map(b => b.id));
 
-/** Tal for en mob eller boss. */
+/** Floorets nummer for en fjende i dungeonen, fx 12 for 'floor:12'. */
+export const floorOf = (id: string): number => Number(id.slice(FLOOR_PREFIX.length));
+
+/** Tal for en mob, en boss eller et floor i dungeonen. */
 export function enemyStats(id: string): EnemyStats & { name: string } {
+  if (isFloorEnemy(id)) return floorDef(floorOf(id));
   return BOSS_IDS.has(id) ? bossDef(id) : mobDef(id);
 }
+/** Om Boss damage fra Bounties gælder mod denne fjende: bosser, wardens og dungeonens vogtere. */
+const isBossLike = (id: string): boolean => BOSS_IDS.has(id) || (isFloorEnemy(id) && floorDef(floorOf(id)).guard);
 
-/** Et slag efter et fast fradrag (fjendens Armor eller heltens Block). Det gør altid mindst MIN_HIT af sin skade. */
+/** Et slag efter et fast fradrag (fjendens Armor eller heltens egen, `block`). Det gør altid mindst MIN_HIT af sin skade. */
 export const soak = (dmg: number, flat: number): number => Math.max(dmg - flat, dmg * MIN_HIT);
 
 export function spawn(f: Fight, id: string): void {
@@ -108,7 +125,7 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
         f.phase = 'fight';
         f.atk = 0;
       } else {
-        spawn(f, f.mode === 'boss' && f.boss ? f.boss : h.target);
+        spawn(f, f.mode === 'boss' && f.boss ? f.boss : f.mode === 'dungeon' ? floorEnemyId(f.floor) : h.target);
       }
       f.next = null;
     }
@@ -128,10 +145,8 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   if (isChestEnemy(e.id)) {
     f.atk += hs.speed * dt;
     if (f.atk >= 1) {
-      const first = s.lifetime.chests === 0, hadShop = shopUnlocked(s);
+      const first = s.lifetime.chests === 0;
       const rewards = openChest(s, e.id, h.target);
-      // Guldet fra en kiste kan også være det, der låser shoppen op.
-      if (!hadShop && shopUnlocked(s)) ev?.push({ t: 'unlock', feature: 'shop' });
       const open: GameEvent & { t: 'chest' } = { t: 'chest', hero: h.id, chest: e.id.slice(e.id.indexOf(':') + 1), rewards };
       if (first) open.first = true;
       ev?.push(open);
@@ -150,8 +165,8 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   if (def.enrage && Math.floor(e.t / ENRAGE.every) > stacks) ev?.push({ t: 'enrage', hero: h.id, stacks: stacks + 1 });
 
   const armor = def.armor * (1 - hs.pierce);
-  // Boss damage fra Bounties gælder kun i et bossforsøg.
-  const bossMult = f.mode === 'boss' ? bossDamageMult(s) : 1;
+  // Boss damage fra Bounties gælder mod bosser og dungeonens vogtere.
+  const bossMult = isBossLike(e.id) ? bossDamageMult(s) : 1;
   f.atk += hs.speed * dt;
   while (f.atk >= 1 && e.hp > 0) {
     f.atk -= 1;
@@ -173,6 +188,7 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   }
   if (e.hp <= 0) {
     if (f.mode === 'boss') bossWin(s, h, ev);
+    else if (f.mode === 'dungeon') floorWin(s, h, ev);
     else onKill(s, h, hs, ev);
     return;
   }
@@ -193,13 +209,10 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   const m = mobDef(f.enemy!.id);
   s.kills[m.id] = (s.kills[m.id] ?? 0) + 1;
   s.lifetime.kills++;
-  if (s.lifetime.kills === 1) ev?.push({ t: 'unlock', feature: 'mastery' });
   const mb = masteryBonus(s);
   const gold = m.gold * (1 + mb.gold) * goldMult(s);
-  const hadShop = shopUnlocked(s);
   s.gold = s.gold.add(gold);
   s.lifetime.gold += gold;
-  if (!hadShop && shopUnlocked(s)) ev?.push({ t: 'unlock', feature: 'shop' });
 
   let drop: ItemKey | null = null, double = false;
   if (rand(s) < m.drop.chance * hs.lootMult) {
@@ -219,16 +232,55 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   ev?.push(kill);
   addMastery(s, 'mob:' + m.id, ev);
 
+  grantXp(s, h, xp, ev);
+  walk(s, h, ev);
+}
+
+/** Giver helten XP og melder de levels, det giver. */
+function grantXp(s: GameState, h: Hero, xp: number, ev?: GameEvent[]): void {
   const levels = gainXp(h, xp);
   s.lifetime.levels += levels;
   // Repeat last build: de nye points sættes af sig selv, også mens man er væk.
   if (levels > 0) autoFill(h);
   for (let i = levels - 1; i >= 0; i--) ev?.push({ t: 'levelUp', hero: h.id, level: h.level - i });
-  if (h.level > s.lifetime.maxLevel) {
-    const before = s.lifetime.maxLevel;
-    s.lifetime.maxLevel = h.level;
-    if (before < ASCENSION_UNLOCK_LEVEL && h.level >= ASCENSION_UNLOCK_LEVEL) ev?.push({ t: 'unlock', feature: 'ascension' });
+  if (h.level > s.lifetime.maxLevel) s.lifetime.maxLevel = h.level;
+}
+
+/**
+ * Et floor i dungeonen er klaret. Første gang flytter det rekorden og giver Gold og XP (og Marks for en vogter),
+ * og floors med et mærke åbner deres system. Derefter går helten videre til det næste floor og heler på turen som i zonerne.
+ * Et floor er ikke et kill: det tæller ikke mod bossernes krav, mastery eller Bounties og giver ingen drops.
+ */
+function floorWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
+  const f = h.fight, d = floorDef(f.floor), dn = s.dungeon, was = dn.record;
+  const done: GameEvent & { t: 'floor' } = { t: 'floor', hero: h.id, floor: f.floor, gold: 0, xp: 0, marks: 0 };
+  if (d.guard) done.guard = true;
+  if (f.floor > was) {
+    dn.record = f.floor;
+    done.first = true;
+    const mb = masteryBonus(s);
+    done.gold = d.gold * DUNGEON.firstClear * (1 + mb.gold) * goldMult(s);
+    s.gold = s.gold.add(done.gold);
+    s.lifetime.gold += done.gold;
+    done.xp = d.xp * DUNGEON.firstClear * xpBoost(h) * (1 + mb.xp);
+    if (d.guard) {
+      done.marks = Math.max(1, Math.round(f.floor / DUNGEON.marksPer));
+      s.bounties.marks += done.marks;
+      s.bounties.earned += done.marks;
+    }
   }
+  ev?.push(done);
+  if (done.first) {
+    grantXp(s, h, done.xp, ev);
+    for (const u of DUNGEON_UNLOCKS) {
+      if (u.floor <= was || u.floor > dn.record) continue;
+      ev?.push({ t: 'floorUnlock', floor: u.floor, id: u.id });
+      // Tavlen melder selv, at den er åben, når dens første opgave hænger på den (fillBounties).
+      if (u.id === 'shop' || u.id === 'mastery' || u.id === 'ascension') ev?.push({ t: 'unlock', feature: u.id });
+      if (u.id === 'hero' && s.heroes.length < 2) ev?.push({ t: 'recruit', hero: addHero(s).id });
+    }
+  }
+  f.floor++;
   walk(s, h, ev);
 }
 
@@ -252,6 +304,7 @@ function die(s: GameState, h: Hero, ev?: GameEvent[]): void {
   s.lifetime.deaths++;
   ev?.push({ t: 'death', hero: h.id });
   if (f.mode === 'boss' && f.boss) ev?.push({ t: 'bossLose', hero: h.id, boss: f.boss });
+  if (f.mode === 'dungeon') endAttempt(s, h, ev);
   f.mode = 'farm';
   f.boss = null;
   f.hp = 0;
@@ -261,6 +314,19 @@ function die(s: GameState, h: Hero, ev?: GameEvent[]): void {
   f.phase = 'dead';
   f.timer = respawnTime(s);
 }
+
+/** Forsøget i dungeonen er slut. Rekorden står allerede, så her gemmes kun, hvor langt forsøget nåede. */
+export function endAttempt(s: GameState, h: Hero, ev?: GameEvent[], left = false): void {
+  const f = h.fight, reached = f.floor - 1, from = attemptStart.get(h.id) ?? reached + 1;
+  s.dungeon.last = reached;
+  const end: GameEvent & { t: 'dungeonEnd' } = { t: 'dungeonEnd', hero: h.id, reached, from, record: reached >= s.dungeon.record && reached >= from };
+  if (left) end.left = true;
+  ev?.push(end);
+  attemptStart.delete(h.id);
+  f.floor = 0;
+}
+/** Det floor, hver helts forsøg startede på. Kampen gemmes ikke, så det gør dette heller ikke. */
+export const attemptStart = new Map<string, number>();
 
 // ---------- vurdering af sværhedsgrad ----------
 
@@ -284,7 +350,7 @@ export function estimate(s: GameState, h: Hero, enemyId: string, hs: HeroStats =
   // Et gennemsnitligt slag efter crit og fjendens Armor (minus heltens Pierce).
   const armor = e.armor * (1 - hs.pierce);
   // Mod en boss ganges slaget med Boss damage fra Bounties.
-  const dmg = hs.damage * (BOSS_IDS.has(enemyId) ? bossDamageMult(s) : 1);
+  const dmg = hs.damage * (isBossLike(enemyId) ? bossDamageMult(s) : 1);
   const hit = (1 - hs.critChance) * soak(dmg, armor) + hs.critChance * soak(dmg * hs.critMult, armor);
   // Skade pr. sekund, når det, fjenden heler imens, er trukket fra.
   const dps = hit * hs.speed - e.regen * e.hp;

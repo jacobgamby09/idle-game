@@ -8,6 +8,8 @@ import {
 /** Et spil, hvor alle zoner er åbne, og helten står klar til at slås mod en bestemt mob. */
 function facing(mob: string, level = 1): GameState {
   const s = newGame();
+  // Dungeonens floors har åbnet systemerne (her til og med Ascension), så trofæer og skills virker.
+  s.dungeon.record = 20;
   s.defeated['meadow-boss'] = true;
   s.defeated['forest-boss'] = true;
   s.heroes[0]!.level = level;
@@ -120,6 +122,7 @@ describe('Pierce og Block fra mastery', () => {
 
   it('Block fra trofæer ganger Shield op', () => {
     const s = newGame(), h = s.heroes[0]!;
+    s.dungeon.record = 20;
     addItems(s, 'shield', 2);
     const base = heroStats(s, h).block;
     s.mastery.kills.spider = 100;

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  Decimal, RESPAWN_TIME, SHOP, SHOP_UNLOCK_GOLD, WALK_HEAL, WALK_TIME,
+  Decimal, RESPAWN_TIME, SHOP, WALK_HEAL, WALK_TIME,
   advance, buyShop, canBuyShop, estimate, fromSave, goldMult, heroStats, mobDef, newGame, respawnTime, shopAffordable, shopCost, shopDef,
-  shopMaxed, shopUnlocked, tick, toSave, walkHeal, walkTime, type GameEvent, type GameState, type ShopId,
+  shopMaxed, shopUnlocked, tick, toSave, unlockFloor, walkHeal, walkTime, type GameEvent, type GameState, type ShopId,
 } from './index';
 
 const rich = (s: GameState, gold = 1e12) => { s.gold = new Decimal(gold); return s; };
@@ -61,7 +61,7 @@ describe('Gold-shop', () => {
     for (const s of [a, b]) {
       const h = s.heroes[0]!;
       tick(s, 0.05);
-      h.fight = { mode: 'farm', boss: null, phase: 'walk', timer: walkTime(s, h), hp: 10, atk: 0, enemy: null, next: null };
+      h.fight = { mode: 'farm', boss: null, floor: 0, phase: 'walk', timer: walkTime(s, h), hp: 10, atk: 0, enemy: null, next: null };
       for (let i = 0; i < 400 && h.fight.phase === 'walk'; i++) tick(s, 0.01);
       expect(h.fight.hp).toBeCloseTo(10 + heroStats(s, h).maxHp * WALK_HEAL, 0);
     }
@@ -85,16 +85,18 @@ describe('Gold-shop', () => {
     expect(up.maxHp / base.maxHp).toBeCloseTo(1.3, 5);
   });
 
-  it('viser sig, når der er Gold til den første upgrade, og bliver ved med at være åben', () => {
+  it('viser sig, når dens floor i dungeonen er klaret, og bliver ved med at være åben', () => {
     const s = newGame(2);
     expect(shopUnlocked(s)).toBe(false);
-    const ev: GameEvent[] = [];
-    while (s.lifetime.gold < SHOP_UNLOCK_GOLD) advance(s, 5, undefined, ev);
+    // Gold alene åbner den ikke længere.
+    advance(s, 240);
+    expect(s.lifetime.gold).toBeGreaterThan(25);
+    expect(shopUnlocked(s)).toBe(false);
+    s.dungeon.record = unlockFloor('shop');
     expect(shopUnlocked(s)).toBe(true);
-    expect(ev.filter(e => e.t === 'unlock' && e.feature === 'shop')).toHaveLength(1);
-    // Også når alt Gold er brugt.
-    while (SHOP.some(d => buyShop(s, d.id))) { /* køb alt, der er råd til */ }
-    expect(s.gold.lt(SHOP_UNLOCK_GOLD)).toBe(true);
+    // Den, der har købt noget, beholder den.
+    expect(SHOP.some(d => buyShop(s, d.id))).toBe(true);
+    s.dungeon.record = 0;
     expect(shopUnlocked(s)).toBe(true);
   });
 

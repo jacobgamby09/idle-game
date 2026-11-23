@@ -1,12 +1,11 @@
 <script lang="ts">
-  // Bounties: worldens gulerod øverst (Hero 2 for et antal hentede bounties), tavlen med opgaverne, og perks købt for Marks.
+  // Bounties: tavlen med opgaverne, og perks købt for Marks. (Hero 2 stod øverst som worldens gulerod til 23. nov. 2026 og kommer nu fra et floor i dungeonen.)
   // Opgaverne tæller af sig selv, og intet udløber. Marks bruges frit: der er ingen fast rækkefølge på perks.
   // Det er kun her, en opgave kan hentes (Claim).
   import {
     BOUNTY, BOUNTY_CHAIN, PERKS, bountyDone, bountyProgress, bountySlotOpen, bountySlots, bountyText, buyPerk, canBuyPerk, canSwapBounty, fmt,
-    heroRecruited, perkCost, perkLevel, perkMaxed, perkOpen, swapBounty, type PerkDef, type PerkId,
+    perkCost, perkLevel, perkMaxed, perkOpen, swapBounty, type PerkDef, type PerkId,
   } from '../core/index';
-  import { heroArt } from './art/sprites';
   import { claim } from './bounty/claim';
   import Icon, { type IconName } from './Icon.svelte';
   import { game, go, save } from './game.svelte';
@@ -16,22 +15,6 @@
 
   const ICON: Record<PerkId, IconName> = { boss: 'skull', swap: 'swap', offline: 'clock', gilded: 'star', double: 'double', lure: 'mount', slot: 'plus' };
 
-  // Hero 2 står øverst: den koster ingen Marks, men kommer, når et antal bounties er hentet.
-  const recruited = $derived(heroRecruited(game));
-  const claimed = $derived(Math.min(BOUNTY.recruitAt, game.bounties.claimed));
-  /** Helten, når den er kommet. */
-  const second = $derived(game.heroes[1]);
-
-  /** Hero 2 som figur. Den er en mørk skygge, til den er rekrutteret. */
-  let portrait = $state<HTMLCanvasElement>();
-  $effect(() => {
-    const c = portrait, x = c?.getContext('2d'), pic = heroArt('#120c22', 1).frames[0]!;
-    if (!c || !x) return;
-    c.width = pic.width;
-    c.height = pic.height;
-    x.clearRect(0, 0, c.width, c.height);
-    x.drawImage(pic, 0, 0);
-  });
   /** De tre pladser, plus den fjerde, når perken er købt. */
   const slots = $derived(Array.from({ length: Math.max(BOUNTY.slots, bountySlots(game)) }, (_, i) => i));
   const length = (slot: number) => {
@@ -51,27 +34,6 @@
 
 <div class="view-in">
   <div class="shead"><h1>Bounties</h1><span class="sub">Permanent</span></div>
-
-  <section class="card goal" class:done={recruited}>
-    <canvas bind:this={portrait} class="who" class:shade={!recruited} aria-hidden="true"></canvas>
-    <div class="gbody">
-      <div class="top">
-        <b>{second ? second.name : 'Hero 2'}</b>
-        <span>{recruited ? 'Recruited' : `${claimed}/${BOUNTY.recruitAt} bounties`}</span>
-      </div>
-      {#if !recruited}
-        <div class="meter mark" role="img" aria-label="{claimed} of {BOUNTY.recruitAt} bounties claimed">
-          <i style="width:{(claimed / BOUNTY.recruitAt) * 100}%"></i>
-        </div>
-      {/if}
-      <span class="next">
-        {#if second}
-          Your second hero fights beside {game.heroes[0]!.name} with the same gear.
-          <button type="button" class="see" onclick={() => go('hero', 1)}>Lv {second.level} ›</button>
-        {:else}Claim {BOUNTY.recruitAt} bounties and a second hero joins you.{/if}
-      </span>
-    </div>
-  </section>
 
   <div class="sec"><h2>Board</h2><span class="sub">Counts on its own. Nothing expires.</span></div>
   {#each slots as slot (slot)}
@@ -153,18 +115,6 @@
   .sec h2 { margin: 0; }
   .meter.mark > i { background: var(--mark); }
 
-  .goal { padding: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; border-color: var(--mark); }
-  .goal.done { border-color: var(--hero); }
-  .who { width: 48px; height: 48px; image-rendering: crisp-edges; image-rendering: pixelated; transition: filter .4s ease; }
-  .who.shade { filter: brightness(.25) saturate(0); }
-  .gbody { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-  .goal .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-  .goal .top b { font: 700 16px var(--f-mono); color: var(--mark); }
-  .goal.done .top b { color: var(--hero); }
-  .see { background: none; border: 0; padding: 0; font: 700 11px var(--f-mono); color: var(--accent); cursor: pointer; white-space: nowrap; }
-  .goal .top span { font: 600 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .next { font-size: 12px; color: var(--muted); }
-
   .bty { padding: 10px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; border: 1px solid var(--rule); }
   .bty.ready { border: 1.5px solid var(--mark); }
   .info { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -202,5 +152,4 @@
   .lockrow { border: 1.5px dashed var(--rule); border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
   .lockrow b { font: 700 11px var(--f-mono); color: var(--ink); }
   .lockrow span { margin-left: auto; font: 600 10px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-  @media (prefers-reduced-motion: reduce) { .who { transition: none; } }
 </style>

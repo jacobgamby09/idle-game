@@ -3,7 +3,7 @@ import {
   RESPAWN_TIME, addHero, addItems, advance, ascend, bossStatus, canAscend, canChallenge, canMerge, challenge,
   ASCENSION, ASCENSION_UNLOCK_LEVEL, BREAKPOINTS, Decimal, HERO_BASE, SKILLS, addMastery, addPoint, ascensionCost, ascensionEarned, ascensionPending, ascensionPowerAt, ascensionProgress, ascensionTotal, ascensionUnlocked, autoFill, canAddPoint,
   canRespec, estimate, fromSave, gainXp, headStart, pointsFree, pointsToPlace, pointsTotal, respec, respecCost, setRepeat, skillOpen, toSave, xpBoost,
-  MASTERY, MOBS, masteryBonus, masteryDef, masteryTier, masteryTotals, masteryUnlocked, masteryVisible, gearStat, heroStats, levelMult, merge, mergeCost, mobDef, newGame, reqProgress, setTarget, tick, xpMult, xpToNext, zoneLevels, zoneDef, zoneOpen,
+  MASTERY, MOBS, masteryBonus, masteryDef, masteryTier, masteryTotals, masteryUnlocked, masteryVisible, gearStat, heroStats, levelMult, merge, mergeCost, mobDef, newGame, reqProgress, setTarget, tick, unlockFloor, xpMult, xpToNext, zoneLevels, zoneDef, zoneOpen,
   type GameEvent, type GameState, type Hero,
 } from './index';
 
@@ -215,18 +215,20 @@ describe('ascension', () => {
     expect(skillOpen(h, 'fortune')).toBe(false);
   });
 
-  it('er låst, til en helt når kravet til den første ascension, og bliver ved med at være åben', () => {
+  it('er låst, til dens floor i dungeonen er klaret, og bliver ved med at være åben', () => {
     const s = newGame(2);
     const h = s.heroes[0]!;
     expect(ascensionUnlocked(s)).toBe(false);
-    h.level = ASCENSION_UNLOCK_LEVEL - 1;
-    h.xp = xpToNext(h.level) - 0.01;
-    const ev: GameEvent[] = [];
-    advance(s, 30, undefined, ev);
-    expect(h.level).toBeGreaterThanOrEqual(ASCENSION_UNLOCK_LEVEL);
-    expect(ev.filter(e => e.t === 'unlock' && e.feature === 'ascension')).toEqual([{ t: 'unlock', feature: 'ascension' }]);
+    // Heltens level åbner den ikke længere.
+    h.level = ASCENSION_UNLOCK_LEVEL + 5;
+    expect(ascensionUnlocked(s)).toBe(false);
+    s.dungeon.record = unlockFloor('ascension');
     expect(ascensionUnlocked(s)).toBe(true);
     h.level = 1;
+    expect(ascensionUnlocked(s)).toBe(true);
+    // En helt, der har ascendet, holder den åben.
+    s.dungeon.record = 0;
+    h.ascensions = 1;
     expect(ascensionUnlocked(s)).toBe(true);
   });
 
@@ -264,6 +266,7 @@ describe('ascension', () => {
 
   it('er heltens egen: XP, Damage, Health og kurven følger helten selv', () => {
     const s = newGame(5);
+    s.dungeon.record = unlockFloor('ascension');
     const h = strong(s, 30), other = addHero(s);
     const before = heroStats(s, other);
     ascend(s, earn(h));
@@ -439,18 +442,26 @@ describe('skill points', () => {
 });
 
 describe('mastery', () => {
-  it('viser sig efter det første kill og tæller kills for sig', () => {
+  it('viser sig, når dens floor i dungeonen er klaret, og tæller kills for sig fra start', () => {
     const s = newGame(4);
     expect(masteryUnlocked(s)).toBe(false);
     const ev: GameEvent[] = [];
     advance(s, 30, undefined, ev);
-    expect(masteryUnlocked(s)).toBe(true);
-    expect(ev.filter(e => e.t === 'unlock' && e.feature === 'mastery')).toHaveLength(1);
+    expect(masteryUnlocked(s)).toBe(false);
     expect(s.mastery.kills.slime).toBe(s.kills.slime);
+    expect(s.mastery.kills.slime).toBeGreaterThan(0);
+    // Før den er åben, tælles der i stilhed, og trofæerne giver intet.
+    addMastery(s, 'mob:wolf', ev, 100);
+    expect(ev.some(e => e.t === 'trophy')).toBe(false);
+    expect(masteryBonus(s).damage).toBe(0);
+    s.dungeon.record = unlockFloor('mastery');
+    expect(masteryUnlocked(s)).toBe(true);
+    expect(masteryBonus(s).damage).toBeCloseTo(masteryDef('mob:wolf').step);
   });
 
   it('giver et trin pr. tærskel, og hvert trin giver bonus', () => {
     const s = newGame();
+    s.dungeon.record = unlockFloor('mastery');
     const wolf = masteryDef('mob:wolf');
     expect(masteryTier(s, wolf)).toBe(0);
     const base = heroStats(s, s.heroes[0]!).damage;
@@ -468,6 +479,7 @@ describe('mastery', () => {
 
   it('giver et sæt, når alle tre mobs i en zone har samme trin', () => {
     const s = newGame();
+    s.dungeon.record = unlockFloor('mastery');
     const set = masteryDef('set:meadow'), ev: GameEvent[] = [];
     addMastery(s, 'mob:slime', ev, 100);
     addMastery(s, 'mob:wolf', ev, 100);
@@ -480,6 +492,7 @@ describe('mastery', () => {
 
   it('giver sættet for hele verdenen, når alle dens mobs har samme trin', () => {
     const s = newGame();
+    s.dungeon.record = unlockFloor('mastery');
     const world = masteryDef('set:world-1'), ev: GameEvent[] = [];
     for (const m of MOBS.slice(0, -1)) addMastery(s, 'mob:' + m.id, ev, 100);
     expect(masteryTier(s, world)).toBe(0);
@@ -505,6 +518,7 @@ describe('mastery', () => {
 
   it('tæller merges og ascensions og viser kun det, der er låst op', () => {
     const s = newGame();
+    s.dungeon.record = unlockFloor('mastery');
     const h = strong(s, 30);
     expect(masteryVisible(s, masteryDef('mob:bear'))).toBe(false);
     expect(masteryVisible(s, masteryDef('gear:merges'))).toBe(true);

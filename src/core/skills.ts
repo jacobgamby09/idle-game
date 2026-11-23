@@ -63,7 +63,7 @@ export function setRepeat(h: Hero, on: boolean): void {
 /** Prisen i Gold for at få alle heltens points tilbage uden at ascende. Den vokser med heltens ascension. */
 export const respecCost = (h: Hero): number => ASCENSION.respec * pointsSpent(h) * (h.ascensions + 1);
 export const canRespec = (s: GameState, h: Hero): boolean =>
-  pointsSpent(h) > 0 && h.fight.mode !== 'boss' && s.gold.gte(respecCost(h));
+  pointsSpent(h) > 0 && h.fight.mode === 'farm' && s.gold.gte(respecCost(h));
 
 /** Giver helten alle sine points tilbage, så de kan sættes forfra. Repeat last build slås fra, for spilleren vil noget andet end sidst. */
 export function respec(s: GameState, h: Hero): boolean {

@@ -1,8 +1,9 @@
-export type Screen = 'battle' | 'menu' | 'gear' | 'hero' | 'shop' | 'ascension' | 'mastery' | 'trophies' | 'mounts' | 'bounties' | 'zones' | 'stats' | 'options' | 'logs';
+export type Screen = 'battle' | 'menu' | 'dungeon' | 'gear' | 'hero' | 'shop' | 'ascension' | 'mastery' | 'trophies' | 'mounts' | 'bounties' | 'zones' | 'stats' | 'wiki' | 'options' | 'logs';
 
 export const TITLES: Record<Screen, string> = {
   battle: 'Battle',
   menu: 'Menu',
+  dungeon: 'Endless Dungeon',
   gear: 'Gear',
   hero: 'Heroes',
   shop: 'Shop',
@@ -13,6 +14,7 @@ export const TITLES: Record<Screen, string> = {
   bounties: 'Bounties',
   zones: 'Zones',
   stats: 'Stats',
+  wiki: 'Wiki',
   options: 'Options',
   logs: 'Logs',
 };

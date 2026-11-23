@@ -90,7 +90,7 @@
           </div>
         </div>
         <p class="sub note">
-          {#if game.heroes.some(h => h.fight.mode === 'boss' && (h === who || !h.mount))}{m.name} can't change riders during a boss attempt.
+          {#if game.heroes.some(h => h.fight.mode !== 'farm' && (h === who || !h.mount))}{m.name} can't change riders during a boss attempt or a dungeon attempt.
           {:else}Only the rider gets Gallop, Charge and Bond. Move {m.name} whenever you like.{/if}
         </p>
       {/if}

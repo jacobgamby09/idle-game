@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CURVE, FAIR_HITS, MIN_HIT, MOBS, SLOTS, SWIFT,
-  addItems, advance, bossDef, estimate, fromSave, gearStat, heroStats, levelMult, mobDef, newGame, openSlots, setTarget, slotOpen, soak, tick, toSave,
+  addItems, advance, ascensionPower, bossDef, estimate, fromSave, gearStat, heroStats, levelMult, mobDef, newGame, openSlots, setTarget, slotOpen, soak, tick, toSave,
   type GameEvent, type GameState,
 } from './index';
 
@@ -108,6 +108,15 @@ describe('Block og Shield', () => {
     h.level = 11;
     expect(heroStats(s, h).block).toBeCloseTo(gearStat('shield', 2) * levelMult(11));
     expect(gearStat('shield', 3)).toBeGreaterThan(gearStat('shield', 2));
+  });
+
+  it('heltens ascension ganger også dens Armor op', () => {
+    const s = newGame(), h = s.heroes[0]!;
+    addItems(s, 'shield', 2);
+    const before = heroStats(s, h).block;
+    h.ascensions = 5;
+    expect(heroStats(s, h).block).toBeCloseTo(before * ascensionPower(h));
+    expect(ascensionPower(h)).toBeGreaterThan(1);
   });
 
   it('Block trækkes fra hvert slag, helten får', () => {

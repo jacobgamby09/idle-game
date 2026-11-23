@@ -17,7 +17,7 @@ export const WALK_HEAL = 0.06;
 export const RESPAWN_TIME = 10;
 /** Skade svinger ±10 %. */
 export const DAMAGE_SPREAD = 0.1;
-/** Et slag gør altid mindst denne andel af sin skade, uanset fjendens Armor eller heltens Block. */
+/** Et slag gør altid mindst denne andel af sin skade, uanset fjendens Armor eller heltens egen (`block` i koden). */
 export const MIN_HIT = 0.1;
 /**
  * Kritiske slag. Chancen er 0 fra start, og et crit ganger slaget med `mult`. Begge dele hæves af skill points (Precision og Ferocity).
@@ -95,8 +95,9 @@ export function xpMult(heroLevel: number, mobLevel: number): number {
  * Tallene er sat efter simulatoren (20. nov. 2026), sammen med de stærkere zoner og bosser: en spiller, der aldrig ascender,
  * går i stå i Forest, mens den, der gør, når The Warden på 5 til 8 timer.
  */
-export const ASCENSION = { base: 776, growth: 1.5, xp: 0.25, power: 1.08, respec: 10 };
-/** Indtil en helt har nået det level, hvor det første ascension level er optjent, er ascension skjult i UI'et, så nye mekanikker bliver introduceret løbende. */
+// `armor`: ascension ganger også heltens Armor (fra Shield) op, ikke kun Damage og Health. Ellers falder den bagud, fordi zonerne er sat efter ascension.
+export const ASCENSION = { base: 776, growth: 1.5, xp: 0.25, power: 1.08, respec: 10, armor: true };
+/** Det level, hvor det første ascension level er optjent. Ascension selv åbnes af et floor i dungeonen (DUNGEON_UNLOCKS), som nås lige før. */
 export const ASCENSION_UNLOCK_LEVEL = 14;
 
 export type SkillId = 'might' | 'vigor' | 'haste' | 'precision' | 'ferocity' | 'fortune';
@@ -142,11 +143,14 @@ export interface SlotDef {
   /** Slottet er skjult, til denne zone er åben (eller man har fundet et item til det). */
   zone?: string;
 }
+// Navnene blev byttet om 21. nov. 2026 (Jacobs valg): slottet med Chestplate hedder Chest (før Armor), og Shield giver Armor (før Block),
+// så Armor betyder det samme hos helten og fjenderne: et fast tal trukket fra hvert slag. Koden bruger stadig de gamle navne:
+// slottets id er 'armor' (det ligger i gemmet), og heltens tal hedder `block` (HeroStats og masterys BonusKind).
 export const SLOTS: readonly SlotDef[] = [
   { id: 'weapon', name: 'Weapon', item: 'Sword', effect: 'Damage' },
-  { id: 'armor', name: 'Armor', item: 'Chestplate', effect: 'Health' },
+  { id: 'armor', name: 'Chest', item: 'Chestplate', effect: 'Health' },
   { id: 'amulet', name: 'Amulet', item: 'Amulet', effect: 'attack speed' },
-  { id: 'shield', name: 'Shield', item: 'Shield', effect: 'Block', zone: 'forest' },
+  { id: 'shield', name: 'Shield', item: 'Shield', effect: 'Armor', zone: 'forest' },
 ];
 export const MAX_TIER = 10;
 /**
@@ -156,9 +160,9 @@ export const MAX_TIER = 10;
 export const MERGE_COSTS: readonly number[] = [3, 5, 8, 12, 18, 27, 40, 60, 90];
 export const mergeCost = (tier: number): number => MERGE_COSTS[Math.max(0, Math.min(MERGE_COSTS.length - 1, tier - 1))]!;
 /**
- * Gear giver faste tal, der lægges til heltens grundtal: Weapon giver Damage, Armor giver Health,
- * Amulet giver angreb pr. sekund, og Shield giver Block (et fast tal, der trækkes fra hvert slag, helten får).
- * Weapon, Armor og Shield vokser med en fast faktor pr. tier, og Amulet med et fast trin,
+ * Gear giver faste tal, der lægges til heltens grundtal: Weapon giver Damage, Chest giver Health,
+ * Amulet giver angreb pr. sekund, og Shield giver Armor (et fast tal, der trækkes fra hvert slag, helten får; `block` i koden).
+ * Weapon, Chest og Shield vokser med en fast faktor pr. tier, og Amulet med et fast trin,
  * så attack speed ikke stikker af. Tier 0 betyder intet gear. Tallene er pladsholdere.
  */
 export const GEAR_CURVE = {
@@ -196,7 +200,7 @@ const WARDEN = { hp: 12, dmg: 1.8, speed: 0.9 };
 // ---------- fjendernes egenskaber ----------
 // En fjende kan have egenskaber, som bestemmer, hvilke af heltens tal der tæller:
 //  - Armor: et fast tal trækkes fra hvert af heltens slag. Svaret er hårde slag (Weapon og Damage). Attack speed hjælper ikke.
-//  - Swift: slår oftere med mindre skade pr. slag. Svaret er Block, der trækker et fast tal fra hvert slag, helten får.
+//  - Swift: slår oftere med mindre skade pr. slag. Svaret er heltens egen Armor fra Shield, der trækker et fast tal fra hvert slag, helten får.
 //  - Regenerating: heler en andel af sit liv pr. sekund. Svaret er tempo. Er heltens skade for lav, dør fjenden aldrig.
 //  - Enrage (kun bosser): slår hårdere, jo længere kampen varer. Svaret er en kort kamp.
 // Et slag gør altid mindst MIN_HIT af sin skade, så intet er helt låst.
@@ -236,6 +240,8 @@ export interface MobDef extends EnemyStats {
   level: number;
   xp: number; gold: number;
   drop: Drop;
+  /** Egenskaberne, som de er skrevet (Armor i fair slag). Dungeonens floors låner dem. */
+  props: EnemyProps;
 }
 export interface Requirement { mob: string; kills: number }
 export interface BossDef extends EnemyStats {
@@ -247,6 +253,8 @@ export interface BossDef extends EnemyStats {
   req: Requirement[];
   /** En warden kræver, at denne boss er klaret først. */
   after?: string;
+  /** Egenskaberne, som de er skrevet (Armor i fair slag). Dungeonens vogtere låner dem. */
+  props: EnemyProps;
 }
 export interface ZoneDef {
   id: string; name: string; world: number;
@@ -276,7 +284,7 @@ function enemy(power: number, p: EnemyProps, m = { hp: 1, dmg: 1, speed: 1 }): E
 
 function mob(id: string, name: string, zone: string, rank: number, power: number, level: number, slot: SlotId, tier: number, props: EnemyProps = {}): MobDef {
   return {
-    id, name, zone, rank, power, level,
+    id, name, zone, rank, power, level, props,
     ...enemy(power, props),
     xp: grow(CURVE.xp, CURVE.xpGrowth, power),
     gold: grow(CURVE.gold, CURVE.goldGrowth, power),
@@ -285,7 +293,7 @@ function mob(id: string, name: string, zone: string, rank: number, power: number
 }
 
 function boss(id: string, name: string, zone: string, power: number, req: Requirement[], props: EnemyProps = {}, kind: 'boss' | 'warden' = 'boss', after?: string): BossDef {
-  return { id, name, kind, zone, power, req, after, ...enemy(power, props, kind === 'warden' ? WARDEN : BOSS) };
+  return { id, name, kind, zone, power, req, after, props, ...enemy(power, props, kind === 'warden' ? WARDEN : BOSS) };
 }
 
 // ---------- World 1 ----------
@@ -338,6 +346,81 @@ export const WORLDS: readonly WorldDef[] = [
 
 // ---------- opslag ----------
 export const ZONES: readonly ZoneDef[] = WORLDS.flatMap(w => w.zones);
+
+// ---------- Endless Dungeon ----------
+// Dungeonen er et forsøg, ikke et sted at farme: én helt klatrer floor for floor, til den dør, og rekorden er fælles for kontoen.
+// Den er målestokken for, hvor langt man er, og dens floors åbner spillets systemer (DUNGEON_UNLOCKS). Reglerne ligger i dungeon.ts.
+// Kampen er den samme som i zonerne, så alt, der gør helten stærkere dér, tæller også her.
+// Floor f har power base + lin × (f − 1) + quad × f² på samme skala som zonernes mobs (Slime 0, Wolf 1, Wraith 11,4):
+// et floor er ca. 4 % stærkere end det forrige i starten og ca. 8 % ved floor 100. Målt i simulatoren (23. nov. 2026)
+// rækker World 1's styrke til ca. floor 100: The Warden falder, når rekorden er sidst i 90'erne.
+// Grundtallet er sat, så en helt på Lv 1 uden gear altid vinder floor 1 og altid dør på floor 2 (spillet starter i dungeonen).
+export const DUNGEON = {
+  base: 1.2, lin: 0.1, quad: 0.0005,
+  /** Hvert `guardEvery`. floor er en vogter: lige så hård som et floor `guard` længere nede, men som en længere kamp (det hele ligger i dens liv). */
+  guardEvery: 10, guard: 4,
+  /** Egenskaberne skifter zone for hvert `band` floors. */
+  band: 20,
+  /** Et floor giver kun Gold og XP første gang, det klares: så mange kills på en mob med samme power. Derfor kan dungeonen ikke farmes. */
+  firstClear: 3,
+  /** En vogter giver Marks første gang, den falder: dens floor delt med dette tal. */
+  marksPer: 5,
+};
+/** Det, et floor åbner. `built` er false for det, der ikke findes i spillet endnu: floorets mærke står der, men åbner intet. */
+export type DungeonUnlockId = 'shop' | 'bounties' | 'mastery' | 'ascension' | 'hero' | 'mining' | 'world';
+export interface DungeonUnlock { floor: number; id: DungeonUnlockId; name: string; built: boolean }
+/**
+ * Alle systemer åbnes af floors, undtagen mounts (Jacobs valg 21. og 23. nov. 2026). Zoner og worlds åbnes stadig af bosserne,
+ * og det, der bor inde i et system, åbnes af systemet selv. Et floor må aldrig kræve det, det selv åbner:
+ * Ascensions floor nås uden ascension. Det er synligt fra start, hvilke floors der åbner noget, men ikke hvad.
+ */
+export const DUNGEON_UNLOCKS: readonly DungeonUnlock[] = [
+  { floor: 2, id: 'shop', name: 'Shop', built: true },
+  { floor: 5, id: 'bounties', name: 'Bounties', built: true },
+  { floor: 10, id: 'mastery', name: 'Mastery', built: true },
+  { floor: 20, id: 'ascension', name: 'Ascension', built: true },
+  { floor: 60, id: 'hero', name: 'Second hero', built: true },
+  { floor: 70, id: 'mining', name: 'Mining', built: false },
+  { floor: 100, id: 'world', name: 'World 1 mastered', built: false },
+];
+export const unlockFloor = (id: DungeonUnlockId): number => DUNGEON_UNLOCKS.find(u => u.id === id)?.floor ?? Infinity;
+
+export const FLOOR_PREFIX = 'floor:';
+export const floorEnemyId = (floor: number): string => FLOOR_PREFIX + floor;
+export const isFloorEnemy = (id: string): boolean => id.startsWith(FLOOR_PREFIX);
+export const floorPower = (floor: number): number => DUNGEON.base + DUNGEON.lin * (floor - 1) + DUNGEON.quad * floor * floor;
+export const isGuardFloor = (floor: number): boolean => floor % DUNGEON.guardEvery === 0;
+
+export interface FloorDef extends EnemyStats {
+  floor: number; name: string;
+  guard: boolean;
+  /** Mobben eller bossen, floorets figur og egenskaber er lånt fra, og dens zone (til baggrunden). */
+  look: string; zone: string;
+  /** Gold og XP for et kill på en mob med samme power. */
+  xp: number; gold: number;
+}
+const FLOORS = new Map<number, FloorDef>();
+/**
+ * Fjenden på et floor. Egenskaberne følger zonerne, så Armor, Swift og Regenerating mødes dér først:
+ * de første `band` floors låner Meadows mobs, de næste Forests og så videre, og vogteren låner zonens boss.
+ */
+export function floorDef(floor: number): FloorDef {
+  let d = FLOORS.get(floor);
+  if (d) return d;
+  const z = ZONES[Math.min(ZONES.length - 1, Math.floor((floor - 1) / DUNGEON.band))]!;
+  const guard = isGuardFloor(floor), from = guard ? z.boss : z.mobs[((floor - 1) % DUNGEON.band) % z.mobs.length]!;
+  const power = floorPower(floor), extra = guard ? floorPower(floor + DUNGEON.guard) - power : 0;
+  // Vogterens ekstra styrke ligger i dens liv: liv gange skade svarer til et floor `guard` længere nede.
+  const e = enemy(power, from.props, { hp: (CURVE.hpGrowth * CURVE.dmgGrowth) ** extra, dmg: 1, speed: 1 });
+  d = {
+    ...e, floor, guard, name: guard ? 'Guardian' : from.name, look: from.id, zone: z.id,
+    xp: grow(CURVE.xp, CURVE.xpGrowth, power + extra), gold: grow(CURVE.gold, CURVE.goldGrowth, power + extra),
+  };
+  FLOORS.set(floor, d);
+  return d;
+}
+/** Smider de regnede floors væk, når simulatoren har ændret kurven. */
+export const resetFloors = (): void => FLOORS.clear();
 export const MOBS: readonly MobDef[] = ZONES.flatMap(z => z.mobs);
 export const BOSSES: readonly BossDef[] = WORLDS.flatMap(w => [...w.zones.map(z => z.boss), w.warden]);
 
@@ -429,13 +512,11 @@ export interface ChainStep extends BountyGoal { text: string }
 export const BOUNTY: {
   unlockKills: number; slots: number; minutes: readonly number[]; marks: readonly number[]; labels: readonly string[];
   opens: readonly number[]; chainBonusFrom: number; minTempo: number; luck: number; levelsUpTo: number;
-  paceEvery: number; paceWindow: number; gilded: number; recruitAt: number;
+  paceEvery: number; paceWindow: number; gilded: number;
 } = {
-  /** World 1's gulerod: når så mange bounties er hentet, er Hero 2 rekrutteret. Det koster ingen Marks. */
-  recruitAt: 50,
   /** Hvad en opgave, der rammer Gilded, ganges med. */
   gilded: 2,
-  /** Tavlen åbner efter så mange kills. */
+  /** Kædens første trin: så mange kills. Tavlen selv åbnes af et floor i dungeonen (DUNGEON_UNLOCKS). */
   unlockKills: 10,
   /** Pladser fra start. Perken Fourth slot giver én mere. */
   slots: 3,
@@ -495,7 +576,7 @@ export interface PerkDef {
 /**
  * World 1's perks. Der er ingen fast rækkefølge: Marks bruges frit på de perks, der er åbne (som Contracts i Idle Obelisk Miner),
  * så man kan blive stærkere, få mere offline-tid eller få tavlen til at give mere. Listen skal koste langt mere, end World 1 giver.
- * Hero 2 er ikke en perk: den er belønningen for et antal hentede bounties (BOUNTY.recruitAt).
+ * Hero 2 er ikke en perk: den var belønningen for 50 hentede bounties til 23. nov. 2026 og kommer nu fra et floor i dungeonen.
  */
 export const PERKS: readonly PerkDef[] = [
   { id: 'gilded', name: 'Gilded', desc: 'Chance that a bounty pays double', step: 0.05, max: 5, cost: 3, opens: 'start' },

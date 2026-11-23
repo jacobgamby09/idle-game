@@ -3,7 +3,7 @@
 // Ascensionen er heltens egen og et tal, ikke en valuta: hvert level ganger heltens Damage og Health og lægger til dens XP,
 // og bestemte levels (breakpoints) åbner nye skills for den. Der er intet level-krav, og det koster ikke noget at vente.
 // Zoner, bosser, gear og de andre helte røres ikke. Account prestige nulstiller det hele senere.
-import { ASCENSION, ASCENSION_UNLOCK_LEVEL, ZONES, mobDef, zoneDef } from './data';
+import { ASCENSION, ZONES, mobDef, unlockFloor, zoneDef } from './data';
 import { isChestEnemy } from './chest';
 import type { GameEvent } from './combat';
 import { addMastery } from './mastery';
@@ -13,11 +13,11 @@ import { autoFill } from './skills';
 import { emptyPoints, type GameState, type Hero } from './state';
 
 /**
- * Om ascension er låst op: en helt har nået det level, den første ascension kræver.
+ * Om ascension er låst op: dens floor i dungeonen er klaret. Floorets styrke er sat, så det nås lige før det første ascension level er optjent.
  * Når den først er låst op, bliver den ved med at være det, også når helten starter forfra på level 1.
  */
 export const ascensionUnlocked = (s: GameState): boolean =>
-  s.lifetime.maxLevel >= ASCENSION_UNLOCK_LEVEL || s.heroes.some(h => h.ascensions > 0 || h.level >= ASCENSION_UNLOCK_LEVEL);
+  s.dungeon.record >= unlockFloor('ascension') || s.heroes.some(h => h.ascensions > 0);
 
 /** XP, ascension level `n` koster (1 er det første). */
 export const ascensionCost = (n: number): number => ASCENSION.base * ASCENSION.growth ** (n - 1);
@@ -41,8 +41,8 @@ export function ascensionProgress(h: Hero): { level: number; have: number; need:
   return { level: earned + 1, have: h.ascXp - ascensionTotal(earned), need: ascensionCost(earned + 1) };
 }
 
-/** En helt kan ascende, når mindst ét ascension level venter, og den ikke er midt i et bossforsøg. */
-export const canAscend = (h: Hero): boolean => h.fight.mode !== 'boss' && ascensionPending(h) > 0;
+/** En helt kan ascende, når mindst ét ascension level venter, og den ikke er midt i et bossforsøg eller i dungeonen. */
+export const canAscend = (h: Hero): boolean => h.fight.mode === 'farm' && ascensionPending(h) > 0;
 
 /** Hvad al XP ganges med på et bestemt ascension level. */
 export const xpBoostAt = (ascension: number): number => 1 + ASCENSION.xp * ascension;
@@ -74,7 +74,7 @@ export function ascend(s: GameState, h: Hero, ev?: GameEvent[]): boolean {
   // Et mount eller en kiste i banen går ikke tabt: det bliver stående som det næste møde.
   const special = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : f.next;
   // Helten går frem mod en ny fjende med fuldt liv (hp sættes til max ved næste tick).
-  h.fight = { mode: 'farm', boss: null, phase: 'walk', timer: walkTime(s, h), hp: Infinity, atk: 0, enemy: null, next: special };
+  h.fight = { mode: 'farm', boss: null, floor: 0, phase: 'walk', timer: walkTime(s, h), hp: Infinity, atk: 0, enemy: null, next: special };
   // Points fra Head start sættes med det samme, hvis Repeat last build er slået til.
   autoFill(h);
   // Trofæet tæller alle heltes ascension levels sammen, for mastery er fælles.

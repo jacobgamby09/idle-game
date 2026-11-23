@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   Decimal, MAX_TIER, MOBS, OFFLINE_CAP, SAVE_VERSION, ZONES, addPoint,
-  addItems, advance, challenge, cloneState, fromSave, newGame, offlineProgress, toSave, type GameState,
+  addItems, advance, challenge, cloneState, fromSave, newGame, offlineProgress, toSave, unlockFloor, type GameState,
 } from './index';
 
 /** Gemmer og læser igen gennem tekst, som UI'et gør. */
@@ -163,8 +163,11 @@ describe('offline-tid', () => {
   });
 
   it('melder, når en mekanik låses op imens', () => {
-    const r = offlineProgress(newGame(3), 120);
-    expect(r.unlocked).toContain('mastery');
+    const s = newGame(3);
+    s.dungeon.record = unlockFloor('bounties');
+    const r = offlineProgress(s, 120);
+    expect(r.unlocked).toContain('bounties');
+    expect(r.unlocked).not.toContain('mastery');
     expect(r.newBest.length + r.drops.length).toBeGreaterThanOrEqual(0);
   });
 

@@ -32,14 +32,14 @@
       <div class="row">
         <span class="sub">XP {fmt(hero.xp)} / {fmt(need)}</span>
         <button type="button" class="where" title="Move {hero.name} on the Zones screen" onclick={() => go('zones', i)}>
-          {zoneDef(boss ? boss.zone : mob.zone).name} · {boss ? boss.name : mob.name}
+          {#if hero.fight.mode === 'dungeon'}Dungeon · Floor {hero.fight.floor}{:else}{zoneDef(boss ? boss.zone : mob.zone).name} · {boss ? boss.name : mob.name}{/if}
         </button>
       </div>
       <div class="stats" class:four={slotOpen(game, 'shield')}>
         <div class="st"><small>Damage</small><b>{fmt(d.damage)}</b></div>
         <div class="st"><small>Health</small><b>{fmt(d.maxHp)}</b></div>
         <div class="st"><small>{slotOpen(game, 'shield') ? 'Speed' : 'Attack speed'}</small><b>{d.speed.toFixed(2)}/s</b></div>
-        {#if slotOpen(game, 'shield')}<div class="st" title="Taken off every hit the hero takes"><small>Block</small><b>{fmt(d.block)}</b></div>{/if}
+        {#if slotOpen(game, 'shield')}<div class="st" title="Taken off every hit the hero takes"><small>Armor</small><b>{fmt(d.block)}</b></div>{/if}
       </div>
       {#if d.critChance > 0 || d.pierce > 0 || heroMount(game, hero)}
         {@const mount = heroMount(game, hero)}

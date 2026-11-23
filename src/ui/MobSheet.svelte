@@ -13,7 +13,7 @@
   /** Zonen, arket viser. Det åbner i den zone, helten står i. */
   let zoneId = $state(mobDef(game.heroes[Math.min(ui.mobSheet ?? 0, game.heroes.length - 1)]!.target).zone);
   const zone = $derived(zones.find(z => z.id === zoneId) ?? zones[0]!);
-  const busy = $derived(hero.fight.mode === 'boss');
+  const busy = $derived(hero.fight.mode !== 'farm');
 
   const close = () => { ui.mobSheet = null; };
   function send(mobId: string, name: string) {
@@ -52,7 +52,7 @@
       </div>
     {/if}
 
-    {#if busy}<p class="sub">{hero.name} is fighting a boss and cannot move right now.</p>{/if}
+    {#if busy}<p class="sub">{hero.name} is {hero.fight.mode === 'dungeon' ? 'in the dungeon' : 'fighting a boss'} and cannot move right now.</p>{/if}
 
     <MobRows {hero} {zone} onsend={send} />
 

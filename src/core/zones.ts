@@ -52,7 +52,7 @@ export function bossStatus(s: GameState, bossId: string): BossStatus {
 /** Om en helt kan starte et bossforsøg nu. Et forsøg koster intet, når kravet er opfyldt. */
 export function canChallenge(s: GameState, h: Hero, bossId: string): boolean {
   if (bossStatus(s, bossId) !== 'ready') return false;
-  if (h.fight.mode === 'boss' || h.fight.phase === 'dead') return false;
+  if (h.fight.mode !== 'farm' || h.fight.phase === 'dead') return false;
   // Et mount i banen skal fanges først, så det ikke går tabt i et bossforsøg.
   if ((h.fight.next && isMountEnemy(h.fight.next)) || (h.fight.enemy && isMountEnemy(h.fight.enemy.id))) return false;
   return !s.heroes.some(x => x.fight.mode === 'boss' && x.fight.boss === bossId);
@@ -73,7 +73,7 @@ export function challenge(s: GameState, h: Hero, bossId: string): boolean {
 /** Sender en helt til en mob i en åben zone. */
 export function setTarget(s: GameState, h: Hero, mobId: string): boolean {
   const m = mobDef(mobId);
-  if (!zoneOpen(s, m.zone) || h.fight.mode === 'boss') return false;
+  if (!zoneOpen(s, m.zone) || h.fight.mode !== 'farm') return false;
   h.target = mobId;
   const f = h.fight;
   if (f.phase === 'fight') {

@@ -17,7 +17,7 @@
 
   const hs = $derived(heroStats(game, hero));
   /** Under et bossforsøg kan helten ikke flyttes. */
-  const busy = $derived(hero.fight.mode === 'boss');
+  const busy = $derived(hero.fight.mode !== 'farm');
 
   const ICON: Record<string, IconName> = { weapon: 'sword', armor: 'chest', amulet: 'amulet', shield: 'shield' };
   const DIFF: Record<Difficulty, string> = { easy: 'Easy', fair: 'Fair', hard: 'Hard', deadly: 'Deadly' };

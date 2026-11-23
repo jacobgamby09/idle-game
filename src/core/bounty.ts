@@ -6,9 +6,9 @@
 import { xpBoost } from './ascension';
 import { chestChance } from './chest';
 import { estimate, type GameEvent } from './combat';
-import { BOUNTY, BOUNTY_CHAIN, MOBS, SHOP, mobDef, xpMult, xpToNext, type BountyKind } from './data';
+import { BOUNTY, BOUNTY_CHAIN, MOBS, SHOP, mobDef, unlockFloor, xpMult, xpToNext, type BountyKind } from './data';
 import { fmt } from './format';
-import { addHero, heroStats } from './hero';
+import { heroStats } from './hero';
 import { MASTERY, masteryTier } from './mastery';
 import { bountySlots, gildedChance, swapsPerBounty } from './perks';
 import { rand } from './rng';
@@ -16,8 +16,8 @@ import { goldMult } from './shop';
 import type { Bounty, GameState, Hero } from './state';
 import { reqProgress, zoneOpen } from './zones';
 
-/** Tavlen åbner efter de første kills. */
-export const bountiesUnlocked = (s: GameState): boolean => s.lifetime.kills >= BOUNTY.unlockKills;
+/** Tavlen åbner, når dens floor i dungeonen er klaret. */
+export const bountiesUnlocked = (s: GameState): boolean => s.dungeon.record >= unlockFloor('bounties') || s.bounties.claimed > 0;
 /** Om tavlen har været i brug (en opgave hænger på den, eller en er hentet). */
 export const bountiesStarted = (s: GameState): boolean => s.bounties.claimed > 0 || s.bounties.slots.some(b => !!b);
 /** Om kæden i starten er slut. */
@@ -170,17 +170,6 @@ export function fillBounties(s: GameState, ev?: GameEvent[]): void {
   if (first) ev?.push({ t: 'unlock', feature: 'bounties' });
 }
 
-/** Om Hero 2 er rekrutteret: worldens gulerod, som man får for et antal hentede bounties. */
-export const heroRecruited = (s: GameState): boolean => s.bounties.claimed >= BOUNTY.recruitAt;
-
-/**
- * Hero 2 slutter sig til, når den er rekrutteret: på level 1 på worldens første mob, med det fælles gear.
- * Kaldes også ved indlæsning, så et gem med nok hentede bounties får helten. Returnerer helten, hvis den kom nu.
- */
-export function syncRecruits(s: GameState): Hero | null {
-  return heroRecruited(s) && s.heroes.length < 2 ? addHero(s) : null;
-}
-
 export interface Claim {
   marks: number;
   /** Opgaven gav dobbelt (perken Gilded). */
@@ -189,8 +178,6 @@ export interface Claim {
   opened: number | null;
   /** Kædens sidste trin blev hentet. */
   chainDone: boolean;
-  /** Det var den opgave, der rekrutterede Hero 2. */
-  recruited: boolean;
 }
 
 /** Henter en opgave, der er klar: Marks tæller med det samme, og pladsen får en ny opgave. */
@@ -203,7 +190,6 @@ export function claimBounty(s: GameState, slot: number): Claim | null {
   const marks = bounty.marks * (gilded ? BOUNTY.gilded : 1);
   b.marks += marks;
   b.earned += marks;
-  const had = heroRecruited(s);
   b.claimed++;
   b.slots[slot] = null;
   let opened: number | null = null, done = false;
@@ -214,9 +200,7 @@ export function claimBounty(s: GameState, slot: number): Claim | null {
     done = chainDone(s);
   }
   fillBounties(s);
-  const recruited = !had && heroRecruited(s);
-  if (recruited) syncRecruits(s);
-  return { marks, gilded, opened, chainDone: done, recruited };
+  return { marks, gilded, opened, chainDone: done };
 }
 
 /** En opgave kan skiftes ud, så længe den ikke er klar, ikke hører til kæden, og der er udskiftninger tilbage. */

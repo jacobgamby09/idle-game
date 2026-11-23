@@ -83,7 +83,7 @@
     <span>Hit <b>{fmt(hs.damage)}</b></span>
     <span><b>{hs.speed.toFixed(2)}</b>/s</span>
     <span>Health <b>{fmt(hs.maxHp)}</b></span>
-    {#if hs.block > 0}<span>Block <b>{fmt(hs.block)}</b></span>{/if}
+    {#if hs.block > 0}<span>Armor <b>{fmt(hs.block)}</b></span>{/if}
     {#if hs.critChance > 0}<span>Crit <b>{Math.round(hs.critChance * 100)}%</b> ×<b>{hs.critMult.toFixed(1)}</b></span>{/if}
     {#if hs.pierce > 0}<span>Pierce <b>{Math.round(hs.pierce * 100)}%</b></span>{/if}
   </div>
@@ -139,8 +139,8 @@
           <div class="body">
             {#if p.armor || p.swift || p.regen || p.enrage}
               <p class="sub">
-                {#if p.armor}<b class="prop">Armor</b> is taken off each of your hits, so hit harder. {/if}
-                {#if p.swift}<b class="prop">Swift</b> enemies strike often, and Block softens every hit. {/if}
+                {#if p.armor}<b class="prop">Armor</b> on an enemy is taken off each of your hits, so hit harder. {/if}
+                {#if p.swift}<b class="prop">Swift</b> enemies strike often, and your own Armor softens every hit. {/if}
                 {#if p.regen}<b class="prop">Regen</b> enemies heal while you fight, so kill them fast. {/if}
                 {#if p.enrage}<b class="prop">Enrage</b> bosses hit harder the longer the fight lasts.{/if}
               </p>

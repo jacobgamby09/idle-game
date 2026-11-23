@@ -15,8 +15,13 @@ export const itemNameOf = (key: ItemKey) => { const p = parseItem(key); return i
 /** Det faste tal, en tier giver: "+21 Damage", "+90 Health" eller "+0.30/s attack speed". */
 export const bonusText = (slot: SlotId | string, tier: number) => {
   if (tier <= 0) return 'No bonus';
+  const p = bonusParts(slot, tier);
+  return `${p.value} ${p.label}`;
+};
+/** Samme tal delt i to, så tallet kan stå stort for sig: "+21" og "Damage", eller "+0.30/s" og "attack speed". */
+export const bonusParts = (slot: SlotId | string, tier: number) => {
   const v = gearStat(slot as SlotId, tier);
-  return slot === 'amulet' ? `+${v.toFixed(2)}/s ${slotDef(slot).effect}` : `+${fmt(v)} ${slotDef(slot).effect}`;
+  return { value: slot === 'amulet' ? `+${v.toFixed(2)}/s` : `+${fmt(v)}`, label: slotDef(slot).effect };
 };
 
 export interface EnemyTag { id: 'armor' | 'swift' | 'regen' | 'enrage'; text: string; hint: string }
@@ -24,7 +29,7 @@ export interface EnemyTag { id: 'armor' | 'swift' | 'regen' | 'enrage'; text: st
 export function enemyTags(e: EnemyStats): EnemyTag[] {
   const tags: EnemyTag[] = [];
   if (e.armor > 0) tags.push({ id: 'armor', text: `Armor ${fmt(Math.round(e.armor))}`, hint: `Takes ${fmt(Math.round(e.armor))} off each of your hits. Hit harder. Attack speed does not help.` });
-  if (e.swift) tags.push({ id: 'swift', text: 'Swift', hint: 'Attacks twice as often. Block takes a fixed amount off every hit you take.' });
+  if (e.swift) tags.push({ id: 'swift', text: 'Swift', hint: 'Attacks twice as often. Your Armor takes a fixed amount off every hit you take.' });
   if (e.regen > 0) tags.push({ id: 'regen', text: `Regen ${+(e.regen * 100).toFixed(1)}%/s`, hint: 'Heals while you fight. Kill it fast, or it never goes down.' });
   if (e.enrage) tags.push({ id: 'enrage', text: 'Enrage', hint: `Hits ${Math.round(ENRAGE.step * 100)}% harder for every ${ENRAGE.every} seconds the fight lasts. End it fast.` });
   return tags;
@@ -45,13 +50,13 @@ export function skillValue(id: SkillId, n: number, short = false): string {
 
 export const fmtPct = (x: number) => `${Math.round(x * 100).toLocaleString('en-US')}%`;
 
-/** CSS-klasse til tier-mærker: t1 grå, t2 blå, t3 guld, t4+ rød. */
-export const tierClass = (tier: number) => 't' + Math.max(1, Math.min(4, tier));
+/** CSS-klasse til tier-mærker: t1 grå, t2 blå, t3 guld, t4 rød, t5 og op violet. */
+export const tierClass = (tier: number) => 't' + Math.max(1, Math.min(5, tier));
 
 const BONUS_NAME: Record<BonusKind, string> = {
   damage: 'Damage', health: 'Health', power: 'Damage and Health', speed: 'attack speed',
   // "gear drops" og ikke "loot chance": +2 % af en chance kan læses som procentpoint, mens +2 % drops kun kan betyde 2 % flere.
-  loot: 'gear drops', gold: 'Gold', xp: 'XP', pierce: 'Pierce', block: 'Block',
+  loot: 'gear drops', gold: 'Gold', xp: 'XP', pierce: 'Pierce', block: 'Armor',
 };
 /** En bonus fra mastery som tekst: "+5% Damage" eller "+0.02/s attack speed". */
 export const masteryBonusText = (kind: BonusKind, value: number) =>

@@ -10,7 +10,11 @@ export {
   addPoint, autoFill, canAddPoint, canRespec, headStart, pointsFree, pointsSpent, pointsToPlace, pointsTotal, respec, respecCost, setRepeat,
   skillDef, skillOpen, skillRoom,
 } from './skills';
-export { tickHero, enemyStats, estimate, soak, type GameEvent, type Estimate, type Difficulty } from './combat';
+export { tickHero, enemyStats, estimate, floorOf, soak, type GameEvent, type Estimate, type Difficulty } from './combat';
+export {
+  attemptFrom, canEnterDungeon, dungeonReach, dungeonReady, dungeonRunner, dungeonStart, dungeonUnlocked, endOpening, enterDungeon, heroRecruited,
+  leaveDungeon, nextUnlock, startOpening, syncRecruits,
+} from './dungeon';
 export {
   zoneOpen, openZones, openSlots, slotOpen, reqProgress, bossStatus, canChallenge, challenge, setTarget, worldCleared,
   type ReqProgress, type BossStatus,
@@ -20,7 +24,7 @@ export {
   type BonusKind, type MasteryDef, type MasteryGroup,
 } from './mastery';
 export {
-  SHOP_UNLOCK_GOLD, buyShop, canBuyShop, goldMult, respawnTime, shopAffordable, shopCost, shopDef, shopEffect, shopMaxed, shopSectionOpen, shopUnlocked,
+  buyShop, canBuyShop, goldMult, respawnTime, shopAffordable, shopCost, shopDef, shopEffect, shopMaxed, shopSectionOpen, shopUnlocked,
   walkHeal, walkTime,
 } from './shop';
 export {
@@ -30,7 +34,7 @@ export {
 export { CHEST_PREFIX, chestChance, chestDef, chestGoldMult, chestTuning, chestsUnlocked, isChestEnemy } from './chest';
 export {
   bountiesReady, bountiesStarted, bountiesUnlocked, bountyCount, bountyDone, bountyProgress, bountySlotOpen, bountyText, canSwapBounty, chainDone,
-  claimBounty, fillBounties, heroRecruited, rollBounty, swapBounty, syncRecruits, type Claim,
+  claimBounty, fillBounties, rollBounty, swapBounty, type Claim,
 } from './bounty';
 export {
   bossDamageMult, bountySlots, buyPerk, canBuyPerk, doubleDropChance, gildedChance, lureChance, offlineCap, perkCost, perkDef,

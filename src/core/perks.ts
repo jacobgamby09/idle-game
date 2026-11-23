@@ -2,7 +2,7 @@
 // og level n koster grundprisen gange n² (som traits).
 // En perk viser sig, når den kan bruges (PerkDef.opens). Perks og Marks er permanente.
 // Her ligger køb og effekter, så kampen kan bruge dem uden at kende tavlen (bounty.ts). Tallene ligger i PERKS og BOUNTY i data.ts.
-import { BOSSES, BOUNTY, BOUNTY_CHAIN, OFFLINE_CAP, PERKS, type PerkDef, type PerkId } from './data';
+import { BOSSES, BOUNTY, BOUNTY_CHAIN, OFFLINE_CAP, PERKS, unlockFloor, type PerkDef, type PerkId } from './data';
 import type { GameState } from './state';
 
 const BY = new Map(PERKS.map(p => [p.id, p]));
@@ -28,7 +28,7 @@ function bossSeen(s: GameState): boolean {
  * og tavlens egne perks (Swap, Fourth slot) og Lure, når kæden i starten er slut. En perk, der er købt, bliver ved med at være åben.
  */
 export function perkOpen(s: GameState, id: PerkId): boolean {
-  if (s.lifetime.kills < BOUNTY.unlockKills) return false;
+  if (s.dungeon.record < unlockFloor('bounties') && s.bounties.claimed === 0) return false;
   if (perkLevel(s, id) > 0) return true;
   const opens = perkDef(id).opens;
   return opens === 'start' || (opens === 'boss' ? bossSeen(s) : s.bounties.chain >= BOUNTY_CHAIN.length);

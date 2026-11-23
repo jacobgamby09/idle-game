@@ -3,13 +3,13 @@
 // Hvert trofæ har trin (Wood, Bronze, Silver, Gold), og hvert trin giver en lille, permanent bonus.
 // Tællerne ligger for sig (state.mastery), så de kan overleve en prestige, selv om kills til bossernes krav nulstilles.
 // Nye aktiviteter kan få deres egne trofæer ved at tilføje en definition her.
-import { ASCENSION_UNLOCK_LEVEL, MOBS, WORLDS, ZONES } from './data';
+import { MOBS, WORLDS, ZONES, unlockFloor } from './data';
 import type { GameEvent } from './combat';
 import type { GameState } from './state';
 
 /**
  * Hvad et trofæ giver. `power` er både Damage og Health. `pierce` ignorerer en andel af fjendens Armor,
- * og `block` ganger heltens Block op.
+ * og `block` ganger heltens Armor op (den hed Block til 21. nov. 2026).
  */
 export type BonusKind = 'damage' | 'health' | 'power' | 'speed' | 'loot' | 'gold' | 'xp' | 'pierce' | 'block';
 export type MasteryGroup = 'mob' | 'set' | 'gear' | 'ascension';
@@ -38,7 +38,7 @@ export const TIER_NAMES = ['Wood', 'Bronze', 'Silver', 'Gold'] as const;
 const MOB_TIERS = [100, 1000, 5000, 10000] as const;
 /**
  * Hver mob giver sin egen slags bonus, så samlingen spreder sig over mange knapper.
- * En mob med en egenskab giver svaret på den: Boar og Golem (Armor) giver Pierce, og Spider og Bat (Swift) giver Block.
+ * En mob med en egenskab giver svaret på den: Boar og Golem (Armor) giver Pierce, og Spider og Bat (Swift) giver heltens Armor (`block`).
  */
 const MOB_BONUS: Record<string, [BonusKind, number]> = {
   slime: ['gold', 0.05], wolf: ['damage', 0.025], boar: ['pierce', 0.05],
@@ -103,6 +103,8 @@ export const masteryTier = (s: GameState, d: MasteryDef): number => tierOf(maste
 /** Den samlede bonus fra alle trofæer. Bonusserne lægges sammen, de ganges ikke. */
 export function masteryBonus(s: GameState): Record<BonusKind, number> {
   const out: Record<BonusKind, number> = { damage: 0, health: 0, power: 0, speed: 0, loot: 0, gold: 0, xp: 0, pierce: 0, block: 0 };
+  // Kills tælles fra start, men trofæerne giver først noget, når Mastery er åben, så intet virker, før spilleren har set det.
+  if (!masteryUnlocked(s)) return out;
   for (const d of MASTERY) {
     const t = masteryTier(s, d);
     if (t) out[d.bonus] += d.step * t;
@@ -117,8 +119,8 @@ export function masteryTotals(s: GameState): { earned: number; total: number } {
   return { earned, total };
 }
 
-/** Mastery viser sig efter det første kill. */
-export const masteryUnlocked = (s: GameState): boolean => s.lifetime.kills >= 1;
+/** Mastery viser sig, når dens floor i dungeonen er klaret. Kills tælles fra start, så de første trofæer kan stå klar, når den åbner. */
+export const masteryUnlocked = (s: GameState): boolean => s.dungeon.record >= unlockFloor('mastery');
 
 /** Om et trofæ skal vises endnu. Listen bliver længere, når zoner og aktiviteter låses op. */
 export function masteryVisible(s: GameState, d: MasteryDef): boolean {
@@ -126,7 +128,7 @@ export function masteryVisible(s: GameState, d: MasteryDef): boolean {
     const z = ZONES.find(x => x.id === d.zone);
     return !z?.unlockedBy || !!s.defeated[z.unlockedBy];
   }
-  if (d.group === 'ascension') return s.mastery.ascensions > 0 || s.lifetime.maxLevel >= ASCENSION_UNLOCK_LEVEL;
+  if (d.group === 'ascension') return s.mastery.ascensions > 0 || s.dungeon.record >= unlockFloor('ascension');
   return true;
 }
 
@@ -140,6 +142,8 @@ export function addMastery(s: GameState, id: string, ev?: GameEvent[], n = 1): v
   if (d.group === 'mob') m.kills[key] = (m.kills[key] ?? 0) + n;
   else if (d.group === 'gear') m.merges += n;
   else if (d.group === 'ascension') m.ascensions += n;
+  // Før Mastery er åben, tælles der i stilhed.
+  if (!masteryUnlocked(s)) return;
   const after = masteryTier(s, d);
   if (after > before) ev?.push({ t: 'trophy', id, tier: after });
   sets.forEach((x, i) => {

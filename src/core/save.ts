@@ -1,7 +1,7 @@
 import Decimal from 'break_eternity.js';
-import { BOSSES, BOUNTY_CHAIN, MAX_TIER, MOBS, MOUNTS, PERKS, SHOP, SKILLS, SLOTS, xpToNext, type BountyKind, type PerkId, type ShopId, type SkillId, type SlotId } from './data';
+import { BOSSES, BOUNTY_CHAIN, MAX_TIER, MOBS, MOUNTS, PERKS, SHOP, SKILLS, SLOTS, unlockFloor, xpToNext, type BountyKind, type PerkId, type ShopId, type SkillId, type SlotId } from './data';
 import { ascensionTotal } from './ascension';
-import { syncRecruits } from './bounty';
+import { syncRecruits } from './dungeon';
 import { seatMounts, wardenMount } from './mount';
 import { addPoint } from './skills';
 import { newBounties, newGame, newHero, type Bounty, type BountyState, type GameState, type GearTrack, type Hero } from './state';
@@ -10,10 +10,10 @@ import { zoneOpen } from './zones';
 // Gemning. Kernen laver tilstanden om til almindelig JSON og tilbage igen. Hvor den gemmes (fx localStorage), er UI'ets sag.
 // Indlæsning stoler ikke på filen: alt, der mangler eller ser forkert ud, får værdien fra et nyt spil,
 // så et gammelt gem stadig kan læses, når spillet får nye felter.
-// Kampen gemmes ikke. Helten starter på vej mod sin mob med fuldt liv, og et bossforsøg i gang er afbrudt (det er gratis at prøve igen).
+// Kampen gemmes ikke. Helten starter på vej mod sin mob med fuldt liv, og et bossforsøg eller et forsøg i dungeonen i gang er afbrudt (det er gratis at prøve igen).
 
 /** Hæves, når formatet ændres på en måde, der kræver en omskrivning i `migrate`. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export interface SavedHero {
   id: string;
@@ -47,6 +47,7 @@ export interface SaveFile {
     mounts?: Record<string, number>;
     mastery: { kills: Record<string, number>; bosses: Record<string, number>; merges: number; ascensions: number };
     bounties?: { marks: number; earned: number; chain: number; claimed: number; slots: (Bounty | null)[]; swaps: number[]; perks: Record<string, number>; pace?: BountyState['pace'] };
+    dungeon?: { record: number; seen: boolean; attempts: number; last: number };
     lifetime: { kills: number; deaths: number; drops: number; bossAttempts: number; gold?: number; chests?: number; maxLevel: number; levels?: number };
   };
   /** UI'ets NEW-mærker (skærme, der er låst op og ikke åbnet endnu). Kernen sender dem bare videre. */
@@ -77,6 +78,7 @@ export function toSave(s: GameState, at: number, fresh: string[] = []): SaveFile
         marks: s.bounties.marks, earned: s.bounties.earned, chain: s.bounties.chain, claimed: s.bounties.claimed,
         slots: s.bounties.slots.map(b => (b ? { ...b } : null)), swaps: [...s.bounties.swaps], perks: { ...s.bounties.perks }, pace: { ...s.bounties.pace },
       },
+      dungeon: { ...s.dungeon },
       lifetime: { ...s.lifetime },
     },
     fresh,
@@ -114,6 +116,9 @@ function counts(v: unknown): Record<string, number> {
 const RECRUIT_STEPS = [0, 10, 30, 60, 100, 150];
 /** Hvad Recruit kostede i version 2, hvor den var ét køb. */
 const RECRUIT_PRICE = 150;
+
+/** De gamle krav til systemerne i version 6 og ældre: Gold tjent, kills, hentede bounties og heltens level. */
+const OLD_UNLOCK = { shopGold: 25, bountyKills: 10, ascensionLevel: 14, recruitAt: 50 };
 
 /** Kravet til en ascension i version 4 og 5: Lv 14 første gang og 5 levels mere for hver. */
 const OLD_ASCEND = { first: 14, step: 5 };
@@ -177,6 +182,24 @@ function migrate(file: Obj): Obj {
       h.ascXp = xp;
     }
     file.v = 6;
+  }
+  if (file.v === 6) {
+    // Systemerne åbnes nu af floors i Endless Dungeon. Et gammelt gem får den rekord, der svarer til det, det allerede har åbnet,
+    // så intet lukker igen: Shop, Bounties, Mastery, Ascension og Hero 2. Åbningen i dungeonen er for nye spil og springes over.
+    const st = isObj(file.state) ? file.state : null;
+    if (st) {
+      const l = isObj(st.lifetime) ? st.lifetime : {}, b = isObj(st.bounties) ? st.bounties : {};
+      const heroes = Array.isArray(st.heroes) ? st.heroes.filter(isObj) : [];
+      const shop = isObj(st.shop) ? Object.values(st.shop).some(n => typeof n === 'number' && n > 0) : false;
+      let record = 0;
+      if (shop || num(l.gold, 0) >= OLD_UNLOCK.shopGold) record = unlockFloor('shop');
+      if (int(l.kills, 0) >= OLD_UNLOCK.bountyKills || int(b.claimed, 0) > 0) record = unlockFloor('bounties');
+      if (int(l.kills, 0) >= 1 && record >= unlockFloor('bounties')) record = unlockFloor('mastery');
+      if (int(l.maxLevel, 1, 1) >= OLD_UNLOCK.ascensionLevel || heroes.some(h => int(h.ascensions, 0) > 0 || int(h.level, 1, 1) >= OLD_UNLOCK.ascensionLevel)) record = unlockFloor('ascension');
+      if (heroes.length > 1 || int(b.claimed, 0) >= OLD_UNLOCK.recruitAt) record = unlockFloor('hero');
+      st.dungeon = { record, seen: true, attempts: 0, last: 0 };
+    }
+    file.v = 7;
   }
   return file;
 }
@@ -293,7 +316,9 @@ export function fromSave(raw: unknown): { state: GameState; at: number; fresh: s
   const m = isObj(st.mastery) ? st.mastery : {};
   s.mastery = { kills: counts(m.kills), bosses: counts(m.bosses), merges: int(m.merges, 0), ascensions: int(m.ascensions, 0) };
   s.bounties = loadBounties(st.bounties);
-  // Et gem med nok hentede bounties får Hero 2, og et mount uden rytter (fra før mounts fik en rytter) går til den første helt til fods.
+  const dn = isObj(st.dungeon) ? st.dungeon : {};
+  s.dungeon = { record: int(dn.record, 0), seen: dn.seen === true, attempts: int(dn.attempts, 0), last: int(dn.last, 0) };
+  // Et gem med rekorden til Hero 2 får helten, og et mount uden rytter (fra før mounts fik en rytter) går til den første helt til fods.
   syncRecruits(s);
   seatMounts(s);
   const l = isObj(st.lifetime) ? st.lifetime : {};

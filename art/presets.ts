@@ -1,7 +1,7 @@
 // Steder at starte, som mock- og testsiderne deler (art/qol-bud og art/world-bud): spillets tilstand lavet i hånden,
 // så en side kan vise spillet midt i World 1 uden at spille sig derhen. Tallene er omtrentlige.
 import {
-  BOUNTY, BOUNTY_CHAIN, Decimal, addPoint, ascensionTotal, newGame, syncRecruits, type GameState, type SkillId,
+  BOUNTY_CHAIN, Decimal, addPoint, ascensionTotal, newGame, syncRecruits, type GameState, type SkillId,
 } from '../src/core/index';
 
 const seed = () => Date.now() % 2147483647;
@@ -11,7 +11,7 @@ function points(s: GameState, i: number, list: [SkillId, number][]) {
   s.heroes[i]!.build.repeat = true;
 }
 
-/** Et nyt spil. */
+/** Et nyt spil. Det starter i Endless Dungeon, som spillet selv gør. */
 export const fresh = (): GameState => newGame(seed());
 
 /** Meadow Brute er slået, og Forest er lige åbnet: to zoner at vælge mellem, og alt det tidlige er låst op. */
@@ -29,6 +29,8 @@ export function forest(): GameState {
   Object.assign(s.bounties, { chain: BOUNTY_CHAIN.length, claimed: 22, marks: 14, earned: 34 });
   Object.assign(s.lifetime, { kills: 690, gold: 6000, drops: 40, maxLevel: 20, levels: 60, bossAttempts: 2 });
   s.gold = new Decimal(900);
+  // Rekorden i dungeonen har åbnet Shop, Bounties, Mastery og Ascension.
+  s.dungeon = { record: 37, seen: true, attempts: 14, last: 37 };
   s.time = 75 * 60;
   h.target = 'wolf';
   return s;
@@ -46,7 +48,9 @@ export function caves(): GameState {
   s.mastery.bosses = { 'meadow-boss': 1, 'forest-boss': 1 };
   s.defeated = { 'meadow-boss': true, 'forest-boss': true };
   Object.assign(s.shop, { stride: 6, recovery: 5, rest: 5, bounty: 9, sharpen: 4, toughen: 4 });
-  Object.assign(s.bounties, { claimed: BOUNTY.recruitAt + 14, marks: 40, earned: 260 });
+  Object.assign(s.bounties, { claimed: 64, marks: 40, earned: 260 });
+  // Floor 60 er klaret, så Hero 2 er kommet.
+  s.dungeon = { record: 66, seen: true, attempts: 31, last: 66 };
   Object.assign(s.lifetime, { kills: 2680, gold: 240000, drops: 190, maxLevel: 31, levels: 320, chests: 30 });
   s.gold = new Decimal(21000);
   s.time = 3.6 * 3600;
@@ -71,6 +75,7 @@ export function cleared(): GameState {
   s.defeated = { 'meadow-boss': true, 'forest-boss': true, 'caves-boss': true, 'warden-1': true };
   s.mastery.bosses = { 'meadow-boss': 1, 'forest-boss': 1, 'caves-boss': 1, 'warden-1': 1 };
   s.time = 7.5 * 3600;
+  s.dungeon = { record: 98, seen: true, attempts: 60, last: 98 };
   a.target = 'wraith'; b.target = 'golem';
   return s;
 }

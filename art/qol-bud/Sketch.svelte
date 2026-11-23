@@ -2,7 +2,7 @@
   // Rammen om QoL-skitsen: spillet selv (App) og et panel til at starte forskellige steder og vise unlock-kortene.
   // Mob-arket og unlock-kortet er siden bygget ind i spillet (21. nov. 2026), så siden er nu en testside.
   import {
-    BOUNTY, MOUNT_PREFIX, ascensionUnlocked, bountiesUnlocked, masteryUnlocked, mountLevel, shopUnlocked, slotOpen, syncRecruits, zoneOpen,
+    MOUNT_PREFIX, ascensionUnlocked, bountiesUnlocked, masteryUnlocked, mountLevel, shopUnlocked, slotOpen, syncRecruits, unlockFloor, zoneOpen,
   } from '../../src/core/index';
   import { caves, forest, fresh } from '../presets';
   import App from '../../src/App.svelte';
@@ -40,7 +40,7 @@
   /** Hero 2 kommer rigtigt, hvis den ikke er der, og kortet vises. */
   function recruit() {
     if (game.heroes.length < 2) {
-      game.bounties.claimed = Math.max(game.bounties.claimed, BOUNTY.recruitAt);
+      game.dungeon.record = Math.max(game.dungeon.record, unlockFloor('hero'));
       syncRecruits(game);
       if (ui.screen !== 'hero') ui.fresh.hero = true;
     }
@@ -49,7 +49,7 @@
   /** Den første helts næste møde i banen er en vild Stag, så fangsten og kortet kan ses, som de sker i spillet. */
   function hunt() {
     const f = game.heroes[0]!.fight;
-    if (f.mode === 'boss') return;
+    if (f.mode !== 'farm') return;
     // Samme greb som når en helt skifter mob: helten går mod sit næste møde, som nu er mountet.
     Object.assign(f, { next: MOUNT_PREFIX + 'stag', enemy: null, phase: 'walk', timer: 0, atk: 0 });
     hunting = true;

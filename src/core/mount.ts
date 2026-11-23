@@ -60,7 +60,7 @@ export const mountPower = (s: GameState, h: Hero): number => effect(s, h)?.power
 
 /** Om helten kan sætte sig op på et mount nu. Hverken helten eller den, der rider det, må være midt i et bossforsøg. */
 export const canRide = (s: GameState, h: Hero, mountId: string): boolean =>
-  mountLevel(s, mountId) > 0 && h.mount !== mountId && h.fight.mode !== 'boss' && rider(s, mountId)?.fight.mode !== 'boss';
+  mountLevel(s, mountId) > 0 && h.mount !== mountId && h.fight.mode === 'farm' && (rider(s, mountId)?.fight.mode ?? 'farm') === 'farm';
 
 /** Flytter et mount til en helt. Red helten et andet, får den forrige rytter det, så de to bytter. */
 export function ride(s: GameState, h: Hero, mountId: string): boolean {

@@ -27,9 +27,11 @@ export interface Enemy {
 }
 
 export interface Fight {
-  /** 'farm' kæmper mod heltens valgte mob, 'boss' er et bossforsøg. */
-  mode: 'farm' | 'boss';
+  /** 'farm' kæmper mod heltens valgte mob, 'boss' er et bossforsøg, og 'dungeon' er et forsøg i Endless Dungeon. */
+  mode: 'farm' | 'boss' | 'dungeon';
   boss: string | null;
+  /** Det floor, helten står på i dungeonen. 0 uden for den. */
+  floor: number;
   phase: 'walk' | 'fight' | 'dead';
   /** Nedtælling for 'walk' og 'dead'. */
   timer: number;
@@ -140,6 +142,18 @@ export interface MasteryCounts {
   ascensions: number;
 }
 
+/** Endless Dungeon (se dungeon.ts). Rekorden er fælles for kontoen og åbner spillets systemer. */
+export interface DungeonState {
+  /** Det højeste floor, der er klaret. */
+  record: number;
+  /** Åbningen er set: et nyt spil starter i dungeonen, og helten lander på sin mob, når den er død første gang. */
+  seen: boolean;
+  /** Forsøg i alt. */
+  attempts: number;
+  /** Det floor, det seneste forsøg nåede (det sidste, der blev klaret). */
+  last: number;
+}
+
 export interface GameState {
   version: 1;
   /** Simuleret tid i sekunder. */
@@ -159,6 +173,7 @@ export interface GameState {
   mounts: Record<string, number>;
   mastery: MasteryCounts;
   bounties: BountyState;
+  dungeon: DungeonState;
   lifetime: Lifetime;
 }
 
@@ -171,7 +186,7 @@ export function newHero(id: string, name: string, target = MOBS[0]!.id): Hero {
     mount: null,
     target,
     // hp sættes til max-liv ved første tick.
-    fight: { mode: 'farm', boss: null, phase: 'walk', timer: 0, hp: Infinity, atk: 0, enemy: null, next: null },
+    fight: { mode: 'farm', boss: null, floor: 0, phase: 'walk', timer: 0, hp: Infinity, atk: 0, enemy: null, next: null },
   };
 }
 
@@ -202,6 +217,8 @@ export function newGame(seed = 1): GameState {
     mounts: {},
     mastery: { kills: {}, bosses: {}, merges: 0, ascensions: 0 },
     bounties: newBounties(),
+    // Kernen starter et nyt spil på heltens mob. UI'et sender helten ind i dungeonen, når åbningen ikke er set (se dungeon.ts).
+    dungeon: { record: 0, seen: false, attempts: 0, last: 0 },
     lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0, gold: 0, chests: 0, maxLevel: 1, levels: 0 },
   };
 }

@@ -1,4 +1,4 @@
-import { CRIT, HERO_BASE, HERO_NAMES, SKILLS, levelMult, xpToNext, type SkillId } from './data';
+import { ASCENSION, CRIT, HERO_BASE, HERO_NAMES, SKILLS, levelMult, xpToNext, type SkillId } from './data';
 import { ascensionPower } from './ascension';
 import { slotStat } from './gear';
 import { masteryBonus } from './mastery';
@@ -13,7 +13,7 @@ export interface HeroStats {
   speed: number;
   /** Ganger mobbens dropchance. Kommer fra skillen Fortune. */
   lootMult: number;
-  /** Fast tal, der trækkes fra hvert slag, helten får. Kommer fra Shield og ganges op af level og mastery. */
+  /** Heltens Armor (hed Block til 21. nov. 2026): fast tal, der trækkes fra hvert slag, helten får. Kommer fra Shield og ganges op af level, heltens ascension og mastery. */
   block: number;
   /** Chancen for et kritisk slag, og hvad det ganger slaget med. Kommer fra skill points. */
   critChance: number;
@@ -41,7 +41,8 @@ export function heroStats(s: GameState, h: Hero): HeroStats {
     // Level giver ikke attack speed. Den kommer fra amuletten, Haste og mastery som faste tillæg.
     speed: HERO_BASE.speed + slotStat(s, 'amulet') + STEP.haste * t.haste + m.speed,
     lootMult: 1 + STEP.fortune * t.fortune + m.loot,
-    block: slotStat(s, 'shield') * mult * (1 + m.block),
+    // Heltens Armor: Shield ganget op af level, heltens ascension og mastery. Shop, skill points og mount rører den ikke.
+    block: slotStat(s, 'shield') * mult * (ASCENSION.armor ? asc : 1) * (1 + m.block),
     critChance: CRIT.chance + STEP.precision * t.precision,
     critMult: CRIT.mult + STEP.ferocity * t.ferocity,
     pierce: Math.min(1, m.pierce),

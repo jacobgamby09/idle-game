@@ -13,6 +13,8 @@
   const drops = $derived(report.drops.reduce((n, d) => n + d.n, 0));
   /** Nyt, der er værd at lægge mærke til: nye bedste tiers, trofæer, bosser og mekanikker. `to` er skærmen, linjen fører til. */
   const news = $derived<{ kind: string; label: string; text: string; to?: Screen }[]>([
+    ...(report.record.to > report.record.from ? [{ kind: 'new', label: 'Dungeon', text: `Floor ${report.record.from} → ${report.record.to}`, to: 'dungeon' as const }] : []),
+    ...report.recruits.map(id => ({ kind: 'new', label: 'New hero', text: game.heroes.find(h => h.id === id)?.name ?? 'Hero', to: 'hero' as const })),
     ...(report.bounties ? [{ kind: 'new', label: 'Bounties', text: `${report.bounties} ready to claim`, to: 'bounties' as const }] : []),
     ...report.mounts.map(m => ({ kind: 'trophy', label: m.from ? 'Mount' : 'Mount found', text: m.from ? `${mountDef(m.id).name} · Lv ${m.from} → ${m.to}` : mountDef(m.id).name + (m.to > 1 ? ` · Lv ${m.to}` : ''), to: 'mounts' as const })),
     ...(report.chests ? [{ kind: 'trophy', label: 'Chests', text: `${fmt(report.chests)} opened` + (report.firstChest ? ' · Treasure unlocked in the Shop' : ''), to: report.firstChest ? 'shop' as const : undefined }] : []),
