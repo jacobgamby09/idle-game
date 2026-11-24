@@ -9,8 +9,8 @@
 //  - Teksten er engelsk som resten af spillet. **fed** skrives med to stjerner.
 import {
   ASCENSION, BASE_DROP_CHANCE, BOSSES, BOUNTY, BREAKPOINTS, CHESTS, CRIT, CURVE, DAMAGE_SPREAD, DUNGEON, DUNGEON_UNLOCKS, ENRAGE, GEAR_CURVE, HERO_BASE, LEVEL_BONUS, MASTERY, MAX_TIER,
-  MIN_HIT, MOBS, MOUNTS, PERKS, SHOP, SKILLS, SWIFT, TIER_NAMES, WALK_TIME, XP_RULE,
-  ascensionCost, ascensionPowerAt, ascensionUnlocked, bountiesUnlocked, chestChance, chestsUnlocked, dungeonStart, floorPower, homeMob, masteryUnlocked, mobDef, nextUnlock, unlockFloor,
+  MIN_HIT, MOBS, MOUNTS, PERKS, SHOP, SKILLS, STAR, STAR_MAX, SWIFT, TIER_NAMES, WALK_TIME, XP_RULE,
+  ascensionPowerAt, ascensionUnlocked, levelCap, bountiesUnlocked, chestChance, chestsUnlocked, dungeonStart, floorPower, homeMob, masteryUnlocked, mobDef, nextUnlock, unlockFloor,
   masteryVisible, mergeCost, mountChance, mountEffect, mountLevel, mountsUnlocked, offlineCap, openSlots, perkOpen, respawnTime, shopEffect,
   shopSectionOpen, shopUnlocked, skillOpen, slotOpen, swapsPerBounty, walkHeal, xpBoostAt, zoneOpen,
   type EnemyStats, type GameState, type PerkDef, type ShopDef, type SkillDef,
@@ -60,6 +60,13 @@ const firstWith = (has: (e: EnemyStats) => boolean) => ({ mob: MOBS.find(has), b
 const join = (xs: string[]): string => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
 
 /** Hvad ét point i en skill giver. */
+/** Hvad én stjerne giver i en skill, og hvor meget den hæver skillens loft. */
+function starStep(k: SkillDef): string {
+  const v = STAR[k.id].value, room = `and +${STAR[k.id].max} to the maximum`;
+  if (k.id === 'haste') return `+${v.toFixed(2)} attacks/s ${room}`;
+  if (k.id === 'ferocity') return `+${v.toFixed(1)} on the crit multiplier ${room}`;
+  return `+${pct(v)} ${k.desc} ${room}`;
+}
 function skillStep(k: SkillDef): string {
   if (k.id === 'haste') return `+${k.step.toFixed(2)} attacks/s per point`;
   if (k.id === 'ferocity') return `+${k.step.toFixed(1)} on the crit multiplier per point`;
@@ -87,7 +94,7 @@ function perkStep(p: PerkDef): string {
 export const ARTICLES: readonly Article[] = [
   // ---------- Basics ----------
   {
-    id: 'fights', title: 'How fights work', group: 'Basics', icon: 'battle', screen: 'battle', see: ['difficulty', 'zones', 'numbers'],
+    id: 'fights', title: 'How fights work', group: 'Basics', icon: 'battle', screen: 'battle', see: ['zones', 'numbers', 'xp'],
     blurb: 'Walking, attack bars, dying and what a kill gives.',
     body: g => [
       { p: 'Each hero walks to the right and fights **one mob over and over**, until you send it somewhere else. Hero and enemy both fill an attack bar and strike when it is full.' },
@@ -102,24 +109,10 @@ export const ARTICLES: readonly Article[] = [
     ],
   },
   {
-    id: 'difficulty', title: 'Difficulty', group: 'Basics', icon: 'skull', screen: 'zones', see: ['fights', 'xp'],
-    blurb: 'What Easy, Fair, Hard and Deadly mean.',
-    body: () => [
-      { p: 'The label on a mob is worked out for the hero you have picked, from its numbers right now.' },
-      { rows: [
-        ['Easy', 'A fight costs less than a quarter of the hero\'s Health, and the walk heals it back.'],
-        ['Fair', 'The hero keeps going: it heals back between fights, or lasts 20 fights or more.'],
-        ['Hard', 'The hero wins fights but dies before the 20th. It farms slowly.'],
-        ['Deadly', 'The hero loses a single fight from full Health.'],
-      ] },
-      { p: 'A boss is one fight from full Health. If the boss is Deadly for a hero, that hero\'s attempt fails.' },
-    ],
-  },
-  {
-    id: 'zones', title: 'Zones and bosses', group: 'Basics', icon: 'map', screen: 'zones', see: ['difficulty', 'traits', 'gear'],
+    id: 'zones', title: 'Zones and bosses', group: 'Basics', icon: 'map', screen: 'zones', see: ['fights', 'traits', 'gear'],
     blurb: 'Worlds, zones, mobs and the boss that opens the next zone.',
     body: g => only<Block>(
-      { p: 'A world has zones. A zone has three mobs and one boss. Any mob in an open zone can be farmed, and difficulty decides where a hero can stand.' },
+      { p: 'A world has zones. A zone has three mobs and one boss. Any mob in an open zone can be farmed. A hero on a mob that is too strong for it dies often and farms slowly.' },
       { p: 'A boss opens when its **kill requirement** is met: a number of kills on certain mobs in its zone. One hero fights it in a single attempt from full Health. If the hero dies the attempt is over, and trying again is free.' },
       { p: 'A boss is beaten once and opens the next zone. **The Warden** waits after the last zone and guards the next world.' },
       when(g.heroes.length > 1, { p: 'Heroes can stand anywhere, also on the same mob.' }),
@@ -136,11 +129,11 @@ export const ARTICLES: readonly Article[] = [
       const counts = kinds.length > 1 ? `${kinds.slice(0, -1).join(', ')} or ${kinds[kinds.length - 1]}` : kinds[0];
       return only<Block>(
         { p: 'The dungeon is **an attempt, not a place to farm**. One hero goes in with full Health and climbs floor by floor until it falls. Then it goes back to its mob.' },
-        { p: 'The fight is the same as everywhere else. Everything that makes a hero stronger counts here too, and the hero heals between floors as it does between fights.' },
+        { p: `The fight is the same as everywhere else, and everything that makes a hero stronger counts here too. One thing is different: **nothing heals between floors**. The ${DUNGEON.guardEvery} floors up to a Guardian have to be cleared on one Health bar.` },
         { p: 'Your **record** is the highest floor you have cleared. All heroes share it, and certain floors unlock new parts of the game. The Dungeon screen shows which floors, but not what they hold.' },
         { head: 'Floors', rows: only<[string, string]>(
           ['Each floor', `A little stronger than the last: about ${pct(step(1))} early on and about ${pct(step(100))} around floor 100`],
-          [`Every ${DUNGEON.guardEvery}th floor`, `A Guardian: a longer fight, about as hard as a floor ${DUNGEON.guard} further down${bountiesUnlocked(g) ? '. It pays Marks the first time it falls' : ''}`],
+          [`Every ${DUNGEON.guardEvery}th floor`, `A Guardian: a longer fight, about as hard as a floor ${DUNGEON.guard} further down. When it falls your hero is restored to full Health${bountiesUnlocked(g) ? ', and it pays Marks the first time' : ''}`],
           ['Where an attempt starts', `Right after the last Guardian you beat. Right now: floor ${dungeonStart(g)}`],
           ['Gold and XP', `Only the first time a floor is cleared, worth ${DUNGEON.firstClear} kills on a mob that strong`],
         ) },
@@ -148,6 +141,7 @@ export const ARTICLES: readonly Article[] = [
         when(reached.length > 0, { head: 'Unlocked so far', rows: reached.map((u): [string, string] => [`Floor ${u.floor}`, u.name + (u.built ? '' : ' (coming later)')]) }),
         when(!!next, { p: `The next floor that unlocks something is **floor ${next?.floor}**.` }),
         { p: `While a hero is in the dungeon it cannot be moved${ascensionUnlocked(g) ? ', challenge a boss or ascend' : ' or challenge a boss'}. Retreat pulls it out early, and the record stands.` },
+        { p: 'An attempt **takes over the screen** until it is over. The menus are closed while you watch, and your other heroes keep fighting.' },
       );
     },
   },
@@ -172,7 +166,7 @@ export const ARTICLES: readonly Article[] = [
     },
   },
   {
-    id: 'traits', title: 'Enemy traits', group: 'Combat', icon: 'flame', screen: 'zones', see: ['armor', 'crit', 'difficulty'],
+    id: 'traits', title: 'Enemy traits', group: 'Combat', icon: 'flame', screen: 'zones', see: ['armor', 'crit', 'zones'],
     blurb: 'The tags on a mob or boss, and the answer to each.',
     body: g => {
       const regen = firstWith(e => e.regen > 0);
@@ -231,10 +225,11 @@ export const ARTICLES: readonly Article[] = [
 
   // ---------- Heroes ----------
   {
-    id: 'xp', title: 'XP and levels', group: 'Heroes', icon: 'hero', screen: 'hero', see: ['skills', 'ascension', 'difficulty'],
-    blurb: 'What a level gives, and why XP changes with the mob.',
-    body: () => [
+    id: 'xp', title: 'XP and levels', group: 'Heroes', icon: 'hero', screen: 'hero', see: ['skills', 'ascension', 'fights'],
+    blurb: 'What a level gives, the level cap, and why XP changes with the mob.',
+    body: g => [
       { p: `Each level adds +${pct(LEVEL_BONUS)} Damage and Health on top of what gear gives, and one skill point. Every level costs about 20% more XP than the one before.` },
+      { p: `A hero has a **level cap**, shown as "Lv 12/${levelCap(0)}". At the cap it stops gaining levels, and the XP it would have earned is lost. ${ascensionUnlocked(g) ? 'Ascending raises the cap.' : 'Gold, gear and kills keep counting.'}` },
       { p: 'Every mob has a level of its own. You do not see it, and it only decides XP.' },
       { rows: [
         ['Hero below the mob', `+${pct(XP_RULE.underStep)} XP per level, up to ×${XP_RULE.underCap}`],
@@ -246,40 +241,39 @@ export const ARTICLES: readonly Article[] = [
   },
   {
     id: 'skills', title: 'Skill points', group: 'Heroes', icon: 'plus', screen: 'hero', see: ['xp', 'ascension', 'crit'],
-    blurb: 'One point per level. What each skill gives.',
+    blurb: 'One point per level, and the stars that stay.',
     body: g => {
       const asc = ascensionUnlocked(g);
       const shown = SKILLS.filter(k => asc || k.opens === 0);
       return only<Block>(
         { p: `One point per level, placed on the Heroes screen. Points are each hero's own and stay where you put them${asc ? ' until the hero ascends' : ''}.` },
         { rows: shown.map((k): [string, string] => [k.name, `${skillStep(k)}, max ${k.max}${k.opens > 0 ? `. Opens at Ascension ${k.opens}.` : ''}`]) },
+        when(asc, { p: `**Stars.** Every ascension gives the hero one star to place in an open skill. A star never resets, it is worth more than a point, and it raises how many points the skill can hold. At most ${STAR_MAX} stars fit in one skill.` }),
+        when(asc, { head: 'One star gives', rows: shown.map((k): [string, string] => [k.name, starStep(k)]) }),
         when(asc, { p: '**Repeat last build** places new points in the same order as in the hero\'s last ascension, also while you are away. It turns on by itself at a hero\'s first ascension.' }),
-        { p: `**Reset points** gives every point back for Gold: ${ASCENSION.respec} Gold per point placed${asc ? ', times the hero\'s ascension level + 1. It also turns Repeat last build off' : ''}. It cannot be done during a boss attempt.` },
+        { p: `**Reset points** gives every point back for Gold: ${ASCENSION.respec} Gold per point placed${asc ? ', times the hero\'s ascensions + 1. It also turns Repeat last build off' : ''}. It cannot be done during a boss attempt.` },
       );
     },
   },
   {
     id: 'ascension', title: 'Ascension', group: 'Heroes', icon: 'star', screen: 'ascension', see: ['xp', 'skills', 'numbers'],
-    blurb: 'A level earned from all XP. What it gives and what it resets.',
+    blurb: 'Starting over at the level cap, and what it gives.',
     open: ascensionUnlocked,
     body: g => only<Block>(
-      { p: 'Every hero has an ascension level of its own. **All XP a hero earns also counts toward it**, on a track that never resets.' },
-      { p: 'Earned levels wait until you press Ascend. Ascend redeems every waiting level at once. There is no requirement, and waiting costs nothing.' },
-      { head: 'Each ascension level gives', rows: [
-        ['XP', `+${pct(ASCENSION.xp)}. Added together: level 4 is ${times(xpBoostAt(4))}.`],
-        [slotOpen(g, 'shield') && ASCENSION.armor ? 'Damage, Health, Armor' : 'Damage and Health', `${times(ASCENSION.power)}. Multiplied: level 10 is ${times(ascensionPowerAt(10))}.`],
+      { p: 'A hero stops gaining levels at its **level cap**. There it can ascend: it starts over at level 1, stronger than before, with a higher cap.' },
+      { p: 'Ascension is each hero\'s own. Nothing is earned by waiting at the cap, so ascend when the hero has done what you wanted it for, like a boss or a run in the dungeon.' },
+      { head: 'Each ascension gives', rows: [
+        ['XP', `+${pct(ASCENSION.xp)}. Added together: after 4 it is ${times(xpBoostAt(4))}.`],
+        [slotOpen(g, 'shield') && ASCENSION.armor ? 'Damage, Health, Armor' : 'Damage and Health', `${times(ASCENSION.power)}. Multiplied: after 9 it is ${times(ascensionPowerAt(9))}.`],
+        ['Level cap', `${levelCap(0)} at the start, ${levelCap(1)} after the first ascension, then +${ASCENSION.capStep} for each`],
+        ['A star', `One, to place in an open skill. It never resets. At most ${STAR_MAX} in one skill.`],
       ] },
       { head: 'Ascending resets', rows: [
         ['Level', 'Back to 1'],
-        ['Skill points', 'Free to place again'],
+        ['Skill points', 'Free to place again. Stars stay.'],
         ['Where the hero fights', `Back to ${mobDef(homeMob(g.heroes[0]!)).name}`],
       ] },
       { p: 'Gear, zones, bosses, Gold, your dungeon record and your other heroes are untouched. A hero cannot ascend during a boss attempt or while it is in the dungeon.' },
-      { head: 'What a level costs', rows: [
-        ['Level 1', `${whole(ascensionCost(1))} XP`],
-        ['Every level after', `${times(ASCENSION.growth)} the one before`],
-        ['Level 10', `${whole(ascensionCost(10))} XP`],
-      ] },
       { head: 'Breakpoints', rows: BREAKPOINTS.map((b): [string, string] => [`Ascension ${b.at}`, `${b.name}. ${b.desc}.`]) },
       { p: 'Breakpoints are each hero\'s own. A new hero starts with the first three skills only.' },
     ),

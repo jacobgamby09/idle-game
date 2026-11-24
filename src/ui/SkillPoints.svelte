@@ -1,10 +1,12 @@
 <script lang="ts">
   // Heltens skill points: ét pr. level, som spilleren selv sætter. Vises i heltens boks på Heroes.
   // Points står, hvor de er sat, til helten ascender. Reset points giver dem tilbage for Gold, og Repeat last build
-  // sætter dem i samme rækkefølge som sidst. Reglerne ligger i src/core/skills.ts.
-  import { SKILLS, addPoint, canRespec, fmt, pointsFree, pointsSpent, respec, respecCost, setRepeat, skillOpen, skillRoom, type SkillId } from '../core/index';
+  // sætter dem i samme rækkefølge som sidst. Stjerner (én pr. ascension) står ved skillens navn og nulstilles aldrig:
+  // de sættes i StarPicker, som viser sig øverst, når en stjerne venter. Reglerne ligger i src/core/skills.ts.
+  import { SKILLS, addPoint, canRespec, fmt, pointsFree, pointsSpent, respec, respecCost, setRepeat, skillMax, skillOpen, skillRoom, type SkillId } from '../core/index';
   import Icon from './Icon.svelte';
   import PixelIcon from './PixelIcon.svelte';
+  import StarPicker from './StarPicker.svelte';
   import { skillIcon } from './art/sprites';
   import { game, save } from './game.svelte';
   import { skillValue } from './labels';
@@ -45,9 +47,13 @@
     {/if}
   </div>
 
+  <div class="starbox"><StarPicker {index} /></div>
+
   {#each SKILLS as k (k.id)}
     {#if skillOpen(hero, k.id)}
       {@const n = b.points[k.id]}
+      {@const st = hero.stars[k.id]}
+      {@const max = skillMax(hero, k.id)}
       {@const space = skillRoom(hero, k.id)}
       {@const can = left > 0 && space > 0}
       {@const five = Math.min(5, left, space)}
@@ -56,10 +62,11 @@
         <div class="body">
           <div class="top">
             <b>{k.name}</b>
-            <span>{skillValue(k.id, n)}{#if can}<em> → {skillValue(k.id, n + 1, true)}</em>{/if}</span>
+            {#if st}<span class="st" role="img" aria-label="{st} {st === 1 ? 'star' : 'stars'}">{'★'.repeat(st)}</span>{/if}
+            <span>{skillValue(k.id, n, false, st)}{#if can}<em> → {skillValue(k.id, n + 1, true, st)}</em>{/if}</span>
           </div>
-          <div class="pips" role="img" aria-label="{n} of {k.max} points">
-            {#each { length: k.max } as _, i (i)}<i class:on={i < n}></i>{/each}
+          <div class="pips" role="img" aria-label="{n} of {max} points">
+            {#each { length: max } as _, i (i)}<i class:on={i < n}></i>{/each}
           </div>
         </div>
         <div class="adds">
@@ -104,7 +111,11 @@
   .top b { font: 700 12px var(--f-mono); }
   .top span { font: 600 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .top em { font-style: normal; color: var(--hero); }
-  .pips { display: flex; gap: 3px; flex-wrap: wrap; }
+  .starbox { padding: 0 12px; }
+  .starbox:not(:empty) { padding-bottom: 9px; }
+  /* Stjernerne står ved skillens navn, så rækken af prikker kun er points og står ens i alle skills. */
+  .top .st { flex: none; overflow: visible; margin-left: -3px; font-size: 11px; line-height: 1; letter-spacing: 1px; color: var(--gold); }
+  .pips { display: flex; gap: 3px; flex-wrap: wrap; align-items: center; }
   .pips i { width: 9px; height: 6px; border-radius: 2px; background: var(--rule); }
   .pips i.on { background: var(--hero); }
   .adds { display: flex; gap: 6px; }

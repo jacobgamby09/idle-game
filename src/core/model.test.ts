@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   RESPAWN_TIME, addHero, addItems, advance, ascend, bossStatus, canAscend, canChallenge, canMerge, challenge,
-  ASCENSION, ASCENSION_UNLOCK_LEVEL, BREAKPOINTS, Decimal, HERO_BASE, SKILLS, addMastery, addPoint, ascensionCost, ascensionEarned, ascensionPending, ascensionPowerAt, ascensionProgress, ascensionTotal, ascensionUnlocked, autoFill, canAddPoint,
-  canRespec, estimate, fromSave, gainXp, headStart, pointsFree, pointsToPlace, pointsTotal, respec, respecCost, setRepeat, skillOpen, toSave, xpBoost,
+  ASCENSION, BREAKPOINTS, Decimal, HERO_BASE, SKILLS, STAR, STAR_MAX, addMastery, addPoint, addStar, ascensionPending, ascensionPowerAt, ascensionUnlocked, atCap, autoFill, canAddPoint, levelCap, skillDef, skillMax, starsFree,
+  canRespec, estimate, fromSave, gainXp, pointsFree, pointsToPlace, pointsTotal, respec, respecCost, setRepeat, skillOpen, toSave, xpBoost,
   MASTERY, MOBS, masteryBonus, masteryDef, masteryTier, masteryTotals, masteryUnlocked, masteryVisible, gearStat, heroStats, levelMult, merge, mergeCost, mobDef, newGame, reqProgress, setTarget, tick, unlockFloor, xpMult, xpToNext, zoneLevels, zoneDef, zoneOpen,
   type GameEvent, type GameState, type Hero,
 } from './index';
@@ -13,9 +13,10 @@ function strong(s: GameState, level = 60) {
   h.level = level;
   return h;
 }
-/** Giver helten XP nok til `levels` ascension levels mere, end den har indløst. */
-function earn(h: Hero, levels = 1) {
-  h.ascXp = ascensionTotal(h.ascensions + levels);
+/** Sætter helten på sit loft for level, så den kan ascende. */
+function earn(h: Hero) {
+  h.level = levelCap(h.ascensions);
+  h.xp = 0;
   return h;
 }
 
@@ -164,63 +165,43 @@ describe('kamp og belønninger', () => {
 });
 
 describe('ascension', () => {
-  it('optjener ascension levels af al XP på en kurve, der vokser og aldrig nulstilles', () => {
-    expect([1, 2, 3].map(ascensionCost)).toEqual([ASCENSION.base, ASCENSION.base * ASCENSION.growth, ASCENSION.base * ASCENSION.growth ** 2]);
-    expect(ascensionTotal(3)).toBeCloseTo(ASCENSION.base * (1 + ASCENSION.growth + ASCENSION.growth ** 2));
-    expect(ascensionEarned(0)).toBe(0);
-    expect(ascensionEarned(ASCENSION.base - 1)).toBe(0);
-    expect(ascensionEarned(ASCENSION.base)).toBe(1);
-    expect(ascensionEarned(ascensionTotal(7))).toBe(7);
-    expect(ascensionEarned(ascensionTotal(7) - 1)).toBe(6);
-    // Det første level er optjent, omkring når helten når Lv 14 første gang.
-    let xp = 0;
-    for (let l = 1; l < ASCENSION_UNLOCK_LEVEL; l++) xp += xpToNext(l);
-    expect(ascensionEarned(xp)).toBe(1);
-    expect(ascensionEarned(xp - xpToNext(ASCENSION_UNLOCK_LEVEL - 1))).toBe(0);
-
+  it('helten har et loft for sit level, og XP ved loftet går tabt', () => {
+    expect([0, 1, 2, 3, 9].map(levelCap)).toEqual([ASCENSION.cap, ASCENSION.capNext, ASCENSION.capNext + ASCENSION.capStep, ASCENSION.capNext + 2 * ASCENSION.capStep, 60]);
     const s = newGame();
     const h = s.heroes[0]!;
+    expect(atCap(h)).toBe(false);
     expect(canAscend(h)).toBe(false);
     expect(ascend(s, h)).toBe(false);
-    // XP tæller både mod level og mod ascension.
-    gainXp(h, ASCENSION.base + 10);
-    expect(h.ascXp).toBe(ASCENSION.base + 10);
+    // Helten stiger til loftet og ikke længere, uanset hvor meget XP den får.
+    expect(gainXp(h, 1e9)).toBe(ASCENSION.cap - 1);
+    expect(h.level).toBe(ASCENSION.cap);
+    expect(h.xp).toBe(0);
+    const total = h.ascXp;
+    expect(gainXp(h, 500)).toBe(0);
+    expect(h.level).toBe(ASCENSION.cap);
+    expect(h.xp).toBe(0);
+    expect(h.ascXp).toBe(total);
+    expect(atCap(h)).toBe(true);
     expect(ascensionPending(h)).toBe(1);
-    expect(ascensionProgress(h)).toEqual({ level: 2, have: 10, need: ascensionCost(2) });
-    const level = h.level;
-    expect(level).toBeGreaterThan(1);
+    // Ved loftet kan helten ascende: level starter forfra, og loftet er højere.
     expect(ascend(s, h)).toBe(true);
     expect(h.ascensions).toBe(1);
     expect(h.level).toBe(1);
-    // Banken nulstilles ikke, så vejen mod det næste level fortsætter, hvor den slap.
-    expect(h.ascXp).toBe(ASCENSION.base + 10);
-    expect(ascensionPending(h)).toBe(0);
+    expect(levelCap(h.ascensions)).toBe(ASCENSION.capNext);
     expect(canAscend(h)).toBe(false);
-  });
-
-  it('indløser alle de levels, der venter, på én gang', () => {
-    const s = newGame();
-    const h = earn(strong(s, 20), 3);
-    expect(ascensionPending(h)).toBe(3);
-    const ev: GameEvent[] = [];
-    expect(ascend(s, h, ev)).toBe(true);
-    expect(h.ascensions).toBe(3);
-    expect(ascensionPending(h)).toBe(0);
-    // Trofæet tæller levels, ikke tryk på Ascend.
-    expect(s.mastery.ascensions).toBe(3);
-    // Repeat last build slås til ved heltens første ascension, uanset hvor mange levels den indløser.
+    // Én ascension ad gangen: der er ikke noget at indløse flere af.
+    expect(ascend(s, h)).toBe(false);
+    expect(s.mastery.ascensions).toBe(1);
+    // Repeat last build slås til ved heltens første ascension.
     expect(h.build.repeat).toBe(true);
-    // Precision og Ferocity åbner ved level 1 og 3.
-    expect(skillOpen(h, 'ferocity')).toBe(true);
-    expect(skillOpen(h, 'fortune')).toBe(false);
   });
 
   it('er låst, til dens floor i dungeonen er klaret, og bliver ved med at være åben', () => {
     const s = newGame(2);
     const h = s.heroes[0]!;
     expect(ascensionUnlocked(s)).toBe(false);
-    // Heltens level åbner den ikke længere.
-    h.level = ASCENSION_UNLOCK_LEVEL + 5;
+    // Heltens level åbner den ikke.
+    h.level = levelCap(0);
     expect(ascensionUnlocked(s)).toBe(false);
     s.dungeon.record = unlockFloor('ascension');
     expect(ascensionUnlocked(s)).toBe(true);
@@ -238,7 +219,6 @@ describe('ascension', () => {
     addItems(s, 'weapon', 3);
     s.defeated['meadow-boss'] = true;
     setTarget(s, h, 'bear');
-    h.xp = 5;
     addPoint(h, 'might', 3); addPoint(h, 'vigor', 2);
     expect(ascend(s, earn(h))).toBe(true);
     expect(h.level).toBe(1);
@@ -264,7 +244,7 @@ describe('ascension', () => {
     expect(canAscend(h)).toBe(false);
   });
 
-  it('er heltens egen: XP, Damage, Health og kurven følger helten selv', () => {
+  it('er heltens egen: XP, Damage, Health og loftet følger helten selv', () => {
     const s = newGame(5);
     s.dungeon.record = unlockFloor('ascension');
     const h = strong(s, 30), other = addHero(s);
@@ -274,11 +254,12 @@ describe('ascension', () => {
     expect(xpBoost(other)).toBe(1);
     expect(heroStats(s, other).damage).toBeCloseTo(before.damage);
     expect(heroStats(s, other).maxHp).toBeCloseTo(before.maxHp);
-    // Den anden helt er ikke nulstillet og har sin egen kurve.
+    // Den anden helt er ikke nulstillet og har sit eget loft og sine egne stjerner.
     expect(other.ascensions).toBe(0);
-    expect(other.ascXp).toBe(0);
+    expect(levelCap(other.ascensions)).toBe(ASCENSION.cap);
     expect(ascensionPending(other)).toBe(0);
-    // Hvert level ganger Damage og Health og lægger til XP.
+    expect(starsFree(other)).toBe(0);
+    // Hver ascension ganger Damage og Health og lægger til XP.
     expect(ascensionPowerAt(2)).toBeCloseTo(ASCENSION.power ** 2);
     expect(ascensionPowerAt(0)).toBe(1);
     const ev: GameEvent[] = [];
@@ -297,23 +278,20 @@ describe('ascension', () => {
     expect(heroStats(s, other).lootMult).toBeCloseTo(1.02);
   });
 
-  it('breakpoints åbner nye skills og giver points fra start', () => {
+  it('breakpoints åbner nye skills', () => {
     const s = newGame(), h = s.heroes[0]!;
     expect(SKILLS.filter(k => skillOpen(h, k.id)).map(k => k.id)).toEqual(['might', 'vigor', 'haste']);
-    expect(BREAKPOINTS.map(b => b.at)).toEqual([1, 3, 5, 8, 12]);
+    expect(BREAKPOINTS.map(b => [b.at, b.name])).toEqual([[1, 'Precision'], [2, 'Ferocity'], [4, 'Fortune']]);
     h.ascensions = 1;
     expect(skillOpen(h, 'precision')).toBe(true);
     expect(skillOpen(h, 'ferocity')).toBe(false);
-    expect(headStart(h)).toBe(0);
-    h.ascensions = 8;
-    expect(headStart(h)).toBe(5);
-    expect(pointsTotal(h)).toBe(5);
+    // Der er ingen points fra start mere: stjernerne har overtaget den rolle.
     h.ascensions = 12;
-    expect(headStart(h)).toBe(10);
+    expect(pointsTotal(h)).toBe(0);
+    expect(SKILLS.every(k => skillOpen(h, k.id))).toBe(true);
     // En anden helt har sine egne breakpoints.
     const other = addHero(s);
     expect(skillOpen(other, 'precision')).toBe(false);
-    expect(headStart(other)).toBe(0);
   });
 });
 
@@ -383,6 +361,75 @@ describe('skill points', () => {
     expect(h.build.repeat).toBe(false);
     expect(respec(s, h)).toBe(false);
   });
+});
+
+describe('stjerner', () => {
+  it('hver ascension giver én stjerne, som er stærkere end et point og aldrig nulstilles', () => {
+    const s = newGame(), h = s.heroes[0]!;
+    expect(starsFree(h)).toBe(0);
+    expect(addStar(h, 'might')).toBe(false);
+    ascend(s, earn(h));
+    expect(starsFree(h)).toBe(1);
+    const base = heroStats(s, h).damage;
+    expect(addStar(h, 'might')).toBe(true);
+    expect(heroStats(s, h).damage).toBeCloseTo(base * (1 + STAR.might.value));
+    for (const k of SKILLS) expect(STAR[k.id].value, k.id).toBeGreaterThan(k.step);
+    // Der er kun én at sætte pr. ascension.
+    expect(starsFree(h)).toBe(0);
+    expect(addStar(h, 'vigor')).toBe(false);
+    // Den står der stadig efter den næste ascension, hvor points er væk.
+    addPoint(earn(h), 'might', 4);
+    ascend(s, h);
+    expect(h.build.points.might).toBe(0);
+    expect(h.stars.might).toBe(1);
+    expect(heroStats(s, h).damage).toBeCloseTo(HERO_BASE.damage * (1 + STAR.might.value) * ASCENSION.power ** 2);
+    expect(starsFree(h)).toBe(1);
+  });
+
+  it('en stjerne hæver skillens loft, og chancer og fart får mindst', () => {
+    const s = newGame(), h = s.heroes[0]!;
+    h.ascensions = 9;
+    expect(skillMax(h, 'might')).toBe(skillDef('might').max);
+    addStar(h, 'might');
+    expect(skillMax(h, 'might')).toBe(skillDef('might').max + STAR.might.max);
+    h.level = 60;
+    expect(addPoint(h, 'might', 99)).toBe(skillDef('might').max + STAR.might.max);
+    expect(STAR.haste.max).toBe(1);
+    expect(STAR.precision.max).toBe(1);
+    expect(STAR.fortune.max).toBe(1);
+    expect(STAR.might.max).toBeGreaterThan(STAR.precision.max);
+    // Fortune har sit eget tal: to points ville kun være 2 % af dropchancen.
+    addStar(h, 'fortune');
+    expect(heroStats(s, h).lootMult).toBeCloseTo(1 + STAR.fortune.value);
+    expect(STAR.fortune.value).toBeGreaterThanOrEqual(0.1);
+    // Selv med alle stjerner i Precision og alle points når crit chance ikke i nærheden af 100 %.
+    for (let i = 0; i < STAR_MAX; i++) addStar(h, 'precision');
+    addPoint(h, 'precision', 99);
+    expect(heroStats(s, h).critChance).toBeLessThan(0.5);
+  });
+
+  it('der kan højst stå tre stjerner i én skill, og kun i en skill, der er åben', () => {
+    const s = newGame(), h = s.heroes[0]!;
+    h.ascensions = 3;
+    // Fortune åbner først senere.
+    expect(addStar(h, 'fortune')).toBe(false);
+    for (let i = 0; i < STAR_MAX; i++) expect(addStar(h, 'might')).toBe(true);
+    h.ascensions = 9;
+    expect(starsFree(h)).toBe(6);
+    expect(addStar(h, 'might')).toBe(false);
+    expect(h.stars.might).toBe(STAR_MAX);
+    expect(addStar(h, 'fortune')).toBe(true);
+    // Der er plads til alle de stjerner, en helt får i World 1.
+    expect(SKILLS.length * STAR_MAX).toBeGreaterThanOrEqual(9);
+    // Stjernerne gemmes sammen med helten.
+    const back = fromSave(JSON.stringify(toSave(s, 0)))!.state.heroes[0]!;
+    expect(back.stars).toEqual(h.stars);
+    expect(starsFree(back)).toBe(starsFree(h));
+  });
+});
+
+describe('gamle gem og ascension', () => {
+  const to = (level: number) => { let xp = 0; for (let l = 1; l < level; l++) xp += xpToNext(l); return xp; };
 
   it('et gem med Essence og traits får sine ascensions og frie points', () => {
     const old = (count: number, level: number, top: number) => {
@@ -390,54 +437,67 @@ describe('skill points', () => {
       file.v = 3;
       delete file.state.ascension;
       const h = file.state.heroes[0];
-      delete h.ascensions; delete h.build;
+      delete h.ascensions; delete h.build; delete h.stars; delete h.ascXp;
       h.level = level;
       h.ascension = { count, essence: 40, earned: 90, traits: { might: 4, vigor: 2 } };
       file.state.lifetime.maxLevel = top;
-      return fromSave(file)!.state;
+      return fromSave(file)!.state.heroes[0]!;
     };
-    // Tre ascensions med Lv 24 som det højeste: kravene 14, 19 og 24 er nået.
-    const s = old(3, 9, 24);
-    expect(s.heroes[0]!.ascensions).toBe(3);
-    expect(s.heroes[0]!.build.points.might).toBe(0);
-    expect(pointsFree(s.heroes[0]!)).toBe(8);
-    // Mange ascensions på lavt level tæller kun så langt, som det højeste level rækker.
-    expect(old(20, 5, 20).heroes[0]!.ascensions).toBe(2);
-    expect(old(0, 30, 30).heroes[0]!.ascensions).toBe(0);
+    // Tre gamle ascensions bliver til færre af de nye, og points er frie.
+    const h = old(3, 9, 24);
+    expect(h.ascensions).toBeGreaterThanOrEqual(1);
+    expect(h.ascensions).toBeLessThanOrEqual(3);
+    expect(h.build.points.might).toBe(0);
+    expect(pointsFree(h)).toBe(8);
+    expect(starsFree(h)).toBe(h.ascensions);
+    // En helt uden ascensions, men på højt level, får nok til, at loftet kan rumme dens level.
+    const high = old(0, 30, 30);
+    expect(high.level).toBe(30);
+    expect(levelCap(high.ascensions)).toBeGreaterThanOrEqual(30);
   });
 
   it('et gem fra dengang ascension var fælles giver den til helten', () => {
     const file = JSON.parse(JSON.stringify(toSave(newGame(), 0)));
     file.v = 4;
     file.state.ascension = 3;
+    delete file.state.heroes[0].ascXp; delete file.state.heroes[0].stars;
     file.state.heroes[0].ascensions = 5;
     file.state.heroes[0].level = 4;
     file.state.heroes[0].build.order = ['precision', 'ferocity', 'fortune'];
     const h = fromSave(file)!.state.heroes[0]!;
-    expect(h.ascensions).toBe(3);
-    // Precision og Ferocity er åbne ved ascension 3, Fortune er ikke.
+    expect(h.ascensions).toBe(2);
+    // Precision og Ferocity er åbne ved ascension 2, Fortune er ikke.
     expect(h.build.order).toEqual(['precision', 'ferocity']);
   });
 
-  it('et gem fra før kurven får den XP, helten har tjent, og de levels, der venter', () => {
-    const file = JSON.parse(JSON.stringify(toSave(newGame(), 0)));
-    file.v = 5;
-    const o = file.state.heroes[0];
-    delete o.ascXp;
-    o.ascensions = 2; o.level = 20; o.xp = 7;
-    const h = fromSave(file)!.state.heroes[0]!;
-    const to = (level: number) => { let xp = 0; for (let l = 1; l < level; l++) xp += xpToNext(l); return xp; };
-    // De to ascensions krævede Lv 14 og Lv 19, og helten står på Lv 20.
-    expect(h.ascXp).toBeCloseTo(to(14) + to(19) + to(20) + 7);
-    expect(h.ascensions).toBe(2);
-    expect(h.level).toBe(20);
-    expect(ascensionPending(h)).toBe(ascensionEarned(h.ascXp) - 2);
-    expect(ascensionPending(h)).toBeGreaterThan(0);
-    // Et gem uden XP kan ikke have indløst flere levels, end XP'en rækker til.
-    const bare = JSON.parse(JSON.stringify(toSave(newGame(), 0)));
-    bare.state.heroes[0].ascensions = 4;
-    delete bare.state.heroes[0].ascXp;
-    expect(fromSave(bare)!.state.heroes[0]!.ascXp).toBeCloseTo(ascensionTotal(4));
+  it('et gem fra kurven (version 7) får sine ascension levels regnet om, og stjernerne er frie', () => {
+    const old = (ascensions: number, ascXp: number, level: number) => {
+      const file = JSON.parse(JSON.stringify(toSave(newGame(), 0)));
+      file.v = 7;
+      const o = file.state.heroes[0];
+      delete o.stars;
+      Object.assign(o, { ascensions, ascXp, level, xp: 3 });
+      return fromSave(file)!.state.heroes[0]!;
+    };
+    // 19 gamle levels svarer til 9 nye, så styrken er nogenlunde den samme som før.
+    const late = old(19, 4e6, 50);
+    expect(late.ascensions).toBe(9);
+    expect(late.level).toBe(50);
+    expect(late.stars).toEqual({ might: 0, vigor: 0, haste: 0, precision: 0, ferocity: 0, fortune: 0 });
+    expect(starsFree(late)).toBe(9);
+    // Levels, der ventede på Ascend, tæller med.
+    expect(old(0, 776 * (1 + 1.5 + 1.5 ** 2 + 1.5 ** 3) + 1, 12).ascensions).toBe(2);
+    // En helt, der lige er startet, har ingen.
+    const fresh = old(0, to(10), 10);
+    expect(fresh.ascensions).toBe(0);
+    expect(fresh.level).toBe(10);
+    expect(fresh.xp).toBe(3);
+    // En helt over sit nye loft får de ascensions, der skal til, og står så på loftet uden XP mod det næste level.
+    const tall = old(2, 3000, 30);
+    expect(levelCap(tall.ascensions)).toBe(30);
+    expect(tall.level).toBe(30);
+    expect(tall.xp).toBe(0);
+    expect(canAscend(tall)).toBe(true);
   });
 });
 

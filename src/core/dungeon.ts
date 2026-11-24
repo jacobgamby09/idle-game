@@ -1,8 +1,9 @@
 // Endless Dungeon: et forsøg, ikke et sted at farme. Én helt sendes ind og klatrer floor for floor, til den dør,
 // og rekorden (det højeste floor, der er klaret) er fælles for kontoen. Rekorden er målestokken for, hvor langt man er,
 // og bestemte floors åbner spillets systemer (DUNGEON_UNLOCKS i data.ts).
-// Kampen er den samme som i zonerne (combat.ts): gear, level, skills, ascension, mastery, shoppen og mountet tæller alle,
-// og helten heler mellem floors som mellem to kampe. Et forsøg starter efter den seneste vogter, der er klaret, med fuldt liv.
+// Kampen er den samme som i zonerne (combat.ts): gear, level, skills, ascension, mastery, shoppen og mountet tæller alle.
+// Én ting er anderledes: helten heler ikke mellem floors, så de ti floors mellem to vogtere skal klares på ét liv.
+// Et forsøg starter efter den seneste vogter, der er klaret, med fuldt liv, og en vogter, der falder, heler helten helt.
 // Et floor giver kun Gold og XP første gang, det klares, og tæller ikke som et kill, så zonerne er stadig stedet, man farmer.
 // Spillet starter i dungeonen: et nyt spil sender helten ind, den dør på floor 2, og så lander den på sin mob (se startOpening).
 import { attemptStart, endAttempt, estimate, soak } from './combat';
@@ -80,7 +81,7 @@ export function leaveDungeon(s: GameState, h: Hero, ev?: GameEvent[]): boolean {
  * Bruges til mærket i menuen (helten er blevet stærk nok til at slå rekorden) og af simulatorens bot. Den rigtige kamp svinger lidt.
  */
 export function dungeonReach(s: GameState, h: Hero, from = dungeonStart(s), max = 400): number {
-  const hs = heroStats(s, h), heal = hs.maxHp * walkHeal(s);
+  const hs = heroStats(s, h), heal = hs.maxHp * walkHeal(s) * DUNGEON.rest;
   let hp = hs.maxHp, f = from;
   for (; f < from + max; f++) {
     const e = estimate(s, h, floorEnemyId(f), hs), d = floorDef(f);
@@ -89,7 +90,7 @@ export function dungeonReach(s: GameState, h: Hero, from = dungeonStart(s), max 
     const blows = e.timeToKill * d.speed;
     if (Number.isFinite(taken) && blows >= 1 && Math.abs(blows - Math.round(blows)) < 1e-6) taken -= soak(d.dmg * (d.enrage ? enrageMult(Math.round(blows) / d.speed) : 1), hs.block);
     if (!(taken < hp)) break;
-    hp = Math.min(hs.maxHp, hp - taken + heal);
+    hp = Math.min(hs.maxHp, hp - taken + heal + (d.guard ? hs.maxHp * DUNGEON.guardHeal : 0));
   }
   return f - 1;
 }

@@ -100,7 +100,7 @@ describe('Pierce og Block fra mastery', () => {
   it('Pierce ignorerer en del af fjendens Armor', () => {
     const s = facing('golem', 40), h = s.heroes[0]!;
     addItems(s, 'weapon', 5);
-    h.ascensions = 12;
+    h.ascensions = 6;
     expect(heroStats(s, h).pierce).toBe(0);
     const before = estimate(s, h, 'golem').timeToKill;
     s.mastery.kills.boar = 1000;   // Bronze: to trin

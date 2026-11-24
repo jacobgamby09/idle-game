@@ -86,19 +86,20 @@ export function xpMult(heroLevel: number, mobLevel: number): number {
 
 // ---------- ascension og skill points ----------
 /**
- * Ascensionen er heltens egen og et tal, ikke en valuta. Al XP, helten tjener, tæller også mod dens ascension level på en kurve,
- * der aldrig nulstilles: level n koster base × growth^(n − 1) XP. Optjente levels venter og virker først, når helten ascender
- * (level og points nulstilles). Der er intet level-krav, og det koster ikke noget at vente med at indløse.
- * Hvert level ganger Damage og Health med `power` og lægger `xp` til heltens XP (lagt sammen, ikke ganget, så den ikke løber løbsk).
- * Grundprisen svarer til den XP, det koster at nå Lv 14 første gang.
+ * Ascension (Level Cap og stjerner, bygget 23. nov. 2026): helten har ét level med et synligt loft, fx "Lv 12/16".
+ * Ved loftet stiger den ikke mere, og XP går tabt, til den ascender. En ascension kræver, at helten står på loftet.
+ * Den nulstiller level og points, sender helten til worldens første mob, hæver loftet og giver én stjerne (se STAR).
+ * Hver ascension ganger Damage og Health (og Armor) med `power` og lægger `xp` til heltens XP (lagt sammen, så den ikke løber løbsk).
+ * Loftet er `cap` fra start, `capNext` efter den første ascension og `capStep` mere for hver derefter (16, 20, 25, 30 …).
+ * Start-loftet ligger ét over de runde femmere, så floor 20 i dungeonen (som åbner Ascension) kan nås, før helten står på loftet.
  * respec er prisen i Gold pr. point for at få sine points tilbage uden at ascende, ganget med (ascension + 1).
- * Tallene er sat efter simulatoren (20. nov. 2026), sammen med de stærkere zoner og bosser: en spiller, der aldrig ascender,
- * går i stå i Forest, mens den, der gør, når The Warden på 5 til 8 timer.
+ * Tallene er målt i simulatoren: med ×1,15 og +60 % falder The Warden efter 4 til 5,5 timer med 9 ascensions, som med den gamle kurve
+ * (19 ascension levels à ×1,08, optjent løbende af al XP), der blev afløst, fordi to slags levels på samme XP var forvirrende.
  */
 // `armor`: ascension ganger også heltens Armor (fra Shield) op, ikke kun Damage og Health. Ellers falder den bagud, fordi zonerne er sat efter ascension.
-export const ASCENSION = { base: 776, growth: 1.5, xp: 0.25, power: 1.08, respec: 10, armor: true };
-/** Det level, hvor det første ascension level er optjent. Ascension selv åbnes af et floor i dungeonen (DUNGEON_UNLOCKS), som nås lige før. */
-export const ASCENSION_UNLOCK_LEVEL = 14;
+export const ASCENSION = { xp: 0.6, power: 1.15, respec: 10, armor: true, cap: 16, capNext: 20, capStep: 5 };
+/** Heltens loft for level efter et antal ascensions. */
+export const levelCap = (ascensions: number): number => (ascensions <= 0 ? ASCENSION.cap : ASCENSION.capNext + ASCENSION.capStep * (ascensions - 1));
 
 export type SkillId = 'might' | 'vigor' | 'haste' | 'precision' | 'ferocity' | 'fortune';
 export interface SkillDef {
@@ -123,18 +124,34 @@ export const SKILLS: readonly SkillDef[] = [
   { id: 'vigor', name: 'Vigor', desc: 'Health', max: 10, step: 0.05, opens: 0 },
   { id: 'haste', name: 'Haste', desc: 'attack speed', max: 5, step: 0.03, opens: 0 },
   { id: 'precision', name: 'Precision', desc: 'crit chance', max: 10, step: 0.02, opens: 1 },
-  { id: 'ferocity', name: 'Ferocity', desc: 'bigger crits', max: 10, step: 0.1, opens: 3 },
-  { id: 'fortune', name: 'Fortune', desc: 'gear drops', max: 5, step: 0.01, opens: 5 },
+  { id: 'ferocity', name: 'Ferocity', desc: 'bigger crits', max: 10, step: 0.1, opens: 2 },
+  { id: 'fortune', name: 'Fortune', desc: 'gear drops', max: 5, step: 0.01, opens: 4 },
 ];
-/** Head start: fra disse ascensions har helten så mange points fra level 1. */
-export const HEAD_START: readonly { at: number; points: number }[] = [{ at: 8, points: 5 }, { at: 12, points: 10 }];
+/**
+ * Stjerner: hver ascension giver én stjerne, som spilleren sætter i en åben skill på helten. En stjerne nulstilles aldrig.
+ * `value` er, hvad en stjerne giver i skillens egen enhed, og `max` er, hvor meget den hæver skillens loft for almindelige points.
+ * Might, Vigor, Haste, Precision og Ferocity får to points' værdi. Fortune har sit eget tal, fordi to points kun er +2 % af dropchancen.
+ * Chancer og fart (Haste, Precision, Fortune) får kun +1 i loft, så de ikke stikker af (med +3 kunne crit chance nå 100 %).
+ */
+export const STAR: Record<SkillId, { value: number; max: number }> = {
+  might: { value: 0.1, max: 3 },
+  vigor: { value: 0.1, max: 3 },
+  haste: { value: 0.06, max: 1 },
+  precision: { value: 0.04, max: 1 },
+  ferocity: { value: 0.2, max: 3 },
+  fortune: { value: 0.1, max: 1 },
+};
+/**
+ * Højst så mange stjerner i én skill (World 1). I simulatoren var alt i Might det hurtigste valg, så loftet gør valget til en rækkefølge
+ * og ikke én dominerende plan: der er 18 pladser til de ca. 9 stjerner, en helt får i World 1. Loftet kan hæves i senere worlds.
+ */
+export const STAR_MAX = 3;
 
 /** Et breakpoint: noget, en bestemt ascension åbner. Listen vises på Ascension-skærmen. */
 export interface Breakpoint { at: number; name: string; desc: string }
-export const BREAKPOINTS: readonly Breakpoint[] = [
-  ...SKILLS.filter(k => k.opens > 0).map(k => ({ at: k.opens, name: k.name, desc: `A new skill for your points: ${k.desc}` })),
-  ...HEAD_START.map((x, i) => ({ at: x.at, name: i ? 'Head start II' : 'Head start', desc: `Start every ascension with ${x.points} points` })),
-].sort((a, b) => a.at - b.at);
+export const BREAKPOINTS: readonly Breakpoint[] = SKILLS.filter(k => k.opens > 0)
+  .map(k => ({ at: k.opens, name: k.name, desc: `A new skill for your points and stars: ${k.desc}` }))
+  .sort((a, b) => a.at - b.at);
 
 // ---------- gear ----------
 export type SlotId = 'weapon' | 'armor' | 'amulet' | 'shield';
@@ -350,17 +367,26 @@ export const ZONES: readonly ZoneDef[] = WORLDS.flatMap(w => w.zones);
 // ---------- Endless Dungeon ----------
 // Dungeonen er et forsøg, ikke et sted at farme: én helt klatrer floor for floor, til den dør, og rekorden er fælles for kontoen.
 // Den er målestokken for, hvor langt man er, og dens floors åbner spillets systemer (DUNGEON_UNLOCKS). Reglerne ligger i dungeon.ts.
-// Kampen er den samme som i zonerne, så alt, der gør helten stærkere dér, tæller også her.
+// Kampen er den samme som i zonerne, så alt, der gør helten stærkere dér, tæller også her. Én ting er anderledes (23. nov. 2026):
+// helten heler ikke mellem floors, så de ti floors mellem to vogtere skal klares på ét liv, og en vogter, der falder, heler helten helt.
 // Floor f har power base + lin × (f − 1) + quad × f² på samme skala som zonernes mobs (Slime 0, Wolf 1, Wraith 11,4):
 // et floor er ca. 4 % stærkere end det forrige i starten og ca. 8 % ved floor 100. Målt i simulatoren (23. nov. 2026)
-// rækker World 1's styrke til ca. floor 100: The Warden falder, når rekorden er sidst i 90'erne.
+// rækker World 1's styrke til ca. floor 100: The Warden falder, når rekorden er sidst i 90'erne. `quad` blev sat lidt ned (fra 0,0005),
+// da helingen mellem floors forsvandt 23. nov. 2026, så floor 100 stadig falder kort efter The Warden.
 // Grundtallet er sat, så en helt på Lv 1 uden gear altid vinder floor 1 og altid dør på floor 2 (spillet starter i dungeonen).
 export const DUNGEON = {
-  base: 1.2, lin: 0.1, quad: 0.0005,
+  base: 1.2, lin: 0.1, quad: 0.00045,
   /** Hvert `guardEvery`. floor er en vogter: lige så hård som et floor `guard` længere nede, men som en længere kamp (det hele ligger i dens liv). */
   guardEvery: 10, guard: 4,
   /** Egenskaberne skifter zone for hvert `band` floors. */
   band: 20,
+  /**
+   * Hvor meget af helingen mellem to kampe (Rest), der gælder mellem floors: 0 er ingen, 1 er som i zonerne.
+   * Uden heling er en blok ti floors på ét liv, og det er det, der gør dungeonen til en prøve i udholdenhed (Jacobs ønske).
+   */
+  rest: 0,
+  /** Andel af heltens liv, en vogter giver tilbage, når den falder. Med fuld heling er et nyt forsøg fra checkpointet aldrig bedre end at fortsætte. */
+  guardHeal: 1,
   /** Et floor giver kun Gold og XP første gang, det klares: så mange kills på en mob med samme power. Derfor kan dungeonen ikke farmes. */
   firstClear: 3,
   /** En vogter giver Marks første gang, den falder: dens floor delt med dette tal. */

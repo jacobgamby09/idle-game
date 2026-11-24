@@ -115,8 +115,9 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   }
 
   if (f.phase === 'walk') {
-    // Helingen er en fast andel pr. tur, fordelt over turen.
-    f.hp = Math.min(hs.maxHp, f.hp + hs.maxHp * walkHeal(s) * (dt / walkTime(s, h)));
+    // Helingen er en fast andel pr. tur, fordelt over turen. I dungeonen heler helten ikke mellem floors (DUNGEON.rest).
+    const rest = f.mode === 'dungeon' ? DUNGEON.rest : 1;
+    if (rest > 0) f.hp = Math.min(hs.maxHp, f.hp + hs.maxHp * walkHeal(s) * rest * (dt / walkTime(s, h)));
     f.timer -= dt;
     if (f.timer <= 0) {
       if (f.mode === 'farm' && f.next) {
@@ -279,6 +280,11 @@ function floorWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
       if (u.id === 'shop' || u.id === 'mastery' || u.id === 'ascension') ev?.push({ t: 'unlock', feature: u.id });
       if (u.id === 'hero' && s.heroes.length < 2) ev?.push({ t: 'recruit', hero: addHero(s).id });
     }
+  }
+  // En vogter, der falder, heler helten: den næste blok starter på et nyt liv, også når forsøget fortsætter.
+  if (d.guard && DUNGEON.guardHeal > 0) {
+    const max = heroStats(s, h).maxHp;
+    f.hp = Math.min(max, f.hp + max * DUNGEON.guardHeal);
   }
   f.floor++;
   walk(s, h, ev);

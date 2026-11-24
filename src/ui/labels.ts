@@ -1,6 +1,6 @@
 // Små hjælpere til tekst i UI'et.
 import {
-  BOUNTY, BOUNTY_CHAIN, CHEST_CHANCE, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RESPAWN_TIME, SLOTS, TIER_NAMES, WALK_HEAL, WALK_TIME, bountyDone, fmt, gearStat,
+  BOUNTY, BOUNTY_CHAIN, CHEST_CHANCE, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RESPAWN_TIME, SLOTS, STAR, TIER_NAMES, WALK_HEAL, WALK_TIME, bountyDone, fmt, gearStat,
   lureChance, mountChance, parseItem, perkDef, perkEffect, shopEffect, skillDef,
   type Bounty, type BonusKind, type EnemyStats, type GameState, type ItemKey, type MasteryDef, type PerkId, type ShopId, type SkillId, type SlotId,
 } from '../core/index';
@@ -39,13 +39,23 @@ export function enemyTags(e: EnemyStats): EnemyTag[] {
  * Hvad n points i en skill giver, fx "+25% Damage", "+0.06 attacks/s" eller "Crit ×1.7".
  * `short` er uden ordene, til det næste tal efter en pil.
  */
-export function skillValue(id: SkillId, n: number, short = false): string {
-  const k = skillDef(id), v = k.step * n;
+export function skillValue(id: SkillId, n: number, short = false, stars = 0): string {
+  // Stjerner lægger deres eget tillæg oven i skillens points.
+  const k = skillDef(id), v = k.step * n + STAR[id].value * stars;
   if (id === 'haste') return `+${v.toFixed(2)}${short ? '' : ' attacks/s'}`;
   // Ferocity vises som det, et crit ganger slaget med.
   if (id === 'ferocity') return `${short ? '' : 'Crit '}×${(CRIT.mult + v).toFixed(1)}`;
   if (id === 'precision') return `${Math.round(v * 100)}%${short ? '' : ' crit chance'}`;
   return `+${Math.round(v * 100)}%${short ? '' : ' ' + k.desc}`;
+}
+
+/** Hvad én stjerne giver i en skill, fx "+10% Damage · +3 max". */
+export function starText(id: SkillId): string {
+  const k = skillDef(id), v = STAR[id].value, room = `+${STAR[id].max} max`;
+  if (id === 'haste') return `+${v.toFixed(2)} attacks/s · ${room}`;
+  if (id === 'ferocity') return `+${v.toFixed(1)} crit multiplier · ${room}`;
+  if (id === 'precision') return `+${Math.round(v * 100)}% crit chance · ${room}`;
+  return `+${Math.round(v * 100)}% ${k.desc} · ${room}`;
 }
 
 export const fmtPct = (x: number) => `${Math.round(x * 100).toLocaleString('en-US')}%`;

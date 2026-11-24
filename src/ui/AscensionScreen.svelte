@@ -1,13 +1,15 @@
 <script lang="ts">
-  // Ascension: én helt ad gangen. Heltens ascension level, de levels, der venter, vejen mod det næste, Ascend-knappen (holdes inde) og heltens breakpoints.
+  // Ascension: én helt ad gangen. Hvor mange gange helten har ascendet, vejen mod dens loft for level, Ascend-knappen (holdes inde),
+  // stjernen, der skal sættes bagefter, og heltens breakpoints.
   // Skærmen viser kun de tal, der vokser (XP og Damage og Health), og en kort liste over det, der nulstilles (Jacobs ønske 21. nov. 2026).
   // Reglerne ligger i src/core/ascension.ts. Her er kun visning og følelse.
   import { onMount } from 'svelte';
   import {
-    BREAKPOINTS, ascend, ascensionPending, ascensionPowerAt, ascensionProgress, bossDef, canAscend, homeMob, mobDef, slotOpen, xpBoostAt, type GameEvent,
+    BREAKPOINTS, ascend, ascensionPowerAt, atCap, bossDef, canAscend, homeMob, levelCap, mobDef, slotOpen, xpBoostAt, xpToNext, type GameEvent,
   } from '../core/index';
   import HeroSwitch from './HeroSwitch.svelte';
   import PixelIcon from './PixelIcon.svelte';
+  import StarPicker from './StarPicker.svelte';
   import { essenceIcon } from './art/sprites';
   import { burstPortrait, drawPortrait, newPortraitFx, stepPortrait } from './ascension/portrait';
   import { emit, game, onFrame, ui } from './game.svelte';
@@ -20,12 +22,13 @@
 
   const hero = $derived(game.heroes[Math.min(ui.hero, game.heroes.length - 1)]!);
   const level = $derived(hero.ascensions);
-  /** Levels, helten har optjent, men ikke indløst, og det level, den står på efter en ascension. */
-  const pending = $derived(ascensionPending(hero));
-  const after = $derived(level + Math.max(1, pending));
-  /** Vejen mod det næste level, helten ikke har optjent endnu. */
-  const next = $derived(ascensionProgress(hero));
-  const pct = $derived(Math.min(100, (next.have / next.need) * 100));
+  const after = $derived(level + 1);
+  /** Heltens loft for level nu og efter en ascension. Ved loftet kan den ascende. */
+  const cap = $derived(levelCap(level));
+  const capAfter = $derived(levelCap(level + 1));
+  const capped = $derived(atCap(hero));
+  /** Vejen mod loftet, målt i levels (med det, helten har af XP mod det næste). */
+  const pct = $derived(capped ? 100 : Math.min(100, ((hero.level - 1 + hero.xp / xpToNext(hero.level)) / (cap - 1)) * 100));
   const ready = $derived(canAscend(hero));
   const inBoss = $derived(hero.fight.mode === 'boss' && !!hero.fight.boss);
   const mob = $derived(mobDef(hero.target));
@@ -93,14 +96,18 @@
 
   <section class="card asc" bind:this={panel}>
     <div class="big">
-      <b><PixelIcon src={essenceIcon()} scale={3} /><span>Ascension {level}{#if pending}&nbsp;<em>→ {after}</em>{/if}</span></b>
-      {#if pending}<span class="side">+{pending} waiting</span>{/if}
+      <b><PixelIcon src={essenceIcon()} scale={3} /><span>Ascension {level}{#if capped}&nbsp;<em>→ {after}</em>{/if}</span></b>
+      <span class="side" class:wait={!capped}>{capped ? 'Ready' : `Lv ${hero.level}/${cap}`}</span>
     </div>
     <div class="mults">
       <div class="mult"><small>XP</small><b>{xp(level)}</b><em>→ {xp(after)}</em></div>
       <div class="mult"><small>{powerName}</small><b>{power(level)}</b><em>→ {power(after)}</em></div>
     </div>
-    <p class="sub">Earned from all XP. Levels wait until you ascend.</p>
+    <div class="gain">
+      <span class="chip">Level cap {cap} <em>→ {capAfter}</em></span>
+      <span class="chip star">+1 ★ to place</span>
+    </div>
+    <p class="sub">A hero stops at its level cap. Ascend there to raise it.</p>
   </section>
 
   <section class="card stage">
@@ -113,10 +120,12 @@
     {/if}
     <div class="who">
       <span class="name">{hero.name}</span>
-      <span class="chip" title="XP toward ascension level {next.level}">Next level · {Math.floor(pct)}%</span>
+      <span class="chip" title="{hero.name} can ascend at the level cap">Lv {hero.level}/{cap}</span>
     </div>
     <div class="meter ess"><i style="width:{pct}%"></i></div>
   </section>
+
+  <StarPicker index={game.heroes.indexOf(hero)} />
 
   <section class="card go" class:ready>
     <div class="resets">
@@ -138,17 +147,21 @@
         <span>
           {#if inBoss}Finish the boss attempt first
           {:else if hero.fight.mode === 'dungeon'}Finish the dungeon attempt first
-          {:else if !ready}Earn a level first
+          {:else if !ready}Reach Lv {cap} first
           {:else if holding}Keep holding…
-          {:else if calm}Ascend {hero.name} +{pending}
-          {:else}Hold to ascend +{pending}{/if}
+          {:else if calm}Ascend {hero.name}
+          {:else}Hold to ascend{/if}
         </span>
       </button>
     {/if}
     <p class="sub">{hero.name} starts over on {home.name}. Everything else stays.</p>
   </section>
 
-  <div class="sec"><h2>Breakpoints</h2><span class="sub">Unlocked by {hero.name}'s ascension level</span></div>
+  <div class="sec"><h2>Breakpoints</h2><span class="sub">Unlocked by {hero.name}'s ascensions</span></div>
+  <div class="brk">
+    <span class="at">★</span>
+    <div><b>Every ascension</b><span>A star for one skill, a higher level cap, more XP and more {powerName}</span></div>
+  </div>
   {#each BREAKPOINTS as b (b.at + b.name)}
     <div class="brk" class:todo={level < b.at}>
       <span class="at">{b.at}</span>
@@ -165,6 +178,10 @@
   .big b { display: inline-flex; align-items: center; gap: 8px; font: 700 20px var(--f-mono); color: var(--essence); white-space: nowrap; }
   .big b em { font-style: normal; color: var(--ink); }
   .big .side { font: 700 11px var(--f-mono); color: var(--essence); white-space: nowrap; }
+  .big .side.wait { color: var(--muted); }
+  .gain { display: flex; flex-wrap: wrap; gap: 6px; }
+  .gain .chip em { font-style: normal; color: var(--hero); }
+  .gain .chip.star { color: var(--gold); border-color: currentColor; }
   /* XP-feltet er kun så bredt som sine tal, så "Damage, Health, Armor" kan stå på én linje på en smal telefon. */
   .mults { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
   .mult { background: var(--bg); border: 1px solid var(--rule); border-radius: 10px; padding: 8px; min-width: 0; }

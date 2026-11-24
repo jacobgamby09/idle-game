@@ -171,7 +171,8 @@ export function laneEvent(e: GameEvent): void {
       for (let i = 0; e.xp > 0 && i < 3 && fx.fly.length < MAX_FLY; i++) {
         fx.fly.push({ kind: 'xp', t: 0, x0: fx.ex, y0: G - 10, x1: fx.ex + rnd(-10, 10), y1: G - 14 - rnd(0, 8), d1: .16, arc: 0, wait: .06 * i, x2: Math.max(4, fx.xp * fx.W), y2: LANE_H + 2, d2: .4 });
       }
-      if (e.guard) float(fx, 'GUARDIAN DOWN', GOLD, fx.ex, G - 34, true);
+      // En vogter, der falder, heler helten: lysringen fra et level up viser det.
+      if (e.guard) { fx.glow = 1; float(fx, 'GUARDIAN DOWN', GOLD, fx.ex, G - 34, true); }
       else if (e.first) float(fx, 'FLOOR ' + e.floor, ACCENT, fx.ex, G - 30, true);
       break;
     }

@@ -57,9 +57,6 @@
       <button type="button" class="btn block" disabled>{fighter.name} is fighting…</button>
     {:else if status === 'ready' && champion}
       <button type="button" class="btn primary block" onclick={start}>Challenge with {champion.h.name}</button>
-      <p class="sub hint" class:warn={!champion.e.wins}>
-        {champion.e.wins ? 'Looks winnable.' : 'Probably too strong for now. Trying is free.'}
-      </p>
     {:else if status === 'ready'}
       <button type="button" class="btn block" disabled>Waiting for a hero</button>
     {/if}
@@ -75,6 +72,4 @@
   .rname { font: 600 11px var(--f-mono); color: var(--muted); }
   .rnum { font: 700 11px var(--f-mono); font-variant-numeric: tabular-nums; text-align: right; }
   .rnum.ok { color: var(--hero); }
-  .hint { margin-top: -4px; }
-  .hint.warn { color: var(--enemy); }
 </style>

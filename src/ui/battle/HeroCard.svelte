@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, ascensionPending, ascensionUnlocked, bossDef, canAscend, chestDef, floorDef, fmt, leaveDungeon, pointsToPlace, isChestEnemy, isMountEnemy, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem, type GameEvent } from '../../core/index';
+  import { BOSSES, ascensionUnlocked, atCap, bossDef, canAscend, chestDef, floorDef, fmt, leaveDungeon, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem, type GameEvent } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
   import { emit, game, go, onFrame, ui } from '../game.svelte';
   import Icon, { type IconName } from '../Icon.svelte';
@@ -26,15 +26,17 @@
     return isMountEnemy(id) ? `${mountDef(id).name} · rare` : chestDef(id).name;
   });
   const zone = $derived(zoneDef(inBoss ? bossDef(hero.fight.boss!).zone : mob.zone));
-  const xpPct = $derived(Math.min(100, (hero.xp / xpToNext(hero.level)) * 100));
+  /** Ved loftet for level stiger helten ikke mere: bjælken står fuld, til den ascender. */
+  const capped = $derived(atCap(hero));
+  const xpPct = $derived(capped ? 100 : Math.min(100, (hero.xp / xpToNext(hero.level)) * 100));
   /** Hvad level-forskellen til mobben gør ved heltens XP. 1 er fuld XP. */
   const xm = $derived(inBoss || floor ? 1 : xpMult(hero.level, mob.level));
   const rate = $derived(rates[hero.id]);
   /** Beslutninger, der venter på helten: points at sætte, og om den kan ascende. Vises som små mærker under navnet. */
   const toPlace = $derived(pointsToPlace(hero));
   const canAsc = $derived(ascensionUnlocked(game) && canAscend(hero));
-  /** Ascension levels, der venter på at blive indløst. */
-  const waiting = $derived(ascensionPending(hero));
+  /** Stjerner, der venter på at blive sat. */
+  const stars = $derived(starsFree(hero));
   const drop = $derived(lastDrop[hero.id]);
   const dropItem = $derived(drop ? parseItem(drop.key) : null);
 
@@ -79,14 +81,15 @@
   <div class="hc-head">
     <div class="hc-left">
       <span class="hc-name">
-        {hero.name} <span class="lv">Lv {hero.level}</span>
+        {hero.name} <span class="lv" class:capped>Lv {hero.level}/{levelCap(hero.ascensions)}</span>
         {#if hero.ascensions > 0}<span class="stars" title="Ascension level">★{hero.ascensions}</span>{/if}
       </span>
-      {#if toPlace > 0 || canAsc || floor}
+      {#if toPlace > 0 || stars > 0 || canAsc || floor}
         <div class="hc-flags">
           {#if floor}<button type="button" class="flag out" onclick={retreat}>Retreat</button>{/if}
           {#if toPlace > 0}<button type="button" class="flag" aria-label="{toPlace} skill points to place" onclick={() => go('hero', index)}>{toPlace} {toPlace === 1 ? 'point' : 'points'}</button>{/if}
-          {#if canAsc}<button type="button" class="flag ready" aria-label="Ready to ascend, {waiting} {waiting === 1 ? 'level' : 'levels'} waiting" onclick={() => go('ascension', index)}>Ascend +{waiting}</button>{/if}
+          {#if stars > 0}<button type="button" class="flag star" aria-label="{stars} {stars === 1 ? 'star' : 'stars'} to place" onclick={() => go('hero', index)}>{stars} ★</button>{/if}
+          {#if canAsc}<button type="button" class="flag ready" aria-label="At the level cap. Ready to ascend" onclick={() => go('ascension', index)}>Ascend</button>{/if}
         </div>
       {/if}
     </div>
@@ -116,7 +119,7 @@
 
   <canvas bind:this={canvas} aria-label="{hero.name} fighting in {floor ? `the dungeon, floor ${floor.floor}` : zone.name}"></canvas>
 
-  <div class="xp" bind:this={xpBar} title="XP {fmt(hero.xp)} / {fmt(xpToNext(hero.level))}"><i style="width:{xpPct}%"></i></div>
+  <div class="xp" class:capped bind:this={xpBar} title={capped ? 'At the level cap' : `XP ${fmt(hero.xp)} / ${fmt(xpToNext(hero.level))}`}><i style="width:{xpPct}%"></i></div>
 
   <div class="counters">
     <div class="ctr">
@@ -166,6 +169,9 @@
   .flag { font: 700 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; line-height: 1; border-radius: 5px; padding: 3px 6px; border: 1.5px solid var(--accent); background: none; color: var(--accent); cursor: pointer; white-space: nowrap; }
   .flag.ready { color: var(--essence); border-color: var(--essence); }
   .flag.out { color: var(--muted); border-color: var(--rule); }
+  .flag.star { color: var(--gold); border-color: var(--gold); }
+  .lv.capped { color: var(--essence); }
+  .xp.capped i { background: var(--essence); }
   .hc-name { font: 700 14px var(--f-mono); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .lv { font-weight: 600; color: var(--muted); font-size: 12px; }
   .stars { font-size: 12px; color: var(--gold); }

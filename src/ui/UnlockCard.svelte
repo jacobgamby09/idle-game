@@ -2,7 +2,7 @@
   // Unlock-kortet (se unlocks.svelte.ts): et kort over bundbaren, når noget stort er låst op.
   // Det bliver stående, til spilleren åbner skærmen eller trykker Later. Spillet kører videre imens, og NEW-mærket i menuen bliver.
   import { heroArt, mountArt } from './art/sprites';
-  import { away, go, ui } from './game.svelte';
+  import { away, game, go, ui } from './game.svelte';
   import Icon from './Icon.svelte';
   import { dismiss, unlocks } from './unlocks.svelte';
   import { TITLES } from './screens';
@@ -34,7 +34,8 @@
     if (!c) return;
     dismiss();
     if (c.zone) ui.zone = c.zone;
-    go(c.screen);
+    // En ny helts kort åbner Heroes med den helt valgt.
+    go(c.screen, c.art?.kind === 'hero' ? Math.min(c.art.variant, game.heroes.length - 1) : undefined);
   }
 </script>
 

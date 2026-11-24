@@ -64,7 +64,7 @@
             <span class="lv">Lv {h.to}</span>
           {/if}
           <span class="xp">+{fmt(h.xp)} XP</span>
-          {#if h.ascension > 0}<span class="asc">Ascension +{h.ascension}</span>{/if}
+          {#if h.capped}<span class="asc">At level cap</span>{/if}
         </div>
       {/each}
     </div>

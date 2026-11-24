@@ -30,7 +30,7 @@ export const UNLOCKS = {
   mastery: { key: 'mastery', screen: 'mastery', icon: 'trophy', kicker: 'New', title: 'Mastery', text: 'Every kill has counted toward a trophy for that mob. Trophies give bonuses that stay for good.' },
   bounties: { key: 'bounties', screen: 'bounties', icon: 'scroll', kicker: 'New', title: 'Bounties', text: 'Small goals that pay Marks, and Marks buy perks. The first one is waiting on the board.' },
   shop: { key: 'shop', screen: 'shop', icon: 'coin', kicker: 'New', title: 'Shop', text: 'Spend Gold on upgrades for all heroes: faster fights, more Gold, more Damage and Health.' },
-  ascension: { key: 'ascension', screen: 'ascension', icon: 'star', kicker: 'New', title: 'Ascension', text: 'All XP also earns ascension levels. Ascend to redeem them: the hero starts over, stronger and faster to level.' },
+  ascension: { key: 'ascension', screen: 'ascension', icon: 'star', kicker: 'New', title: 'Ascension', text: 'A hero stops at its level cap. Ascend there: it starts over stronger, with a higher cap and a star to place.' },
   shield: { key: 'shield', screen: 'gear', icon: 'shield', kicker: 'New gear slot', title: 'Shield', text: 'Shields give Armor, which is taken off every hit your heroes take. Forest spiders drop them.' },
 } satisfies Record<string, Unlock>;
 

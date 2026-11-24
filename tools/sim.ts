@@ -1,19 +1,21 @@
 // Simulator: spiller kernen igennem i Node med en simpel "bot", så tempoet kan tunes.
-// Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n] [--solo] [--redeem=n|stall|never] [--stall=sek] [--noshop] [--nomount] [--nochest] [--nobounty] [--mount=n] [--quiet]
+// Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n] [--solo] [--redeem=never] [--noshop] [--nomount] [--nochest] [--nobounty] [--mount=n] [--quiet]
 //   timer     hvor længe der simuleres (standard 8)
 //   --every   hvor tit botten kigger forbi og merger, tager bosser og vælger mobs (standard 120 sek)
-//   --heroes  antal helte fra start (standard 1). Hero 2 kommer ellers af sig selv ved 50 hentede bounties.
+//   --heroes  antal helte fra start (standard 1). Hero 2 kommer ellers af sig selv, når dens floor i dungeonen falder.
 //   --solo    Hero 2 kommer aldrig (til sammenligning)
 //   --noshop  botten køber ikke i Gold-shoppen (til sammenligning)
 //   --nomount  mountet dukker ikke op i banen (til at vise, at hver boss kan falde uden)
 //   --nochest  ingen kister i banen (til sammenligning)
 //   --nobounty  botten henter ikke bounties og køber ingen perks (til sammenligning)
 //   --mount   start med mountet på dette level (standard 0)
-//   --redeem  hvornår botten ascender (indløser de ascension levels, der venter): --redeem=n, når n levels venter (standard 1),
-//             --redeem=stall, når helten ikke er steget i level i --stall sekunder (standard 900), og --redeem=never aldrig
-//             (til at vise, at man går i stå uden ascension). Botten venter altid, hvis en boss er klar, og helten ville vinde over den.
-//   --cbase, --cgrow  overstyrer kurven: ascension level n koster cbase × cgrow^(n − 1) XP (776 og 1,5 i spillet).
-//   --cxp, --cpower   overstyrer, hvad et ascension level giver: XP lagt til (0,25) og faktoren på Damage og Health (1,08).
+//   --redeem=never  botten ascender aldrig (til at vise, at man går i stå uden ascension). Ellers ascender den, når helten står på sit loft
+//             for level. Botten venter, hvis en boss er klar, og helten ville vinde over den, og tager et forsøg i dungeonen først.
+//   --cap, --capnext, --capstep  heltens loft for level: fra start, efter den første ascension, og hvor meget mere for hver derefter (16, 20 og 5 i spillet).
+//   --cxp, --cpower   overstyrer, hvad en ascension giver: XP lagt til (0,6) og faktoren på Damage og Health (1,15).
+//   --opens=1,2,4     den ascension, der åbner Precision, Ferocity og Fortune.
+//   --stars=might|vigor|crit|spread|fortune  hvor botten sætter sine stjerner (standard spread: den åbne skill med færrest stjerner).
+//   --star=2, --starval=vigor:0.2  ganger det, en stjerne giver, eller sætter det for enkelte skills.
 //   --noascarmor  ascension ganger ikke heltens Armor (som før 21. nov. 2026, til sammenligning)
 //   --shield  ganger det, Shield giver (grundtallet i GEAR_CURVE), fx --shield=2
 //   --armorlog  viser i loggen, hvor stor en del af et slag heltens Armor tager fra Swift-fjender
@@ -21,6 +23,7 @@
 //   --boss    trin i power oven i spillets tal til hver boss i rækkefølge, fx --boss=0.5,0,-0.5,0 (Meadow Brute, Elder Treant, Cave Wyrm, The Warden).
 //   --dbase, --dlin, --dquad  overstyrer dungeonens kurve: floor f har power dbase + dlin × (f − 1) + dquad × f² (1,2, 0,10 og 0,0005 i spillet).
 //   --dguard  hvor mange floors længere nede en vogter svarer til (4 i spillet).
+//   --drest, --dheal  hvor meget helten heler mellem floors (0 i spillet, 1 er som i zonerne), og hvor meget en vogter heler, når den falder (1 er det hele).
 //   --dshop, --dbounty, --dmastery, --dasc, --dhero  flytter det floor, der åbner Shop, Bounties, Mastery, Ascension og Hero 2.
 //   --nodungeon  botten går aldrig i dungeonen, og alle systemer er åbne fra start med de gamle krav slået fra (til sammenligning).
 // Botten spiller åbningen i dungeonen og sender derefter en helt ind, når den står til at slå rekorden (dungeonReach).
@@ -31,6 +34,7 @@ import {
   addHero, addPoint, advance, ascend, ascensionPending, bossDef, canRide, ride, rider, seatMounts, bossStatus, buyShop, canBuyShop, shopCost, canAscend, canMerge, challenge, estimate, pointsFree, pointsSpent, skillRoom, xpBoost,
   fmt, heroStats, merge, mobDef, chestTuning, mountDef, mountLevel, mountTuning, newGame, openZones, reqProgress, setTarget, xpMult,
   MOUNTS, PERKS, bountiesReady, bountyDone, buyPerk, canBuyPerk, canSwapBounty, claimBounty, heroRecruited, perkCost, perkOpen, swapBounty,
+  STAR, STAR_MAX, addStar, levelCap, skillOpen, starsPlaced, starsTotal,
   DUNGEON, DUNGEON_UNLOCKS, ascensionUnlocked, canEnterDungeon, dungeonReach, dungeonRunner, dungeonStart, endOpening, enterDungeon, resetFloors, shopUnlocked, startOpening, unlockFloor,
   type DungeonUnlockId, type GameEvent, type GameState, type Hero,
 } from '../src/core/index';
@@ -45,14 +49,16 @@ const hours = Number(args.find(a => !a.startsWith('--')) ?? 8);
 const every = flag('every', 120);
 const seed = flag('seed', 1);
 const heroCount = flag('heroes', 1);
-const stall = flag('stall', 900);
 const quiet = args.includes('--quiet');
 const noShop = args.includes('--noshop');
 const noMount = args.includes('--nomount');
 const noBounty = args.includes('--nobounty');
 const solo = args.includes('--solo');
 // Dungeonens kurve og de floors, der åbner noget.
-Object.assign(DUNGEON, { base: flag('dbase', DUNGEON.base), lin: flag('dlin', DUNGEON.lin), quad: flag('dquad', DUNGEON.quad), guard: flag('dguard', DUNGEON.guard) });
+Object.assign(DUNGEON, {
+  base: flag('dbase', DUNGEON.base), lin: flag('dlin', DUNGEON.lin), quad: flag('dquad', DUNGEON.quad), guard: flag('dguard', DUNGEON.guard),
+  rest: flag('drest', DUNGEON.rest), guardHeal: flag('dheal', DUNGEON.guardHeal),
+});
 resetFloors();
 const noDungeon = args.includes('--nodungeon');
 const moveUnlock = (id: DungeonUnlockId, floor: number) => { (DUNGEON_UNLOCKS.find(u => u.id === id) as { floor: number }).floor = floor; };
@@ -68,17 +74,28 @@ for (const key of ['walk', 'charge', 'power'] as const) {
   const [base, step] = a.split('=')[1]!.split(',').map(Number);
   Object.assign(mountDef('stag')[key], { base: base ?? 0, step: step ?? 0 });
 }
-// Til tuning af ascension: kurven og hvad et level giver.
+// Til tuning af ascension: loftet for level, og hvad en ascension giver.
 Object.assign(ASCENSION, {
-  base: flag('cbase', ASCENSION.base), growth: flag('cgrow', ASCENSION.growth),
   xp: flag('cxp', ASCENSION.xp), power: flag('cpower', ASCENSION.power),
+  cap: flag('cap', ASCENSION.cap), capNext: flag('capnext', ASCENSION.capNext), capStep: flag('capstep', ASCENSION.capStep),
 });
 if (args.includes('--noascarmor')) ASCENSION.armor = false;
+{
+  const opens = args.find(x => x.startsWith('--opens='))?.split('=')[1]?.split(',').map(Number) ?? [];
+  (['precision', 'ferocity', 'fortune'] as const).forEach((id, i) => { if (opens[i] !== undefined) (SKILLS.find(k => k.id === id) as { opens: number }).opens = opens[i]!; });
+  // --star=2 ganger det, en stjerne giver (ikke loftet).
+  for (const k of SKILLS) STAR[k.id].value *= flag('star', 1);
+  // --starval=vigor:0.2,might:0.08 sætter, hvad en stjerne giver i enkelte skills.
+  for (const part of (args.find(x => x.startsWith('--starval='))?.split('=')[1] ?? '').split(',').filter(Boolean)) {
+    const [id, v] = part.split(':');
+    const k = SKILLS.find(x => x.id === id);
+    if (k && Number.isFinite(Number(v))) STAR[k.id].value = Number(v);
+  }
+}
+const starPlan = args.find(x => x.startsWith('--stars='))?.split('=')[1] ?? 'spread';
 GEAR_CURVE.shield.base *= flag('shield', 1);
 const armorLog = args.includes('--armorlog');
-const redeemArg = args.find(x => x.startsWith('--redeem='))?.split('=')[1] ?? '1';
-const redeemStall = redeemArg === 'stall';
-const redeemAt = redeemStall ? 1 : redeemArg === 'never' ? Infinity : Number(redeemArg);
+const neverAscend = args.includes('--redeem=never');
 
 // Til tuning: stærkere eller svagere fjender. Tallene regnes om, som om fjendens power var højere (liv, skade, Armor, XP og Gold følger kurven).
 function shift(e: { power: number; hp: number; dmg: number; armor: number; xp?: number; gold?: number }, d: number): void {
@@ -94,8 +111,6 @@ const gap = flag('gap', 0);
 const bossArg = (args.find(x => x.startsWith('--boss='))?.split('=')[1] ?? '').split(',').map(Number);
 ZONES.forEach((z, i) => { for (const m of z.mobs) shift(m, gap * i); });
 BOSSES.forEach((b, i) => shift(b, gap * ZONES.findIndex(z => z.id === b.zone) + (bossArg[i] || 0)));
-/** Hvor mange gange hver helt har ascended (ikke hvor mange levels). */
-const redeems = new Map<string, number>();
 
 if (!(hours > 0) || !(every > 0)) {
   console.error('Brug: npm run sim -- [timer] [--every=sek] [--seed=n] [--heroes=n]');
@@ -107,25 +122,43 @@ if (!(hours > 0) || !(every > 0)) {
 const lastLevelUp = new Map<string, number>();
 
 /**
- * Ascension: helten indløser de levels, der venter, når der er nok af dem (--redeem=n), eller når den er gået i stå (--redeem=stall).
+ * Ascension: helten ascender, når den står på sit loft for level.
  * Botten venter, hvis en boss er klar, og helten ville vinde over den.
  */
 function tryAscend(s: GameState): void {
   for (const h of s.heroes) {
-    if (ascensionPending(h) < redeemAt || !canAscend(h)) continue;
-    if (redeemStall && s.time - (lastLevelUp.get(h.id) ?? 0) < stall) continue;
+    if (neverAscend || !canAscend(h)) continue;
     if (BOSSES.some(b => bossStatus(s, b.id) === 'ready' && estimate(s, h, b.id).wins)) continue;
     const from = h.level, was = h.ascensions;
     if (!ascend(s, h)) continue;
-    redeems.set(h.id, (redeems.get(h.id) ?? 0) + 1);
     lastLevelUp.set(h.id, s.time);
-    mark(s, `${h.name} ascender fra Lv ${from}: Ascension ${was} → ${h.ascensions}, XP ×${xpBoost(h).toFixed(2)}`);
+    mark(s, `${h.name} ascender fra Lv ${from}: Ascension ${was} → ${h.ascensions}, loft ${levelCap(h.ascensions)}, XP ×${xpBoost(h).toFixed(2)}`);
+  }
+}
+
+/** Sætter heltens frie stjerner efter planen (--stars). Planer med én skill falder tilbage på Might, til skillen er åben. */
+const STAR_ORDER = ['might', 'vigor', 'precision', 'ferocity', 'haste', 'fortune'] as const;
+function placeStars(s: GameState): void {
+  for (const h of s.heroes) {
+    for (let n = 0; n < 50 && starsPlaced(h) < starsTotal(h); n++) {
+      // Kun åbne skills med plads til en stjerne mere (højst STAR_MAX i hver).
+      const open = STAR_ORDER.filter(id => skillOpen(h, id) && h.stars[id] < STAR_MAX);
+      if (!open.length) break;
+      const fewest = open.reduce((a, id) => (h.stars[id] < h.stars[a] ? id : a), open[0]!);
+      const has = (id: string): id is (typeof STAR_ORDER)[number] => open.includes(id as (typeof STAR_ORDER)[number]);
+      let pick = fewest;
+      // En plan med én skill fylder den først og spreder resten. Fortune-planen tager Might, til Fortune er åben.
+      if (starPlan === 'crit') pick = has('precision') && (!has('ferocity') || h.stars.precision <= h.stars.ferocity) ? 'precision' : has('ferocity') ? 'ferocity' : has('might') ? 'might' : fewest;
+      else if (starPlan !== 'spread') pick = has(starPlan) ? starPlan : has('might') ? 'might' : fewest;
+      if (!addStar(h, pick)) break;
+      mark(s, `  ★ ${h.name} sætter en stjerne i ${pick} (${STAR_ORDER.filter(id => h.stars[id]).map(id => `${id} ${h.stars[id]}`).join(' · ')})`);
+    }
   }
 }
 
 /** Heltens tilstand til loggen: level, gear-tiers, heltens ascension og points sat. */
 function describe(s: GameState, h: Hero): string {
-  return `Lv ${h.level} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · asc ${h.ascensions}${ascensionPending(h) ? ` (+${ascensionPending(h)} venter)` : ''}${h.mount ? ' · rider' : ''} · ${pointsSpent(h)} points · shop ${shopLevels(s)}`;
+  return `Lv ${h.level}/${levelCap(h.ascensions)} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · asc ${h.ascensions}${ascensionPending(h) ? ` (+${ascensionPending(h)} venter)` : ''}${h.mount ? ' · rider' : ''} · ${pointsSpent(h)} points · shop ${shopLevels(s)}`;
 }
 
 /** Hvor stor en del af et slag heltens Armor tager fra hver Swift-fjende i de åbne zoner (og fra bosser med Swift, der er nået), fx "Spider 12%". */
@@ -283,6 +316,8 @@ const dSamples: string[] = [];
 /** Hvornår hvert 5. floor blev klaret første gang. */
 const dFirst: string[] = [];
 let dLongest = 0, dBeat = 0;
+/** Level Cap-modellen: XP tjent i alt og XP, der gik tabt ved loftet, og sekunder ved loftet pr. helt. */
+const capLog = { xp: 0, lost: 0, seconds: new Map<string, number>(), reached: [] as string[] };
 /** Forsøget, der er i gang: hvornår det startede, rekorden dengang, og det, der gjorde helten stærkere siden sidst. */
 let run = null as { at: number; was: number; why: string } | null;
 /** Botten sender den helt ind, der står til at nå længst, hvis det slår rekorden. */
@@ -323,7 +358,14 @@ function pass(seconds: number): GameEvent[] {
   for (let left = Math.min(seconds, end - s.time); left > 1e-6; left -= 1) {
     const dv: GameEvent[] = [];
     advance(s, Math.min(1, left), undefined, dv);
+    for (const h of s.heroes) {
+      if (h.level < levelCap(h.ascensions)) continue;
+      capLog.seconds.set(h.id, (capLog.seconds.get(h.id) ?? 0) + Math.min(1, left));
+      // XP fra kills i dette sekund er gået tabt (helten stod på loftet).
+      for (const e of dv) if (e.t === 'kill' && e.hero === h.id) capLog.lost += e.xp;
+    }
     for (const e of dv) {
+      if (e.t === 'kill') capLog.xp += e.xp;
       if (e.t === 'floor' && e.first && e.floor % 5 === 0) dFirst.push(`${e.floor}: ${fmtTime(s.time).trim()}`);
       if (e.t === 'floorUnlock') mark(s, `▼ Floor ${e.floor} · ${DUNGEON_UNLOCKS.find(u => u.id === e.id)!.name} (${describe(s, dungeonRunner(s) ?? lead(s))})`);
       if (e.t === 'recruit') mark(s, '▼ Hero 2 slutter sig til');
@@ -393,6 +435,7 @@ while (s.time < end - 1e-6) {
   doBounties(s);
   if (shopUnlocked(s)) buyShopUpgrades(s);
   if (ascensionUnlocked(s)) tryAscend(s);
+  placeStars(s);
   placePoints(s);
   chooseTargets(s);
 }
@@ -409,11 +452,18 @@ console.log(`Dungeon: rekord floor ${s.dungeon.record} · ${s.dungeon.attempts} 
 console.log('  Rekord over tid: ' + dSamples.join(' · '));
 console.log('  Floor klaret: ' + dFirst.join(' · '));
 console.log();
+{
+  const share = (h: Hero) => `${h.name} ${Math.round(((capLog.seconds.get(h.id) ?? 0) / Math.max(1, s.time)) * 100)}%`;
+  console.log(`Ascension: loft ${ASCENSION.cap}, så ${ASCENSION.capNext} og ${ASCENSION.capStep} mere pr. ascension · styrke ×${ASCENSION.power} og XP +${Math.round(ASCENSION.xp * 100)}% pr. ascension · stjerner: ${starPlan}`);
+  console.log(`  XP tabt ved loftet: ${Math.round((capLog.lost / Math.max(1, capLog.xp)) * 100)}% af al XP fra kills · tid ved loftet: ${s.heroes.map(share).join(' · ')}`);
+  console.log('  Stjerner: ' + s.heroes.map(h => `${h.name} ${STAR_ORDER.filter(id => h.stars[id]).map(id => `${id} ${h.stars[id]}`).join(', ') || 'ingen'}`).join(' · '));
+  console.log();
+}
 console.log('Slutstatus');
 for (const h of s.heroes) {
   const hs = heroStats(s, h);
   const m = mobDef(h.target);
-  console.log(`  ${h.name}: Ascension ${h.ascensions} (+${ascensionPending(h)} venter) efter ${redeems.get(h.id) ?? 0} indløsninger · ${fmt(h.ascXp)} XP i alt · XP ×${xpBoost(h).toFixed(2)}${h.mount ? ` · rider ${mountDef(h.mount).name}` : ''} · ${SKILLS.map(k => `${k.name} ${h.build.points[k.id]}/${k.max}`).join(' · ')}`);
+  console.log(`  ${h.name}: Ascension ${h.ascensions}${ascensionPending(h) ? ' (står på loftet)' : ''} · ${fmt(h.ascXp)} XP i alt · XP ×${xpBoost(h).toFixed(2)}${h.mount ? ` · rider ${mountDef(h.mount).name}` : ''} · ${SKILLS.map(k => `${k.name} ${h.build.points[k.id]}/${k.max}`).join(' · ')}`);
   console.log(`  ${h.name} Lv ${h.level} · Dmg ${fmt(hs.damage)} · HP ${fmt(hs.maxHp)} · ${hs.speed.toFixed(2)}/s · Armor ${fmt(hs.block)} · Crit ${Math.round(hs.critChance * 100)}% ×${hs.critMult.toFixed(1)} · Pierce ${Math.round(hs.pierce * 100)}% · farmer ${m.name} (Lv ${m.level}, XP ×${xpMult(h.level, m.level).toFixed(1)})`);
 }
 console.log('  Gear:  ' + SLOTS.map(sl => {

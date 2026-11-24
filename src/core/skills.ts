@@ -1,9 +1,9 @@
 // Skill points: hvert level giver ét point, som spilleren selv sætter i heltens skills (Might, Vigor, Haste osv.).
-// Points er heltens egne, og det er heltens egen ascension, der åbner nye skills og giver points fra start.
+// Points er heltens egne, og det er heltens egen ascension, der åbner nye skills og giver stjerner (se nederst).
 // En ascension nulstiller både level og points, så helten kan bygges om, og "Repeat last build" sætter dem i samme rækkefølge
 // som sidst, efterhånden som levels kommer. Uden for en ascension koster det Gold at starte forfra.
-// Tallene ligger i SKILLS, HEAD_START og ASCENSION i data.ts.
-import { ASCENSION, HEAD_START, SKILLS, type SkillDef, type SkillId } from './data';
+// Tallene ligger i SKILLS, STAR og ASCENSION i data.ts.
+import { ASCENSION, SKILLS, STAR, STAR_MAX, type SkillDef, type SkillId } from './data';
 import { emptyPoints, type GameState, type Hero } from './state';
 
 const BY = new Map(SKILLS.map(k => [k.id, k]));
@@ -17,16 +17,31 @@ export function skillDef(id: SkillId): SkillDef {
 /** Om helten kan sætte points i en skill endnu. Nogle åbner først ved en bestemt ascension. */
 export const skillOpen = (h: Hero, id: SkillId): boolean => h.ascensions >= skillDef(id).opens;
 
-/** Points, helten har fra Lv 1 (breakpointet Head start). */
-export const headStart = (h: Hero): number => HEAD_START.reduce((n, x) => (h.ascensions >= x.at ? Math.max(n, x.points) : n), 0);
-
-/** Points, helten har i alt: ét pr. level over 1, plus dem fra Head start. */
-export const pointsTotal = (h: Hero): number => h.level - 1 + headStart(h);
+/** Points, helten har i alt: ét pr. level over 1. */
+export const pointsTotal = (h: Hero): number => h.level - 1;
 export const pointsSpent = (h: Hero): number => h.build.order.length;
 export const pointsFree = (h: Hero): number => Math.max(0, pointsTotal(h) - pointsSpent(h));
 
 /** Hvor mange points der er plads til i en skill endnu. 0 for en skill, der ikke er åben. */
-export const skillRoom = (h: Hero, id: SkillId): number => (skillOpen(h, id) ? skillDef(id).max - h.build.points[id] : 0);
+/** Loftet for points i en skill: skillens eget, plus det, heltens stjerner i den hæver det med. */
+export const skillMax = (h: Hero, id: SkillId): number => skillDef(id).max + STAR[id].max * h.stars[id];
+export const skillRoom = (h: Hero, id: SkillId): number => (skillOpen(h, id) ? skillMax(h, id) - h.build.points[id] : 0);
+
+// ---------- stjerner ----------
+// Hver ascension giver én stjerne. Spilleren sætter den i en åben skill, og den nulstilles aldrig: den giver sit eget tillæg (STAR.value)
+// og hæver skillens loft for almindelige points (STAR.max). Der kan højst stå STAR_MAX stjerner i én skill.
+/** Stjerner, helten har fået: én pr. ascension. */
+export const starsTotal = (h: Hero): number => h.ascensions;
+export const starsPlaced = (h: Hero): number => SKILLS.reduce((n, k) => n + h.stars[k.id], 0);
+/** Stjerner, der venter på at blive sat. 0, når alle åbne skills er fulde af stjerner. */
+export const starsFree = (h: Hero): number => (SKILLS.some(k => skillOpen(h, k.id) && h.stars[k.id] < STAR_MAX) ? Math.max(0, starsTotal(h) - starsPlaced(h)) : 0);
+export const canAddStar = (h: Hero, id: SkillId): boolean => starsPlaced(h) < starsTotal(h) && skillOpen(h, id) && h.stars[id] < STAR_MAX;
+/** Sætter en stjerne i en åben skill. Den nulstilles aldrig. */
+export function addStar(h: Hero, id: SkillId): boolean {
+  if (!canAddStar(h, id)) return false;
+  h.stars[id]++;
+  return true;
+}
 export const canAddPoint = (h: Hero, id: SkillId): boolean => pointsFree(h) > 0 && skillRoom(h, id) > 0;
 
 /** Sætter op til `n` points i en skill. Returnerer, hvor mange der blev sat. */

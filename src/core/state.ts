@@ -65,11 +65,13 @@ export interface Hero {
   level: number;
   /** XP mod næste level. */
   xp: number;
-  /** Heltens ascension level: de levels, den har indløst. Giver XP og Damage og Health til helten selv og åbner dens skills (se ascension.ts). */
+  /** Hvor mange gange helten har ascendet. Giver XP og Damage og Health til helten selv, hæver dens loft for level og åbner dens skills (se ascension.ts). */
   ascensions: number;
-  /** Al XP, helten har tjent, nogensinde. Den nulstilles aldrig og bestemmer, hvor mange ascension levels helten har optjent. */
+  /** Al XP, helten har tjent, nogensinde. Kun en tæller (den styrede ascension til 23. nov. 2026). XP ved loftet tæller ikke med. */
   ascXp: number;
   build: Build;
+  /** Stjerner pr. skill: én pr. ascension, sat af spilleren, og de nulstilles aldrig (se STAR i data.ts). */
+  stars: Record<SkillId, number>;
   /** Det mount, helten rider (mount-id), eller null. Et mount har kun én rytter (se mount.ts). */
   mount: string | null;
   /** Mob-id, helten farmer. */
@@ -183,6 +185,7 @@ export function newHero(id: string, name: string, target = MOBS[0]!.id): Hero {
     level: 1, xp: 0,
     ascensions: 0, ascXp: 0,
     build: newBuild(),
+    stars: emptyPoints(),
     mount: null,
     target,
     // hp sættes til max-liv ved første tick.

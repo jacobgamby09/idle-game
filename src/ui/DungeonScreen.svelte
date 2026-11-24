@@ -1,23 +1,21 @@
 <script lang="ts">
   // Endless Dungeon: rekorden, det næste floor, der åbner noget, knappen, der sender en helt ind, og stigen med floors.
+  // Skærmen har ingen forklarende tekst (Jacobs ønske 23. nov. 2026): reglerne står i wikien, og knappen siger, hvor forsøget starter.
   // Dungeonen er et forsøg og ikke et sted at farme: helten klatrer, til den dør, og går så tilbage til sin mob.
   // Stigen viser fra start, hvilke floors der åbner noget, men ikke hvad. Reglerne ligger i core/dungeon.ts.
   import {
-    DUNGEON, DUNGEON_UNLOCKS, bountiesUnlocked, canEnterDungeon, dungeonReach, dungeonRunner, dungeonStart, enterDungeon, isGuardFloor, isMountEnemy, leaveDungeon, nextUnlock,
-    type GameEvent, type Hero,
+    DUNGEON, DUNGEON_UNLOCKS, bountiesUnlocked, canEnterDungeon, dungeonStart, enterDungeon, isGuardFloor, isMountEnemy, nextUnlock,
+    type Hero,
   } from '../core/index';
-  import { emit, game, go, save, ui } from './game.svelte';
+  import { game, save, ui } from './game.svelte';
   import Icon from './Icon.svelte';
 
   const record = $derived(game.dungeon.record);
   const next = $derived(nextUnlock(game));
   /** Det seneste mærke, der er nået, så bjælken viser vejen fra det til det næste. */
   const prev = $derived(DUNGEON_UNLOCKS.filter(u => u.floor <= record).at(-1)?.floor ?? 0);
-  const runner = $derived(dungeonRunner(game));
   const start = $derived(dungeonStart(game));
   const hero = $derived(game.heroes[Math.min(ui.hero, game.heroes.length - 1)]!);
-  /** Om helten står til at slå rekorden (et skøn uden tilfældighed, se dungeonReach). */
-  const strong = $derived(dungeonReach(game, hero) > record);
 
   /** Hvorfor helten ikke kan gå ind lige nu, eller null. */
   function blocked(h: Hero): string | null {
@@ -32,14 +30,11 @@
   const marksKnown = $derived(bountiesUnlocked(game));
 
   function enter() {
+    const before = game.dungeon.record;
     if (!enterDungeon(game, hero)) return;
     save();
-    // Forsøget ses i banen på heltens kort.
-    go('battle');
-  }
-  function retreat() {
-    const ev: GameEvent[] = [];
-    if (runner && leaveDungeon(game, runner, ev)) ev.forEach(emit);
+    // Forsøget fylder skærmen, til det er slut (DungeonRun.svelte). Resten af UI'et er væk imens.
+    ui.run = { hero: hero.id, from: hero.fight.floor, record: before };
   }
 
   /** Stigen: alle floors med et mærke og alle vogtere, ned til et stykke under rekorden. */
@@ -58,7 +53,7 @@
 </script>
 
 <div class="view-in">
-  <div class="shead"><h1>Endless Dungeon</h1><span class="sub">How far you have come</span></div>
+  <div class="shead"><h1>Endless Dungeon</h1></div>
 
   <section class="card rec">
     <div class="big">
@@ -70,42 +65,22 @@
         <div class="row"><span>Next unlock</span><b>Floor {next.floor}</b></div>
         <div class="meter" role="img" aria-label="Floor {record} of {next.floor}"><i style="width:{Math.min(100, ((record - prev) / (next.floor - prev)) * 100)}%"></i></div>
       </div>
-    {:else}
-      <p class="sub">Every mark is reached. The floors keep going.</p>
     {/if}
   </section>
 
   <section class="card go">
-    {#if runner}
-      <div class="row">
-        <b>{runner.name} is on floor {runner.fight.floor}</b>
-        <span class="chip">Started on {start > runner.fight.floor ? runner.fight.floor : start}</span>
+    {#if game.heroes.length > 1}
+      <div class="seg" role="group" aria-label="Hero to send">
+        {#each game.heroes as h, i (h.id)}
+          <button type="button" aria-pressed={ui.hero === i} onclick={() => (ui.hero = i)}>{h.name} · Lv {h.level}</button>
+        {/each}
       </div>
-      <p class="sub">The attempt ends when {runner.name} falls. Then it is back to its mob.</p>
-      <div class="btns">
-        <button type="button" class="btn" onclick={retreat}>Retreat</button>
-        <button type="button" class="btn primary" onclick={() => go('battle')}>Watch in Battle ›</button>
-      </div>
-    {:else}
-      {#if game.heroes.length > 1}
-        <div class="seg" role="group" aria-label="Hero to send">
-          {#each game.heroes as h, i (h.id)}
-            <button type="button" aria-pressed={ui.hero === i} onclick={() => (ui.hero = i)}>{h.name} · Lv {h.level}</button>
-          {/each}
-        </div>
-      {/if}
-      <p class="sub">
-        {hero.name} goes in with full Health on <b>floor {start}</b> and climbs until it falls.
-        {#if record > 0}
-          {#if strong}<span class="ok">Strong enough to pass floor {record}.</span>{:else}<span class="no">Not strong enough to pass floor {record} yet.</span>{/if}
-        {/if}
-      </p>
-      <button type="button" class="btn primary block" disabled={!canEnterDungeon(game, hero)} onclick={enter}>Enter the dungeon</button>
-      {#if stop}<p class="sub">{stop}</p>{/if}
     {/if}
+    <button type="button" class="btn primary block" disabled={!canEnterDungeon(game, hero)} onclick={enter}>Enter Dungeon at floor {start}</button>
+    {#if stop}<p class="sub">{stop}</p>{/if}
   </section>
 
-  <div class="sec"><h2>Floors</h2><span class="sub">Some floors unlock something new.</span></div>
+  <h2>Floors</h2>
   <ol class="ladder">
     {#each rows as r (r.floor)}
       <li class="rung" class:done={r.done} class:next={next?.floor === r.floor} class:mark={!!r.unlock}>
@@ -128,7 +103,6 @@
       </li>
     {/each}
   </ol>
-  <p class="sub foot">Every {DUNGEON.guardEvery}th floor is a Guardian. Beat it and the next attempt starts right after it. A floor pays Gold and XP the first time you clear it.</p>
 </div>
 
 <style>
@@ -142,17 +116,9 @@
   .meter i { display: block; height: 100%; background: var(--accent); }
 
   .go { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
-  .go .row b { font: 700 14px var(--f-mono); }
-  .go .sub b { color: var(--ink); }
-  .ok { color: var(--hero); }
-  .no { color: var(--muted); }
-  .btns { display: flex; gap: 8px; }
-  .btns .primary { flex: 1; }
   .btn:disabled { opacity: .45; cursor: default; }
   .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
 
-  .sec { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 4px; }
-  .sec h2 { margin: 0; }
   .ladder { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--surface); overflow: hidden; }
   .rung { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px; border-top: 1px solid var(--rule); }
   .rung:first-child { border-top: 0; }
@@ -169,5 +135,4 @@
   .rung.done .what b { color: var(--ink); }
   .rung.next { background: var(--accent-soft); }
   .rung.next .num { color: var(--ink); }
-  .foot { margin-top: -2px; }
 </style>

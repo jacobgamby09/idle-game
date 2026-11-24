@@ -1,9 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, type GameEvent } from './core/index';
+  import { BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, type GameEvent } from './core/index';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AwaySheet from './ui/AwaySheet.svelte';
   import BountiesScreen from './ui/BountiesScreen.svelte';
+  import DungeonRun from './ui/DungeonRun.svelte';
   import DungeonScreen from './ui/DungeonScreen.svelte';
   import Battle from './ui/battle/Battle.svelte';
   import { laneEvent, resetFx, stepFx } from './ui/battle/lane';
@@ -42,13 +43,13 @@
   const bossReady = $derived(
     BOSSES.some(b => bossStatus(game, b.id) === 'ready') && !game.heroes.some(h => h.fight.mode === 'boss'),
   );
-  /** Skill points, der venter på at blive sat. */
-  const points = $derived(game.heroes.reduce((n, h) => n + pointsToPlace(h), 0));
+  /** Skill points og stjerner, der venter på at blive sat. */
+  const points = $derived(game.heroes.reduce((n, h) => n + pointsToPlace(h) + starsFree(h), 0));
   /** En helt står til at slå rekorden i Endless Dungeon. */
   const dungeonCall = $derived(game.dungeon.seen && dungeonReady(game));
   /** Systemerne åbnes af floors i dungeonen. Et låst felt i menuen viser sit floor. */
   const ascensionOpen = $derived(ascensionUnlocked(game));
-  /** En helt har et ascension level, der venter på at blive indløst. */
+  /** En helt står på sit loft for level og kan ascende. */
   const ascendReady = $derived(ascensionOpen && game.heroes.some(h => canAscend(h)));
   const masteryOpen = $derived(masteryUnlocked(game));
   const shopOpen = $derived(shopUnlocked(game));
@@ -109,6 +110,12 @@
     if (view) view.scrollTop = 0;
   });
 
+  // En helt i dungeonen låser altid skærmen til sit forsøg, uanset hvordan den kom derind.
+  $effect(() => {
+    const r = game.dungeon.seen ? dungeonRunner(game) : undefined;
+    if (r && !ui.run) ui.run = { hero: r.id, from: r.fight.floor, record: game.dungeon.record };
+  });
+
   /** Om Shield-slottet var åbent før den seneste hændelse, så unlock-kortet kan se, hvornår det åbner. */
   let shieldOpen = slotOpen(game, 'shield');
   function toastEvent(e: GameEvent) {
@@ -135,13 +142,15 @@
       if (!carded) toast(`<b>${name} Lv ${e.level}</b>${gift} · faster, and a harder Charge`, 6000);
     }
     if (e.t === 'recruit' && ui.screen !== 'hero') ui.fresh.hero = true;
-    if (e.t === 'floor' && e.marks > 0) toast(`<b>Guardian down</b> · floor ${e.floor} · +${e.marks} Marks`, 4500);
-    if (e.t === 'floorUnlock') {
+    // Mens forsøget fylder skærmen, står floors, Marks og det nye i dets egen oversigt (DungeonRun.svelte).
+    const watched = !!ui.run;
+    if (e.t === 'floor' && e.marks > 0 && !watched) toast(`<b>Guardian down</b> · floor ${e.floor} · +${e.marks} Marks`, 4500);
+    if (e.t === 'floorUnlock' && !watched) {
       // Det, der er bygget, har sit eget unlock-kort. Resten får en besked, så mærket ikke er tavst.
       const u = DUNGEON_UNLOCKS.find(x => x.id === e.id);
       if (u && !u.built) toast(`<b>Floor ${e.floor}</b> · ${u.name} · coming later`, 6000);
     }
-    if (e.t === 'dungeonEnd') {
+    if (e.t === 'dungeonEnd' && !watched) {
       const name = game.heroes.find(x => x.id === e.hero)?.name ?? 'Your hero';
       if (e.record) toast(`<b>Floor ${e.reached}</b> · new record`, 5000);
       else toast(e.left ? `<b>${name}</b> left the dungeon on floor ${e.reached + 1}` : `<b>${name}</b> fell on floor ${e.reached + 1} · the record is floor ${game.dungeon.record}`, 4500);
@@ -197,6 +206,14 @@
 <div class="app">
   {#if !game.dungeon.seen}
   <Opening />
+  {:else if ui.run}
+  <!-- Et forsøg i dungeonen låser alt andet, til det er slut. Beskeder kan stadig ses, og unlock-kort venter. -->
+  <DungeonRun />
+  <div class="toast-box low" aria-live="polite">
+    {#each toasts as t (t.id)}
+      <div class="toast">{@html t.html}</div>
+    {/each}
+  </div>
   {:else}
   <header class="hud">
     <div class="hud-in">
@@ -300,6 +317,7 @@
 
   @keyframes up { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
   .toast-box { position: absolute; left: 0; right: 0; bottom: 76px; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 var(--gutter-r) 0 var(--gutter-l); pointer-events: none; }
+  .toast-box.low { bottom: 16px; }
   .toast { background: var(--ink); color: var(--surface); border-radius: 10px; padding: 9px 12px; font-size: 13px; max-width: 100%; animation: up .2s ease-out; }
   .toast :global(b) { font-family: var(--f-mono); font-size: 12px; }
   @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

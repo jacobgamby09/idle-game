@@ -55,6 +55,11 @@ export const ui = $state({
   mobSheet: null as number | null,
   /** En zone, Zones skal folde ud næste gang (sat af unlock-kortet for en ny zone). Zones nulstiller den. */
   zone: null as string | null,
+  /**
+   * Et forsøg i Endless Dungeon, der fylder skærmen (se DungeonRun.svelte): helten, floor'et, den gik ind på, og rekorden før.
+   * Sat, når helten sendes ind, og nulstillet, når spilleren har set, hvordan det gik. Imens er resten af UI'et væk.
+   */
+  run: null as { hero: string; from: number; record: number } | null,
   speed: 1,
   /** Skærme, der lige er låst op og ikke er åbnet endnu. De får et NEW-mærke i menuen. */
   fresh: Object.fromEntries((boot?.fresh ?? []).filter(k => k in TITLES).map(k => [k, true])) as Partial<Record<Screen, true>>,
@@ -223,6 +228,7 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.hero = 0;
   ui.mobSheet = null;
   ui.zone = null;
+  ui.run = null;
   ui.fresh = {};
   unlocks.queue.length = 0;
   away.report = null;

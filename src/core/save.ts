@@ -1,6 +1,5 @@
 import Decimal from 'break_eternity.js';
-import { BOSSES, BOUNTY_CHAIN, MAX_TIER, MOBS, MOUNTS, PERKS, SHOP, SKILLS, SLOTS, unlockFloor, xpToNext, type BountyKind, type PerkId, type ShopId, type SkillId, type SlotId } from './data';
-import { ascensionTotal } from './ascension';
+import { BOSSES, BOUNTY_CHAIN, MAX_TIER, MOBS, MOUNTS, PERKS, SHOP, SKILLS, SLOTS, STAR_MAX, levelCap, unlockFloor, xpToNext, type BountyKind, type PerkId, type ShopId, type SkillId, type SlotId } from './data';
 import { syncRecruits } from './dungeon';
 import { seatMounts, wardenMount } from './mount';
 import { addPoint } from './skills';
@@ -13,7 +12,7 @@ import { zoneOpen } from './zones';
 // Kampen gemmes ikke. Helten starter på vej mod sin mob med fuldt liv, og et bossforsøg eller et forsøg i dungeonen i gang er afbrudt (det er gratis at prøve igen).
 
 /** Hæves, når formatet ændres på en måde, der kræver en omskrivning i `migrate`. */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 export interface SavedHero {
   id: string;
@@ -26,6 +25,8 @@ export interface SavedHero {
   ascXp?: number;
   /** Det mount, helten rider. */
   mount?: string | null;
+  /** Stjerner pr. skill. */
+  stars?: Record<string, number>;
   /** Heltens skill points som rækkefølgen, de er sat i. Tallene pr. skill regnes ud fra den ved indlæsning. */
   build: { order: string[]; last: string[]; queue: string[]; repeat: boolean };
 }
@@ -65,7 +66,7 @@ export function toSave(s: GameState, at: number, fresh: string[] = []): SaveFile
       gold: s.gold.toString(),
       heroes: s.heroes.map(h => ({
         id: h.id, name: h.name, level: h.level, xp: h.xp, target: h.target,
-        ascensions: h.ascensions, ascXp: h.ascXp, mount: h.mount,
+        ascensions: h.ascensions, ascXp: h.ascXp, mount: h.mount, stars: { ...h.stars },
         build: { order: [...h.build.order], last: [...h.build.last], queue: [...h.build.queue], repeat: h.build.repeat },
       })),
       gear: Object.fromEntries(SLOTS.map(sl => [sl.id, { best: s.gear[sl.id].best, stash: [...s.gear[sl.id].stash] }])),
@@ -119,6 +120,15 @@ const RECRUIT_PRICE = 150;
 
 /** De gamle krav til systemerne i version 6 og ældre: Gold tjent, kills, hentede bounties og heltens level. */
 const OLD_UNLOCK = { shopGold: 25, bountyKills: 10, ascensionLevel: 14, recruitAt: 50 };
+
+/** Kurven i version 6 og 7: ascension level n kostede base × growth^(n − 1) XP. `toNew` regner de gamle levels om til de nye ascensions. */
+const OLD_CURVE = { base: 776, growth: 1.5, toNew: 9 / 19 };
+/** Hvor mange af de gamle ascension levels `xp` rakte til. */
+function oldAscensionEarned(xp: number): number {
+  let n = 0;
+  for (let sum = OLD_CURVE.base; sum <= xp && n < 200; sum += OLD_CURVE.base * OLD_CURVE.growth ** n) n++;
+  return n;
+}
 
 /** Kravet til en ascension i version 4 og 5: Lv 14 første gang og 5 levels mere for hver. */
 const OLD_ASCEND = { first: 14, step: 5 };
@@ -201,6 +211,21 @@ function migrate(file: Obj): Obj {
     }
     file.v = 7;
   }
+  if (file.v === 7) {
+    // Ascension er ikke længere et level, der optjenes af al XP, men et tryk ved heltens loft for level, og hver ascension giver en stjerne.
+    // De gamle ascension levels (indløste og dem, der ventede) regnes om, så styrken er nogenlunde den samme: 19 gamle svarer til 9 nye.
+    // Loftet skal også kunne rumme heltens level, så en helt over sit loft får de ascensions, der mangler. Stjernerne er frie og sættes af spilleren.
+    const st = isObj(file.state) ? file.state : null;
+    for (const h of st && Array.isArray(st.heroes) ? st.heroes.filter(isObj) : []) {
+      const old = Math.max(int(h.ascensions, 0), oldAscensionEarned(num(h.ascXp, 0)));
+      let n = Math.round(old * OLD_CURVE.toNew);
+      const level = int(h.level, 1, 1);
+      while (levelCap(n) < level) n++;
+      h.ascensions = n;
+      delete h.stars;
+    }
+    file.v = 8;
+  }
   return file;
 }
 
@@ -209,12 +234,16 @@ function loadHero(raw: unknown, i: number, s: GameState): Hero {
   const want = str(o.target, MOBS[0]!.id);
   const mob = MOBS.find(m => m.id === want);
   const h = newHero(str(o.id, 'hero-' + (i + 1)), str(o.name, 'Hero ' + (i + 1)), mob && zoneOpen(s, mob.zone) ? mob.id : MOBS[0]!.id);
-  h.level = int(o.level, 1, 1);
-  h.xp = num(o.xp, 0);
   h.ascensions = int(o.ascensions, 0);
-  // Helten kan ikke have indløst flere ascension levels, end dens XP rækker til.
-  h.ascXp = Math.max(num(o.ascXp, 0), ascensionTotal(h.ascensions));
+  // Helten kan ikke stå over sit loft, og ved loftet har den ingen XP mod det næste level.
+  h.level = Math.min(int(o.level, 1, 1), levelCap(h.ascensions));
+  h.xp = h.level >= levelCap(h.ascensions) ? 0 : num(o.xp, 0);
+  h.ascXp = num(o.ascXp, 0);
   h.mount = typeof o.mount === 'string' ? o.mount : null;
+  // Stjernerne læses før points, fordi de hæver skillenes lofter. Der kan ikke være flere, end helten har ascensions til.
+  const stars = isObj(o.stars) ? o.stars : {};
+  let left = h.ascensions;
+  for (const k of SKILLS) { h.stars[k.id] = k.opens <= h.ascensions ? Math.min(left, STAR_MAX, int(stars[k.id], 0)) : 0; left -= h.stars[k.id]; }
   // Points sættes i den gemte rækkefølge med de samme regler som i spillet, så de aldrig kan være flere, end level og lofter tillader.
   const b = isObj(o.build) ? o.build : {};
   const ids = (v: unknown): SkillId[] => (Array.isArray(v) ? v.filter((x): x is SkillId => SKILLS.some(k => k.id === x)) : []);

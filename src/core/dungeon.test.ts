@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  CHEST_CHANCE, DUNGEON, DUNGEON_UNLOCKS, HERO_NAMES, MOBS, MOUNT_CHANCE, SAVE_VERSION,
-  addItems, advance, ascensionUnlocked, bountiesStarted, bountiesUnlocked, canAscend, canEnterDungeon, challenge, chestTuning, dungeonReach, dungeonReady,
+  CHEST_CHANCE, DUNGEON, DUNGEON_UNLOCKS, Decimal, HERO_NAMES, MOBS, MOUNT_CHANCE, SAVE_VERSION,
+  addItems, advance, ascensionUnlocked, bountiesStarted, bountiesUnlocked, buyShop, canAscend, canEnterDungeon, challenge, chestTuning, dungeonReach, dungeonReady,
   dungeonRunner, dungeonStart, endOpening, enterDungeon, floorDef, floorPower, fromSave, heroRecruited, heroStats, isGuardFloor, leaveDungeon, masteryUnlocked,
-  mobDef, mountTuning, newGame, nextUnlock, offlineProgress, setTarget, shopUnlocked, startOpening, tick, toSave, unlockFloor,
-  type GameEvent, type GameState, type Hero,
+  levelCap, mobDef, mountTuning, newGame, nextUnlock, offlineProgress, setTarget, shopUnlocked, startOpening, tick, toSave, unlockFloor, walkHeal,
+  type GameEvent, type GameState, type Hero, type ShopId,
 } from './index';
 
 afterEach(() => { chestTuning.chance = CHEST_CHANCE; mountTuning.chance = MOUNT_CHANCE; });
@@ -14,10 +14,20 @@ function runAttempt(s: GameState, h: Hero, ev: GameEvent[] = [], seconds = 600):
   for (let t = 0; t < seconds && h.fight.mode === 'dungeon'; t += 0.05) tick(s, 0.05, ev);
   return ev;
 }
+/** Køber en upgrade i shoppen helt op. */
+function max(s: GameState, id: ShopId): void {
+  s.dungeon.record = Math.max(s.dungeon.record, unlockFloor('shop'));
+  s.gold = new Decimal(1e12);
+  while (buyShop(s, id)) { /* til loftet */ }
+  s.dungeon.record = 0;
+  s.gold = new Decimal(0);
+}
 /** En helt, der er stærk nok til at nå langt. */
 function strong(s: GameState, level = 40): Hero {
   const h = s.heroes[0]!;
   h.level = level;
+  // Nok ascensions til, at heltens loft ligger over dens level, så den stadig kan få XP.
+  while (levelCap(h.ascensions) <= level) h.ascensions++;
   addItems(s, 'weapon', 4); addItems(s, 'armor', 4); addItems(s, 'amulet', 3);
   return h;
 }
@@ -123,6 +133,37 @@ describe('dungeon: et forsøg', () => {
     expect(canAscend(h)).toBe(false);
   });
 
+  it('helten heler ikke mellem floors, og en vogter, der falder, heler den helt', () => {
+    const s = newGame(4), h = strong(s, 20);
+    max(s, 'rest');
+    expect(walkHeal(s)).toBeGreaterThan(0.2);
+    enterDungeon(s, h);
+    // Helten er såret fra start, så en heling ville kunne ses.
+    h.fight.hp = heroStats(s, h).maxHp / 2;
+    // Livet falder kun: på turen mellem to floors kommer intet tilbage, heller ikke med Rest fyldt op.
+    let low = h.fight.hp, healed = 0;
+    const ev: GameEvent[] = [];
+    while (h.fight.mode === 'dungeon' && s.dungeon.record < 9) {
+      tick(s, 0.05, ev);
+      if (h.fight.mode !== 'dungeon') break;
+      healed = Math.max(healed, h.fight.hp - low);
+      low = Math.min(low, h.fight.hp);
+    }
+    expect(s.dungeon.record).toBe(9);
+    expect(healed).toBe(0);
+    expect(low).toBeLessThanOrEqual(heroStats(s, h).maxHp / 2);
+    // Vogteren på floor 10 falder, og helten står med fuldt liv til den næste blok.
+    while (h.fight.mode === 'dungeon' && s.dungeon.record < 10) tick(s, 0.05, ev);
+    expect(s.dungeon.record).toBe(10);
+    expect(h.fight.hp).toBe(heroStats(s, h).maxHp);
+    // Derfor er et nyt forsøg fra checkpointet ikke bedre end at fortsætte: skønnet er det samme fra floor 1 og fra floor 11.
+    leaveDungeon(s, h);
+    const fresh = newGame(4), other = strong(fresh, 20);
+    max(fresh, 'rest');
+    other.level = h.level; other.xp = h.xp;
+    expect(dungeonReach(fresh, other, 1)).toBe(dungeonReach(s, h, 11));
+  });
+
   it('et floor giver kun Gold og XP første gang, og det er ikke et kill', () => {
     const s = newGame(5), h = strong(s);
     chestTuning.chance = 0; mountTuning.chance = 0;
@@ -215,8 +256,9 @@ describe('dungeon: floors åbner systemerne', () => {
   });
 
   it('et nyt spil har intet åbent, og hvert floor åbner sit system, når det klares', () => {
+    const fresh = newGame(9);
+    expect([shopUnlocked(fresh), bountiesUnlocked(fresh), masteryUnlocked(fresh), ascensionUnlocked(fresh), heroRecruited(fresh)]).toEqual([false, false, false, false, false]);
     const s = newGame(9), h = strong(s);
-    expect([shopUnlocked(s), bountiesUnlocked(s), masteryUnlocked(s), ascensionUnlocked(s), heroRecruited(s)]).toEqual([false, false, false, false, false]);
     enterDungeon(s, h);
     const ev = runAttempt(s, h);
     expect(s.dungeon.record).toBeGreaterThanOrEqual(20);
@@ -299,7 +341,8 @@ describe('dungeon: gem og offline', () => {
     expect(r.record.from).toBe(0);
     expect(r.record.to).toBe(s.dungeon.record);
     expect(r.record.to).toBeGreaterThan(10);
-    expect(r.unlocked).toEqual(expect.arrayContaining(['shop', 'mastery', 'ascension', 'bounties']));
+    // (Ascension er allerede åben her, fordi testens helt har ascendet.)
+    expect(r.unlocked).toEqual(expect.arrayContaining(['shop', 'mastery', 'bounties']));
     expect(h.fight.mode).toBe('farm');
     // Uden et forsøg i gang sker der intet i dungeonen.
     const again = offlineProgress(s, 600);

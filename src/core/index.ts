@@ -5,10 +5,10 @@ export * from './state';
 export { rand, randRange } from './rng';
 export { slotStat, addItems, canMerge, merge } from './gear';
 export { heroStats, findHero, addHero, gainXp, type HeroStats } from './hero';
-export { ascend, ascensionCost, ascensionEarned, ascensionPending, ascensionPower, ascensionPowerAt, ascensionProgress, ascensionTotal, ascensionUnlocked, canAscend, homeMob, xpBoost, xpBoostAt } from './ascension';
+export { ascend, ascensionPending, ascensionPower, ascensionPowerAt, ascensionUnlocked, atCap, canAscend, homeMob, xpBoost, xpBoostAt } from './ascension';
 export {
-  addPoint, autoFill, canAddPoint, canRespec, headStart, pointsFree, pointsSpent, pointsToPlace, pointsTotal, respec, respecCost, setRepeat,
-  skillDef, skillOpen, skillRoom,
+  addPoint, autoFill, canAddPoint, canRespec, pointsFree, pointsSpent, pointsToPlace, pointsTotal, respec, respecCost, setRepeat,
+  addStar, canAddStar, skillDef, skillMax, skillOpen, skillRoom, starsFree, starsPlaced, starsTotal,
 } from './skills';
 export { tickHero, enemyStats, estimate, floorOf, soak, type GameEvent, type Estimate, type Difficulty } from './combat';
 export {

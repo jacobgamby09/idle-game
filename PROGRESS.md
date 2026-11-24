@@ -5,24 +5,39 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** Endless Dungeon (23. nov. 2026).
-- **Online:** version 48 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** alt til og med Endless Dungeon er committet og pushet til `main` (23. nov. 2026).
-- **Tests:** 188 består. `npm run check` og `npm run build` er grønne.
+- **Senest tilføjet:** Heroes viser én helt ad gangen, og sværhedsgraden er helt væk fra Zones (24. nov. 2026).
+- **Online:** version 53 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** alt er committet og pushet til `main`. Seneste commit er "Level Cap og stjerner, dungeon uden heling og mindre tekst" (24. nov. 2026).
+- **Tests:** 191 består. `npm run check` og `npm run build` er grønne.
 
 ## Det kan spilles i dag
 
 - **Endless Dungeon:** spillet starter her, rekorden er målestokken, og dens floors åbner systemerne.
 - **Battle:** ét kort pr. helt med banen i pixel art, mob-ark og næste boss.
 - **World 1:** Meadow, Forest og Caves med ni mobs, tre bosser og The Warden.
-- **Heroes:** to helte (Hero 2 fra floor 60), level, skill points og ascension pr. helt.
+- **Heroes:** to helte (Hero 2 fra floor 60), én ad gangen på skærmen, level med et loft, skill points, stjerner og ascension pr. helt.
 - **Gear:** fire slots som spor med merge, fælles for alle helte.
 - **Systemer:** Gold-shop, Mastery med trophy board, Bounties med perks, mounts (Stag) og kister.
 - **Rundt om:** gem og offline-tid, unlock-kort, Wiki, Stats og Options.
 
 ## Log
 
+### 24. nov. 2026
+- **Heroes viser én helt ad gangen:** med flere helte vælges helten i en vælger over boksen, som i Zones og Ascension. En prik i vælgeren viser en helt, der har points eller en stjerne at sætte.
+- **Sværhedsgraden er helt væk:** de farvede kanter på zone-kortenes små mob-felter er fjernet, og wikiens artikel Difficulty med dem.
+- **Mindre tekst på Heroes:** forklaringen nederst på skærmen er væk.
+
 ### 23. nov. 2026
+- **Hjælpeteksten er væk:** mob-rækkerne viser kun navn, egenskaber og loot (ikke Easy til Deadly, XP-effekt og "your hit"), Zones har ingen forklaringer, og bossen gætter ikke på udfaldet.
+- **Endless Dungeon uden tekst:** skærmen har rekord, næste unlock, knap og stige, og knappen hedder "Enter Dungeon at floor 61".
+- **Et forsøg i dungeonen låser alt andet:** HUD, menu og bundbar er væk, til forsøget er slut. Skærmen viser banen, Health og de ti floors til vogteren, og til sidst en oversigt med Continue.
+- **Stjernerne står ved skillens navn** i stedet for forrest i rækken af prikker, så prikkerne står ens i alle skills.
+- **Level Cap og stjerner** afløser den gamle ascension-kurve: helten har ét level med et synligt loft ("Lv 12/16"), ascender ved loftet og får én permanent stjerne at sætte i en skill.
+- **En ascension giver** styrke ×1,15, XP +60 %, et højere loft (16, 20, 25 …) og en stjerne. Højst tre stjerner pr. skill, og Fortune-stjernen giver +10 % gear drops.
+- **Skills åbner** ved ascension 1 (Precision), 2 (Ferocity) og 4 (Fortune). Head start er væk.
+- **Ny stjerne-vælger** på Ascension og Heroes.
+- **Gemmets version 8:** gamle ascension levels regnes om, og stjernerne er frie.
+- **Ingen heling mellem floors i dungeonen:** de ti floors mellem to vogtere klares på ét liv, og en vogter, der falder, heler helten helt. Kurven er justeret en smule, så floor 100 stadig falder kort efter The Warden.
 - **Endless Dungeon** bygget: et forsøg, hvor én helt klatrer floor for floor, til den dør. Rekorden er fælles for kontoen.
 - **Åbningen:** et nyt spil starter i dungeonen uden menuer. Helten vinder floor 1, dør på floor 2 og lander på Slime.
 - **Unlocks på floors:** Shop 2, Bounties 5, Mastery 10, Ascension 20 og Hero 2 60. Floors 70 (Mining) og 100 står som mærker, men åbner intet endnu.

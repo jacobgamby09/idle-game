@@ -1,5 +1,5 @@
 import Decimal from 'break_eternity.js';
-import { ascensionEarned, ascensionUnlocked } from './ascension';
+import { ascensionUnlocked, atCap } from './ascension';
 import { bountiesReady, bountiesStarted } from './bounty';
 import { BOSSES, MAX_TIER, MOUNTS, SLOTS, type SlotId } from './data';
 import { MASTERY, masteryTier, masteryUnlocked } from './mastery';
@@ -23,8 +23,8 @@ export interface OfflineReport {
   gold: Decimal;
   kills: number;
   deaths: number;
-  /** Pr. helt: level før og efter, XP tjent, og hvor mange ascension levels den optjente imens (de venter på Ascend). */
-  heroes: { id: string; name: string; from: number; to: number; xp: number; ascension: number }[];
+  /** Pr. helt: level før og efter, XP tjent, og om den står på sit loft for level nu (så venter en ascension). */
+  heroes: { id: string; name: string; from: number; to: number; xp: number; capped: boolean }[];
   drops: { slot: SlotId; tier: number; n: number }[];
   /** Slots, der fik en ny bedste tier. */
   newBest: { slot: SlotId; tier: number }[];
@@ -78,7 +78,7 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
   };
   for (const b of heroes) {
     const h = s.heroes.find(x => x.id === b.id);
-    if (h) r.heroes.push({ id: h.id, name: h.name, from: b.level, to: h.level, xp: h.ascXp - b.xp, ascension: ascensionEarned(h.ascXp) - ascensionEarned(b.xp) });
+    if (h) r.heroes.push({ id: h.id, name: h.name, from: b.level, to: h.level, xp: h.ascXp - b.xp, capped: atCap(h) });
   }
   for (const g of gear) {
     const now = s.gear[g.slot];

@@ -1,13 +1,30 @@
 <script lang="ts">
-  // Overblik over alle helte: det fælles gear øverst og én boks pr. helt med level, XP og de vigtigste tal.
+  // Heroes: det fælles gear øverst og derunder én helt ad gangen med level, XP og de vigtigste tal.
+  // Med flere helte vælges helten i heltevælgeren, som i Zones og Ascension (Jacobs ønske 24. nov. 2026), så skærmen ikke bliver lang.
   // Boksen har heltens skill points (ét pr. level, se SkillPoints.svelte), og nederst fører en linje til Ascension, når den er låst op.
   // Gear giver grundtallene, og hvert level ganger Damage og Health op (LEVEL_BONUS).
-  import { LEVEL_BONUS, heroMount, ascensionPending, ascensionProgress, ascensionUnlocked, bossDef, canAscend, fmt, heroStats, levelMult, mobDef, slotOpen, xpBoost, xpToNext, zoneDef } from '../core/index';
+  import {
+    ascensionUnlocked, atCap, bossDef, canAscend, fmt, heroMount, heroStats, levelCap, levelMult, mobDef, pointsToPlace, slotOpen, starsFree,
+    xpBoost, xpToNext, zoneDef, type Hero,
+  } from '../core/index';
   import GearSlots from './GearSlots.svelte';
+  import HeroSwitch from './HeroSwitch.svelte';
   import PixelIcon from './PixelIcon.svelte';
   import SkillPoints from './SkillPoints.svelte';
   import { essenceIcon } from './art/sprites';
-  import { game, go } from './game.svelte';
+  import { game, go, ui } from './game.svelte';
+
+  const index = $derived(Math.min(ui.hero, game.heroes.length - 1));
+  const hero = $derived(game.heroes[index]!);
+  const d = $derived(heroStats(game, hero));
+  const need = $derived(xpToNext(hero.level));
+  const boss = $derived(hero.fight.mode === 'boss' && hero.fight.boss ? bossDef(hero.fight.boss) : null);
+  const mob = $derived(mobDef(hero.target));
+  const cap = $derived(levelCap(hero.ascensions));
+  const capped = $derived(atCap(hero));
+  const mount = $derived(heroMount(game, hero));
+  /** En helt, der har points eller en stjerne at sætte, får en prik i vælgeren, så det ikke gemmer sig bag den anden helt. */
+  const waiting = (h: Hero) => pointsToPlace(h) > 0 || starsFree(h) > 0;
 </script>
 
 <div class="view-in">
@@ -17,21 +34,17 @@
   <GearSlots />
 
   <h2>Level and stats</h2>
-  {#each game.heroes as hero, i (hero.id)}
-    {@const d = heroStats(game, hero)}
-    {@const need = xpToNext(hero.level)}
-    {@const boss = hero.fight.mode === 'boss' && hero.fight.boss ? bossDef(hero.fight.boss) : null}
-    {@const mob = mobDef(hero.target)}
-    {@const asc = ascensionProgress(hero)}
+  <HeroSwitch mark={waiting} />
+  {#key hero.id}
     <section class="card hero">
       <div class="row">
         <span class="name">{hero.name}</span>
-        <span class="chip" title="Level multiplies the Damage and Health from gear">Lv {hero.level} · +{Math.round((levelMult(hero.level) - 1) * 100)}%</span>
+        <span class="chip" title="Level multiplies the Damage and Health from gear">Lv {hero.level}/{cap} · +{Math.round((levelMult(hero.level) - 1) * 100)}%</span>
       </div>
-      <div class="meter xp"><i style="width:{Math.min(100, (hero.xp / need) * 100)}%"></i></div>
+      <div class="meter xp"><i style="width:{capped ? 100 : Math.min(100, (hero.xp / need) * 100)}%"></i></div>
       <div class="row">
-        <span class="sub">XP {fmt(hero.xp)} / {fmt(need)}</span>
-        <button type="button" class="where" title="Move {hero.name} on the Zones screen" onclick={() => go('zones', i)}>
+        <span class="sub">{#if capped}At the level cap{:else}XP {fmt(hero.xp)} / {fmt(need)}{/if}</span>
+        <button type="button" class="where" title="Move {hero.name} on the Zones screen" onclick={() => go('zones', index)}>
           {#if hero.fight.mode === 'dungeon'}Dungeon · Floor {hero.fight.floor}{:else}{zoneDef(boss ? boss.zone : mob.zone).name} · {boss ? boss.name : mob.name}{/if}
         </button>
       </div>
@@ -41,26 +54,23 @@
         <div class="st"><small>{slotOpen(game, 'shield') ? 'Speed' : 'Attack speed'}</small><b>{d.speed.toFixed(2)}/s</b></div>
         {#if slotOpen(game, 'shield')}<div class="st" title="Taken off every hit the hero takes"><small>Armor</small><b>{fmt(d.block)}</b></div>{/if}
       </div>
-      {#if d.critChance > 0 || d.pierce > 0 || heroMount(game, hero)}
-        {@const mount = heroMount(game, hero)}
+      {#if d.critChance > 0 || d.pierce > 0 || mount}
         <div class="more">
           {#if mount}<span title="{hero.name} rides this mount. Charge multiplies the first hit of every fight">Rides {mount.def.name} <b>Lv {mount.level}</b> · Charge ×<b>{d.charge.toFixed(2)}</b></span>{/if}
           {#if d.critChance > 0}<span title="Chance for a hit to be critical, and what a critical hit is multiplied by">Crit <b>{Math.round(d.critChance * 100)}%</b> ×<b>{d.critMult.toFixed(1)}</b></span>{/if}
           {#if d.pierce > 0}<span title="Share of an enemy's Armor that is ignored">Pierce <b>{Math.round(d.pierce * 100)}%</b></span>{/if}
         </div>
       {/if}
-      <SkillPoints index={i} />
+      <SkillPoints {index} />
       {#if ascensionUnlocked(game)}
-      <button type="button" class="asc" onclick={() => go('ascension', i)}>
+      <button type="button" class="asc" onclick={() => go('ascension', index)}>
         <span class="a-stat ess"><PixelIcon src={essenceIcon()} /> Ascension {hero.ascensions}</span>
         <span class="a-stat xp">XP ×{xpBoost(hero).toFixed(2)}</span>
-        <span class="a-go">{canAscend(hero) ? `Ascend +${ascensionPending(hero)}` : ascensionPending(hero) ? `+${ascensionPending(hero)} waiting` : `Next ${Math.floor((asc.have / asc.need) * 100)}%`} ›</span>
+        <span class="a-go">{canAscend(hero) ? 'Ascend' : capped ? 'At the cap' : `Lv ${hero.level}/${cap}`} ›</span>
       </button>
       {/if}
     </section>
-  {/each}
-
-  <p class="sub">Gear gives the base numbers. Each level adds +{Math.round(LEVEL_BONUS * 100)}% Damage and Health on top, and one skill point. Points stay where you put them until the hero ascends. All XP also counts toward the hero's ascension level. Level, points and ascension are each hero's own.</p>
+  {/key}
 </div>
 
 <style>
