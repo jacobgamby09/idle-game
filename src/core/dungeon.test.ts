@@ -245,11 +245,13 @@ describe('dungeon: et forsøg', () => {
 
 describe('dungeon: floors åbner systemerne', () => {
   it('mærkerne ligger fast, og mounts er ikke iblandt', () => {
-    expect(DUNGEON_UNLOCKS.map(u => [u.floor, u.id])).toEqual([[2, 'shop'], [5, 'bounties'], [10, 'mastery'], [20, 'ascension'], [60, 'hero'], [70, 'mining'], [100, 'world']]);
+    expect(DUNGEON_UNLOCKS.map(u => [u.floor, u.id])).toEqual([[2, 'shop'], [5, 'bounties'], [20, 'ascension'], [30, 'mastery'], [60, 'hero'], [70, 'mining'], [100, 'world']]);
     expect(DUNGEON_UNLOCKS.every((u, i, a) => !i || u.floor > a[i - 1]!.floor)).toBe(true);
     const s = newGame();
     expect(nextUnlock(s)).toMatchObject({ floor: 2 });
     s.dungeon.record = 20;
+    expect(nextUnlock(s)).toMatchObject({ floor: 30, id: 'mastery' });
+    s.dungeon.record = 30;
     expect(nextUnlock(s)).toMatchObject({ floor: 60, id: 'hero' });
     s.dungeon.record = 100;
     expect(nextUnlock(s)).toBeUndefined();
@@ -262,15 +264,23 @@ describe('dungeon: floors åbner systemerne', () => {
     enterDungeon(s, h);
     const ev = runAttempt(s, h);
     expect(s.dungeon.record).toBeGreaterThanOrEqual(20);
-    expect([shopUnlocked(s), bountiesUnlocked(s), masteryUnlocked(s), ascensionUnlocked(s)]).toEqual([true, true, true, true]);
+    expect([shopUnlocked(s), bountiesUnlocked(s), ascensionUnlocked(s)]).toEqual([true, true, true]);
     const marks = ev.filter(e => e.t === 'floorUnlock').map(e => (e.t === 'floorUnlock' ? e.id : ''));
-    expect(marks.slice(0, 4)).toEqual(['shop', 'bounties', 'mastery', 'ascension']);
+    expect(marks.slice(0, 3)).toEqual(['shop', 'bounties', 'ascension']);
     // Hvert system melder sig én gang. Tavlen melder selv, når dens første opgave hænger på den.
-    for (const f of ['shop', 'mastery', 'ascension', 'bounties']) expect(ev.filter(e => e.t === 'unlock' && e.feature === f), f).toHaveLength(1);
+    for (const f of ['shop', 'ascension', 'bounties']) expect(ev.filter(e => e.t === 'unlock' && e.feature === f), f).toHaveLength(1);
+    // Mastery ligger på floor 30 og åbner først dér. Når den er åbnet, bliver den ved med at være det.
+    const deep = s.dungeon.record >= unlockFloor('mastery');
+    expect(masteryUnlocked(s)).toBe(deep);
+    expect(ev.filter(e => e.t === 'unlock' && e.feature === 'mastery')).toHaveLength(deep ? 1 : 0);
+    s.dungeon.record = unlockFloor('mastery') - 1; s.mastery.open = false;
+    expect(masteryUnlocked(s)).toBe(false);
+    s.mastery.open = true;
+    expect(masteryUnlocked(s)).toBe(true);
     expect(bountiesStarted(s)).toBe(true);
     // Rækkefølgen følger floors.
     const order = ev.filter(e => e.t === 'unlock').map(e => (e.t === 'unlock' ? e.feature : ''));
-    expect(order).toEqual(['shop', 'bounties', 'mastery', 'ascension']);
+    expect(order.filter(f => f !== 'mastery')).toEqual(['shop', 'bounties', 'ascension']);
   });
 
   it('Ascensions floor kan nås uden ascension, lige omkring det level, hvor det første ascension level er optjent', () => {
@@ -324,7 +334,10 @@ describe('dungeon: gem og offline', () => {
     };
     expect(old(() => {}).dungeon).toMatchObject({ record: 0, seen: true });
     expect(old(st => { st.lifetime.gold = 30; }).dungeon.record).toBe(unlockFloor('shop'));
-    expect(old(st => { st.lifetime.kills = 12; }).dungeon.record).toBe(unlockFloor('mastery'));
+    // Mastery lå på floor 10 dengang. Gemmet beholder den, selv om den nu ligger på floor 30, og Ascension åbner ikke af den grund.
+    const early = old(st => { st.lifetime.kills = 12; });
+    expect(early.dungeon.record).toBe(10);
+    expect([masteryUnlocked(early), ascensionUnlocked(early)]).toEqual([true, false]);
     const mid = old(st => { st.lifetime.kills = 500; st.lifetime.maxLevel = 16; });
     expect(mid.dungeon.record).toBe(unlockFloor('ascension'));
     expect([shopUnlocked(mid), bountiesUnlocked(mid), masteryUnlocked(mid), ascensionUnlocked(mid), heroRecruited(mid)]).toEqual([true, true, true, true, false]);

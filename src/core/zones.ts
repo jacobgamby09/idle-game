@@ -1,4 +1,4 @@
-import { bossDef, mobDef, SLOTS, WORLDS, ZONES, zoneDef, type SlotDef, type SlotId, type ZoneDef } from './data';
+import { bossDef, mobBefore, mobDef, SLOTS, WORLDS, ZONES, zoneDef, type MobDef, type SlotDef, type SlotId, type ZoneDef } from './data';
 import { spawn } from './combat';
 import { heroStats } from './hero';
 import { isChestEnemy } from './chest';
@@ -12,6 +12,35 @@ export function zoneOpen(s: GameState, zoneId: string): boolean {
 
 export function openZones(s: GameState): ZoneDef[] {
   return ZONES.filter(z => zoneOpen(s, z.id));
+}
+
+/** Kravet til en mob: kills på zonens forrige mob, fx Slime 12/25. */
+export interface MobGate { mob: string; kills: number; need: number }
+
+/**
+ * Kravet, der åbner en mob, med fremskridt. null for en mob uden krav (zonens første).
+ * Inde i en zone åbner kills på én mob den næste, så vejen er lineær, og det, der er åbnet, kan vælges frit.
+ */
+export function mobGate(s: GameState, mobId: string): MobGate | null {
+  const m = mobDef(mobId), prev = mobBefore(mobId);
+  return prev && m.unlock > 0 ? { mob: prev.id, kills: s.kills[prev.id] ?? 0, need: m.unlock } : null;
+}
+
+/**
+ * Om en mob kan vælges: zonen er åben, og kravet er klaret. Kills forsvinder aldrig, så det, der er åbnet, bliver åbent,
+ * også når en ascension sender helten hjem. Mobs i et gem fra før kravene kom er åbne uden om dem (`mobsOpen`).
+ */
+export function mobOpen(s: GameState, mobId: string): boolean {
+  const m = mobDef(mobId);
+  if (!zoneOpen(s, m.zone)) return false;
+  if (s.mobsOpen[m.id]) return true;
+  const g = mobGate(s, mobId);
+  return !g || g.kills >= g.need;
+}
+
+/** De mobs, der kan vælges nu, på tværs af de åbne zoner. */
+export function openMobs(s: GameState): MobDef[] {
+  return openZones(s).flatMap(z => z.mobs.filter(m => mobOpen(s, m.id)));
 }
 
 /** Om et gear-slot er i brug endnu. Shield er skjult, til Forest er åben (eller man har fundet et). */
@@ -70,10 +99,9 @@ export function challenge(s: GameState, h: Hero, bossId: string): boolean {
   return true;
 }
 
-/** Sender en helt til en mob i en åben zone. */
+/** Sender en helt til en mob, der er åben. */
 export function setTarget(s: GameState, h: Hero, mobId: string): boolean {
-  const m = mobDef(mobId);
-  if (!zoneOpen(s, m.zone) || h.fight.mode !== 'farm') return false;
+  if (!mobOpen(s, mobId) || h.fight.mode !== 'farm') return false;
   h.target = mobId;
   const f = h.fight;
   if (f.phase === 'fight') {

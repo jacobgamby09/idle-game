@@ -1,7 +1,7 @@
 import { chestEnemyId, chestChance, isChestEnemy, openChest, pickChest } from './chest';
 import {
-  BOSSES, DAMAGE_SPREAD, DUNGEON, DUNGEON_UNLOCKS, ENRAGE, MIN_HIT, bossDef, enrageMult, floorDef, floorEnemyId, isFloorEnemy, mobDef, xpMult,
-  FLOOR_PREFIX, type DungeonUnlockId, type EnemyStats, type Reward,
+  BOSSES, DAMAGE_SPREAD, DUNGEON, DUNGEON_UNLOCKS, ENRAGE, MIN_HIT, RARE, RARE_KINDS, bossDef, enrageMult, floorDef, floorEnemyId, isFloorEnemy, isRareKind, mobAfter, mobDef, xpMult,
+  FLOOR_PREFIX, type DungeonUnlockId, type EnemyStats, type RareKind, type Reward,
 } from './data';
 import { addItems } from './gear';
 import { xpBoost } from './ascension';
@@ -11,7 +11,7 @@ import { autoFill } from './skills';
 import { bossDamageMult, doubleDropChance } from './perks';
 import { gainMount, isMountEnemy, mountChance, mountDef, mountEnemyId, mountFor, mountsUnlocked, wardenMount } from './mount';
 import { rand, randRange } from './rng';
-import { goldMult, respawnTime, walkHeal, walkTime } from './shop';
+import { goldMult, rareChance, respawnTime, walkHeal, walkTime } from './shop';
 import { itemKey, type Fight, type GameState, type Hero, type ItemKey } from './state';
 
 /** Hændelser fra kampen. UI'et bruger dem til flydende tal, toasts og lyd. */
@@ -28,8 +28,8 @@ export type GameEvent =
   | { t: 'enrage'; hero: string; stacks: number }
   | { t: 'hurt'; hero: string; dmg: number }
   /** `xp` er det, helten faktisk fik, efter level-forskellen og XP-boostet fra ascension er regnet med. */
-  /** `double` er sat, når droppet blev til to (perken Double drop). */
-  | { t: 'kill'; hero: string; mob: string; xp: number; gold: number; drop: ItemKey | null; double?: true }
+  /** `double` er sat, når droppet blev til to (perken Double drop), og `rare`, når mobben var en Elite eller en Golden Mob. */
+  | { t: 'kill'; hero: string; mob: string; xp: number; gold: number; drop: ItemKey | null; double?: true; rare?: RareKind }
   | { t: 'levelUp'; hero: string; level: number }
   /** Sendes af UI'et, når spilleren ascender en helt (se ascension.ts). `level` er heltens ascension bagefter. */
   | { t: 'ascend'; hero: string; level: number }
@@ -43,11 +43,14 @@ export type GameEvent =
   | { t: 'recruit'; hero: string }
   /** Et forsøg i dungeonen er slut, fordi helten døde eller trak sig. `reached` er det sidste floor, den klarede, og `from` det, den startede på. */
   | { t: 'dungeonEnd'; hero: string; reached: number; from: number; record: boolean; left?: true }
+  /** En mob er åbnet af kills på zonens forrige mob (se mobOpen i zones.ts). */
+  | { t: 'mobOpen'; mob: string }
   /** Et trofæ har nået et nyt trin (se mastery.ts). */
   | { t: 'trophy'; id: string; tier: number }
   /** Et drop gav en ny bedste tier i en slot. (En merge returnerer den nye tier direkte.) */
   | { t: 'newTier'; slot: string; tier: number }
-  | { t: 'death'; hero: string }
+  /** `rare` er sat, når det var en Elite eller en Golden Mob, der fældede helten. */
+  | { t: 'death'; hero: string; rare?: RareKind }
   | { t: 'bossWin'; hero: string; boss: string }
   | { t: 'bossLose'; hero: string; boss: string };
 
@@ -67,9 +70,11 @@ const isBossLike = (id: string): boolean => BOSS_IDS.has(id) || (isFloorEnemy(id
 /** Et slag efter et fast fradrag (fjendens Armor eller heltens egen, `block`). Det gør altid mindst MIN_HIT af sin skade. */
 export const soak = (dmg: number, flat: number): number => Math.max(dmg - flat, dmg * MIN_HIT);
 
-export function spawn(f: Fight, id: string): void {
-  const e = enemyStats(id);
-  f.enemy = { id, hp: e.hp, maxHp: e.hp, atk: 0, t: 0, hits: 0 };
+/** `rare` gør mobben til en Elite eller en Golden Mob: samme mob med sit liv ganget op (skaden ganges i kampen). */
+export function spawn(f: Fight, id: string, rare?: RareKind): void {
+  const e = enemyStats(id), hp = e.hp * (rare ? RARE[rare].hp : 1);
+  f.enemy = { id, hp, maxHp: hp, atk: 0, t: 0, hits: 0 };
+  if (rare) f.enemy.rare = rare;
   f.phase = 'fight';
   f.atk = 0;
 }
@@ -83,13 +88,19 @@ function walk(s: GameState, h: Hero, ev?: GameEvent[]): void {
   f.atk = 0;
   f.next = null;
   if (f.mode !== 'farm') return;
-  // Ét slag med terningen afgør mødet: først det sjældne mount, så kisten, ellers heltens mob.
+  // Ét slag med terningen afgør mødet: først det sjældne mount, så kisten, så en Elite eller en Golden Mob, ellers heltens mob.
   const m = mountFor(s, h.target), mount = m ? mountChance(s) : 0, r = rand(s);
   if (m && r < mount) {
     f.next = mountEnemyId(m.id);
     ev?.push({ t: 'mountSeen', hero: h.id, mount: m.id });
   } else if (r < mount + chestChance(s)) {
     f.next = chestEnemyId(pickChest(s).id);
+  } else {
+    let at = mount + chestChance(s);
+    for (const kind of RARE_KINDS) {
+      at += rareChance(s, kind);
+      if (r < at) { f.next = kind; break; }
+    }
   }
 }
 
@@ -120,7 +131,10 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
     if (rest > 0) f.hp = Math.min(hs.maxHp, f.hp + hs.maxHp * walkHeal(s) * rest * (dt / walkTime(s, h)));
     f.timer -= dt;
     if (f.timer <= 0) {
-      if (f.mode === 'farm' && f.next) {
+      if (f.mode === 'farm' && isRareKind(f.next)) {
+        // En Elite eller en Golden Mob er heltens egen mob i en sjælden udgave, og den kæmper som en mob.
+        spawn(f, h.target, f.next);
+      } else if (f.mode === 'farm' && f.next) {
         // Et mount eller en kiste står stille og slår ikke igen. Ét slag er nok.
         f.enemy = { id: f.next, hp: 1, maxHp: 1, atk: 0, t: 0, hits: 0 };
         f.phase = 'fight';
@@ -195,7 +209,7 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   }
 
   e.atk += def.speed * dt;
-  const taken = soak(def.dmg * (def.enrage ? enrageMult(e.t) : 1), hs.block);
+  const taken = soak(def.dmg * (e.rare ? RARE[e.rare].dmg : 1) * (def.enrage ? enrageMult(e.t) : 1), hs.block);
   while (e.atk >= 1 && f.hp > 0) {
     e.atk -= 1;
     f.hp -= taken;
@@ -208,15 +222,24 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
 function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   const f = h.fight;
   const m = mobDef(f.enemy!.id);
-  s.kills[m.id] = (s.kills[m.id] ?? 0) + 1;
-  s.lifetime.kills++;
+  // En Elite tæller som flere kills og giver mere, og en Golden Mob giver mere Gold (RARE i data.ts).
+  const kind = f.enemy!.rare, rare = kind ? RARE[kind] : null, n = rare ? rare.kills : 1;
+  const had = s.kills[m.id] ?? 0;
+  s.kills[m.id] = had + n;
+  s.lifetime.kills += n;
+  if (kind === 'elite') s.lifetime.elites++;
+  else if (kind === 'golden') s.lifetime.goldens++;
+  // Det kill, der klarer kravet, åbner zonens næste mob. En Elite kan springe forbi tallet, så det er krydsningen, der tæller.
+  const opens = mobAfter(m.id);
+  if (opens && opens.unlock > 0 && had < opens.unlock && had + n >= opens.unlock && !s.mobsOpen[opens.id]) ev?.push({ t: 'mobOpen', mob: opens.id });
   const mb = masteryBonus(s);
-  const gold = m.gold * (1 + mb.gold) * goldMult(s);
+  const gold = m.gold * (rare ? rare.gold : 1) * (1 + mb.gold) * goldMult(s);
   s.gold = s.gold.add(gold);
   s.lifetime.gold += gold;
 
   let drop: ItemKey | null = null, double = false;
-  if (rand(s) < m.drop.chance * hs.lootMult) {
+  // En Elite giver altid mobbens drop. Ellers slås der med terningen.
+  if (rare?.sureDrop || rand(s) < m.drop.chance * hs.lootMult) {
     drop = itemKey(m.drop.slot, m.drop.tier);
     const before = s.gear[m.drop.slot].best;
     // Der slås kun med terningen, når Double drop er købt.
@@ -227,11 +250,12 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
     if (s.gear[m.drop.slot].best > before) ev?.push({ t: 'newTier', slot: m.drop.slot, tier: m.drop.tier });
   }
   // Kun XP afhænger af level-forskellen og heltens ascension. Gold og drops er de samme for alle.
-  const xp = m.xp * xpMult(h.level, m.level) * xpBoost(h) * (1 + mb.xp);
+  const xp = m.xp * (rare ? rare.xp : 1) * xpMult(h.level, m.level) * xpBoost(h) * (1 + mb.xp);
   const kill: GameEvent & { t: 'kill' } = { t: 'kill', hero: h.id, mob: m.id, xp, gold, drop };
   if (double) kill.double = true;
+  if (kind) kill.rare = kind;
   ev?.push(kill);
-  addMastery(s, 'mob:' + m.id, ev);
+  addMastery(s, 'mob:' + m.id, ev, n);
 
   grantXp(s, h, xp, ev);
   walk(s, h, ev);
@@ -277,6 +301,7 @@ function floorWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
       if (u.floor <= was || u.floor > dn.record) continue;
       ev?.push({ t: 'floorUnlock', floor: u.floor, id: u.id });
       // Tavlen melder selv, at den er åben, når dens første opgave hænger på den (fillBounties).
+      if (u.id === 'mastery') s.mastery.open = true;
       if (u.id === 'shop' || u.id === 'mastery' || u.id === 'ascension') ev?.push({ t: 'unlock', feature: u.id });
       if (u.id === 'hero' && s.heroes.length < 2) ev?.push({ t: 'recruit', hero: addHero(s).id });
     }
@@ -308,7 +333,10 @@ function bossWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
 function die(s: GameState, h: Hero, ev?: GameEvent[]): void {
   const f = h.fight;
   s.lifetime.deaths++;
-  ev?.push({ t: 'death', hero: h.id });
+  const death: GameEvent & { t: 'death' } = { t: 'death', hero: h.id };
+  // En Elite, der fælder helten, er væk bagefter: det næste møde afgøres forfra.
+  if (f.enemy?.rare) death.rare = f.enemy.rare;
+  ev?.push(death);
   if (f.mode === 'boss' && f.boss) ev?.push({ t: 'bossLose', hero: h.id, boss: f.boss });
   if (f.mode === 'dungeon') endAttempt(s, h, ev);
   f.mode = 'farm';

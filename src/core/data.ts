@@ -13,8 +13,8 @@ export const WALK_TIME = 3;
  * Holdt lav (Jacobs ønske efter at have spillet): helten skal ikke hele sig ud af alt fra start, og Rest i shoppen har meget at give.
  */
 export const WALK_HEAL = 0.06;
-/** Sekunder, før en død helt starter igen mod samme mob. */
-export const RESPAWN_TIME = 10;
+/** Sekunder, før en død helt starter igen mod samme mob. Sat ned fra 10 den 25. nov. 2026, så starten straffer mindre. */
+export const RESPAWN_TIME = 6;
 /** Skade svinger ±10 %. */
 export const DAMAGE_SPREAD = 0.1;
 /** Et slag gør altid mindst denne andel af sin skade, uanset fjendens Armor eller heltens egen (`block` i koden). */
@@ -29,12 +29,13 @@ export const CRIT = { chance: 0, mult: 1.5 };
 // Gold køber upgrades, der gælder alle helte. Hver upgrade har et maks, og level n koster cost × growth^n.
 // Tempoet (Stride, Recovery, Rest) har et loft, så det ikke stikker af. Bounty er den lange gold sink.
 // Sharpen og Toughen er små og dyre, så gear og ascension stadig er vejen forbi en mur.
-export type ShopId = 'stride' | 'recovery' | 'rest' | 'bounty' | 'sharpen' | 'toughen' | 'scout' | 'haul' | 'tracker';
+// Unlocks er engangskøb (max 1), der kan ses i banen: Elites og Golden Mobs (se RARE). De står øverst i shoppen.
+export type ShopId = 'elites' | 'goldens' | 'stride' | 'recovery' | 'rest' | 'bounty' | 'sharpen' | 'toughen' | 'scout' | 'haul' | 'tracker';
 export interface ShopDef {
   id: ShopId;
   name: string;
-  /** Sektionen i shoppen. Treasure viser sig, når den første kiste er åbnet. */
-  section: 'battle' | 'treasure';
+  /** Sektionen i shoppen. Unlocks er engangskøb, og Treasure viser sig, når den første kiste er åbnet. */
+  section: 'unlocks' | 'battle' | 'treasure';
   /** Hvad upgraden gør, til visning. */
   desc: string;
   /** Effekten pr. level: sekunder for Stride og Recovery, andele for resten (Scout og Tracker er tillæg til en chance). */
@@ -45,8 +46,13 @@ export interface ShopDef {
   growth: number;
 }
 export const SHOP: readonly ShopDef[] = [
-  { id: 'stride', name: 'Stride', section: 'battle', desc: 'Time between enemies', step: 0.2, max: 10, cost: 25, growth: 2.8 },
-  { id: 'recovery', name: 'Recovery', section: 'battle', desc: 'Wait after a hero dies', step: 1, max: 8, cost: 30, growth: 2.3 },
+  // Priserne er sat lavt (Jacobs ønske 25. nov. 2026), så Elites mærkes hurtigt, efter shoppen er åbnet.
+  { id: 'elites', name: 'Elites', section: 'unlocks', desc: 'Tougher enemies join the fight', step: 1, max: 1, cost: 60, growth: 1 },
+  { id: 'goldens', name: 'Golden Mobs', section: 'unlocks', desc: 'Gilded enemies join the fight', step: 1, max: 1, cost: 150, growth: 1 },
+  // Stride og Recovery er få, store trin (25. nov. 2026), så hvert køb kan mærkes. Et trin i Stride koster det samme som det dyreste af de to gamle,
+  // det afløser: med prisen for begge gik World 1 langsommere, fordi den første halvdel af trinnet kom senere end før.
+  { id: 'stride', name: 'Stride', section: 'battle', desc: 'Time between enemies', step: 0.4, max: 5, cost: 70, growth: 7.84 },
+  { id: 'recovery', name: 'Recovery', section: 'battle', desc: 'Wait after a hero dies', step: 1, max: 4, cost: 30, growth: 5.3 },
   { id: 'rest', name: 'Rest', section: 'battle', desc: 'Health restored between fights', step: 0.02, max: 10, cost: 40, growth: 2.4 },
   { id: 'bounty', name: 'Bounty', section: 'battle', desc: 'Gold from kills', step: 0.05, max: 20, cost: 30, growth: 1.6 },
   { id: 'sharpen', name: 'Sharpen', section: 'battle', desc: 'Damage for all heroes', step: 0.03, max: 10, cost: 60, growth: 3 },
@@ -257,6 +263,8 @@ export interface MobDef extends EnemyStats {
   level: number;
   xp: number; gold: number;
   drop: Drop;
+  /** Kills på zonens forrige mob, der åbner denne (se mobOpen i zones.ts). 0 for zonens første mob, som åbner med zonen. */
+  unlock: number;
   /** Egenskaberne, som de er skrevet (Armor i fair slag). Dungeonens floors låner dem. */
   props: EnemyProps;
 }
@@ -299,9 +307,9 @@ function enemy(power: number, p: EnemyProps, m = { hp: 1, dmg: 1, speed: 1 }): E
   };
 }
 
-function mob(id: string, name: string, zone: string, rank: number, power: number, level: number, slot: SlotId, tier: number, props: EnemyProps = {}): MobDef {
+function mob(id: string, name: string, zone: string, rank: number, power: number, level: number, slot: SlotId, tier: number, unlock: number, props: EnemyProps = {}): MobDef {
   return {
-    id, name, zone, rank, power, level, props,
+    id, name, zone, rank, power, level, unlock, props,
     ...enemy(power, props),
     xp: grow(CURVE.xp, CURVE.xpGrowth, power),
     gold: grow(CURVE.gold, CURVE.goldGrowth, power),
@@ -316,7 +324,9 @@ function boss(id: string, name: string, zone: string, power: number, req: Requir
 // ---------- World 1 ----------
 // En boss har ti gange så meget liv som en mob og hårdere slag, og sin egen power i forhold til zonens sidste mob.
 // Meadow Brute tester gear og level, og fra Elder Treant kræver bosserne ascension levels (20. nov. 2026).
-// Hver zone har tre mobs, der hver dropper én slot. Tallene i mob() er: rank, power, vejledende level, slot og tier.
+// Hver zone har tre mobs, der hver dropper én slot. Tallene i mob() er: rank, power, vejledende level, slot, tier og kravet.
+// Kravet er kills på zonens forrige mob (Jacobs valg 24. nov. 2026): zonens første mob åbner med zonen, og derfra åbner kills den næste,
+// så vejen gennem en zone er Slime, Wolf, Boar og så bossen. Det, der er åbnet, kan vælges frit. Kravene ligger under bossens egne kill-krav.
 // De vejledende levels vises ikke længere i spillet (ascension afgør, hvor en helt kan stå), men styrer stadig XP efter level-forskel. Zone n dropper tier n, så merge driver de højere tiers.
 // Slots roterer mellem zonerne, så bossernes kill-krav (på de to sværeste mobs) fører spilleren rundt i gear-sporene.
 // Der er fire slots og tre mobs pr. zone, så hver zone mangler ét slot: Meadow har ingen Shield, Forest ingen Armor og Caves ingen Amulet.
@@ -328,27 +338,27 @@ const pw = (z: number, m: number): number => z * (2 + ZONE_GAP) + m;
 const MEADOW: ZoneDef = {
   id: 'meadow', name: 'Meadow', world: 1,
   mobs: [
-    mob('slime', 'Slime', 'meadow', 1, pw(0, 0), 1, 'weapon', 1),
-    mob('wolf', 'Wolf', 'meadow', 2, pw(0, 1), 6, 'armor', 1),
-    mob('boar', 'Boar', 'meadow', 3, pw(0, 2), 12, 'amulet', 1, { armor: 0.25 }),
+    mob('slime', 'Slime', 'meadow', 1, pw(0, 0), 1, 'weapon', 1, 0),
+    mob('wolf', 'Wolf', 'meadow', 2, pw(0, 1), 6, 'armor', 1, 25),
+    mob('boar', 'Boar', 'meadow', 3, pw(0, 2), 12, 'amulet', 1, 40, { armor: 0.25 }),
   ],
   boss: boss('meadow-boss', 'Meadow Brute', 'meadow', pw(0, 2) + 1.75, [{ mob: 'wolf', kills: 90 }, { mob: 'boar', kills: 45 }], { armor: 0.3 }),
 };
 const FOREST: ZoneDef = {
   id: 'forest', name: 'Forest', world: 1, unlockedBy: 'meadow-boss',
   mobs: [
-    mob('spider', 'Spider', 'forest', 1, pw(1, 0), 17, 'shield', 1, { swift: true }),
-    mob('bear', 'Bear', 'forest', 2, pw(1, 1), 21, 'weapon', 2),
-    mob('treant', 'Treant', 'forest', 3, pw(1, 2), 25, 'amulet', 2, { regen: 0.03 }),
+    mob('spider', 'Spider', 'forest', 1, pw(1, 0), 17, 'shield', 1, 0, { swift: true }),
+    mob('bear', 'Bear', 'forest', 2, pw(1, 1), 21, 'weapon', 2, 50),
+    mob('treant', 'Treant', 'forest', 3, pw(1, 2), 25, 'amulet', 2, 60, { regen: 0.03 }),
   ],
   boss: boss('forest-boss', 'Elder Treant', 'forest', pw(1, 2) + 1.3, [{ mob: 'bear', kills: 80 }, { mob: 'treant', kills: 40 }], { armor: 0.3, regen: 0.005 }),
 };
 const CAVES: ZoneDef = {
   id: 'caves', name: 'Caves', world: 1, unlockedBy: 'forest-boss',
   mobs: [
-    mob('bat', 'Bat', 'caves', 1, pw(2, 0), 30, 'shield', 2, { swift: true }),
-    mob('golem', 'Golem', 'caves', 2, pw(2, 1), 38, 'armor', 3, { armor: 0.5 }),
-    mob('wraith', 'Wraith', 'caves', 3, pw(2, 2), 46, 'weapon', 3, { swift: true, regen: 0.03 }),
+    mob('bat', 'Bat', 'caves', 1, pw(2, 0), 30, 'shield', 2, 0, { swift: true }),
+    mob('golem', 'Golem', 'caves', 2, pw(2, 1), 38, 'armor', 3, 75, { armor: 0.5 }),
+    mob('wraith', 'Wraith', 'caves', 3, pw(2, 2), 46, 'weapon', 3, 100, { swift: true, regen: 0.03 }),
   ],
   boss: boss('caves-boss', 'Cave Wyrm', 'caves', pw(2, 2) - 0.5, [{ mob: 'golem', kills: 120 }, { mob: 'wraith', kills: 60 }], { armor: 0.5, enrage: true }),
 };
@@ -403,8 +413,9 @@ export interface DungeonUnlock { floor: number; id: DungeonUnlockId; name: strin
 export const DUNGEON_UNLOCKS: readonly DungeonUnlock[] = [
   { floor: 2, id: 'shop', name: 'Shop', built: true },
   { floor: 5, id: 'bounties', name: 'Bounties', built: true },
-  { floor: 10, id: 'mastery', name: 'Mastery', built: true },
   { floor: 20, id: 'ascension', name: 'Ascension', built: true },
+  // Mastery lå på floor 10 til 25. nov. 2026 og er rykket, så de første 20 minutter har færre menuer.
+  { floor: 30, id: 'mastery', name: 'Mastery', built: true },
   { floor: 60, id: 'hero', name: 'Second hero', built: true },
   { floor: 70, id: 'mining', name: 'Mining', built: false },
   { floor: 100, id: 'world', name: 'World 1 mastered', built: false },
@@ -452,6 +463,18 @@ export const BOSSES: readonly BossDef[] = WORLDS.flatMap(w => [...w.zones.map(z 
 
 const byId = <T extends { id: string }>(list: readonly T[]) => new Map(list.map(x => [x.id, x]));
 const ZONE_BY = byId(ZONES), MOB_BY = byId(MOBS), BOSS_BY = byId(BOSSES);
+
+/** Mobben før i samme zone: den, hvis kills åbner denne. Zonens første mob har ingen. */
+export function mobBefore(mobId: string): MobDef | undefined {
+  const m = MOB_BY.get(mobId), list = m ? ZONE_BY.get(m.zone)!.mobs : [];
+  return list[list.findIndex(x => x.id === mobId) - 1];
+}
+/** Mobben efter i samme zone: den, denne mobs kills åbner. Zonens sidste mob har ingen. */
+export function mobAfter(mobId: string): MobDef | undefined {
+  const m = MOB_BY.get(mobId), list = m ? ZONE_BY.get(m.zone)!.mobs : [];
+  const i = list.findIndex(x => x.id === mobId);
+  return i < 0 ? undefined : list[i + 1];
+}
 
 /** Zonens vejledende levels: fra den letteste til den sværeste mob. */
 export function zoneLevels(z: ZoneDef): { min: number; max: number } {
@@ -522,10 +545,37 @@ export const CHESTS: readonly ChestDef[] = [
   { id: 'wooden', name: 'Chest', weight: 1, loot: [{ kind: 'gold', weight: 1, min: 6, max: 12 }] },
 ];
 
+// ---------- Elites og Golden Mobs ----------
+// En sjælden udgave af heltens egen mob (Jacobs og Geminis plan, 24. nov. 2026). Mødet afgøres på turen som mount og kiste (walk i combat.ts),
+// men det er en rigtig kamp: mobben har sine egne tal ganget op, og belønningen er større.
+// Rollerne er rene: Elite er gear, kills og XP, og Golden er kun Gold.
+// De er engangskøb i shoppen (Unlocks): før købet er chancen 0 (rareChance i shop.ts). Kun i zonerne, ikke i et bossforsøg eller i dungeonen.
+export type RareKind = 'elite' | 'golden';
+export interface RareDef {
+  /** Købet i shoppen, der tænder den. */
+  unlock: ShopId;
+  /** Chancen for, at det næste møde er denne udgave i stedet for den almindelige mob, når den er købt. */
+  chance: number;
+  /** Hvad mobbens liv og skade ganges med. */
+  hp: number; dmg: number;
+  /** Hvad XP og Gold fra drabet ganges med. */
+  xp: number; gold: number;
+  /** Hvor mange kills drabet tæller som (mob-krav, bossernes krav, mastery og Bounties). */
+  kills: number;
+  /** Om drabet altid giver mobbens drop. */
+  sureDrop: boolean;
+}
+export const RARE: Record<RareKind, RareDef> = {
+  elite: { unlock: 'elites', chance: 0.06, hp: 2.2, dmg: 1.2, xp: 3, gold: 3, kills: 3, sureDrop: true },
+  golden: { unlock: 'goldens', chance: 0.04, hp: 1, dmg: 0.8, xp: 1, gold: 8, kills: 1, sureDrop: false },
+};
+export const RARE_KINDS: readonly RareKind[] = ['elite', 'golden'];
+export const isRareKind = (id: string | null): id is RareKind => id === 'elite' || id === 'golden';
+
 // ---------- Bounties ----------
 // En tavle med opgaver, der tæller af sig selv og hentes med Claim (bounty.ts). Belønningen er Marks, som køber perks (perks.ts).
 /** Hvad en opgave tæller. `level` er det højeste level, en helt har nået, og `levels` er levels vundet. */
-export type BountyKind = 'kills' | 'mob' | 'gold' | 'level' | 'levels' | 'drops' | 'buys' | 'merges' | 'trophies' | 'bossreq' | 'attempts' | 'chests';
+export type BountyKind = 'kills' | 'mob' | 'gold' | 'level' | 'levels' | 'drops' | 'buys' | 'merges' | 'trophies' | 'elites' | 'bossreq' | 'attempts' | 'chests';
 export interface BountyGoal {
   kind: BountyKind;
   need: number;
@@ -580,7 +630,8 @@ export const BOUNTY_CHAIN: readonly ChainStep[] = [
   { text: 'Buy 3 upgrades', kind: 'buys', need: 3, abs: true },
   { text: 'Merge an item', kind: 'merges', need: 1, abs: true },
   { text: 'Reach Hero Lv 10', kind: 'level', need: 10, abs: true },
-  { text: 'Earn a Wood trophy', kind: 'trophies', need: 1, abs: true },
+  // Var "Earn a Wood trophy" til 25. nov. 2026, hvor Mastery rykkede til floor 30. Trinnet fører til købet i shoppen, hvis Elites ikke er købt.
+  { text: 'Defeat an Elite', kind: 'elites', need: 1, abs: true },
   { text: `Meet the ${FIRST_BOSS.name}'s kill requirement`, kind: 'bossreq', ref: FIRST_BOSS.id, need: FIRST_BOSS.req.reduce((n, r) => n + r.kills, 0), abs: true },
   { text: `Challenge the ${FIRST_BOSS.name}`, kind: 'attempts', need: 1, abs: true },
 ];

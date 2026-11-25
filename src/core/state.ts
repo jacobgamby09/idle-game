@@ -1,5 +1,5 @@
 import Decimal from 'break_eternity.js';
-import { HERO_NAMES, MAX_TIER, MOBS, PERKS, SHOP, SKILLS, SLOTS, type BountyGoal, type PerkId, type ShopId, type SkillId, type SlotId } from './data';
+import { HERO_NAMES, MAX_TIER, MOBS, PERKS, SHOP, SKILLS, SLOTS, type BountyGoal, type PerkId, type RareKind, type ShopId, type SkillId, type SlotId } from './data';
 
 // Hele spillets tilstand. Kernen kender ikke til DOM'en, så den kan køre i både browser og Node.
 // Gold er Decimal, fordi den kan vokse sig stor. Kamptal er almindelige tal indtil videre.
@@ -24,6 +24,8 @@ export interface Enemy {
   t: number;
   /** Antal slag, helten har ramt med i kampen. Det første slag er mountets Charge. */
   hits: number;
+  /** Sat, når mobben er en Elite eller en Golden Mob (se RARE i data.ts). */
+  rare?: RareKind;
 }
 
 export interface Fight {
@@ -39,7 +41,7 @@ export interface Fight {
   /** Heltens angrebsbjælke, 0 til 1. */
   atk: number;
   enemy: Enemy | null;
-  /** Et særligt møde, der venter for enden af turen (fx 'mount:stag' eller 'chest:wooden'). null er heltens mob. */
+  /** Et særligt møde, der venter for enden af turen (fx 'mount:stag', 'chest:wooden' eller 'elite'). null er heltens mob. */
   next: string | null;
 }
 
@@ -95,6 +97,9 @@ export interface Lifetime {
   gold: number;
   /** Kister åbnet i alt. Den første låser sektionen Treasure op i shoppen. */
   chests: number;
+  /** Elites og Golden Mobs dræbt i alt. */
+  elites: number;
+  goldens: number;
   /** Det højeste level, en helt har nået. Låser mekanikker op (fx ascension) og falder ikke igen ved en ascension. */
   maxLevel: number;
   /** Levels vundet i alt, på tværs af helte og ascensions. */
@@ -142,6 +147,8 @@ export interface MasteryCounts {
   bosses: Record<string, number>;
   merges: number;
   ascensions: number;
+  /** Mastery er åbnet og bliver ved med at være det, også hvis dens floor flytter (et gem fra før 25. nov. 2026, hvor den lå på floor 10). */
+  open: boolean;
 }
 
 /** Endless Dungeon (se dungeon.ts). Rekorden er fælles for kontoen og åbner spillets systemer. */
@@ -169,6 +176,8 @@ export interface GameState {
   kills: Record<string, number>;
   /** Klarede bosser og wardens (id → true). */
   defeated: Record<string, true>;
+  /** Mobs, der er åbne uden om deres kill-krav (id → true): alt i de åbne zoner i et gem fra før kravene kom (se mobOpen i zones.ts). */
+  mobsOpen: Record<string, true>;
   /** Levels pr. upgrade i Gold-shoppen. Nulstilles ved prestige. */
   shop: Record<ShopId, number>;
   /** Level pr. mount-id. 0 eller ingenting betyder, at det ikke er fundet. Mounts er permanente og fælles: man ejer dem, og én helt rider hvert (Hero.mount). */
@@ -216,12 +225,13 @@ export function newGame(seed = 1): GameState {
     gear,
     kills: Object.fromEntries(MOBS.map(m => [m.id, 0])),
     defeated: {},
+    mobsOpen: {},
     shop: Object.fromEntries(SHOP.map(d => [d.id, 0])) as Record<ShopId, number>,
     mounts: {},
-    mastery: { kills: {}, bosses: {}, merges: 0, ascensions: 0 },
+    mastery: { kills: {}, bosses: {}, merges: 0, ascensions: 0, open: false },
     bounties: newBounties(),
     // Kernen starter et nyt spil på heltens mob. UI'et sender helten ind i dungeonen, når åbningen ikke er set (se dungeon.ts).
     dungeon: { record: 0, seen: false, attempts: 0, last: 0 },
-    lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0, gold: 0, chests: 0, maxLevel: 1, levels: 0 },
+    lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0, gold: 0, chests: 0, elites: 0, goldens: 0, maxLevel: 1, levels: 0 },
   };
 }

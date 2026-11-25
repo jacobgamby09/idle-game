@@ -129,7 +129,7 @@ describe('mounts: mødet i banen', () => {
     mountTuning.chance = 0;
     s.kills.slime = 9999; s.kills.wolf = 9999; s.kills.boar = 9999;
     expect(canChallenge(s, h, WORLDS[0]!.zones[0]!.boss.id)).toBe(false);
-    setTarget(s, h, 'wolf');
+    expect(setTarget(s, h, 'wolf')).toBe(true);
     advance(s, 5);
     expect(mountLevel(s, 'stag')).toBe(1);
   });

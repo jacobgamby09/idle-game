@@ -3,7 +3,7 @@ import {
   RESPAWN_TIME, addHero, addItems, advance, ascend, bossStatus, canAscend, canChallenge, canMerge, challenge,
   ASCENSION, BREAKPOINTS, Decimal, HERO_BASE, SKILLS, STAR, STAR_MAX, addMastery, addPoint, addStar, ascensionPending, ascensionPowerAt, ascensionUnlocked, atCap, autoFill, canAddPoint, levelCap, skillDef, skillMax, starsFree,
   canRespec, estimate, fromSave, gainXp, pointsFree, pointsToPlace, pointsTotal, respec, respecCost, setRepeat, skillOpen, toSave, xpBoost,
-  MASTERY, MOBS, masteryBonus, masteryDef, masteryTier, masteryTotals, masteryUnlocked, masteryVisible, gearStat, heroStats, levelMult, merge, mergeCost, mobDef, newGame, reqProgress, setTarget, tick, unlockFloor, xpMult, xpToNext, zoneLevels, zoneDef, zoneOpen,
+  MASTERY, MOBS, mobGate, mobOpen, openMobs, masteryBonus, masteryDef, masteryTier, masteryTotals, masteryUnlocked, masteryVisible, gearStat, heroStats, levelMult, merge, mergeCost, mobDef, newGame, reqProgress, setTarget, tick, unlockFloor, xpMult, xpToNext, zoneLevels, zoneDef, zoneOpen,
   type GameEvent, type GameState, type Hero,
 } from './index';
 
@@ -139,6 +139,7 @@ describe('kamp og belønninger', () => {
     const h = s.heroes[0]!;
     s.defeated['meadow-boss'] = true;
     s.defeated['forest-boss'] = true;
+    s.kills.bat = mobDef('golem').unlock; s.kills.golem = mobDef('wraith').unlock;
     expect(setTarget(s, h, 'wraith')).toBe(true);
     const ev: GameEvent[] = [];
     advance(s, 30, undefined, ev);
@@ -218,7 +219,8 @@ describe('ascension', () => {
     const h = strong(s, 30);
     addItems(s, 'weapon', 3);
     s.defeated['meadow-boss'] = true;
-    setTarget(s, h, 'bear');
+    s.kills.spider = mobDef('bear').unlock;
+    expect(setTarget(s, h, 'bear')).toBe(true);
     addPoint(h, 'might', 3); addPoint(h, 'vigor', 2);
     expect(ascend(s, earn(h))).toBe(true);
     expect(h.level).toBe(1);
@@ -247,6 +249,7 @@ describe('ascension', () => {
   it('er heltens egen: XP, Damage, Health og loftet følger helten selv', () => {
     const s = newGame(5);
     s.dungeon.record = unlockFloor('ascension');
+    s.mastery.open = true;
     const h = strong(s, 30), other = addHero(s);
     const before = heroStats(s, other);
     ascend(s, earn(h));
@@ -578,7 +581,7 @@ describe('mastery', () => {
 
   it('tæller merges og ascensions og viser kun det, der er låst op', () => {
     const s = newGame();
-    s.dungeon.record = unlockFloor('mastery');
+    s.mastery.open = true;
     const h = strong(s, 30);
     expect(masteryVisible(s, masteryDef('mob:bear'))).toBe(false);
     expect(masteryVisible(s, masteryDef('gear:merges'))).toBe(true);
@@ -647,7 +650,45 @@ describe('zoner og bosser', () => {
     expect(bossStatus(s, 'meadow-boss')).toBe('defeated');
     expect(canChallenge(s, h, 'meadow-boss')).toBe(false);
     expect(zoneOpen(s, 'forest')).toBe(true);
-    expect(setTarget(s, h, 'bear')).toBe(true);
+    // Den nye zones første mob er åben med det samme. Resten har deres krav.
+    expect(setTarget(s, h, 'bear')).toBe(false);
+    expect(setTarget(s, h, 'spider')).toBe(true);
+  });
+
+  it('åbner kun zonens første mob fra start, og kills åbner den næste', () => {
+    const s = newGame(3), h = s.heroes[0]!;
+    expect(openMobs(s).map(m => m.id)).toEqual(['slime']);
+    expect(mobGate(s, 'slime')).toBeNull();
+    expect(mobGate(s, 'wolf')).toEqual({ mob: 'slime', kills: 0, need: mobDef('wolf').unlock });
+    expect(setTarget(s, h, 'wolf')).toBe(false);
+    expect(h.target).toBe('slime');
+
+    // Det kill, der klarer kravet, melder mobben åben, og kun det.
+    s.kills.slime = mobDef('wolf').unlock - 1;
+    expect(mobOpen(s, 'wolf')).toBe(false);
+    const ev: GameEvent[] = [];
+    for (let i = 0; i < 4000 && s.kills.slime! < mobDef('wolf').unlock + 2; i++) tick(s, 0.05, ev);
+    expect(ev.filter(e => e.t === 'mobOpen')).toEqual([{ t: 'mobOpen', mob: 'wolf' }]);
+    expect(mobOpen(s, 'wolf')).toBe(true);
+    expect(mobOpen(s, 'boar')).toBe(false);
+    expect(setTarget(s, h, 'wolf')).toBe(true);
+  });
+
+  it('holder en mob åben, når helten ascender, og kravene ligger under bossens', () => {
+    const s = newGame(), h = earn(s.heroes[0]!);
+    s.kills.slime = mobDef('wolf').unlock; s.kills.wolf = mobDef('boar').unlock;
+    setTarget(s, h, 'boar');
+    expect(ascend(s, h)).toBe(true);
+    expect(h.target).toBe('slime');
+    expect(setTarget(s, h, 'boar')).toBe(true);
+    // Hver mob med et krav har en mob før sig i samme zone, og bossens eget krav til den mob er større, så bossen aldrig er klar før zonens mobs.
+    for (const m of MOBS.filter(x => x.unlock > 0)) {
+      const z = zoneDef(m.zone), prev = z.mobs[z.mobs.indexOf(m) - 1]!;
+      expect(prev).toBeDefined();
+      const req = z.boss.req.find(r => r.mob === prev.id);
+      if (req) expect(req.kills).toBeGreaterThan(m.unlock);
+    }
+    for (const z of [zoneDef('meadow'), zoneDef('forest'), zoneDef('caves')]) expect(z.mobs[0]!.unlock).toBe(0);
   });
 
   it('holder wardenen låst, til zonens boss er klaret', () => {

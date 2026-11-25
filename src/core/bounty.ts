@@ -14,7 +14,7 @@ import { bountySlots, gildedChance, swapsPerBounty } from './perks';
 import { rand } from './rng';
 import { goldMult } from './shop';
 import type { Bounty, GameState, Hero } from './state';
-import { reqProgress, zoneOpen } from './zones';
+import { mobOpen, reqProgress } from './zones';
 
 /** Tavlen åbner, når dens floor i dungeonen er klaret. */
 export const bountiesUnlocked = (s: GameState): boolean => s.dungeon.record >= unlockFloor('bounties') || s.bounties.claimed > 0;
@@ -42,6 +42,7 @@ export function bountyCount(s: GameState, kind: BountyKind, ref?: string): numbe
     case 'buys': return SHOP.reduce((n, d) => n + s.shop[d.id], 0);
     case 'merges': return s.mastery.merges;
     case 'trophies': return MASTERY.filter(d => masteryTier(s, d) > 0).length;
+    case 'elites': return s.lifetime.elites;
     case 'bossreq': {
       const req = reqProgress(s, ref!);
       return s.defeated[ref!] ? req.reduce((n, r) => n + r.need, 0) : req.reduce((n, r) => n + Math.min(r.kills, r.need), 0);
@@ -135,7 +136,7 @@ export function rollBounty(s: GameState, slot: number, avoid?: BountyKind): Boun
   const list: Bounty[] = [make('kills', nice(kpm * minutes)), make('gold', nice(gpm * minutes))];
   // Opgaver, der hænger på held, er sat lidt under gennemsnittet.
   list.push(make('drops', Math.max(1, Math.round(kpm * minutes * m.drop.chance * hs.lootMult * BOUNTY.luck))));
-  const fair = MOBS.filter(x => zoneOpen(s, x.zone) && (x.id === h.target || ['easy', 'fair'].includes(estimate(s, h, x.id, hs).difficulty)));
+  const fair = MOBS.filter(x => mobOpen(s, x.id) && (x.id === h.target || ['easy', 'fair'].includes(estimate(s, h, x.id, hs).difficulty)));
   const mob = fair[Math.floor(rand(s) * fair.length)] ?? m;
   list.push(make('mob', nice(tempo(mob.id) * minutes), mob.id));
   // Levels kommer hurtigt lige efter en ascension, så den lange plads (med flest Marks) får ikke den slags.

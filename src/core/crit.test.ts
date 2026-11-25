@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CRIT, ENRAGE, MASTERY, SKILLS,
+  CRIT, ENRAGE, MASTERY, MOBS, SKILLS,
   addItems, addPoint, advance, bossDef, challenge, enrageMult, estimate, fromSave, heroStats, masteryBonus, masteryDef, mobDef, newGame, setTarget, soak, toSave,
   type GameEvent, type GameState, type SkillId,
 } from './index';
@@ -9,9 +9,11 @@ import {
 function facing(mob: string, level = 1): GameState {
   const s = newGame();
   // Dungeonens floors har åbnet systemerne (her til og med Ascension), så trofæer og skills virker.
-  s.dungeon.record = 20;
+  s.dungeon.record = 20; s.mastery.open = true;
   s.defeated['meadow-boss'] = true;
   s.defeated['forest-boss'] = true;
+  // Alle mobs er åbne, uden om deres kill-krav.
+  for (const m of MOBS) s.mobsOpen[m.id] = true;
   s.heroes[0]!.level = level;
   setTarget(s, s.heroes[0]!, mob);
   return s;
@@ -122,7 +124,7 @@ describe('Pierce og Block fra mastery', () => {
 
   it('Block fra trofæer ganger Shield op', () => {
     const s = newGame(), h = s.heroes[0]!;
-    s.dungeon.record = 20;
+    s.dungeon.record = 20; s.mastery.open = true;
     addItems(s, 'shield', 2);
     const base = heroStats(s, h).block;
     s.mastery.kills.spider = 100;

@@ -9,10 +9,10 @@
 //  - Teksten er engelsk som resten af spillet. **fed** skrives med to stjerner.
 import {
   ASCENSION, BASE_DROP_CHANCE, BOSSES, BOUNTY, BREAKPOINTS, CHESTS, CRIT, CURVE, DAMAGE_SPREAD, DUNGEON, DUNGEON_UNLOCKS, ENRAGE, GEAR_CURVE, HERO_BASE, LEVEL_BONUS, MASTERY, MAX_TIER,
-  MIN_HIT, MOBS, MOUNTS, PERKS, SHOP, SKILLS, STAR, STAR_MAX, SWIFT, TIER_NAMES, WALK_TIME, XP_RULE,
+  MIN_HIT, MOBS, MOUNTS, PERKS, RARE, SHOP, SKILLS, STAR, STAR_MAX, SWIFT, TIER_NAMES, WALK_TIME, XP_RULE,
   ascensionPowerAt, ascensionUnlocked, levelCap, bountiesUnlocked, chestChance, chestsUnlocked, dungeonStart, floorPower, homeMob, masteryUnlocked, mobDef, nextUnlock, unlockFloor,
-  masteryVisible, mergeCost, mountChance, mountEffect, mountLevel, mountsUnlocked, offlineCap, openSlots, perkOpen, respawnTime, shopEffect,
-  shopSectionOpen, shopUnlocked, skillOpen, slotOpen, swapsPerBounty, walkHeal, xpBoostAt, zoneOpen,
+  masteryVisible, mergeCost, mountChance, mountEffect, mountLevel, mountsUnlocked, offlineCap, openSlots, perkOpen, rareChance, rareUnlocked, respawnTime, shopEffect,
+  shopSectionOpen, shopUnlocked, skillOpen, slotOpen, swapsPerBounty, walkHeal, xpBoostAt, zoneOpen, mobBefore, openZones, fmt,
   type EnemyStats, type GameState, type PerkDef, type ShopDef, type SkillDef,
 } from '../../core/index';
 import type { IconName } from '../Icon.svelte';
@@ -94,7 +94,7 @@ function perkStep(p: PerkDef): string {
 export const ARTICLES: readonly Article[] = [
   // ---------- Basics ----------
   {
-    id: 'fights', title: 'How fights work', group: 'Basics', icon: 'battle', screen: 'battle', see: ['zones', 'numbers', 'xp'],
+    id: 'fights', title: 'How fights work', group: 'Basics', icon: 'battle', screen: 'battle', see: ['zones', 'numbers', 'xp', 'rare'],
     blurb: 'Walking, attack bars, dying and what a kill gives.',
     body: g => [
       { p: 'Each hero walks to the right and fights **one mob over and over**, until you send it somewhere else. Hero and enemy both fill an attack bar and strike when it is full.' },
@@ -112,7 +112,9 @@ export const ARTICLES: readonly Article[] = [
     id: 'zones', title: 'Zones and bosses', group: 'Basics', icon: 'map', screen: 'zones', see: ['fights', 'traits', 'gear'],
     blurb: 'Worlds, zones, mobs and the boss that opens the next zone.',
     body: g => only<Block>(
-      { p: 'A world has zones. A zone has three mobs and one boss. Any mob in an open zone can be farmed. A hero on a mob that is too strong for it dies often and farms slowly.' },
+      { p: 'A world has zones. A zone has three mobs and one boss. The first mob is open when the zone opens, and **kills on one mob open the next**. Any mob that is open can be farmed, and what is open stays open.' },
+      { head: 'What opens a mob', rows: openZones(g).flatMap(z => z.mobs.filter(m => m.unlock > 0).map((m): [string, string] => [m.name, `${fmt(m.unlock)} kills on ${mobBefore(m.id)!.name}`])) },
+      { p: 'A mob that has just opened can be too strong. A hero on a mob that is too strong for it dies often and farms slowly.' },
       { p: 'A boss opens when its **kill requirement** is met: a number of kills on certain mobs in its zone. One hero fights it in a single attempt from full Health. If the hero dies the attempt is over, and trying again is free.' },
       { p: 'A boss is beaten once and opens the next zone. **The Warden** waits after the last zone and guards the next world.' },
       when(g.heroes.length > 1, { p: 'Heroes can stand anywhere, also on the same mob.' }),
@@ -220,6 +222,35 @@ export const ARTICLES: readonly Article[] = [
         ] },
         { p: 'A crit is multiplied **before** the enemy\'s Armor is taken off, so a crit gets through where a normal hit is eaten. In the lane a crit is golden.' },
       ];
+    },
+  },
+
+  {
+    id: 'rare', title: 'Elites and Golden Mobs', group: 'Combat', icon: 'flame', screen: 'shop', see: ['fights', 'gear', 'chests', 'shop'],
+    blurb: 'Rare versions of the mob you are farming.',
+    open: g => rareUnlocked(g, 'elite') || rareUnlocked(g, 'golden'),
+    body: g => {
+      const e = RARE.elite, gm = RARE.golden, elite = rareUnlocked(g, 'elite'), golden = rareUnlocked(g, 'golden');
+      const kinds = only('the next mob', 'boss requirements', when(masteryUnlocked(g), 'trophies'), when(bountiesUnlocked(g), 'bounties'));
+      return only<Block>(
+        { p: 'Once it is unlocked in the Shop, the next enemy is now and then a **rare version of the mob your hero is farming**. It only happens in the zones: never in a boss attempt and never in the dungeon.' },
+        when(elite, { head: 'Elite', rows: [
+          ['Chance per encounter', pct(rareChance(g, 'elite'))],
+          ['Health', times(e.hp)],
+          ['Damage', times(e.dmg)],
+          ['Gear', e.sureDrop ? "Always drops the mob's gear" : 'As the mob'],
+          ['XP and Gold', `×${e.xp} and ×${e.gold}`],
+          ['Counts as', `${e.kills} kills`],
+        ] }),
+        when(elite, { p: `The ${e.kills} kills count everywhere kills count: toward ${join(kinds)}.` }),
+        when(elite, { p: 'An Elite that kills your hero is gone when the hero comes back. It is also gone if you send the hero to another mob.' }),
+        when(golden, { head: 'Golden Mob', rows: [
+          ['Chance per encounter', pct(rareChance(g, 'golden'))],
+          ['Damage', times(gm.dmg)],
+          ['Gold', `×${gm.gold}`],
+          ['Everything else', 'As the mob: one kill, the same XP and the usual drop chance'],
+        ] }),
+      );
     },
   },
 
@@ -345,12 +376,13 @@ export const ARTICLES: readonly Article[] = [
 
   // ---------- Systems ----------
   {
-    id: 'shop', title: 'Shop', group: 'Systems', icon: 'coin', screen: 'shop', see: ['fights', 'chests', 'mounts'],
+    id: 'shop', title: 'Shop', group: 'Systems', icon: 'coin', screen: 'shop', see: ['fights', 'rare', 'chests', 'mounts'],
     blurb: 'Upgrades for Gold, for all heroes.',
     open: shopUnlocked,
     body: g => [
       { p: 'Gold buys upgrades that apply to all heroes. Every upgrade has a maximum, and each level costs more than the last.' },
-      { head: 'Per level', rows: SHOP.filter(d => shopSectionOpen(g, d.section)).map((d): [string, string] => [d.name, `${shopStep(d)}, max ${d.max}`]) },
+      { head: 'Unlocks, bought once', rows: SHOP.filter(d => d.section === 'unlocks').map((d): [string, string] => [d.name, `${d.desc}. ${fmt(d.cost)} Gold`]) },
+      { head: 'Per level', rows: SHOP.filter(d => d.section !== 'unlocks' && shopSectionOpen(g, d.section)).map((d): [string, string] => [d.name, `${shopStep(d)}, max ${d.max}`]) },
       { p: 'The speed upgrades have a ceiling on purpose, and Sharpen and Toughen are small. Gear and levels are still the way past a boss.' },
     ],
   },

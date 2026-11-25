@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   BOUNTY, BOUNTY_CHAIN, CHEST_CHANCE, MOUNT_CHANCE, OFFLINE_CAP, PERKS, advance, bossDamageMult, bountiesReady, bountiesStarted, bountiesUnlocked,
   bountyDone, bountyProgress, bountySlotOpen, bountySlots, bountyText, buyPerk, canBuyPerk, canSwapBounty, chainDone, chestTuning, claimBounty,
-  estimate, fillBounties, fromSave, merge, addItems, mountChance, mountTuning, newGame, offlineCap, offlineProgress, perkCost, perkOpen, perkPrice, heroRecruited,
+  estimate, fillBounties, mobDef, fromSave, merge, addItems, mountChance, mountTuning, newGame, offlineCap, offlineProgress, perkCost, perkOpen, perkPrice, heroRecruited,
   perksAffordable, rollBounty, setTarget, swapBounty, tick, toSave, unlockFloor, Decimal, buyShop, type GameEvent, type GameState,
 } from './index';
 
@@ -159,7 +159,8 @@ describe('bounties: opgaver fra skabelonerne', () => {
   });
 
   it('størrelsen følger heltens tempo og pladsens længde', () => {
-    const s = afterChain(), h = s.heroes[0]!, kpm = estimate(s, h, h.target).killsPerMinute;
+    // Størrelsen følger det målte tempo, når der er en måling, og ellers skønnet for heltens mob.
+    const s = afterChain(), h = s.heroes[0]!, kpm = Math.max(BOUNTY.minTempo, s.bounties.pace.kills || estimate(s, h, h.target).killsPerMinute);
     for (let i = 0; i < 60; i++) {
       for (const slot of [0, 1, 2]) {
         const b = rollBounty(s, slot);
@@ -178,7 +179,8 @@ describe('bounties: opgaver fra skabelonerne', () => {
     expect(pace).toBeGreaterThan(5);
     expect(s.bounties.pace.gold).toBeGreaterThan(0);
     // En helt, der lige er stillet foran en mob, den ikke kan slå, gør ikke opgaverne mindre.
-    setTarget(s, h, 'boar');
+    s.kills.wolf = mobDef('boar').unlock;
+    expect(setTarget(s, h, 'boar')).toBe(true);
     h.level = 1;
     expect(estimate(s, h, 'boar').killsPerMinute).toBe(0);
     let seen = 0;

@@ -1,21 +1,29 @@
 <script lang="ts">
-  // Gold-shoppen: Gold køber upgrades, der gælder alle helte. En sektion pr. system; den første er Battle.
-  import { SHOP, buyShop, canBuyShop, fmt, shopCost, shopMaxed, shopSectionOpen, type ShopDef, type ShopId } from '../core/index';
+  // Gold-shoppen: Gold køber upgrades, der gælder alle helte. Øverst står Unlocks: engangskøb, der kan ses i banen (Elites og Golden Mobs).
+  // Derunder en sektion pr. system; den første er Battle.
+  import { SHOP, buyShop, canBuyShop, fmt, shopCost, shopMaxed, shopSectionOpen, type RareKind, type ShopDef, type ShopId } from '../core/index';
   import BountyStrip from './bounty/BountyStrip.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { game, save } from './game.svelte';
   import { shopValue } from './labels';
   import { pulse } from './pulse';
+  import SpriteIcon from './SpriteIcon.svelte';
+  import { toast } from './toasts.svelte';
 
-  const ICON: Record<ShopId, IconName> = { stride: 'boot', recovery: 'heart', rest: 'flame', bounty: 'coin', sharpen: 'sword', toughen: 'chest', scout: 'map', haul: 'coin', tracker: 'mount' };
+  const ICON: Partial<Record<ShopId, IconName>> = { stride: 'boot', recovery: 'heart', rest: 'flame', bounty: 'coin', sharpen: 'sword', toughen: 'chest', scout: 'map', haul: 'coin', tracker: 'mount' };
+  /** Et engangskøb viser mobben, den første helt står på, i den udgave, købet åbner. */
+  const RARE: Partial<Record<ShopId, RareKind>> = { elites: 'elite', goldens: 'golden' };
   const SECTIONS: { id: ShopDef['section']; title: string; sub: string }[] = [
+    { id: 'unlocks', title: 'Unlocks', sub: 'New enemies to meet' },
     { id: 'battle', title: 'Battle', sub: 'Faster fights and stronger heroes' },
     { id: 'treasure', title: 'Treasure', sub: 'Chests and rare finds' },
   ];
+  const mob = $derived(game.heroes[0]!.target);
 
   function buy(d: ShopDef, card: HTMLElement | null) {
     if (!buyShop(game, d.id)) return;
     save();
+    if (d.section === 'unlocks') toast(`<b>${d.name}</b> unlocked`, 4000);
     pulse(card, 'buy', [{ transform: 'scale(1.025)', borderColor: 'var(--gold)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
   }
 </script>
@@ -32,21 +40,28 @@
       {@const n = game.shop[d.id]}
       {@const maxed = shopMaxed(game, d.id)}
       {@const can = canBuyShop(game, d.id)}
-      <section class="card up" class:can class:maxed>
-        <span class="ic"><Icon name={ICON[d.id]} size={22} /></span>
+      {@const once = d.section === 'unlocks'}
+      <section class="card up" class:can class:maxed class:once>
+        <span class="ic">
+          {#if RARE[d.id]}<SpriteIcon id={mob} rare={RARE[d.id]} />{:else}<Icon name={ICON[d.id] ?? 'coin'} size={22} />{/if}
+        </span>
         <div class="body">
-          <div class="top"><b>{d.name}</b><span class="lv">{n}/{d.max}</span></div>
+          <div class="top"><b>{d.name}</b>{#if !once}<span class="lv">{n}/{d.max}</span>{/if}</div>
           <span class="desc">{d.desc}</span>
           <span class="val">
-            {shopValue(d.id, n)}
-            {#if !maxed}<span class="arrow">→</span><em>{shopValue(d.id, n + 1)}</em>{/if}
+            {#if once}
+              <em>{shopValue(d.id, 1)}</em>
+            {:else}
+              {shopValue(d.id, n)}
+              {#if !maxed}<span class="arrow">→</span><em>{shopValue(d.id, n + 1)}</em>{/if}
+            {/if}
           </span>
         </div>
         {#if maxed}
-          <span class="max">MAX</span>
+          <span class="max">{once ? 'ON' : 'MAX'}</span>
         {:else}
           <button type="button" class="btn sm buy" class:primary={can} disabled={!can}
-            aria-label="Buy {d.name} level {n + 1} for {fmt(shopCost(game, d.id))} Gold"
+            aria-label={once ? `Unlock ${d.name} for ${fmt(shopCost(game, d.id))} Gold` : `Buy ${d.name} level ${n + 1} for ${fmt(shopCost(game, d.id))} Gold`}
             onclick={e => buy(d, (e.currentTarget as HTMLElement).closest('.up') as HTMLElement | null)}>
             <Icon name="coin" size={14} />{fmt(shopCost(game, d.id))}
           </button>

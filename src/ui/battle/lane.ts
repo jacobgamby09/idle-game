@@ -2,12 +2,12 @@
 // Tekst (skadetal, LEVEL UP) tegnes bagefter i fuld opløsning, så den står skarpt.
 // Effekterne lever kun her: kernen sender hændelser, og banen gør dem synlige.
 import {
-  bossDef, floorDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, mobDef, mountDef, parseItem, walkTime, xpToNext,
+  bossDef, floorDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, parseItem, walkTime, xpToNext,
   type GameEvent, type GameState, type Hero,
 } from '../../core/index';
 import { G, LANE_H, LAYER_W, R, getScene } from '../art/biomes';
 import { mk } from '../art/pixels';
-import { ESSENCE_COLORS, HERO_COLORS, chestArt, enemyArt, heroArt, itemIcon, mountArt, tierColor } from '../art/sprites';
+import { ESSENCE_COLORS, HERO_COLORS, RARE_COLORS, chestArt, enemyArt, heroArt, itemIcon, mountArt, tierColor } from '../art/sprites';
 import { bonusText, itemName, itemNameOf } from '../labels';
 import { bump, signals } from './signals.svelte';
 
@@ -96,7 +96,7 @@ let newTier: string | null = null;
 /** Oversætter kernens hændelser til effekter på banen. */
 export function laneEvent(e: GameEvent): void {
   if (e.t === 'newTier') { newTier = `${e.slot}:${e.tier}`; return; }
-  if (e.t === 'unlock' || e.t === 'trophy' || e.t === 'floorUnlock' || e.t === 'recruit') return;
+  if (e.t === 'unlock' || e.t === 'trophy' || e.t === 'floorUnlock' || e.t === 'recruit' || e.t === 'mobOpen') return;
   const fx = laneFx(e.hero);
   switch (e.t) {
     case 'hit':
@@ -150,8 +150,10 @@ export function laneEvent(e: GameEvent): void {
       float(fx, '-' + fmt(e.dmg), HURT, fx.hx, G - 22);
       break;
     case 'kill': {
-      burst(fx, fx.ex, G - 8, enemyArt(e.mob).colors, 11, 62);
-      coins(fx, Math.max(1, Math.min(4, Math.round(Math.log10(e.gold + 1) * 1.6))));
+      // En Elite sprænger i flere gnister, og en Golden Mob kaster en byge af mønter.
+      burst(fx, fx.ex, G - 8, enemyArt(e.mob, e.rare).colors, e.rare ? 20 : 11, e.rare ? 80 : 62);
+      coins(fx, e.rare === 'golden' ? 9 : Math.max(1, Math.min(4, Math.round(Math.log10(e.gold + 1) * 1.6))) + (e.rare ? 2 : 0));
+      if (e.rare === 'golden') float(fx, '+' + fmt(e.gold), GOLD, fx.ex, G - 26, true);
       for (let i = 0; i < 3 && fx.fly.length < MAX_FLY; i++) {
         fx.fly.push({ kind: 'xp', t: 0, x0: fx.ex, y0: G - 10, x1: fx.ex + rnd(-10, 10), y1: G - 14 - rnd(0, 8), d1: .16, arc: 0, wait: .06 * i, x2: Math.max(4, fx.xp * fx.W), y2: LANE_H + 2, d2: .4 });
       }
@@ -363,13 +365,28 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
   b.globalAlpha = 1;
 
   // Fjenden: blinker og skubbes tilbage, når den rammes, og læner sig frem før sit eget slag.
-  const art = enemyArt(enemyId);
+  // En Elite eller en Golden Mob er heltens egen mob i en anden palet med et skær om sig.
+  const rare = f.mode === 'farm' ? f.enemy?.rare ?? (f.phase === 'walk' && isRareKind(f.next) ? f.next : null) : null;
+  const art = enemyArt(enemyId, rare);
+  /** Hvor fjenden står (midten), så mærket ELITE kan tegnes over den. -99 er ingen fjende. */
+  let tagX = -99;
+  const drawEnemy = (img: HTMLCanvasElement, x: number, y: number, i: number) => {
+    if (art.aura) {
+      b.globalAlpha = still ? .7 : .45 + .4 * (.5 + .5 * Math.sin(fx.t * 5));
+      b.drawImage(frameAt(art.aura, i), x - 1, y - 1);
+      b.globalAlpha = 1;
+    }
+    b.drawImage(img, x, y);
+    if (rare === 'golden') twinkles(b, x, y, art.size, art.size, fx.t, still);
+    tagX = x + art.size / 2;
+  };
+  const fi = art.fps && !still ? fx.t * art.fps : 0;
   const lift = art.lift + (still ? 0 : Math.round(Math.sin(fx.t * 4) * art.bob));
   const frame = frameAt(art.frames, art.fps && !still ? fx.t * art.fps : 0);
   const half = art.size / 2;
   let mx = -99;
   // Et særligt møde (et vildt mount eller en kiste): det kommer ind fra højre i stedet for mobben og står stille, til helten har slået.
-  const special = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : f.phase === 'walk' && f.mode === 'farm' ? f.next : null;
+  const special = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : f.phase === 'walk' && f.mode === 'farm' && !isRareKind(f.next) ? f.next : null;
   const wildId = special && isMountEnemy(special) ? special : null;
   if (special && !wildId) {
     const chest = chestArt(sc.sh);
@@ -392,11 +409,11 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
       else if (f.enemy.atk > .8) edx = Math.round((f.enemy.atk - .8) / .2 * 2);
     }
     mx = ex + edx;
-    b.drawImage(fx.hit > .05 ? art.flash : frame, mx - half, G - art.size - lift);
+    drawEnemy(fx.hit > .05 ? art.flash : frame, mx - half, G - art.size - lift, fi);
   } else if (f.phase === 'walk') {
     // Den næste fjende kommer ind fra højre.
     const p = 1 - Math.max(0, f.timer) / walkTime(s, h);
-    b.drawImage(frame, Math.round(ex + (Wi + half + 4 - ex) * (1 - p)) - half, G - art.size - lift);
+    drawEnemy(frame, Math.round(ex + (Wi + half + 4 - ex) * (1 - p)) - half, G - art.size - lift, fi);
   }
 
   // Ringen ved en fangst.
@@ -444,6 +461,13 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
   c.textAlign = 'center';
   c.lineJoin = 'round';
   c.strokeStyle = sc.sh;
+  // Mærket over en Elite, så den kan kendes, før kampen starter.
+  if (rare === 'elite' && tagX > -99 && !dead) {
+    c.font = `700 9px ${MONO}`;
+    const x = tagX * 2, y = (G - art.size - lift - 9) * 2;
+    c.lineWidth = 3; c.strokeText('ELITE', x, y);
+    c.fillStyle = RARE_COLORS.elite; c.fillText('ELITE', x, y);
+  }
   for (const fl of fx.floats) {
     const u = fl.t / fl.life;
     // Tallet popper stort op og falder til ro.

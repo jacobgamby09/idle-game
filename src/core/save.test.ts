@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   Decimal, MAX_TIER, MOBS, OFFLINE_CAP, SAVE_VERSION, ZONES, addPoint,
-  addItems, advance, challenge, cloneState, fromSave, newGame, offlineProgress, toSave, unlockFloor, type GameState,
+  addItems, advance, challenge, cloneState, fromSave, mobOpen, newGame, offlineProgress, openMobs, toSave, unlockFloor, type GameState,
 } from './index';
 
 /** Gemmer og læser igen gennem tekst, som UI'et gør. */
@@ -108,6 +108,25 @@ describe('gemning', () => {
     expect(s.gear.weapon.best).toBe(MAX_TIER);
     expect(s.gear.weapon.stash).toHaveLength(MAX_TIER + 1);
     expect(s.gear.weapon.stash.every(n => n === 0)).toBe(true);
+  });
+
+  it('lader alt i de åbne zoner være åbent i et gem fra før mob-kravene, og gemmer det', () => {
+    const s = newGame();
+    s.defeated[ZONES[0]!.boss.id] = true;
+    s.heroes[0]!.target = 'boar';
+    const file = JSON.parse(JSON.stringify(toSave(s, 0)));
+    file.v = 8;
+    delete file.state.mobsOpen;
+    const r = fromSave(file)!.state;
+    // Meadow og Forest var åbne, så alle deres mobs er åbne uden kills. Caves følger de nye krav, når den åbner.
+    expect(openMobs(r).map(m => m.id)).toEqual([...ZONES[0]!.mobs, ...ZONES[1]!.mobs].map(m => m.id));
+    expect(r.heroes[0]!.target).toBe('boar');
+    expect(mobOpen(r, 'golem')).toBe(false);
+    expect(openMobs(roundTrip(r).state).length).toBe(6);
+    // Et nyt gem har ingen mobs åbne uden om kravene, og en helt på en lukket mob går hjem.
+    const fresh = toSave(s, 0);
+    expect(fresh.state.mobsOpen).toEqual([]);
+    expect(fromSave(fresh)!.state.heroes[0]!.target).toBe(MOBS[0]!.id);
   });
 
   it('flytter en helt hjem, hvis dens mob er ukendt eller står i en lukket zone', () => {

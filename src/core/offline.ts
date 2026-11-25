@@ -1,13 +1,14 @@
 import Decimal from 'break_eternity.js';
 import { ascensionUnlocked, atCap } from './ascension';
 import { bountiesReady, bountiesStarted } from './bounty';
-import { BOSSES, MAX_TIER, MOUNTS, SLOTS, type SlotId } from './data';
+import { BOSSES, MAX_TIER, MOBS, MOUNTS, SLOTS, type SlotId } from './data';
 import { MASTERY, masteryTier, masteryUnlocked } from './mastery';
 import { mountLevel, mountsUnlocked } from './mount';
 import { offlineCap } from './perks';
 import { shopUnlocked } from './shop';
 import type { GameState } from './state';
 import { advance, STEP } from './tick';
+import { mobOpen } from './zones';
 
 // Offline-tid. Når spilleren kommer tilbage, spiller kernen den tid, der er gået, med de samme regler som ellers,
 // og rapporten fortæller, hvad der skete imens. Der er et loft (OFFLINE_CAP), som perken Offline time hæver.
@@ -45,6 +46,8 @@ export interface OfflineReport {
   record: { from: number; to: number };
   /** Helte, der sluttede sig til imens (id). */
   recruits: string[];
+  /** Mobs, der åbnede imens (id), fordi kills klarede deres krav. */
+  mobs: string[];
 }
 
 /** Spiller `away` sekunder (højst loftet) og fortæller, hvad der skete. */
@@ -60,6 +63,7 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
   const hadAscension = ascensionUnlocked(s), hadMastery = masteryUnlocked(s), hadShop = shopUnlocked(s), hadMounts = mountsUnlocked(s);
   const mounts = MOUNTS.map(d => mountLevel(s, d.id));
   const hadBounties = bountiesStarted(s), record = s.dungeon.record;
+  const shut = MOBS.filter(m => !mobOpen(s, m.id)).map(m => m.id);
 
   // Ingen hændelser samles, så selv fire timer er regnet på et øjeblik.
   advance(s, seconds, STEP);
@@ -75,6 +79,7 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
     heroes: [], drops: [], newBest: [], trophies: [], bosses: [], mounts: [], unlocked: [],
     record: { from: record, to: s.dungeon.record },
     recruits: s.heroes.filter(h => !heroes.some(b => b.id === h.id)).map(h => h.id),
+    mobs: shut.filter(id => mobOpen(s, id)),
   };
   for (const b of heroes) {
     const h = s.heroes.find(x => x.id === b.id);

@@ -10,6 +10,8 @@ function facing(mob: string, level = 1): GameState {
   const s = newGame();
   s.defeated['meadow-boss'] = true;
   s.defeated['forest-boss'] = true;
+  // Alle mobs er åbne, uden om deres kill-krav.
+  for (const m of MOBS) s.mobsOpen[m.id] = true;
   s.heroes[0]!.level = level;
   setTarget(s, s.heroes[0]!, mob);
   return s;

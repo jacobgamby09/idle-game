@@ -2,7 +2,7 @@
   // "While you were away": oversigten over, hvad heltene nåede, mens spillet var lukket eller skjult.
   // Den vises efter mindst fem minutters fravær og ligger over skærmen, til den lukkes.
   // Linjerne med det nye er links: et tryk lukker oversigten og åbner skærmen, hvor det bor (i stedet for et unlock-kort pr. linje).
-  import { bossDef, fmt, masteryDef, mountDef, offlineCap, type OfflineReport } from '../core/index';
+  import { bossDef, fmt, masteryDef, mobDef, mountDef, offlineCap, zoneDef, type OfflineReport } from '../core/index';
   import { game, go } from './game.svelte';
   import Icon from './Icon.svelte';
   import { duration, itemName, masteryTierName, slotDef, tierClass } from './labels';
@@ -19,6 +19,7 @@
     ...report.mounts.map(m => ({ kind: 'trophy', label: m.from ? 'Mount' : 'Mount found', text: m.from ? `${mountDef(m.id).name} · Lv ${m.from} → ${m.to}` : mountDef(m.id).name + (m.to > 1 ? ` · Lv ${m.to}` : ''), to: 'mounts' as const })),
     ...(report.chests ? [{ kind: 'trophy', label: 'Chests', text: `${fmt(report.chests)} opened` + (report.firstChest ? ' · Treasure unlocked in the Shop' : ''), to: report.firstChest ? 'shop' as const : undefined }] : []),
     ...report.bosses.map(id => ({ kind: 'boss', label: 'Defeated', text: bossDef(id).name, to: 'zones' as const })),
+    ...report.mobs.map(id => ({ kind: 'new', label: 'New mob', text: `${mobDef(id).name} · ${zoneDef(mobDef(id).zone).name}`, to: 'zones' as const })),
     // Mounts har sin egen linje herover.
     ...report.unlocked.filter(f => f !== 'mounts').map(f => ({ kind: 'new', label: 'Unlocked', text: TITLES[f], to: f })),
     ...report.newBest.map(b => ({ kind: 'best', label: 'New best', text: `${slotDef(b.slot).name} · ${itemName(b.slot, b.tier)}`, to: 'gear' as const })),

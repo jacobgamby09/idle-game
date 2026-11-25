@@ -67,7 +67,8 @@ describe('kister: mødet i banen', () => {
     h.fight = { ...h.fight, phase: 'dead', timer: 0, enemy: null, next: null };
     for (let i = 0; i < 4000 && !(h.fight.enemy && isChestEnemy(h.fight.enemy.id)); i++) tick(s, 0.05);
     chestTuning.chance = 0;
-    setTarget(s, h, 'wolf');
+    s.kills.slime = mobDef('wolf').unlock;
+    expect(setTarget(s, h, 'wolf')).toBe(true);
     advance(s, 5);
     expect(s.lifetime.chests).toBe(1);
   });
@@ -129,8 +130,8 @@ describe('kister: Treasure i shoppen', () => {
     expect(chestsUnlocked(s)).toBe(false);
     expect(shopSectionOpen(s, 'treasure')).toBe(false);
     for (const d of treasure) { expect(canBuyShop(s, d.id)).toBe(false); expect(buyShop(s, d.id)).toBe(false); }
-    // Kun Battle tæller som noget, der er råd til.
-    expect(shopAffordable(s)).toBe(SHOP.filter(d => d.section === 'battle').length);
+    // Kun Unlocks og Battle tæller som noget, der er råd til.
+    expect(shopAffordable(s)).toBe(SHOP.filter(d => d.section !== 'treasure').length);
     s.lifetime.chests = 1;
     expect(shopSectionOpen(s, 'treasure')).toBe(true);
     for (const d of treasure) expect(buyShop(s, d.id)).toBe(true);

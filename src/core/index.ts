@@ -16,16 +16,16 @@ export {
   leaveDungeon, nextUnlock, startOpening, syncRecruits,
 } from './dungeon';
 export {
-  zoneOpen, openZones, openSlots, slotOpen, reqProgress, bossStatus, canChallenge, challenge, setTarget, worldCleared,
-  type ReqProgress, type BossStatus,
+  zoneOpen, openZones, openSlots, slotOpen, reqProgress, bossStatus, canChallenge, challenge, setTarget, worldCleared, mobGate, mobOpen, openMobs,
+  type ReqProgress, type BossStatus, type MobGate,
 } from './zones';
 export {
   MASTERY, TIER_NAMES, addMastery, masteryBonus, masteryCount, masteryDef, masteryTier, masteryTotals, masteryUnlocked, masteryVisible, setMobs,
   type BonusKind, type MasteryDef, type MasteryGroup,
 } from './mastery';
 export {
-  buyShop, canBuyShop, goldMult, respawnTime, shopAffordable, shopCost, shopDef, shopEffect, shopMaxed, shopSectionOpen, shopUnlocked,
-  walkHeal, walkTime,
+  buyShop, canBuyShop, goldMult, rareChance, rareUnlocked, respawnTime, shopAffordable, shopCost, shopDef, shopEffect, shopMaxed, shopSectionOpen, shopUnlocked,
+  tempoTuning, walkHeal, walkTime,
 } from './shop';
 export {
   MOUNT_PREFIX, canRide, gainMount, heroMount, isMountEnemy, mountChance, mountDef, mountEffect, mountFor, mountLevel, mountTuning, mountsUnlocked, ride, rider,

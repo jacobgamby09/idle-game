@@ -25,14 +25,20 @@
 //   --dguard  hvor mange floors længere nede en vogter svarer til (4 i spillet).
 //   --drest, --dheal  hvor meget helten heler mellem floors (0 i spillet, 1 er som i zonerne), og hvor meget en vogter heler, når den falder (1 er det hele).
 //   --dshop, --dbounty, --dmastery, --dasc, --dhero  flytter det floor, der åbner Shop, Bounties, Mastery, Ascension og Hero 2.
+//   --nogate, --gate=2  fjerner mob-kravene (kills på zonens forrige mob åbner den næste) eller ganger dem.
+//   --elite=0.06, --golden=0.04  chancen pr. møde for en Elite og en Golden Mob (spillets tal). 0 slår dem fra, så botten ikke køber dem.
+//             Botten køber dem som engangskøb i shoppen og sparer op til dem, før den køber andet (--elitecost=60, --goldencost=150 er prisen i Gold).
+//   --oldtempo  Stride og Recovery som før 25. nov. 2026 (10 trin à 0,2 s og 8 trin fra 10 s), til sammenligning.
+//   --ehp, --edmg, --ekills, --exp, --egold, --edrop=0, --ggold  overstyrer Elitens tal (liv, skade, kills, XP, Gold og det sikre drop) og Golden Mobs Gold.
+//   --drop=0.04  mobbernes dropchance (0,05 i spillet).
 //   --nodungeon  botten går aldrig i dungeonen, og alle systemer er åbne fra start med de gamle krav slået fra (til sammenligning).
 // Botten spiller åbningen i dungeonen og sender derefter en helt ind, når den står til at slå rekorden (dungeonReach).
 // Loggen viser, hvad hver mur krævede: heltens level, gear og ascensions, når en boss bliver klar, og når den falder,
 // og hvor svære mobs i den næste zone er, når zonen åbner.
 import {
-  ASCENSION, BOSSES, CURVE, GEAR_CURVE, MAX_TIER, MOBS, SHOP, SKILLS, SLOTS, ZONES,
+  ASCENSION, BOSSES, CURVE, GEAR_CURVE, MAX_TIER, MOBS, RARE, SHOP, SKILLS, SLOTS, ZONES, rareUnlocked, tempoTuning,
   addHero, addPoint, advance, ascend, ascensionPending, bossDef, canRide, ride, rider, seatMounts, bossStatus, buyShop, canBuyShop, shopCost, canAscend, canMerge, challenge, estimate, pointsFree, pointsSpent, skillRoom, xpBoost,
-  fmt, heroStats, merge, mobDef, chestTuning, mountDef, mountLevel, mountTuning, newGame, openZones, reqProgress, setTarget, xpMult,
+  fmt, heroStats, merge, mobBefore, mobDef, mobOpen, openMobs, zoneDef, chestTuning, mountDef, mountLevel, mountTuning, newGame, openZones, reqProgress, setTarget, xpMult,
   MOUNTS, PERKS, bountiesReady, bountyDone, buyPerk, canBuyPerk, canSwapBounty, claimBounty, heroRecruited, perkCost, perkOpen, swapBounty,
   STAR, STAR_MAX, addStar, levelCap, skillOpen, starsPlaced, starsTotal,
   DUNGEON, DUNGEON_UNLOCKS, ascensionUnlocked, canEnterDungeon, dungeonReach, dungeonRunner, dungeonStart, endOpening, enterDungeon, resetFloors, shopUnlocked, startOpening, unlockFloor,
@@ -64,6 +70,27 @@ const noDungeon = args.includes('--nodungeon');
 const moveUnlock = (id: DungeonUnlockId, floor: number) => { (DUNGEON_UNLOCKS.find(u => u.id === id) as { floor: number }).floor = floor; };
 for (const [name, id] of [['dshop', 'shop'], ['dbounty', 'bounties'], ['dmastery', 'mastery'], ['dasc', 'ascension'], ['dhero', 'hero']] as const) moveUnlock(id, flag(name, unlockFloor(id)));
 if (solo) moveUnlock('hero', Infinity);
+// Mob-kravene (kills på zonens forrige mob): --nogate fjerner dem (som før 24. nov. 2026), og --gate=2 ganger dem.
+const gateMult = args.includes('--nogate') ? 0 : flag('gate', 1);
+for (const m of MOBS) (m as { unlock: number }).unlock = Math.round(m.unlock * gateMult);
+// Elites og Golden Mobs er engangskøb i shoppen (Unlocks). Flagene flytter chancen og prisen, og 0 slår en af dem fra.
+RARE.elite.chance = flag('elite', RARE.elite.chance);
+RARE.golden.chance = flag('golden', RARE.golden.chance);
+const shopItem = (id: string) => SHOP.find(d => d.id === id) as { cost: number; step: number; max: number; growth: number };
+shopItem('elites').cost = flag('elitecost', shopItem('elites').cost);
+shopItem('goldens').cost = flag('goldencost', shopItem('goldens').cost);
+if (args.includes('--oldtempo')) {
+  Object.assign(shopItem('stride'), { step: 0.2, max: 10, cost: 25, growth: 2.8 });
+  Object.assign(shopItem('recovery'), { step: 1, max: 8, cost: 30, growth: 2.3 });
+  tempoTuning.respawn = 10;
+}
+Object.assign(RARE.elite, {
+  hp: flag('ehp', RARE.elite.hp), dmg: flag('edmg', RARE.elite.dmg), kills: flag('ekills', RARE.elite.kills),
+  xp: flag('exp', RARE.elite.xp), gold: flag('egold', RARE.elite.gold), sureDrop: flag('edrop', 1) > 0,
+});
+RARE.golden.gold = flag('ggold', RARE.golden.gold);
+const dropChance = flag('drop', 0);
+if (dropChance > 0) for (const m of MOBS) m.drop.chance = dropChance;
 const startMount = flag('mount', 0);
 if (noMount) mountTuning.chance = 0;
 if (args.includes('--nochest')) chestTuning.chance = 0;
@@ -169,14 +196,29 @@ function armorShare(s: GameState, h: Hero): string {
   return `Armor ${fmt(a)} (${describe(s, h)}): ` + (foes.map(f => `${f.name} ${share(f.dmg)} af ${fmt(f.dmg)}`).join(' · ') || 'ingen Swift endnu');
 }
 
-/** Shoppens levels i rækkefølge, fx "4/2/1/6/3/3" (Stride, Recovery, Rest, Bounty, Sharpen, Toughen). */
-const shopLevels = (s: GameState): string => SHOP.map(d => s.shop[d.id]).join('/');
+/** Shoppens levels i rækkefølge, fx "4/2/1/6/3/3" (Stride, Recovery, Rest, Bounty, Sharpen, Toughen, og så Treasure). Engangskøbene er ikke med. */
+const shopLevels = (s: GameState): string => SHOP.filter(d => d.section !== 'unlocks').map(d => s.shop[d.id]).join('/');
+
+/** Elites og Golden Mobs er engangskøb i shoppen (Unlocks). Botten sparer op til dem, før den køber andet. */
+const rareLog = { bought: [] as string[], met: { elite: 0, golden: 0 }, drops: 0, deaths: 0 };
+function buyUnlocks(s: GameState): boolean {
+  for (const kind of ['elite', 'golden'] as const) {
+    const id = RARE[kind].unlock;
+    if (!(RARE[kind].chance > 0) || rareUnlocked(s, kind)) continue;
+    const cost = shopCost(s, id);
+    if (!buyShop(s, id)) return false;
+    rareLog.bought.push(`${kind} ${fmtTime(s.time).trim()}`);
+    mark(s, `◆ Shop: ${kind === 'elite' ? 'Elites' : 'Golden Mobs'} købt for ${cost} Gold (${Math.round(RARE[kind].chance * 1000) / 10} % af møderne)`);
+  }
+  return true;
+}
 
 /** Køber den billigste upgrade i Gold-shoppen, der er råd til, igen og igen. */
 function buyShopUpgrades(s: GameState): void {
   if (noShop) return;
+  if (!buyUnlocks(s)) return;
   for (;;) {
-    const options = SHOP.filter(d => canBuyShop(s, d.id)).sort((a, b) => shopCost(s, a.id) - shopCost(s, b.id));
+    const options = SHOP.filter(d => d.section !== 'unlocks' && canBuyShop(s, d.id)).sort((a, b) => shopCost(s, a.id) - shopCost(s, b.id));
     if (!options.length) break;
     buyShop(s, options[0]!.id);
   }
@@ -248,7 +290,7 @@ function currentGoal(s: GameState) {
 let visits = 0;
 function chooseTargets(s: GameState) {
   visits++;
-  const mobs = openZones(s).flatMap(z => z.mobs);
+  const mobs = openMobs(s);
   const goal = currentGoal(s);
   // En boss, der er klar, men ikke taget, er for stærk endnu.
   const blocked = BOSSES.some(b => bossStatus(s, b.id) === 'ready');
@@ -276,6 +318,12 @@ function chooseTargets(s: GameState) {
         const t = (r.need - r.kills) / o.e.killsPerMinute;
         if (t > worst) { worst = t; pick = o; }
       }
+    }
+    // Er en mob i bossens zone ikke åben endnu, farmer botten den mob, hvis kills åbner den, som en spiller ville.
+    if (!pick && goal) {
+      const shut = zoneDef(goal.zone).mobs.find(m => !mobOpen(s, m.id));
+      const gate = shut && mobBefore(shut.id);
+      if (gate && !taken.has(gate.id)) pick = options.find(o => o.m.id === gate.id);
     }
     // Mangler helten styrke (en boss er for stærk, eller kravets mobs kan ikke farmes), grinder botten gear
     // to ud af tre besøg: den slot, der er længst bagud, på den mob, der dropper den højeste tier af den.
@@ -366,6 +414,8 @@ function pass(seconds: number): GameEvent[] {
     }
     for (const e of dv) {
       if (e.t === 'kill') capLog.xp += e.xp;
+      if (e.t === 'kill' && e.rare) { rareLog.met[e.rare]++; if (e.rare === 'elite' && e.drop) rareLog.drops += e.double ? 2 : 1; }
+      if (e.t === 'death' && e.rare) rareLog.deaths++;
       if (e.t === 'floor' && e.first && e.floor % 5 === 0) dFirst.push(`${e.floor}: ${fmtTime(s.time).trim()}`);
       if (e.t === 'floorUnlock') mark(s, `▼ Floor ${e.floor} · ${DUNGEON_UNLOCKS.find(u => u.id === e.id)!.name} (${describe(s, dungeonRunner(s) ?? lead(s))})`);
       if (e.t === 'recruit') mark(s, '▼ Hero 2 slutter sig til');
@@ -394,6 +444,7 @@ function note(ev: GameEvent[]): string {
       if (next) mark(s, `  ${next.name} åbner: ${next.mobs.map(m => `${m.name} ${estimate(s, h, m.id).difficulty}`).join(' · ')}`);
       if (armorLog) mark(s, `  ${armorShare(s, h)}`);
     }
+    if (e.t === 'mobOpen') mark(s, `  ${mobDef(e.mob).name} åbner (${zoneDef(mobDef(e.mob).zone).name}): ${estimate(s, lead(s), e.mob).difficulty}`);
     if (e.t === 'bossLose') bossFails++;
     if (e.t === 'mount') mark(s, `♞ ${mountDef(e.mount).name} Lv ${e.level}${e.from === 'warden' ? ' (fra The Warden)' : ''}`);
     if (e.t === 'mount') why = `${mountDef(e.mount).name} Lv ${e.level}`;
@@ -473,6 +524,9 @@ console.log('  Gear:  ' + SLOTS.map(sl => {
 }).join(' · '));
 console.log('  Mount: ' + (MOUNTS.map(d => mountLevel(s, d.id) ? `${d.name} Lv ${mountLevel(s, d.id)}/${d.maxLevel}` : '').filter(Boolean).join(' · ') || 'intet') + (noMount ? ' (slået fra)' : ''));
 console.log(`  Kister: ${fmt(s.lifetime.chests)} åbnet`);
+if (RARE.elite.chance > 0 || RARE.golden.chance > 0) {
+  console.log(`  Elites: ${fmt(rareLog.met.elite)} dræbt (${rareLog.drops} drops, ${Math.round((rareLog.drops / Math.max(1, s.lifetime.drops)) * 100)}% af alle drops) · Golden Mobs: ${fmt(rareLog.met.golden)} dræbt · dødsfald mod dem: ${rareLog.deaths} · købt: ${rareLog.bought.join(' · ') || 'aldrig'}`);
+}
 console.log(`  Bounties: ${s.bounties.claimed} hentet · ${s.bounties.marks} Marks (tjent ${s.bounties.earned}) · Hero 2 ${heroRecruited(s) ? 'er kommet' : `ved floor ${unlockFloor('hero')}`} · ${bountiesReady(s)} klar · `
   + PERKS.map(p => `${p.name} ${s.bounties.perks[p.id]}/${p.max}`).join(' · ') + (noBounty ? ' (slået fra)' : ''));
 console.log('  Shop:  ' + SHOP.map(d => `${d.name} ${s.shop[d.id]}/${d.max}`).join(' · ') + ` · Gold tjent i alt ${fmt(s.lifetime.gold)}`);

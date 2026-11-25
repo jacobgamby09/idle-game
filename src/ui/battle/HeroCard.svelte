@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, ascensionUnlocked, atCap, bossDef, canAscend, chestDef, floorDef, fmt, leaveDungeon, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem, type GameEvent } from '../../core/index';
+  import { BOSSES, ascensionUnlocked, atCap, bossDef, canAscend, chestDef, floorDef, fmt, leaveDungeon, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem, type GameEvent } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
   import { emit, game, go, onFrame, ui } from '../game.svelte';
   import Icon, { type IconName } from '../Icon.svelte';
@@ -22,8 +22,13 @@
   /** Et særligt møde (et vildt mount eller en kiste), der er på vej ind i banen eller står foran helten. */
   const wild = $derived.by(() => {
     const f = hero.fight, id = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : f.mode === 'farm' ? f.next : null;
-    if (!id) return null;
+    if (!id || isRareKind(id)) return null;
     return isMountEnemy(id) ? `${mountDef(id).name} · rare` : chestDef(id).name;
+  });
+  /** Mobben er en Elite eller en Golden Mob: på vej ind i banen eller i kamp. */
+  const rare = $derived.by(() => {
+    const f = hero.fight;
+    return f.mode !== 'farm' ? null : f.enemy?.rare ?? (isRareKind(f.next) ? f.next : null);
   });
   const zone = $derived(zoneDef(inBoss ? bossDef(hero.fight.boss!).zone : mob.zone));
   /** Ved loftet for level stiger helten ikke mere: bjælken står fuld, til den ascender. */
@@ -103,6 +108,7 @@
       {:else if wild}
         <span class="wild">{wild}</span>
       {:else}
+        {#if rare}<span class="rare {rare}">{rare === 'elite' ? 'Elite' : 'Golden'}</span>{/if}
         {mob.name}
       {/if}
       {#if floor || !wild}<span class="props"><EnemyTags enemy={floor ?? (inBoss ? bossDef(hero.fight.boss!) : mob)} /></span>{/if}
@@ -182,6 +188,9 @@
   .bossname { color: var(--enemy); font-weight: 700; }
   .floorname { color: var(--accent); font-weight: 700; }
   .wild { color: var(--gold); font-weight: 700; }
+  .rare { font-weight: 700; }
+  .rare.elite { color: var(--t5); }
+  .rare.golden { color: var(--gold); }
   .props { display: flex; justify-content: flex-end; margin-top: 3px; }
   .props:empty { display: none; }
   canvas { display: block; width: 100%; height: 112px; border-top: 1.5px solid var(--ink); }

@@ -1,7 +1,7 @@
 // Gold-shoppen: Gold køber upgrades, der gælder alle helte. Hver upgrade har et maks, og prisen stiger for hvert level.
 // Tempoet i Battle (tid mellem fjender, ventetid efter død, heling) starter langsomt og købes hurtigere her.
 // Shoppen nulstilles ved prestige. Tallene ligger i SHOP i data.ts.
-import { RESPAWN_TIME, SHOP, WALK_HEAL, WALK_TIME, unlockFloor, type ShopDef, type ShopId } from './data';
+import { RARE, RESPAWN_TIME, SHOP, WALK_HEAL, WALK_TIME, unlockFloor, type RareKind, type ShopDef, type ShopId } from './data';
 import { mountWalkMult } from './mount';
 import type { GameState, Hero } from './state';
 
@@ -23,7 +23,7 @@ export const shopCost = (s: GameState, id: ShopId): number => {
   return Math.round(d.cost * Math.pow(d.growth, s.shop[id]));
 };
 export const shopMaxed = (s: GameState, id: ShopId): boolean => s.shop[id] >= shopDef(id).max;
-/** En sektion viser sig, når dens system er låst op: Battle fra start og Treasure efter den første kiste. */
+/** En sektion viser sig, når dens system er låst op: Unlocks og Battle fra start og Treasure efter den første kiste. */
 export const shopSectionOpen = (s: GameState, section: ShopDef['section']): boolean => section !== 'treasure' || s.lifetime.chests > 0;
 export const canBuyShop = (s: GameState, id: ShopId): boolean =>
   shopSectionOpen(s, shopDef(id).section) && !shopMaxed(s, id) && s.gold.gte(shopCost(s, id));
@@ -43,10 +43,16 @@ export const shopUnlocked = (s: GameState): boolean =>
   s.dungeon.record >= unlockFloor('shop') || SHOP.some(d => s.shop[d.id] > 0);
 
 // ---------- effekterne ----------
+/** Om Elites eller Golden Mobs er købt (et engangskøb under Unlocks). */
+export const rareUnlocked = (s: GameState, kind: RareKind): boolean => s.shop[RARE[kind].unlock] > 0;
+/** Chancen for, at det næste møde i en zone er en Elite eller en Golden Mob. 0, til den er købt. */
+export const rareChance = (s: GameState, kind: RareKind): number => (rareUnlocked(s, kind) ? RARE[kind].chance : 0);
 /** Sekunder, helten går mellem to kampe. Stride trækker fra, og heltens mount ganger turen kortere. */
 export const walkTime = (s: GameState, h: Hero): number => (WALK_TIME - effect(s, 'stride')) * mountWalkMult(s, h);
+/** Ventetiden efter død uden upgrades. Simulatoren kan flytte den (--oldtempo). */
+export const tempoTuning = { respawn: RESPAWN_TIME };
 /** Sekunder, før en død helt starter igen. */
-export const respawnTime = (s: GameState): number => RESPAWN_TIME - effect(s, 'recovery');
+export const respawnTime = (s: GameState): number => tempoTuning.respawn - effect(s, 'recovery');
 /** Andel af max-liv, helten heler på én tur mellem to kampe, uanset hvor lang turen er. */
 export const walkHeal = (s: GameState): number => WALK_HEAL + effect(s, 'rest');
 /** Hvad Gold fra kills ganges med. */

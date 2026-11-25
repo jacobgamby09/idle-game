@@ -4,7 +4,7 @@
   // Sværhedsgraden vises ikke (Jacobs ønske 24. nov. 2026): skærmene gætter ikke på udfaldet for spilleren.
   // Et tryk folder zonen ud med mobs, der kan sendes til, og bossen med krav og Challenge. Afløser overworld-kortet.
   import { tick } from 'svelte';
-  import { WORLDS, bossDef, bossStatus, fmt, heroStats, mobDef, reqProgress, setTarget, zoneDef, zoneOpen, type BossDef, type ZoneDef } from '../core/index';
+  import { WORLDS, bossDef, bossStatus, fmt, heroStats, mobDef, mobOpen, reqProgress, setTarget, zoneDef, zoneOpen, type BossDef, type ZoneDef } from '../core/index';
   import BossBlock from './BossBlock.svelte';
   import BountyStrip from './bounty/BountyStrip.svelte';
   import HeroSwitch from './HeroSwitch.svelte';
@@ -117,9 +117,11 @@
             <!-- Lukket: zonens mobs som små felter (figur og drop) og bossen på én linje. -->
             <span class="minis">
               {#each z.mobs as m (m.id)}
-                <span class="mini" class:here={game.heroes.some(h => h.target === m.id)}>
-                  <SpriteIcon id={m.id} scale={1} />
-                  <span class="dp {tierClass(m.drop.tier)}"><Icon name={ICON[m.drop.slot]!} size={12} /><b>T{m.drop.tier}</b></span>
+                {@const shut = !mobOpen(game, m.id)}
+                <!-- En mob, der ikke er åben endnu, er en silhuet i et stiplet felt. -->
+                <span class="mini" class:shut class:here={game.heroes.some(h => h.target === m.id)}>
+                  <SpriteIcon id={m.id} scale={1} shape={shut} />
+                  <span class="dp {shut ? 'off' : tierClass(m.drop.tier)}"><Icon name={ICON[m.drop.slot]!} size={12} /><b>T{m.drop.tier}</b></span>
                 </span>
               {/each}
               <span class="mini bossm" class:done={st === 'defeated'} class:ready={st === 'ready'}>
@@ -198,6 +200,8 @@
   .minis { display: flex; gap: 6px; }
   .mini { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 4px; background: var(--bg); border-radius: 8px; }
   .mini.here { outline: 1.5px solid var(--hero); outline-offset: -1.5px; }
+  .mini.shut { background: none; outline: 1.5px dashed var(--rule); outline-offset: -1.5px; }
+  .dp.off { color: var(--muted); }
   .dp { display: inline-flex; align-items: center; gap: 2px; font: 700 10px var(--f-mono); white-space: nowrap; }
   .bossm { color: var(--enemy); }
   .bossm b { font: 700 10px var(--f-mono); }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, type GameEvent } from './core/index';
+  import { BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, type GameEvent } from './core/index';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AwaySheet from './ui/AwaySheet.svelte';
   import BountiesScreen from './ui/BountiesScreen.svelte';
@@ -154,6 +154,10 @@
       const name = game.heroes.find(x => x.id === e.hero)?.name ?? 'Your hero';
       if (e.record) toast(`<b>Floor ${e.reached}</b> · new record`, 5000);
       else toast(e.left ? `<b>${name}</b> left the dungeon on floor ${e.reached + 1}` : `<b>${name}</b> fell on floor ${e.reached + 1} · the record is floor ${game.dungeon.record}`, 4500);
+    }
+    if (e.t === 'mobOpen') {
+      const m = mobDef(e.mob);
+      toast(`<b>${m.name} unlocked</b> · ${zoneDef(m.zone).name}`, 4500);
     }
     if (e.t === 'newTier') toast(`<b>New best</b> · ${itemName(e.slot, e.tier)} · ${bonusText(e.slot, e.tier)}`);
     if (e.t === 'bossWin') {

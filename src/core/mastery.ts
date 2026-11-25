@@ -120,7 +120,7 @@ export function masteryTotals(s: GameState): { earned: number; total: number } {
 }
 
 /** Mastery viser sig, når dens floor i dungeonen er klaret. Kills tælles fra start, så de første trofæer kan stå klar, når den åbner. */
-export const masteryUnlocked = (s: GameState): boolean => s.dungeon.record >= unlockFloor('mastery');
+export const masteryUnlocked = (s: GameState): boolean => s.mastery.open || s.dungeon.record >= unlockFloor('mastery');
 
 /** Om et trofæ skal vises endnu. Listen bliver længere, når zoner og aktiviteter låses op. */
 export function masteryVisible(s: GameState, d: MasteryDef): boolean {

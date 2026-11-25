@@ -1,7 +1,7 @@
 // Figurerne i spillet som pixel art, tegnet som tekstgitre. Stilen er "Blend, baseline":
 // konturer i biomets skyggefarve, helten i kølig mint og fjender i varme farver.
 // Tegn: o kontur · a skygge · b grundfarve · c lys · e øje · d/f ekstra farver · x heltens farve · s hud · m/n metal
-import { bossDef, mobDef, type SlotId } from '../../core/index';
+import { bossDef, mobDef, type RareKind, type SlotId } from '../../core/index';
 import { shadowOf } from './biomes';
 import { mirror, mix, mk, raster, rasterFlat, type Pal } from './pixels';
 
@@ -347,6 +347,25 @@ export interface EnemyArt {
   fps: number;
   /** To af figurens farver, til gnister når den dør. */
   colors: [string, string];
+  /** Et skær om figuren, ét billede pr. frame og 1 pixel større hele vejen rundt. Kun en Elite og en Golden Mob har det. */
+  aura?: HTMLCanvasElement[];
+}
+
+// En Elite og en Golden Mob er den samme 16 × 16-figur i en anden palet med et skær om sig (Jacobs valg 24. nov. 2026).
+// Eliten er figurens egne farver trukket mod violet med røde øjne, så den stadig er samme mob. Golden Mob er forgyldt.
+const ELITE_RAMP = ['', '#3a1d6e', '#6b34c9', '#a86bff', '#f0d9ff'];
+export const RARE_COLORS: Record<RareKind, string> = { elite: '#c48bff', golden: '#ffe27a' };
+function rarePal(pal: Pal, rare: RareKind): Pal {
+  if (rare === 'golden') return metalPal(pal, TROPHY_RAMPS[4]!);
+  const v = metalPal(pal, ELITE_RAMP), out: Pal = {};
+  for (const k of Object.keys(pal)) out[k] = k === 'e' ? '#ff5a6a' : mix(pal[k]!, v[k]!, 0.6);
+  return out;
+}
+/** Figurens omrids i én farve, skubbet én pixel ud til alle fire sider. */
+function auraOf(c: HTMLCanvasElement, col: string): HTMLCanvasElement {
+  const t = tinted(c, col), s = mk(c.width + 2, c.height + 2);
+  for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]] as const) s.x.drawImage(t, dx, dy);
+  return s.c;
 }
 
 const enemyCache = new Map<string, EnemyArt>();
@@ -354,22 +373,25 @@ function zoneOfEnemy(id: string): string {
   try { return mobDef(id).zone; } catch { /* ikke en mob */ }
   try { return bossDef(id).zone; } catch { return 'meadow'; }
 }
-/** Grafikken for en mob eller boss. Ukendte id'er får Slime, så nye fjender kan spilles, før de er tegnet. */
-export function enemyArt(id: string): EnemyArt {
-  let art = enemyCache.get(id);
+/** Grafikken for en mob eller boss. Ukendte id'er får Slime, så nye fjender kan spilles, før de er tegnet. `rare` giver mobben som en Elite eller en Golden Mob. */
+export function enemyArt(id: string, rare?: RareKind | null): EnemyArt {
+  const key = rare ? id + ':' + rare : id;
+  let art = enemyCache.get(key);
   if (!art) {
     const d = ENEMIES[id] ?? ENEMIES.slime!;
-    const pal: Pal = { ...d.pal, o: shadowOf(zoneOfEnemy(id)) };
+    const pal: Pal = { ...(rare ? rarePal(d.pal, rare) : d.pal), o: shadowOf(zoneOfEnemy(id)) };
+    const frames = d.frames.map(f => raster(f, pal));
     art = {
-      frames: d.frames.map(f => raster(f, pal)),
+      frames,
       flash: rasterFlat(d.frames[0]!, '#ffffff'),
       size: d.frames[0]!.length,
       lift: d.lift ?? 0,
       bob: d.bob ?? 0,
       fps: d.fps ?? 0,
-      colors: [pal.b ?? '#ffffff', pal.c ?? pal.d ?? '#ffffff'],
+      colors: rare ? [RARE_COLORS[rare], pal.c ?? pal.b ?? '#ffffff'] : [pal.b ?? '#ffffff', pal.c ?? pal.d ?? '#ffffff'],
     };
-    enemyCache.set(id, art);
+    if (rare) art.aura = frames.map(f => auraOf(f, RARE_COLORS[rare]));
+    enemyCache.set(key, art);
   }
   return art;
 }

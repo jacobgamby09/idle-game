@@ -5,24 +5,41 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** Heroes viser én helt ad gangen, og sværhedsgraden er helt væk fra Zones (24. nov. 2026).
-- **Online:** version 53 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** alt er committet og pushet til `main`. Seneste commit er "Level Cap og stjerner, dungeon uden heling og mindre tekst" (24. nov. 2026).
-- **Tests:** 191 består. `npm run check` og `npm run build` er grønne.
+- **Senest tilføjet:** Elites og Golden Mobs, som købes i shoppen og kan mødes i banen (25. nov. 2026).
+- **Online:** version 55 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Mob-krav, Elites og Golden Mobs, nyt tempo og Mastery på floor 30" (25. nov. 2026). Den er ikke pushet endnu.
+- **Tests:** 207 består. `npm run check` og `npm run build` er grønne.
 
 ## Det kan spilles i dag
 
 - **Endless Dungeon:** spillet starter her, rekorden er målestokken, og dens floors åbner systemerne.
-- **Battle:** ét kort pr. helt med banen i pixel art, mob-ark og næste boss.
-- **World 1:** Meadow, Forest og Caves med ni mobs, tre bosser og The Warden.
+- **Battle:** ét kort pr. helt med banen i pixel art, mob-ark og næste boss. Elites og Golden Mobs dukker op i banen, når de er købt.
+- **World 1:** Meadow, Forest og Caves med ni mobs, tre bosser og The Warden. Kills på én mob åbner den næste.
 - **Heroes:** to helte (Hero 2 fra floor 60), én ad gangen på skærmen, level med et loft, skill points, stjerner og ascension pr. helt.
 - **Gear:** fire slots som spor med merge, fælles for alle helte.
-- **Systemer:** Gold-shop, Mastery med trophy board, Bounties med perks, mounts (Stag) og kister.
+- **Systemer:** Gold-shop med engangskøb (Unlocks), Mastery med trophy board, Bounties med perks, mounts (Stag) og kister.
 - **Rundt om:** gem og offline-tid, unlock-kort, Wiki, Stats og Options.
 
 ## Log
 
+### 25. nov. 2026
+- **Elites og Golden Mobs i spillet:** to engangskøb øverst i shoppen (Unlocks). Elites koster 60 Gold og Golden Mobs 150. Derefter er 6 % af møderne en Elite og 4 % en Golden Mob.
+- **En Elite** er heltens mob med mere liv og hårdere slag. Den giver altid mobbens drop, tre gange så meget XP og Gold og tæller som tre kills. **En Golden Mob** giver otte gange så meget Gold.
+- **I banen:** samme figur i en anden palet med et skær om sig. Eliten er violet med mærket ELITE, og Golden Mob er forgyldt og glimter. Heltens kort siger "Elite Wolf" eller "Golden Wolf".
+- **Tempoet i shoppen:** Stride er fem trin à −0,4 s, og ventetiden efter død er 6 s fra start (før 10) med Recovery som fire trin.
+- **Mastery åbner på floor 30** (før floor 10), og kædens trin "Earn a Wood trophy" er nu "Defeat an Elite".
+- **Gemmets version 10:** et gem, der har åbnet Mastery, beholder den, og Stride og Recovery regnes om til de nye trin.
+- **Wiki:** ny artikel "Elites and Golden Mobs".
+- **Simulatoren** køber de to engangskøb gennem shoppen (`--elite=0` slår dem fra, og `--oldtempo` giver det gamle tempo).
+
 ### 24. nov. 2026
+- **Elites og Golden Mobs i kernen, slået fra i spillet:** en sjælden udgave af heltens mob med mere liv og større belønning. Målt i simulatoren (`--elite`, `--golden`, `--drop`). Bygget ind i spillet dagen efter.
+- **Rettet:** beskeden om, at en mob åbner, kommer nu også, når flere kills på én gang springer forbi kravet.
+- **Mobs åbnes af kills:** zonens første mob åbner med zonen, og derfra åbner kills den næste (25 Slimes åbner Wolf, 40 Wolves åbner Boar og så videre). Det, der er åbnet, kan vælges frit.
+- **En lukket mob** står i Zones og mob-arket som en silhuet med sit drop og kravet som bjælke, og en besked kommer, når den åbner.
+- **Gemmets version 9:** i et gammelt gem er alt i de åbne zoner åbent.
+- **Simulatoren** følger kravene (`--nogate` og `--gate=2`).
+- **Wiki:** Zones and bosses viser, hvad der åbner hver mob.
 - **Heroes viser én helt ad gangen:** med flere helte vælges helten i en vælger over boksen, som i Zones og Ascension. En prik i vælgeren viser en helt, der har points eller en stjerne at sætte.
 - **Sværhedsgraden er helt væk:** de farvede kanter på zone-kortenes små mob-felter er fjernet, og wikiens artikel Difficulty med dem.
 - **Mindre tekst på Heroes:** forklaringen nederst på skærmen er væk.
@@ -107,8 +124,10 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## På vej
 
+- **Trin 2, Abilities og Scrolls:** et permanent system på floor 5, som afløser Stances. Bounties flytter til floor 10.
+- **Ascension:** måske sjældnere og større (målt 24. nov. 2026, ikke besluttet, parkeret).
 - **Bounties:** belønningerne skal gentænkes, nu hvor Hero 2 er flyttet.
 - **Mining:** en helt dedikeres, veins i tiers, og sin egen skade. Åbner på floor 70.
 - **Fishing:** en helt dedikeres. Hører til World 2.
-- **De ledige floors:** 30, 40, 50, 80 og 90.
-- **Stances** og **account prestige.**
+- **De ledige floors:** 40, 50, 80 og 90.
+- **Account prestige.**

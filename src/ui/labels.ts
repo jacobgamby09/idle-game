@@ -1,7 +1,7 @@
 // Små hjælpere til tekst i UI'et.
 import {
-  BOUNTY, BOUNTY_CHAIN, CHEST_CHANCE, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RESPAWN_TIME, SLOTS, STAR, TIER_NAMES, WALK_HEAL, WALK_TIME, bountyDone, fmt, gearStat,
-  lureChance, mountChance, parseItem, perkDef, perkEffect, shopEffect, skillDef,
+  BOUNTY, BOUNTY_CHAIN, CHEST_CHANCE, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RARE, RESPAWN_TIME, SLOTS, STAR, TIER_NAMES, WALK_HEAL, WALK_TIME, bountyDone, fmt, gearStat,
+  lureChance, mountChance, parseItem, perkDef, perkEffect, rareUnlocked, shopEffect, skillDef,
   type Bounty, type BonusKind, type EnemyStats, type GameState, type ItemKey, type MasteryDef, type PerkId, type ShopId, type SkillId, type SlotId,
 } from '../core/index';
 import type { Screen } from './screens';
@@ -85,6 +85,9 @@ export const xpEffect = (mult: number) => {
 /** Hvad en upgrade i Gold-shoppen giver på et bestemt level: "2.4s", "21%" eller "+15%". */
 export function shopValue(id: ShopId, level: number): string {
   const e = shopEffect(id, level);
+  // Engangskøbene under Unlocks: hvad en Elite og en Golden Mob giver.
+  if (id === 'elites') return `Sure drop · ${RARE.elite.kills} kills`;
+  if (id === 'goldens') return `${RARE.golden.gold}× Gold`;
   if (id === 'stride') return `${(WALK_TIME - e).toFixed(1)}s`;
   if (id === 'recovery') return `${(RESPAWN_TIME - e).toFixed(0)}s`;
   if (id === 'rest') return `${Math.round((WALK_HEAL + e) * 100)}%`;
@@ -131,6 +134,8 @@ export const perkRequirement = (id: PerkId): string =>
 /** Skærmen, en opgave løses på, når den kræver et tryk et andet sted end Battle. null, når den bare skal have tid. */
 export function bountyGoto(s: GameState, b: Bounty): Screen | null {
   if (b.kind === 'buys') return 'shop';
+  // En Elite skal købes i shoppen, før den kan mødes.
+  if (b.kind === 'elites') return rareUnlocked(s, 'elite') || bountyDone(s, b) ? null : 'shop';
   if (b.kind === 'merges') return 'gear';
   if (b.kind === 'bossreq' || b.kind === 'attempts') return 'zones';
   // En opgave om en bestemt mob peger kun på Zones, så længe ingen helt står der.
