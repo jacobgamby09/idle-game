@@ -43,8 +43,6 @@ export const game = $state(boot?.state ?? newGame(newSeed()));
 // Et nyt spil starter i Endless Dungeon (se Opening.svelte). Åbningen kører, til spilleren har set beskeden.
 if (!game.dungeon.seen) startOpening(game);
 
-// Kun på udviklingsserveren: en dør ind til tilstanden, så sjældne ting (fx et mount) kan prøves i browseren.
-if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (globalThis as Record<string, unknown>).__warden = { game, mountTuning, chestTuning, rare: RARE };
 
 /** UI-tilstand: aktuel skærm, skærmen menuen blev åbnet fra, valgt helt (deles af Hero, Gear og Zones), mob-arket og test-hastighed. */
 export const ui = $state({
@@ -70,6 +68,10 @@ export const saveInfo = $state({ at: 0, ok: true });
 
 /** Oversigten over, hvad der skete, mens spilleren var væk. Vises, til den lukkes. */
 export const away = $state({ report: null as OfflineReport | null });
+
+// Kun på udviklingsserveren: en dør ind til tilstanden, så sjældne ting (fx et mount) kan prøves i browseren.
+// `away.report` kan sættes for at se oversigten "While you were away" uden at vente.
+if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (globalThis as Record<string, unknown>).__warden = { game, mountTuning, chestTuning, rare: RARE, away };
 
 export const SPEEDS = [1, 4, 16] as const;
 

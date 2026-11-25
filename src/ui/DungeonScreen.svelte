@@ -4,7 +4,7 @@
   // Dungeonen er et forsøg og ikke et sted at farme: helten klatrer, til den dør, og går så tilbage til sin mob.
   // Stigen viser fra start, hvilke floors der åbner noget, men ikke hvad. Reglerne ligger i core/dungeon.ts.
   import {
-    DUNGEON, DUNGEON_UNLOCKS, bountiesUnlocked, canEnterDungeon, dungeonStart, enterDungeon, isGuardFloor, isMountEnemy, nextUnlock,
+    DUNGEON, DUNGEON_UNLOCKS, abilitiesUnlocked, guardScrolls, canEnterDungeon, dungeonStart, enterDungeon, isGuardFloor, isMountEnemy, nextUnlock,
     type Hero,
   } from '../core/index';
   import { game, save, ui } from './game.svelte';
@@ -26,8 +26,8 @@
     return null;
   }
   const stop = $derived(blocked(hero));
-  /** Marks nævnes først, når Bounties er åben, så stigen ikke røber dem. */
-  const marksKnown = $derived(bountiesUnlocked(game));
+  /** Scrolls nævnes først, når Abilities er åbne, så stigen ikke røber dem. */
+  const scrollsKnown = $derived(abilitiesUnlocked(game));
 
   function enter() {
     const before = game.dungeon.record;
@@ -46,7 +46,7 @@
       const guard = isGuardFloor(floor);
       return {
         floor, guard, unlock: DUNGEON_UNLOCKS.find(u => u.floor === floor), done: record >= floor,
-        marks: guard ? Math.max(1, Math.round(floor / DUNGEON.marksPer)) : 0,
+        scrolls: guard ? guardScrolls(floor) : 0,
       };
     });
   });
@@ -98,7 +98,7 @@
         </span>
         <span class="end">
           {#if r.done}<span class="tick" aria-label="Cleared">✓</span>
-          {:else if r.marks}<span class="marks">{marksKnown ? `+${r.marks} Marks` : 'Reward'}</span>{/if}
+          {:else if r.scrolls}<span class="marks">{scrollsKnown ? `+${r.scrolls} Scrolls` : 'Reward'}</span>{/if}
         </span>
       </li>
     {/each}
@@ -129,7 +129,7 @@
   .what .q { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); }
   .g { color: var(--muted); }
   .end { font: 600 11px var(--f-mono); white-space: nowrap; }
-  .marks { color: var(--mark); }
+  .marks { color: var(--scroll); }
   .tick { color: var(--hero); font-weight: 700; }
   .rung.done .num { color: var(--hero); }
   .rung.done .what b { color: var(--ink); }

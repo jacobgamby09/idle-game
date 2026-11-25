@@ -29,6 +29,14 @@
     wind: '<path d="M4 9h10a2.5 2.5 0 1 0-2.5-2.5M4 13h14a2.5 2.5 0 1 1-2.5 2.5M4 17h7"/>',
     book: '<path d="M5 5.5A2.5 2.5 0 0 1 7.5 3H19v15H7.5A2.5 2.5 0 0 0 5 20.5z"/><path d="M5 20.5A2.5 2.5 0 0 0 7.5 21H19v-3M9 7.5h6M9 11h4"/>',
     stairs: '<path d="M3 5h5v5h5v5h5v4h3"/><path d="M3 5v14"/>',
+    // Bounties (en opgave på en tavle), Abilities (et lyn) og de fem abilities.
+    board: '<rect x="5" y="6" width="14" height="14" rx="2"/><path d="M12 3v5M9 12h6M9 16h4"/>',
+    ability: '<path d="M13 3L5 13.5h6L10 21l9-11.5h-6z"/>',
+    apower: '<path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z"/>',
+    aflurry: '<path d="M4.5 19.5L10 5M10 19.5L15.5 5M15.5 19.5L19.5 9"/>',
+    awind: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M12 9.5v5M9.5 12h5"/>',
+    abash: '<path d="M10 4l6 2.6V11c0 3.9-2.5 6.8-6 8.6-3.5-1.8-6-4.7-6-8.6V6.6z"/><path d="M19 8.5l2.2-1M19.5 12H22M19 15.5l2.2 1"/>',
+    alust: '<path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.5 6-11z"/><path d="M9.5 14a2.5 2.5 0 0 0 2.5 2.5"/>',
     star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>',
   } as const;
   export type IconName = keyof typeof PATHS;

@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, ascensionUnlocked, atCap, bossDef, canAscend, chestDef, floorDef, fmt, leaveDungeon, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem, type GameEvent } from '../../core/index';
+  import { ABILITIES, ABILITY, abilitySlots, loadout, type AbilityId, BOSSES, ascensionUnlocked, atCap, bossDef, canAscend, chestDef, floorDef, fmt, leaveDungeon, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem, type GameEvent } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
   import { emit, game, go, onFrame, ui } from '../game.svelte';
   import Icon, { type IconName } from '../Icon.svelte';
-  import { tierClass, slotDef, xpEffect } from '../labels';
+  import { ABILITY_ICON, tierClass, slotDef, xpEffect } from '../labels';
   import { pulse } from '../pulse';
   import { drawLane } from './lane';
   import { signals } from './signals.svelte';
@@ -42,6 +42,21 @@
   const canAsc = $derived(ascensionUnlocked(game) && canAscend(hero));
   /** Stjerner, der venter på at blive sat. */
   const stars = $derived(starsFree(hero));
+  /** Heltens abilities som små mærker under navnet. Stregen viser, hvor tæt hver er på at virke igen (Bloodlust: hvor højt den står). */
+  const chips = $derived.by(() => {
+    const lo = loadout(game, hero);
+    if (!lo) return [];
+    const f = hero.fight, r = f.ab;
+    return hero.abilities.slice(0, abilitySlots(hero)).filter((id): id is AbilityId => !!id && lo[id] > 0).map(id => {
+      let p: number;
+      if (id === 'power') p = (r?.hits ?? 0) / ABILITY.power.every;
+      else if (id === 'flurry') p = (r?.flurry ?? 0) / ABILITY.flurry.cd;
+      else if (id === 'bash') p = (r?.bash ?? 0) / ABILITY.bash.cd;
+      else if (id === 'lust') p = f.phase === 'fight' ? Math.min(ABILITY.lust.max, Math.floor((r?.lust ?? 0) / ABILITY.lust.every)) / ABILITY.lust.max : 0;
+      else p = f.mode === 'farm' ? 1 - Math.max(0, r?.wind ?? 0) / ABILITY.wind.cd : r?.windUsed ? 0 : 1;
+      return { id, name: ABILITIES.find(a => a.id === id)!.name, p: Math.max(0, Math.min(1, p)) };
+    });
+  });
   const drop = $derived(lastDrop[hero.id]);
   const dropItem = $derived(drop ? parseItem(drop.key) : null);
 
@@ -96,6 +111,13 @@
           {#if stars > 0}<button type="button" class="flag star" aria-label="{stars} {stars === 1 ? 'star' : 'stars'} to place" onclick={() => go('hero', index)}>{stars} ★</button>{/if}
           {#if canAsc}<button type="button" class="flag ready" aria-label="At the level cap. Ready to ascend" onclick={() => go('ascension', index)}>Ascend</button>{/if}
         </div>
+      {/if}
+      {#if chips.length}
+        <button type="button" class="abs" aria-label="Abilities: {chips.map(c => c.name).join(', ')}. Open Abilities" onclick={() => go('abilities', index)}>
+          {#each chips as c (c.id)}
+            <span class="abchip" class:full={c.p >= 1} title={c.name}><Icon name={ABILITY_ICON[c.id]} size={13} /><i style="width:{c.p * 100}%"></i></span>
+          {/each}
+        </button>
       {/if}
     </div>
     <!-- Feltet med zone og mob er en knap, der åbner mob-arket (MobSheet.svelte), så helten kan sendes videre uden om kortet. -->
@@ -176,6 +198,10 @@
   .flag.ready { color: var(--essence); border-color: var(--essence); }
   .flag.out { color: var(--muted); border-color: var(--rule); }
   .flag.star { color: var(--gold); border-color: var(--gold); }
+  .abs { display: flex; gap: 5px; background: none; border: 0; padding: 0; cursor: pointer; align-self: flex-start; }
+  .abchip { position: relative; width: 24px; height: 22px; border: 1.5px solid var(--rule); border-radius: 6px; display: grid; place-items: center; color: var(--muted); overflow: hidden; }
+  .abchip i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--scroll); }
+  .abchip.full { border-color: var(--scroll); color: var(--scroll); }
   .lv.capped { color: var(--essence); }
   .xp.capped i { background: var(--essence); }
   .hc-name { font: 700 14px var(--f-mono); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

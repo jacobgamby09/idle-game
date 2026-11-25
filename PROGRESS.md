@@ -5,10 +5,10 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** Elites og Golden Mobs, som købes i shoppen og kan mødes i banen (25. nov. 2026).
-- **Online:** version 55 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** seneste commit er "Mob-krav, Elites og Golden Mobs, nyt tempo og Mastery på floor 30" (25. nov. 2026). Den er ikke pushet endnu.
-- **Tests:** 207 består. `npm run check` og `npm run build` er grønne.
+- **Senest tilføjet:** Abilities og Scrolls med egen skærm, og shoppens få, store trin (25. nov. 2026).
+- **Online:** version 56 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Trin 2: Abilities og Scrolls, shoppens store trin og Bounties på floor 10" (25. nov. 2026), pushet til GitHub.
+- **Tests:** 231 består. `npm run check` og `npm run build` er grønne.
 
 ## Det kan spilles i dag
 
@@ -17,12 +17,21 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 - **World 1:** Meadow, Forest og Caves med ni mobs, tre bosser og The Warden. Kills på én mob åbner den næste.
 - **Heroes:** to helte (Hero 2 fra floor 60), én ad gangen på skærmen, level med et loft, skill points, stjerner og ascension pr. helt.
 - **Gear:** fire slots som spor med merge, fælles for alle helte.
-- **Systemer:** Gold-shop med engangskøb (Unlocks), Mastery med trophy board, Bounties med perks, mounts (Stag) og kister.
+- **Systemer:** Abilities med Scrolls, Gold-shop med engangskøb (Unlocks), Mastery med trophy board, Bounties med perks, mounts (Stag) og kister.
 - **Rundt om:** gem og offline-tid, unlock-kort, Wiki, Stats og Options.
 
 ## Log
 
 ### 25. nov. 2026
+- **Abilities og Scrolls:** fem kamp-abilities (Power Strike, Flurry, Second Wind, Shield Bash og Bloodlust), som virker af sig selv i kampen, mens de sidder i et af heltens slots. Level og Scrolls er fælles og permanente, og slots er heltens egne (1 fra start, 2 ved Ascension 3 og 3 ved Ascension 7).
+- **Skærmen Abilities** under Permanent åbner på floor 5: heltens slots øverst og listen med Equip og køb af level. Scrolls står i HUD'en, og heltens kort på Battle viser dens abilities som små mærker.
+- **Scrolls** kommer fra kister og Elites (50 % for én), vogtere (i stedet for Marks) og bosserne første gang. Bosserne giver også hver sin ability.
+- **Shoppen har få, store trin:** fem pr. upgrade (Bounty ti). Det første koster som før, og fra det tredje er hvert trin et mål at spare op til.
+- **Elites og Golden Mobs kommer senere:** Elites koster 400 Gold og viser sig, når Abilities er åbne. Golden Mobs koster 2.500 Gold, viser sig, når Elites er købt, og giver 15 gange så meget Gold.
+- **Bounties åbner på floor 10** med en ny kæde på tolv trin, der fører forbi Abilities, Elites og dungeonen.
+- **Bosserne er hævet,** så World 1 er lige så lang med abilities som før.
+- **"While you were away"** viser Scrolls, kister, Elites og Golden Mobs hver for sig, med antal og udbytte.
+- **Gemmets version 11:** shoppens trin regnes om, og et gammelt gem får de Scrolls og abilities, dets vogtere og bosser ville have givet.
 - **Elites og Golden Mobs i spillet:** to engangskøb øverst i shoppen (Unlocks). Elites koster 60 Gold og Golden Mobs 150. Derefter er 6 % af møderne en Elite og 4 % en Golden Mob.
 - **En Elite** er heltens mob med mere liv og hårdere slag. Den giver altid mobbens drop, tre gange så meget XP og Gold og tæller som tre kills. **En Golden Mob** giver otte gange så meget Gold.
 - **I banen:** samme figur i en anden palet med et skær om sig. Eliten er violet med mærket ELITE, og Golden Mob er forgyldt og glimter. Heltens kort siger "Elite Wolf" eller "Golden Wolf".
@@ -124,7 +133,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## På vej
 
-- **Trin 2, Abilities og Scrolls:** et permanent system på floor 5, som afløser Stances. Bounties flytter til floor 10.
+- **Efter Trin 2:** Jacob spiller starten. Åbent er de første Scrolls (de kommer først med vogteren på floor 10), Bloodlust (botten vælger den aldrig) og dungeonens kurve (floor 100 falder tidligere med abilities).
 - **Ascension:** måske sjældnere og større (målt 24. nov. 2026, ikke besluttet, parkeret).
 - **Bounties:** belønningerne skal gentænkes, nu hvor Hero 2 er flyttet.
 - **Mining:** en helt dedikeres, veins i tiers, og sin egen skade. Åbner på floor 70.

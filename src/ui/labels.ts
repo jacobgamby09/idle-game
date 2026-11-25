@@ -1,9 +1,11 @@
 // Små hjælpere til tekst i UI'et.
 import {
+  ABILITIES, ABILITY, BOSSES, bashStun, flurryDmg, lustDmg, powerMult, windHeal, unlockFloor, zoneDef, zoneOpen, type AbilityId,
   BOUNTY, BOUNTY_CHAIN, CHEST_CHANCE, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RARE, RESPAWN_TIME, SLOTS, STAR, TIER_NAMES, WALK_HEAL, WALK_TIME, bountyDone, fmt, gearStat,
   lureChance, mountChance, parseItem, perkDef, perkEffect, rareUnlocked, shopEffect, skillDef,
   type Bounty, type BonusKind, type EnemyStats, type GameState, type ItemKey, type MasteryDef, type PerkId, type ShopId, type SkillId, type SlotId,
 } from '../core/index';
+import type { IconName } from './Icon.svelte';
 import type { Screen } from './screens';
 
 export const slotDef = (slot: SlotId | string) => SLOTS.find(s => s.id === slot)!;
@@ -137,6 +139,8 @@ export function bountyGoto(s: GameState, b: Bounty): Screen | null {
   // En Elite skal købes i shoppen, før den kan mødes.
   if (b.kind === 'elites') return rareUnlocked(s, 'elite') || bountyDone(s, b) ? null : 'shop';
   if (b.kind === 'merges') return 'gear';
+  if (b.kind === 'abilities') return bountyDone(s, b) ? null : 'abilities';
+  if (b.kind === 'floor') return bountyDone(s, b) ? null : 'dungeon';
   if (b.kind === 'bossreq' || b.kind === 'attempts') return 'zones';
   // En opgave om en bestemt mob peger kun på Zones, så længe ingen helt står der.
   if (b.kind === 'mob') return bountyDone(s, b) || s.heroes.some(h => h.target === b.ref) ? null : 'zones';
@@ -146,3 +150,43 @@ export function bountyGoto(s: GameState, b: Bounty): Screen | null {
 /** Det korte mærke foran en opgave: "3/12" for kædens trin, ellers pladsens navn. */
 export const bountyShort = (b: Bounty, slot: number): string =>
   (b.chain !== undefined ? `${b.chain + 1}/${BOUNTY_CHAIN.length}` : BOUNTY.labels[slot] ?? '');
+
+// ---------- Abilities ----------
+export const ABILITY_ICON: Record<AbilityId, IconName> = { power: 'apower', flurry: 'aflurry', wind: 'awind', bash: 'abash', lust: 'alust' };
+export const ABILITY_DESC: Record<AbilityId, string> = {
+  power: 'A harder hit that goes through Armor',
+  flurry: 'Extra hits that stop the enemy regenerating',
+  wind: 'A heal when Health runs low',
+  bash: 'A hit that leaves the enemy stunned',
+  lust: 'Damage that grows in a long fight',
+};
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+/** Hvad en ability gør på et level, fx "Every 5th hit ×1.60". `short` er den korte form til skærmen Abilities, hvor pladsen er smal. */
+export function abilityText(id: AbilityId, lv: number, short = false): string {
+  const A = ABILITY;
+  switch (id) {
+    case 'power': return `Every ${A.power.every}th hit ×${powerMult(lv).toFixed(2)}`;
+    case 'flurry': return short ? `${A.flurry.hits} hits / ${A.flurry.cd} s at ${pct(flurryDmg(lv))}` : `${A.flurry.hits} hits at ${pct(flurryDmg(lv))} every ${A.flurry.cd} s`;
+    case 'wind': return short ? `Below ${pct(A.wind.below)}: heals ${pct(windHeal(lv))}` : `Heals ${pct(windHeal(lv))} below ${pct(A.wind.below)} Health`;
+    case 'bash': return short ? `Every ${A.bash.cd} s: stun ${bashStun(lv).toFixed(1)} s` : `Stuns ${bashStun(lv).toFixed(1)} s every ${A.bash.cd} s`;
+    case 'lust': return short ? `Per ${A.lust.every} s: +${(lustDmg(lv) * 100).toFixed(1)}%` : `+${(lustDmg(lv) * 100).toFixed(1)}% Damage per ${A.lust.every} s`;
+  }
+}
+/** Kun tallet, der vokser med level, fx "×1.67". Står efter pilen ved det næste level. */
+export function abilityShort(id: AbilityId, lv: number): string {
+  switch (id) {
+    case 'power': return `×${powerMult(lv).toFixed(2)}`;
+    case 'flurry': return pct(flurryDmg(lv));
+    case 'wind': return pct(windHeal(lv));
+    case 'bash': return `${bashStun(lv).toFixed(1)} s`;
+    case 'lust': return `+${(lustDmg(lv) * 100).toFixed(1)}%`;
+  }
+}
+/** Hvor en ability, der ikke er låst op, kommer fra. Bossens navn står der først, når dens zone er åben. */
+export function abilitySource(s: GameState, id: AbilityId): string {
+  const a = ABILITIES.find(x => x.id === id)!;
+  if (a.from === 'scrolls') return `${ABILITY.buy} Scrolls`;
+  if (a.from === 'floor') return `Floor ${unlockFloor('abilities')}`;
+  const b = BOSSES[a.boss!]!;
+  return zoneOpen(s, b.zone) ? `Defeat ${b.name}` : `${zoneDef(b.zone).name} boss`;
+}

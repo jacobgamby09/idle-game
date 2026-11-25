@@ -68,6 +68,7 @@ export function resetFx(): void {
 }
 
 const MAX_FLOATS = 14, MAX_PARTS = 70, MAX_FLY = 26;
+const SCROLL = '#ffa45c';
 const WHITE = '#ffffff', MINT = '#4fe0a8', GOLD = '#ffe27a', HURT = '#ff9a8a', DULL = '#a9a4c4', ACCENT = '#b9bfff';
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -96,7 +97,7 @@ let newTier: string | null = null;
 /** Oversætter kernens hændelser til effekter på banen. */
 export function laneEvent(e: GameEvent): void {
   if (e.t === 'newTier') { newTier = `${e.slot}:${e.tier}`; return; }
-  if (e.t === 'unlock' || e.t === 'trophy' || e.t === 'floorUnlock' || e.t === 'recruit' || e.t === 'mobOpen') return;
+  if (e.t === 'unlock' || e.t === 'trophy' || e.t === 'floorUnlock' || e.t === 'recruit' || e.t === 'mobOpen' || e.t === 'ability') return;
   const fx = laneFx(e.hero);
   switch (e.t) {
     case 'hit':
@@ -107,6 +108,24 @@ export function laneEvent(e: GameEvent): void {
         burst(fx, fx.ex - 7, G - 9, [WHITE, GOLD, GOLD], 10, 70);
         if (fx.chargeCd <= 0) { float(fx, 'CHARGE', GOLD, fx.ex, G - 30, true); fx.chargeCd = 6; }
         float(fx, fmt(e.dmg) + (e.crit ? '!' : ''), e.weak ? DULL : GOLD, fx.ex, G - 22);
+        break;
+      }
+      // Abilities: Power Strike er et stort orange tal, Flurry er små hurtige slag, og Shield Bash efterlader fjenden lammet.
+      if (e.ability === 'power') {
+        float(fx, fmt(e.dmg) + (e.crit ? '!' : ''), e.weak ? DULL : SCROLL, fx.ex, G - 25, true);
+        burst(fx, fx.ex - 7, G - 9, [WHITE, SCROLL, SCROLL], 11, 66);
+        break;
+      }
+      if (e.ability === 'flurry') {
+        float(fx, fmt(e.dmg) + (e.crit ? '!' : ''), e.weak ? DULL : SCROLL, fx.ex + rnd(-8, 8), G - 18 - rnd(0, 10));
+        burst(fx, fx.ex - 7, G - 9 - rnd(0, 5), [WHITE, SCROLL], 4, 46);
+        break;
+      }
+      if (e.ability === 'bash') {
+        fx.rush = .14;
+        float(fx, 'STUN', SCROLL, fx.ex, G - 30, true);
+        float(fx, fmt(e.dmg), e.weak ? DULL : WHITE, fx.ex, G - 20);
+        burst(fx, fx.ex - 5, G - 10, [WHITE, SCROLL, ACCENT], 9, 60);
         break;
       }
       if (e.crit) {
@@ -144,6 +163,11 @@ export function laneEvent(e: GameEvent): void {
     case 'enrage':
       float(fx, 'ENRAGE ×' + e.stacks, HURT, fx.ex, G - 28, true);
       burst(fx, fx.ex, G - 12, [HURT, WHITE], 8, 50);
+      break;
+    case 'wind':
+      // Second Wind: helten heler, og tallet er grønt.
+      float(fx, '+' + fmt(e.heal), MINT, fx.hx, G - 28, true);
+      burst(fx, fx.hx, G - 10, [WHITE, MINT, MINT], 12, 56);
       break;
     case 'hurt':
       fx.hurt = .12;

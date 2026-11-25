@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   BOUNTY_CHAIN, CHEST_CHANCE, Decimal, MOUNT_CHANCE, RARE, SAVE_VERSION, SHOP, bountyCount, buyShop, chestTuning, fromSave, heroStats, isRareKind, masteryUnlocked, mobDef, mountTuning,
   newGame, rareChance, rareUnlocked, respawnTime, setTarget, shopCost, shopSectionOpen, soak, tick, toSave, walkTime,
-  type GameEvent, type GameState, type RareKind,
+  type GameEvent, type GameState, type RareKind, shopShown, unlockFloor,
 } from './index';
 
 const BASE = { elite: { ...RARE.elite }, golden: { ...RARE.golden } };
@@ -49,19 +49,26 @@ describe('Elites og Golden Mobs', () => {
     }
   });
 
-  it('er engangskøb øverst i shoppen: 60 og 150 Gold, og købet tænder chancen', () => {
+  it('er engangskøb øverst i shoppen: 400 og 2.500 Gold, og købet tænder chancen', () => {
     const s = newGame(5);
     expect(shopSectionOpen(s, 'unlocks')).toBe(true);
-    expect(SHOP.filter(d => d.section === 'unlocks').map(d => [d.id, d.max, d.cost])).toEqual([['elites', 1, 60], ['goldens', 1, 150]]);
-    s.gold = new Decimal(59);
+    expect(SHOP.filter(d => d.section === 'unlocks').map(d => [d.id, d.max, d.cost])).toEqual([['elites', 1, 400], ['goldens', 1, 2500]]);
+    // Elites står først i shoppen, når Abilities er åbne, og Golden Mobs, når Elites er købt.
+    s.gold = new Decimal(400 + 2500);
+    expect([shopShown(s, 'elites'), shopShown(s, 'goldens')]).toEqual([false, false]);
     expect(buyShop(s, 'elites')).toBe(false);
-    s.gold = new Decimal(60 + 150);
+    s.dungeon.record = unlockFloor('abilities');
+    expect([shopShown(s, 'elites'), shopShown(s, 'goldens')]).toEqual([true, false]);
+    expect(buyShop(s, 'goldens')).toBe(false);
+    s.gold = new Decimal(399);
+    expect(buyShop(s, 'elites')).toBe(false);
+    s.gold = new Decimal(400 + 2500);
     expect(buyShop(s, 'elites')).toBe(true);
     expect([rareUnlocked(s, 'elite'), rareUnlocked(s, 'golden')]).toEqual([true, false]);
     expect([rareChance(s, 'elite'), rareChance(s, 'golden')]).toEqual([RARE.elite.chance, 0]);
     // Der er kun ét trin, og prisen stiger ikke.
     expect(buyShop(s, 'elites')).toBe(false);
-    expect(shopCost(s, 'goldens')).toBe(150);
+    expect(shopCost(s, 'goldens')).toBe(2500);
     expect(buyShop(s, 'goldens')).toBe(true);
     expect(s.gold.toNumber()).toBe(0);
     expect(rareChance(s, 'golden')).toBe(RARE.golden.chance);
@@ -203,7 +210,7 @@ describe('Trin 1: tempo, Mastery og gemmets version 10', () => {
 
   it('kædens trin om et trofæ er skiftet ud med en Elite', () => {
     expect(BOUNTY_CHAIN.map(x => x.kind)).not.toContain('trophies');
-    const step = BOUNTY_CHAIN[9]!;
+    const step = BOUNTY_CHAIN[7]!;
     expect(step).toMatchObject({ text: 'Defeat an Elite', kind: 'elites', need: 1, abs: true });
     const s = bought(3);
     s.heroes[0]!.level = 12;
@@ -220,7 +227,7 @@ describe('Trin 1: tempo, Mastery og gemmets version 10', () => {
       edit(file.state);
       return fromSave(file)!.state;
     };
-    expect(SAVE_VERSION).toBe(10);
+    expect(SAVE_VERSION).toBe(11);
     // Mastery lå på floor 10: en rekord fra 10 til 29 har åbnet den, og den lukker ikke igen.
     expect(masteryUnlocked(old(st => { st.dungeon.record = 9; }))).toBe(false);
     expect(masteryUnlocked(old(st => { st.dungeon.record = 10; }))).toBe(true);
@@ -231,11 +238,11 @@ describe('Trin 1: tempo, Mastery og gemmets version 10', () => {
     expect(levels(3, 3)).toEqual([2, 0]);
     expect(levels(4, 6)).toEqual([2, 2]);
     expect(levels(10, 8)).toEqual([5, 4]);
-    // Kædens trin, der hænger på tavlen, følger kæden: det gamle trofæ-trin er nu en Elite.
+    // Kædens trin, der hænger på tavlen, følger kæden, som den er nu: det gamle trin 10 er blevet til bossforsøget.
     const mid = old(st => {
       st.bounties.chain = 9; st.bounties.claimed = 9;
       st.bounties.slots[0] = { kind: 'trophies', need: 1, base: 0, marks: 2, chain: 9, abs: true };
     });
-    expect(mid.bounties.slots[0]).toMatchObject({ kind: 'elites', need: 1, chain: 9, marks: 2, abs: true });
+    expect(mid.bounties.slots[0]).toMatchObject({ kind: 'attempts', need: 1, chain: 9, marks: 2, abs: true });
   });
 });

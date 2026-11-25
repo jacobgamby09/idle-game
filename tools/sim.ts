@@ -27,8 +27,14 @@
 //   --dshop, --dbounty, --dmastery, --dasc, --dhero  flytter det floor, der åbner Shop, Bounties, Mastery, Ascension og Hero 2.
 //   --nogate, --gate=2  fjerner mob-kravene (kills på zonens forrige mob åbner den næste) eller ganger dem.
 //   --elite=0.06, --golden=0.04  chancen pr. møde for en Elite og en Golden Mob (spillets tal). 0 slår dem fra, så botten ikke køber dem.
-//             Botten køber dem som engangskøb i shoppen og sparer op til dem, før den køber andet (--elitecost=60, --goldencost=150 er prisen i Gold).
+//             Botten køber dem som engangskøb i shoppen (--elitecost=400, --goldencost=2500 er prisen i Gold).
 //   --oldtempo  Stride og Recovery som før 25. nov. 2026 (10 trin à 0,2 s og 8 trin fra 10 s), til sammenligning.
+//   --save    botten sparer op til Elites og Golden Mobs og køber intet andet imens. Ellers købes de, når de er det billigste, der er råd til.
+//   --latepow=1.5  gør shoppens vækst fra trin 3 stejlere (late opløftet i denne potens). --goldgrowth=1.35: hvor meget mobbernes Gold vokser pr. trin i power (1,5 i spillet).
+//   --noabilities  slår Abilities og Scrolls fra (til sammenligning). Botten vælger ellers de abilities, der giver mest (mod bossen, i dungeonen
+//             og på sin mob), køber Flurry og bruger Scrolls på de abilities, den har brugt, billigst først.
+//             --amax=1 lader dem stå på level 1, --aonly=power,lust begrænser, hvilke botten må bruge, og --acost, --abuy, --schest, --selite og --sguard flytter
+//             prisen (3 × n² og 10 for Flurry) og kilderne (50 % fra en kiste og en Elite, og vogterens floor delt med 2). --aslots=0,3,7 er ascensionen, der åbner hvert slot.
 //   --ehp, --edmg, --ekills, --exp, --egold, --edrop=0, --ggold  overstyrer Elitens tal (liv, skade, kills, XP, Gold og det sikre drop) og Golden Mobs Gold.
 //   --drop=0.04  mobbernes dropchance (0,05 i spillet).
 //   --nodungeon  botten går aldrig i dungeonen, og alle systemer er åbne fra start med de gamle krav slået fra (til sammenligning).
@@ -36,6 +42,8 @@
 // Loggen viser, hvad hver mur krævede: heltens level, gear og ascensions, når en boss bliver klar, og når den falder,
 // og hvor svære mobs i den næste zone er, når zonen åbner.
 import {
+  ABILITIES, ABILITY, SCROLLS, abilitiesUnlocked, abilityCost, abilitySlots, abilityTuning, canUpgradeAbility, upgradeAbility, type AbilityId,
+  shopShown,
   ASCENSION, BOSSES, CURVE, GEAR_CURVE, MAX_TIER, MOBS, RARE, SHOP, SKILLS, SLOTS, ZONES, rareUnlocked, tempoTuning,
   addHero, addPoint, advance, ascend, ascensionPending, bossDef, canRide, ride, rider, seatMounts, bossStatus, buyShop, canBuyShop, shopCost, canAscend, canMerge, challenge, estimate, pointsFree, pointsSpent, skillRoom, xpBoost,
   fmt, heroStats, merge, mobBefore, mobDef, mobOpen, openMobs, zoneDef, chestTuning, mountDef, mountLevel, mountTuning, newGame, openZones, reqProgress, setTarget, xpMult,
@@ -84,6 +92,23 @@ if (args.includes('--oldtempo')) {
   Object.assign(shopItem('recovery'), { step: 1, max: 8, cost: 30, growth: 2.3 });
   tempoTuning.respawn = 10;
 }
+// Shoppens trin og priser er spillets egne (SHOP i data.ts). --latepow gør væksten fra trin 3 stejlere igen.
+const latePow = flag('latepow', 1);
+if (latePow !== 1) for (const d of SHOP as unknown as { late?: number }[]) if (d.late) d.late = d.late ** latePow;
+// En fladere Gold-kurve: mobbernes Gold regnes om, som om den voksede med en anden faktor pr. trin i power. Kister følger med, fordi de er kills' værd.
+const goldGrowth = flag('goldgrowth', CURVE.goldGrowth);
+if (goldGrowth !== CURVE.goldGrowth) for (const m of MOBS) (m as { gold: number }).gold *= (goldGrowth / CURVE.goldGrowth) ** m.power;
+// Abilities og Scrolls (slået fra i spillet).
+const aOn = !args.includes('--noabilities');
+abilityTuning.on = aOn;
+const aMax = flag('amax', ABILITY.maxLevel);
+const aOnly = args.find(a => a.startsWith('--aonly='))?.split('=')[1]?.split(',') as AbilityId[] | undefined;
+ABILITY.cost = flag('acost', ABILITY.cost);
+ABILITY.buy = flag('abuy', ABILITY.buy);
+const aSlots = args.find(a => a.startsWith('--aslots='))?.split('=')[1]?.split(',').map(Number);
+if (aSlots) ABILITY.slots = aSlots;
+Object.assign(SCROLLS, { chest: flag('schest', SCROLLS.chest), elite: flag('selite', SCROLLS.elite), guardPer: flag('sguard', SCROLLS.guardPer) });
+const unlockSave = args.includes('--save');
 Object.assign(RARE.elite, {
   hp: flag('ehp', RARE.elite.hp), dmg: flag('edmg', RARE.elite.dmg), kills: flag('ekills', RARE.elite.kills),
   xp: flag('exp', RARE.elite.xp), gold: flag('egold', RARE.elite.gold), sureDrop: flag('edrop', 1) > 0,
@@ -185,7 +210,7 @@ function placeStars(s: GameState): void {
 
 /** Heltens tilstand til loggen: level, gear-tiers, heltens ascension og points sat. */
 function describe(s: GameState, h: Hero): string {
-  return `Lv ${h.level}/${levelCap(h.ascensions)} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · asc ${h.ascensions}${ascensionPending(h) ? ` (+${ascensionPending(h)} venter)` : ''}${h.mount ? ' · rider' : ''} · ${pointsSpent(h)} points · shop ${shopLevels(s)}`;
+  return `Lv ${h.level}/${levelCap(h.ascensions)} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · asc ${h.ascensions}${ascensionPending(h) ? ` (+${ascensionPending(h)} venter)` : ''}${h.mount ? ' · rider' : ''} · ${pointsSpent(h)} points · shop ${shopLevels(s)}${abilityNote(s)}`;
 }
 
 /** Hvor stor en del af et slag heltens Armor tager fra hver Swift-fjende i de åbne zoner (og fra bosser med Swift, der er nået), fx "Spider 12%". */
@@ -196,31 +221,96 @@ function armorShare(s: GameState, h: Hero): string {
   return `Armor ${fmt(a)} (${describe(s, h)}): ` + (foes.map(f => `${f.name} ${share(f.dmg)} af ${fmt(f.dmg)}`).join(' · ') || 'ingen Swift endnu');
 }
 
+// ---------- Abilities ----------
+const A_IDS = ABILITIES.map(a => a.id);
+const A_SHORT: Record<AbilityId, string> = { power: 'P', flurry: 'F', wind: 'W', bash: 'B', lust: 'L' };
+/** Abilities, botten har haft i et slot. Kun dem bruger den Scrolls på. */
+const aUsed = new Set<AbilityId>();
+const aLog = { series: [] as number[], bossWith: [] as string[] };
+const abilityNote = (s: GameState): string =>
+  aOn ? ` · ab ${A_IDS.map(id => A_SHORT[id] + s.abilities.level[id]).join(' ')} · scrolls ${s.abilities.scrolls}/${s.abilities.earned}` : '';
+/** Alle måder at vælge n af listen på. */
+function pick<T>(list: T[], n: number): T[][] {
+  if (n <= 0) return [[]];
+  if (list.length < n) return [];
+  const [first, ...rest] = list;
+  return [...pick(rest, n - 1).map(c => [first!, ...c]), ...pick(rest, n)];
+}
+/** Sætter de abilities i heltens slots, der giver den højeste score. Kun en helt, der farmer, kan skifte. */
+function setLoadout(s: GameState, h: Hero, score: () => number): void {
+  if (!abilitiesUnlocked(s) || h.fight.mode !== 'farm') return;
+  const owned = A_IDS.filter(id => s.abilities.level[id] > 0 && (!aOnly || aOnly.includes(id)));
+  const n = Math.min(abilitySlots(h), owned.length);
+  const put = (c: AbilityId[]) => { for (let i = 0; i < h.abilities.length; i++) h.abilities[i] = c[i] ?? null; };
+  let best: AbilityId[] = [], top = -Infinity;
+  for (const c of pick(owned, n)) {
+    put(c);
+    const v = score();
+    if (v > top) { top = v; best = c; }
+  }
+  put(best);
+  for (const id of best) aUsed.add(id);
+}
+const farmScore = (s: GameState, h: Hero) => () => estimate(s, h, h.target).killsPerMinute;
+const bossScore = (s: GameState, h: Hero, boss: string) => () => {
+  const e = estimate(s, h, boss);
+  return e.wins ? 1e6 - e.timeToKill : Number.isFinite(e.damageTaken) ? -e.damageTaken / heroStats(s, h).maxHp : -1e9;
+};
+/** Køber Flurry, når der er råd, og bruger resten på de abilities, botten har brugt, billigst først. */
+function spendScrolls(s: GameState): void {
+  if (!abilitiesUnlocked(s)) return;
+  for (;;) {
+    const options = A_IDS
+      .filter(id => (!aOnly || aOnly.includes(id)) && canUpgradeAbility(s, id) && (s.abilities.level[id] === 0 || (aUsed.has(id) && s.abilities.level[id] < aMax)))
+      .sort((a, b) => abilityCost(s, a) - abilityCost(s, b));
+    if (!options.length) break;
+    const id = options[0]!, had = s.abilities.level[id];
+    upgradeAbility(s, id);
+    if (!had) mark(s, `✦ ${ABILITIES.find(a => a.id === id)!.name} købt for ${ABILITY.buy} Scrolls`);
+  }
+}
+
 /** Shoppens levels i rækkefølge, fx "4/2/1/6/3/3" (Stride, Recovery, Rest, Bounty, Sharpen, Toughen, og så Treasure). Engangskøbene er ikke med. */
 const shopLevels = (s: GameState): string => SHOP.filter(d => d.section !== 'unlocks').map(d => s.shop[d.id]).join('/');
 
 /** Elites og Golden Mobs er engangskøb i shoppen (Unlocks). Botten sparer op til dem, før den køber andet. */
-const rareLog = { bought: [] as string[], met: { elite: 0, golden: 0 }, drops: 0, deaths: 0 };
+const rareLog = { bought: [] as string[], at: {} as Record<string, number>, met: { elite: 0, golden: 0 }, drops: 0, deaths: 0 };
+/** Om et engangskøb står i shoppen og ikke er købt: Elites, når Abilities er åbne, og Golden Mobs, når Elites er købt (shopShown). */
+const unlockShown = (s: GameState, kind: 'elite' | 'golden'): boolean =>
+  RARE[kind].chance > 0 && !rareUnlocked(s, kind) && shopShown(s, RARE[kind].unlock);
+function buyUnlock(s: GameState, kind: 'elite' | 'golden'): boolean {
+  const id = RARE[kind].unlock;
+  const cost = shopCost(s, id);
+  if (!buyShop(s, id)) return false;
+  shopBuys.push(Math.round(s.time));
+  rareLog.at[kind] = s.time;
+  rareLog.bought.push(`${kind} ${fmtTime(s.time).trim()}`);
+  mark(s, `◆ Shop: ${kind === 'elite' ? 'Elites' : 'Golden Mobs'} købt for ${cost} Gold (${Math.round(RARE[kind].chance * 1000) / 10} % af møderne)`);
+  return true;
+}
+/** Sparer op til det næste engangskøb, der står i shoppen. Returnerer false, mens der spares. */
 function buyUnlocks(s: GameState): boolean {
   for (const kind of ['elite', 'golden'] as const) {
-    const id = RARE[kind].unlock;
-    if (!(RARE[kind].chance > 0) || rareUnlocked(s, kind)) continue;
-    const cost = shopCost(s, id);
-    if (!buyShop(s, id)) return false;
-    rareLog.bought.push(`${kind} ${fmtTime(s.time).trim()}`);
-    mark(s, `◆ Shop: ${kind === 'elite' ? 'Elites' : 'Golden Mobs'} købt for ${cost} Gold (${Math.round(RARE[kind].chance * 1000) / 10} % af møderne)`);
+    if (unlockShown(s, kind) && !buyUnlock(s, kind)) return false;
   }
   return true;
 }
+/** Tidspunktet (sekunder) for hvert køb i shoppen, og Gold tjent i alt hvert 5. minut, til målingen af shoppens priser. */
+const shopBuys: number[] = [];
+const goldSeries: number[] = [];
 
 /** Køber den billigste upgrade i Gold-shoppen, der er råd til, igen og igen. */
 function buyShopUpgrades(s: GameState): void {
   if (noShop) return;
-  if (!buyUnlocks(s)) return;
+  if (unlockSave && !buyUnlocks(s)) return;
   for (;;) {
     const options = SHOP.filter(d => d.section !== 'unlocks' && canBuyShop(s, d.id)).sort((a, b) => shopCost(s, a.id) - shopCost(s, b.id));
+    // Uden opsparing købes et engangskøb, når det er det billigste, der er råd til.
+    const kind = unlockSave ? undefined : (['elite', 'golden'] as const).find(k => unlockShown(s, k) && canBuyShop(s, RARE[k].unlock));
+    if (kind && (!options.length || shopCost(s, RARE[kind].unlock) <= shopCost(s, options[0]!.id))) { buyUnlock(s, kind); continue; }
     if (!options.length) break;
     buyShop(s, options[0]!.id);
+    shopBuys.push(Math.round(s.time));
   }
 }
 
@@ -352,8 +442,8 @@ function tryBosses(s: GameState) {
     if (bossStatus(s, b.id) !== 'ready') continue;
     const hero = s.heroes
       .filter(h => h.fight.mode !== 'boss' && h.fight.phase !== 'dead')
-      .find(h => estimate(s, h, b.id).wins);
-    if (hero) challenge(s, hero, b.id);
+      .find(h => { setLoadout(s, h, bossScore(s, h, b.id)); return estimate(s, h, b.id).wins; });
+    if (hero && challenge(s, hero, b.id) && aOn) aLog.bossWith.push(`${b.name}: ${hero.abilities.filter(Boolean).join(', ') || 'ingen'}`);
   }
 }
 
@@ -374,6 +464,7 @@ function tryDungeon(s: GameState, why: string): void {
   let best: Hero | null = null, reach = s.dungeon.record;
   for (const h of s.heroes) {
     if (!canEnterDungeon(s, h)) continue;
+    setLoadout(s, h, () => dungeonReach(s, h));
     const r = dungeonReach(s, h);
     if (r > reach) { reach = r; best = h; }
   }
@@ -429,6 +520,7 @@ function pass(seconds: number): GameEvent[] {
     }
     ev.push(...dv);
     while (D_TIMES.length && s.time >= D_TIMES[0]! * 60 - 1e-6) dSamples.push(`${fmtTime(D_TIMES.shift()! * 60).trim()}: ${s.dungeon.record}`);
+    while (s.time >= (goldSeries.length + 1) * 300 - 1e-6) { goldSeries.push(Math.round(Number(s.lifetime.gold))); aLog.series.push(s.abilities.earned); }
   }
   if (!s.dungeon.seen && !dungeonRunner(s)) endOpening(s);
   return ev;
@@ -468,6 +560,7 @@ while (s.time < end - 1e-6) {
     if (seenReady.has(b.id) || bossStatus(s, b.id) !== 'ready') continue;
     seenReady.add(b.id);
     const h = lead(s);
+    setLoadout(s, h, bossScore(s, h, b.id));
     mark(s, `${b.name} er klar: ${estimate(s, h, b.id).wins ? 'kan slås med det samme' : 'for stærk endnu'} (${describe(s, h)})`);
   }
   const bestBefore = Object.fromEntries(SLOTS.map(sl => [sl.id, s.gear[sl.id].best]));
@@ -478,6 +571,7 @@ while (s.time < end - 1e-6) {
   // Et besøg som en spiller ville gøre det: brug points og Gold, tag bossen, tag et forsøg i dungeonen på toppen, og ascend til sidst.
   placePoints(s);
   if (shopUnlocked(s)) buyShopUpgrades(s);
+  spendScrolls(s);
   tryBosses(s);
   watch(() => s.heroes.some(h => h.fight.mode === 'boss'));
   tryDungeon(s, why);
@@ -488,7 +582,11 @@ while (s.time < end - 1e-6) {
   if (ascensionUnlocked(s)) tryAscend(s);
   placeStars(s);
   placePoints(s);
+  // Abilities: de, der giver flest kills på heltens mob, før og efter valget af mob. Og Scrolls fra forsøget bruges.
+  for (const h of s.heroes) setLoadout(s, h, farmScore(s, h));
   chooseTargets(s);
+  for (const h of s.heroes) setLoadout(s, h, farmScore(s, h));
+  spendScrolls(s);
 }
 const ms = performance.now() - t0;
 
@@ -530,6 +628,15 @@ if (RARE.elite.chance > 0 || RARE.golden.chance > 0) {
 console.log(`  Bounties: ${s.bounties.claimed} hentet · ${s.bounties.marks} Marks (tjent ${s.bounties.earned}) · Hero 2 ${heroRecruited(s) ? 'er kommet' : `ved floor ${unlockFloor('hero')}`} · ${bountiesReady(s)} klar · `
   + PERKS.map(p => `${p.name} ${s.bounties.perks[p.id]}/${p.max}`).join(' · ') + (noBounty ? ' (slået fra)' : ''));
 console.log('  Shop:  ' + SHOP.map(d => `${d.name} ${s.shop[d.id]}/${d.max}`).join(' · ') + ` · Gold tjent i alt ${fmt(s.lifetime.gold)}`);
+if (aOn) {
+  const a = s.abilities;
+  console.log(`  Abilities: ${ABILITIES.map(d => `${d.name} ${a.level[d.id]}`).join(' · ')} · Scrolls ${a.scrolls} (tjent ${a.earned}: kister ${a.from.chest} · Elites ${a.from.elite} · vogtere ${a.from.guard} · bosser ${a.from.boss})`);
+  console.log(`  Abilities mod bosserne: ${aLog.bossWith.join(' · ') || 'ingen forsøg'} · nu: ${s.heroes.map(h => `${h.name} ${h.abilities.filter(Boolean).join(', ') || 'ingen'}`).join(' · ')}`);
+  console.log(`  Scrolls tjent hvert 5. min: ${aLog.series.join(',')}`);
+}
+console.log(`  Shopkøb (s): ${shopBuys.join(',')}`);
+console.log(`  Gold tjent hvert 5. min: ${goldSeries.join(',')}`);
+console.log(`  Unlocks (s): elite ${Math.round(rareLog.at.elite ?? -1)} golden ${Math.round(rareLog.at.golden ?? -1)}`);
 console.log(`  Gold ${fmt(s.gold)} · kills ${fmt(s.lifetime.kills)} · dødsfald ${s.lifetime.deaths} · bossforsøg ${s.lifetime.bossAttempts} (${bossFails} tabt) · drops ${fmt(s.lifetime.drops)}`);
 console.log('  Kills: ' + MOBS.filter(m => s.kills[m.id]).map(m => `${m.name} ${fmt(s.kills[m.id]!)}`).join(' · '));
 const goal = currentGoal(s);

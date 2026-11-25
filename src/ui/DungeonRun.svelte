@@ -4,7 +4,7 @@
   // Spillet kører videre imens, så de andre helte farmer. Unlock-kort venter, til man er ude igen.
   // Tallene i oversigten læses fra tilstanden og ikke fra hændelser, så de også passer, hvis fanen var skjult undervejs.
   import { onMount } from 'svelte';
-  import { DUNGEON, DUNGEON_UNLOCKS, bountiesUnlocked, heroStats, isGuardFloor, leaveDungeon, type GameEvent } from '../core/index';
+  import { DUNGEON, DUNGEON_UNLOCKS, abilitiesUnlocked, guardScrolls, heroStats, isGuardFloor, leaveDungeon, type GameEvent } from '../core/index';
   import { drawLane } from './battle/lane';
   import { SPEEDS, emit, game, go, onEvent, onFrame, ui } from './game.svelte';
 
@@ -63,10 +63,10 @@
   /** Det højeste floor, helten klarede i forsøget. */
   const reached = $derived(over ? game.dungeon.last : floor - 1);
   const cleared = $derived(Math.max(0, reached - run.from + 1));
-  /** Marks fra vogtere, der faldt for første gang. */
-  const marks = $derived.by(() => {
+  /** Scrolls fra vogtere, der faldt for første gang. */
+  const scrolls = $derived.by(() => {
     let n = 0;
-    for (let f = run.record + 1; f <= record; f++) if (isGuardFloor(f)) n += Math.max(1, Math.round(f / DUNGEON.marksPer));
+    for (let f = run.record + 1; f <= record; f++) if (isGuardFloor(f)) n += guardScrolls(f);
     return n;
   });
   const opened = $derived(DUNGEON_UNLOCKS.filter(u => u.floor > run.record && u.floor <= record));
@@ -109,7 +109,7 @@
       <dl>
         <div><dt>Floors cleared</dt><dd>{cleared}</dd></div>
         <div><dt>Record</dt><dd class:good={beaten}>{#if beaten}Floor {run.record} → {record}{:else}Floor {record}{/if}</dd></div>
-        {#if marks > 0 && bountiesUnlocked(game)}<div><dt>Marks</dt><dd class="mk">+{marks}</dd></div>{/if}
+        {#if scrolls > 0 && abilitiesUnlocked(game)}<div><dt>Scrolls</dt><dd class="mk">+{scrolls}</dd></div>{/if}
         {#each opened as u (u.id)}
           <div><dt>Floor {u.floor}</dt><dd class="new">{u.name}{u.built ? ' unlocked' : ' · coming later'}</dd></div>
         {/each}
@@ -152,7 +152,7 @@
   dt { font: 600 11px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   dd { margin: 0; font: 700 13px var(--f-mono); font-variant-numeric: tabular-nums; text-align: right; }
   dd.good { color: var(--hero); }
-  dd.mk { color: var(--mark); }
+  dd.mk { color: var(--scroll); }
   dd.new { color: var(--accent); }
   .result .btn { align-self: center; min-width: 140px; margin-top: 6px; }
   @media (prefers-reduced-motion: reduce) { .result { animation: none; } canvas, .meter.hp i { transition: none; } }

@@ -14,7 +14,8 @@
 
   const GROUPS: { title: string; tiles: { id: Screen; label: string; icon: IconName }[] }[] = [
     { title: 'Permanent', tiles: [
-      { id: 'bounties', label: 'Bounties', icon: 'scroll' },
+      { id: 'abilities', label: 'Abilities', icon: 'ability' },
+      { id: 'bounties', label: 'Bounties', icon: 'board' },
       { id: 'gear', label: 'Gear', icon: 'sword' },
       { id: 'mastery', label: 'Mastery', icon: 'trophy' },
       { id: 'mounts', label: 'Mounts', icon: 'mount' },

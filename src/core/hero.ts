@@ -1,3 +1,4 @@
+import { fillSlots } from './ability';
 import { ASCENSION, CRIT, HERO_BASE, HERO_NAMES, SKILLS, STAR, levelCap, levelMult, xpToNext, type SkillId } from './data';
 import { ascensionPower } from './ascension';
 import { slotStat } from './gear';
@@ -64,6 +65,8 @@ export function addHero(s: GameState, name?: string, target?: string): Hero {
   const h = newHero('hero-' + n, name ?? HERO_NAMES[n - 1] ?? 'Hero ' + n, target);
   s.heroes.push(h);
   seatMounts(s);
+  // En ny helt får de abilities, der er låst op, i sine slots.
+  fillSlots(s, h);
   return h;
 }
 

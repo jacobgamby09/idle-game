@@ -1,5 +1,5 @@
 import Decimal from 'break_eternity.js';
-import { HERO_NAMES, MAX_TIER, MOBS, PERKS, SHOP, SKILLS, SLOTS, type BountyGoal, type PerkId, type RareKind, type ShopId, type SkillId, type SlotId } from './data';
+import { ABILITIES, HERO_NAMES, MAX_TIER, MOBS, PERKS, SHOP, SKILLS, SLOTS, type AbilityId, type BountyGoal, type PerkId, type RareKind, type ShopId, type SkillId, type SlotId } from './data';
 
 // Hele spillets tilstand. Kernen kender ikke til DOM'en, så den kan køre i både browser og Node.
 // Gold er Decimal, fordi den kan vokse sig stor. Kamptal er almindelige tal indtil videre.
@@ -26,6 +26,20 @@ export interface Enemy {
   hits: number;
   /** Sat, når mobben er en Elite eller en Golden Mob (se RARE i data.ts). */
   rare?: RareKind;
+  /** Sekunder, fjenden står stille efter Shield Bash, og sekunder uden Regenerating efter Flurry (se ability.ts). */
+  stun?: number;
+  calm?: number;
+}
+
+/** Tælleværket for heltens abilities i kampen: slag siden sidste Power Strike, tid siden Flurry og Shield Bash, Second Winds cooldown og kampens længde til Bloodlust. */
+export interface AbilityRun {
+  hits: number;
+  flurry: number;
+  bash: number;
+  /** Sekunder, til Second Wind er klar igen i zonerne, og om den er brugt i dette bossforsøg eller denne blok i dungeonen. */
+  wind: number;
+  windUsed: boolean;
+  lust: number;
 }
 
 export interface Fight {
@@ -43,6 +57,8 @@ export interface Fight {
   enemy: Enemy | null;
   /** Et særligt møde, der venter for enden af turen (fx 'mount:stag', 'chest:wooden' eller 'elite'). null er heltens mob. */
   next: string | null;
+  /** Tælleværket for heltens abilities. Det findes først, når helten har en ability (se abilityRun i ability.ts). */
+  ab?: AbilityRun;
 }
 
 /** Heltens skill points: hvor de står, og rækkefølgen, de er sat i (se skills.ts). */
@@ -76,6 +92,8 @@ export interface Hero {
   stars: Record<SkillId, number>;
   /** Det mount, helten rider (mount-id), eller null. Et mount har kun én rytter (se mount.ts). */
   mount: string | null;
+  /** Heltens slots til abilities (se ability.ts). Kun de første er åbne: resten åbner ved bestemte ascensions. */
+  abilities: (AbilityId | null)[];
   /** Mob-id, helten farmer. */
   target: string;
   fight: Fight;
@@ -100,6 +118,10 @@ export interface Lifetime {
   /** Elites og Golden Mobs dræbt i alt. */
   elites: number;
   goldens: number;
+  /** Det, de sjældne møder har givet: items fra Elites, Gold fra Golden Mobs og Gold fra kister. Til "While you were away". */
+  eliteDrops: number;
+  goldenGold: number;
+  chestGold: number;
   /** Det højeste level, en helt har nået. Låser mekanikker op (fx ascension) og falder ikke igen ved en ascension. */
   maxLevel: number;
   /** Levels vundet i alt, på tværs af helte og ascensions. */
@@ -163,6 +185,22 @@ export interface DungeonState {
   last: number;
 }
 
+/** Abilities (se ability.ts): Scrolls og level pr. ability er fælles for kontoen og permanente. Level 0 er en ability, der ikke er låst op. */
+export interface AbilityState {
+  scrolls: number;
+  /** Scrolls tjent i alt, og hvor de kom fra. */
+  earned: number;
+  from: { chest: number; elite: number; guard: number; boss: number };
+  level: Record<AbilityId, number>;
+  /** Hvor mange gange der er købt et level (eller en ability) for Scrolls. */
+  bought: number;
+}
+export const newAbilities = (): AbilityState => ({
+  scrolls: 0, earned: 0, from: { chest: 0, elite: 0, guard: 0, boss: 0 },
+  level: Object.fromEntries(ABILITIES.map(a => [a.id, 0])) as Record<AbilityId, number>,
+  bought: 0,
+});
+
 export interface GameState {
   version: 1;
   /** Simuleret tid i sekunder. */
@@ -184,6 +222,7 @@ export interface GameState {
   mounts: Record<string, number>;
   mastery: MasteryCounts;
   bounties: BountyState;
+  abilities: AbilityState;
   dungeon: DungeonState;
   lifetime: Lifetime;
 }
@@ -196,6 +235,7 @@ export function newHero(id: string, name: string, target = MOBS[0]!.id): Hero {
     build: newBuild(),
     stars: emptyPoints(),
     mount: null,
+    abilities: [null, null, null],
     target,
     // hp sættes til max-liv ved første tick.
     fight: { mode: 'farm', boss: null, floor: 0, phase: 'walk', timer: 0, hp: Infinity, atk: 0, enemy: null, next: null },
@@ -230,8 +270,9 @@ export function newGame(seed = 1): GameState {
     mounts: {},
     mastery: { kills: {}, bosses: {}, merges: 0, ascensions: 0, open: false },
     bounties: newBounties(),
+    abilities: newAbilities(),
     // Kernen starter et nyt spil på heltens mob. UI'et sender helten ind i dungeonen, når åbningen ikke er set (se dungeon.ts).
     dungeon: { record: 0, seen: false, attempts: 0, last: 0 },
-    lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0, gold: 0, chests: 0, elites: 0, goldens: 0, maxLevel: 1, levels: 0 },
+    lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0, gold: 0, chests: 0, elites: 0, goldens: 0, eliteDrops: 0, goldenGold: 0, chestGold: 0, maxLevel: 1, levels: 0 },
   };
 }

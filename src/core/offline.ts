@@ -1,4 +1,5 @@
 import Decimal from 'break_eternity.js';
+import { abilitiesUnlocked } from './ability';
 import { ascensionUnlocked, atCap } from './ascension';
 import { bountiesReady, bountiesStarted } from './bounty';
 import { BOSSES, MAX_TIER, MOBS, MOUNTS, SLOTS, type SlotId } from './data';
@@ -36,12 +37,17 @@ export interface OfflineReport {
   /** Kister, der blev åbnet, og om den allerførste var imellem (den låser Treasure op i shoppen). */
   chests: number;
   firstChest: boolean;
+  /** Det, de sjældne møder gav imens: Gold fra kisterne, Elites med deres items, Golden Mobs med deres Gold, og Scrolls pr. kilde. */
+  chestGold: number;
+  elites: { n: number; drops: number };
+  goldens: { n: number; gold: number };
+  scrolls: { total: number; chest: number; elite: number; guard: number; boss: number };
   /** Mounts, der blev fanget eller steg i level. `from` er 0, når mountet er nyt. */
   mounts: { id: string; from: number; to: number }[];
   /** Bounties, der er klar til at blive hentet. */
   bounties: number;
   /** Mekanikker, der blev låst op. */
-  unlocked: ('ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties')[];
+  unlocked: ('ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties' | 'abilities')[];
   /** Rekorden i dungeonen før og efter (kun forskellige, hvis et forsøg var i gang, da spilleren gik). */
   record: { from: number; to: number };
   /** Helte, der sluttede sig til imens (id). */
@@ -62,7 +68,8 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
   const defeated = new Set(Object.keys(s.defeated));
   const hadAscension = ascensionUnlocked(s), hadMastery = masteryUnlocked(s), hadShop = shopUnlocked(s), hadMounts = mountsUnlocked(s);
   const mounts = MOUNTS.map(d => mountLevel(s, d.id));
-  const hadBounties = bountiesStarted(s), record = s.dungeon.record;
+  const hadBounties = bountiesStarted(s), record = s.dungeon.record, hadAbilities = abilitiesUnlocked(s);
+  const l0 = { ...s.lifetime }, a0 = { earned: s.abilities.earned, ...s.abilities.from };
   const shut = MOBS.filter(m => !mobOpen(s, m.id)).map(m => m.id);
 
   // Ingen hændelser samles, så selv fire timer er regnet på et øjeblik.
@@ -75,6 +82,13 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
     deaths: s.lifetime.deaths - deaths,
     chests: s.lifetime.chests - chests,
     firstChest: chests === 0 && s.lifetime.chests > 0,
+    chestGold: s.lifetime.chestGold - l0.chestGold,
+    elites: { n: s.lifetime.elites - l0.elites, drops: s.lifetime.eliteDrops - l0.eliteDrops },
+    goldens: { n: s.lifetime.goldens - l0.goldens, gold: s.lifetime.goldenGold - l0.goldenGold },
+    scrolls: {
+      total: s.abilities.earned - a0.earned, chest: s.abilities.from.chest - a0.chest, elite: s.abilities.from.elite - a0.elite,
+      guard: s.abilities.from.guard - a0.guard, boss: s.abilities.from.boss - a0.boss,
+    },
     bounties: bountiesReady(s),
     heroes: [], drops: [], newBest: [], trophies: [], bosses: [], mounts: [], unlocked: [],
     record: { from: record, to: s.dungeon.record },
@@ -106,6 +120,7 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
   if (!hadShop && shopUnlocked(s)) r.unlocked.push('shop');
   if (!hadAscension && ascensionUnlocked(s)) r.unlocked.push('ascension');
   if (!hadMounts && mountsUnlocked(s)) r.unlocked.push('mounts');
+  if (!hadAbilities && abilitiesUnlocked(s)) r.unlocked.push('abilities');
   if (!hadBounties && bountiesStarted(s)) r.unlocked.push('bounties');
   return r;
 }

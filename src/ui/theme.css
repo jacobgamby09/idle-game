@@ -21,6 +21,9 @@
   --essence: #6fd8ff;
   --essence-soft: #1b3350;
   /* Marks fra Bounties: rosa, så de ikke ligner Gold, Essence eller handling. */
+  /* Scrolls (Abilities): varm orange, så den hverken er Gold eller Marks. */
+  --scroll: #ffa45c;
+  --scroll-soft: #4a2f1e;
   --mark: #ff8fc7;
   --mark-soft: #4a2748;
   /* Tiers i samme farver som drop-ikonerne i banen (TIER_COLORS i src/ui/art/sprites.ts). */

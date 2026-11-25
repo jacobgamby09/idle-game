@@ -24,7 +24,7 @@ export {
   type BonusKind, type MasteryDef, type MasteryGroup,
 } from './mastery';
 export {
-  buyShop, canBuyShop, goldMult, rareChance, rareUnlocked, respawnTime, shopAffordable, shopCost, shopDef, shopEffect, shopMaxed, shopSectionOpen, shopUnlocked,
+  buyShop, canBuyShop, goldMult, rareChance, rareUnlocked, respawnTime, shopAffordable, shopCost, shopDef, shopEffect, shopMaxed, shopSectionOpen, shopShown, shopUnlocked,
   tempoTuning, walkHeal, walkTime,
 } from './shop';
 export {
@@ -40,6 +40,10 @@ export {
   bossDamageMult, bountySlots, buyPerk, canBuyPerk, doubleDropChance, gildedChance, lureChance, offlineCap, perkCost, perkDef,
   perkEffect, perkLevel, perkMaxed, perkOpen, perkPrice, perksAffordable, swapsPerBounty,
 } from './perks';
+export {
+  abilitiesAffordable, abilitiesUnlocked, abilityCost, abilityEquipped, abilityLevel, abilitySlots, abilityTuning, bashStun, canUpgradeAbility, slotWaiting, equipAbility, fillSlots, flurryDmg, gainScrolls,
+  grantAbility, guardScrolls, bossScrolls, abilityRun, loadout, lustDmg, powerMult, syncAbilities, upgradeAbility, windHeal,
+} from './ability';
 export { tick, advance, STEP } from './tick';
 export { SAVE_VERSION, cloneState, fromSave, toSave, type SaveFile } from './save';
 export { offlineProgress, type OfflineReport } from './offline';

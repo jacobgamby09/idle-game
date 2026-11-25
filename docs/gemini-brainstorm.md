@@ -55,25 +55,60 @@ Udgangspunktet er spillets nuværende tilstand i `C:\dev\idle-game` (Endless Dun
 
 ---
 
-## 3. Bounties + Chests: Sammenkoblet opgraderingsspor
+## 3. Signatur-system: The Chest & Shards *(vores "Bomb System")*
 
-*Kontekst:* Nu hvor Hero 2 er flyttet fra 50 hentede bounties til Floor 60, mangler Bounties en ny, langtidsholdbar gulerod. Samtidig har `CHESTS` i `src/core/data.ts` allerede en datadrevet loot-tabel, som i dag kun indeholder `Wooden Chest → Gold`.
+*Udviklet 25. november 2026 som spillets originale nøglesten og røde tråd — vores svar på Idle Obelisk Miners Bomb-system, bygget på "RNG man selv former" og aktiv åbnings-dopamin.*
 
-### Koncept: Bounty Milestones opgraderer Chest-økosystemet
-Antal hentede bounties i alt (permanent tæller) låser trin for trin op for nye kiste-tiers og funktioner i banen — og binder dermed **Bounties, Battle-møder og alle nye modes** sammen:
+### Kerne-loopet
+1. **Indsamling (passivt & offline):** Når helte møder Chests i banen — eller modtager dem fra Guardians, Bosser og Bounties — åbnes de *ikke* automatisk, men lægges på dit **Chest-lager** (starter fx på 10–15 pladser, udvides med Chest Level og Shards).
+2. **Sammensæt din kiste (Shard Slots):** På Chest-skærmen har din kiste et begrænset antal **Shard Slots** (starter på **2 slots** → vokser til **3, 4, 5, 6 slots** via Chest Level).
+3. **Aktiv åbning (dopamin + timing):** Du åbner selv kisterne én ad gangen (*Open*) eller i en kaskade (*Open 5 / Open All*) med visuel rystelse, lyd og opsummering af crits/chains. Fordi kisten bruger de Shards, du har indsat *i åbningsøjeblikket*, kan du strategisk **gemme kister** (fx til efter en ny zone, en Ascension eller et bestemt Shard-setup).
+4. **Offline overflow (anti-straf):** Hvis lageret er fuldt, når man er væk, konverteres overskydende kister automatisk til fx 35 % **Chest XP** (eller *Chest Dust*), så offline-tid aldrig føles helt spildt.
 
-| Hentede Bounties | Milestone-unlock | Effekt |
-| :--- | :--- | :--- |
-| **10** | **Iron Chest** | Ny kiste-type i banen. Kan indeholde **Gold**, **1–2 Marks** eller et **garanteret Gear-drop** fra den mob, helten står på. |
-| **25** | **Chest Streak / Finder's Eye** | Pity-timer eller lille opgraderingschance: en Wooden Chest har 15 % chance for at opgradere til Iron Chest ved åbning. |
-| **50** | **Gilded Chest** | Sjælden kiste-type. Kan indeholde **dobbelte Gear-drops**, større bunker **Marks** samt ressourcer fra åbne modes (**Ores**, **Sigils**, **Essens**). |
-| **85** | **Bounty Cache (QoL)** | Hver bounty-plads kan nu gemme +1 færdig opgave i buffer, hvis man er offline (mindsker spild ved lange fravær). |
-| **125** | **Relic / Mythic Chest** | Ultrajælden kiste. Kan give **+1 Mount level** (eller Mount-snacks), sjældne **High-tier Sigils** eller **Rift Keys**. |
+### Consumable Stacking Shards & RNG
+* **Ingen rodet inventory:** Der findes kun et fast, overskueligt udvalg af navngivne Shard-typer, der **stacker automatisk** (fx `Scroll Shard ×12`, `Gear Shard ×4`, `Echo Shard ×2`).
+* **Forbrug pr. kiste:** Hvert slot husker sin valgte Shard-type og forbruger **1 stk.** fra din stack ved hver åbning (så længe du har `×1+` — intet manuelt gen-indsætningsbesvær). En kiste uden Shards giver stadig et lille basis-udbytte (Gold + lidt Chest XP), så den aldrig er ubrugelig.
+* **Hvor RNG'en lever:**
+  1. **Farming af Shards:** Forskellige zoner, Elites, Bosser, Guardians og senere modes (Mining, Fishing) dropper forskellige Shard-typer.
+  2. **Kiste-kvalitet / Crit ved åbning:** Hver åbning ruller kvalitet (*Normal → Great 1,5× → Gilded 3× → Mythic 10×*!).
+  3. **Modifier Shards**, der skaber kædereaktioner (*Echo*, *Mimic*).
 
-### Hvorfor det passer perfekt ind i koden
-* `LootEntry` i `src/core/data.ts` skal blot udvides med nye reward-typer (`marks`, `gear`, `ore`, `sigil` osv.), efterhånden som nye modes bygges.
-* Shop-upgrades som **Scout** (chest chance) og **Haul** (chest reward) bliver automatisk mere spændende i mid- og endgame!
-* Bounties forbliver relevante langt ind i World 2 uden at give magt-inflation på de samme gamle stats.
+### To typer Shards (alle indsatte slots aktiveres samtidig)
+
+**A. Reward Shards *(hvad der kommer ud)***
+* **Chest XP Shard:** Giver XP til selve kisten → **kerne-dilemmaet:** ofrer du et dyrebart slot på at levle kisten op til flere slots og højere Chest-tier, eller tager du ressourcer nu?
+* **Gold Shard:** En stor bunke Gold (skalerer med højeste zone/floor).
+* **Scroll Shard:** Giver Scrolls til Abilities.
+* **Gear Shard:** Giver et gear-drop fra valgt/højeste zone (gem kister til ny zone!).
+* **Hero XP Shard:** Giver XP til en valgt helt (gem kister til lige efter Ascension eller Hero 2!).
+* **Hunter / Tally Shard:** Tæller som kills mod boss-krav og Mastery.
+* *(Fremtidige modes tilføjer egne Shards: **Marks Shard**, **Ore Shard**, **Vein Surge Shard**, **Bait Shard**, **Mount Shard** …)*
+
+**B. Modifier / Catalyst Shards *(synergi-puslespillet — IOM Bomb-viben)***
+* **Echo Shard** *(D20-vibe)*: `20–25 %` chance for at kisten **genåbner sig selv gratis** (kan *chaine* `×2! ×3! ×4!` uden at bruge ekstra Shards!).
+* **Amplifier Shard:** Alle øvrige Shards i kisten giver **+40–50 % mere**, men optager et slot.
+* **Vault Shard** *(Battery Bomb-vibe)*: Giver intet loot nu, men **hver åbnet kiste hæver permanent kontoens Max Chest Cap eller Chest-kraft med +0,1 % for evigt**.
+* **Gilded Shard:** Øger markant chancen for at kisten critter til *Gilded / Mythic* (`3× / 10×`).
+* **Mimic Shard:** Chance for at spawne en **Mimic-kamp** ved åbning — sejr giver `5×` kistens udbytte.
+
+### Opgradering af kisten vs. opgradering af Shards (Cross-Mode lim!)
+Systemet har **to adskilte vækstspor**, der binder hele spillet sammen over år:
+
+1. **Chest Level (drevet af `Chest XP Shard`):**
+   * Låser op for flere **Shard Slots** (`2 → 3 → 4 → 5 → 6`).
+   * Øger **Max Chest Storage** (offline-buffer).
+   * Hæver **Chest Tier** (*Wooden → Iron → Gilded → Runic → Mythic*), som ganger grundudbyttet op og låser op for sjældnere Shards.
+2. **Shard Rank / Infusion (eget opgraderingslag med Cross-Mode ressourcer!):**
+   Hver Shard-type har sin egen permanente **Rank (`Rank 1 → 10+`)**, som løftes ved at kombinere **ofrede Shards** + ressourcer fra **flere forskellige modes**:
+   * *Rank 1 → 2 (World 1 tidligt):* **Gold + ofr X stk. af selve Sharden** *(kortsigtet brug vs. langsigtet opgradering!)*.
+   * *Rank 2 → 3 (World 1 midt):* **Marks (Bounties) + Scrolls / Mastery-milepæl**.
+   * *Rank 3 → 4 (Floor 70+):* **Ores fra Mining**!
+   * *Rank 4 → 5 (World 2):* **Ressourcer fra Fishing** + Dungeon-materialer!
+   * *Bonus-lag (Socket Resonance ved Rank 3/5):* Høje Ranks kan låse **par-synergier** op — fx *"Scroll Shard (Rank 3) + Gold Shard i samme kiste → +25 % chance for ekstra Scroll"*, eller *"Gear Shard + Echo Shard → Echo-åbninger kan rulle +1 Gear Tier"*.
+
+### Samspil med Bounties & Shop
+* **Bounty Milestones** (antal hentede bounties i alt) låser op for sjældne Shards (*Echo*, *Marks*, *Gilded*), ekstra Chest Storage og QoL (fx *Bounty Cache*).
+* **Shop (`Treasure`):** `Scout` (Chest chance) og `Haul` (Chest-udbytte) driver hele systemet direkte.
 
 ---
 

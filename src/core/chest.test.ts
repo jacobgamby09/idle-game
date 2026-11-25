@@ -108,7 +108,7 @@ describe('kister: indholdet', () => {
 
   it('Haul og Bounty ganger Gold i kisten op', () => {
     const s = newGame(5);
-    s.shop.haul = 10; s.shop.bounty = 20;
+    s.shop.haul = 5; s.shop.bounty = 10;
     expect(chestGoldMult(s)).toBeCloseTo(2);
     const before = s.gold.toNumber();
     openOne(s);
@@ -130,8 +130,8 @@ describe('kister: Treasure i shoppen', () => {
     expect(chestsUnlocked(s)).toBe(false);
     expect(shopSectionOpen(s, 'treasure')).toBe(false);
     for (const d of treasure) { expect(canBuyShop(s, d.id)).toBe(false); expect(buyShop(s, d.id)).toBe(false); }
-    // Kun Unlocks og Battle tæller som noget, der er råd til.
-    expect(shopAffordable(s)).toBe(SHOP.filter(d => d.section !== 'treasure').length);
+    // Kun Battle tæller som noget, der er råd til: engangskøbene viser sig først, når Abilities er åbne.
+    expect(shopAffordable(s)).toBe(SHOP.filter(d => d.section === 'battle').length);
     s.lifetime.chests = 1;
     expect(shopSectionOpen(s, 'treasure')).toBe(true);
     for (const d of treasure) expect(buyShop(s, d.id)).toBe(true);
@@ -139,14 +139,14 @@ describe('kister: Treasure i shoppen', () => {
 
   it('Scout tager chest chance fra 2 % til 4 %', () => {
     const s = newGame(1);
-    s.shop.scout = 10;
+    s.shop.scout = 5;
     expect(chestChance(s)).toBeCloseTo(0.04);
   });
 
   it('Tracker tager mount chance fra 1 ud af 4.000 til 1 ud af 2.000', () => {
     const s = newGame(1);
     expect(1 / mountChance(s)).toBeCloseTo(4000);
-    s.shop.tracker = 10;
+    s.shop.tracker = 5;
     expect(1 / mountChance(s)).toBeCloseTo(2000);
   });
 });

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, type GameEvent } from './core/index';
+  import { ABILITIES, abilitiesAffordable, abilitiesUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, type GameEvent } from './core/index';
+  import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AwaySheet from './ui/AwaySheet.svelte';
   import BountiesScreen from './ui/BountiesScreen.svelte';
@@ -60,7 +61,12 @@
   const bountiesOpen = $derived(bountiesUnlocked(game));
   const ready = $derived(bountiesOpen ? bountiesReady(game) : 0);
   const perks = $derived(bountiesOpen ? perksAffordable(game) : 0);
+  /** Abilities: mærket viser, hvor mange der er råd til at løfte, eller at et slot står tomt. */
+  const abilitiesOpen = $derived(abilitiesUnlocked(game));
+  const scrollBuys = $derived(abilitiesOpen ? abilitiesAffordable(game) : 0);
+  const slotFree = $derived(abilitiesOpen && game.heroes.some(h => slotWaiting(game, h)));
   const locked = $derived<Partial<Record<Screen, string>>>({
+    ...(abilitiesOpen ? {} : { abilities: `Floor ${unlockFloor('abilities')}` }),
     ...(bountiesOpen ? {} : { bounties: `Floor ${unlockFloor('bounties')}` }),
     ...(ascensionOpen ? {} : { ascension: `Floor ${unlockFloor('ascension')}` }),
     ...(masteryOpen ? {} : { mastery: `Floor ${unlockFloor('mastery')}` }),
@@ -73,12 +79,13 @@
     hero: ui.fresh.hero ? 'NEW' : points ? String(points) : undefined,
     mastery: ui.fresh.mastery ? 'NEW' : undefined,
     mounts: ui.fresh.mounts ? 'NEW' : undefined,
+    abilities: ui.fresh.abilities ? 'NEW' : slotFree ? '!' : scrollBuys ? String(scrollBuys) : undefined,
     bounties: ready ? String(ready) : ui.fresh.bounties ? 'NEW' : perks ? String(perks) : undefined,
     shop: ui.fresh.shop ? 'NEW' : buys ? String(buys) : undefined,
     gear: merges ? String(merges) : undefined,
     zones: bossReady ? '!' : undefined,
   });
-  const waiting = $derived(dungeonCall || merges > 0 || bossReady || points > 0 || ascendReady || buys > 0 || ready > 0 || perks > 0 || Object.keys(ui.fresh).length > 0);
+  const waiting = $derived(dungeonCall || merges > 0 || bossReady || points > 0 || ascendReady || buys > 0 || ready > 0 || perks > 0 || slotFree || scrollBuys > 0 || Object.keys(ui.fresh).length > 0);
 
   // En bounty, der bliver klar, mens man står et andet sted end Battle og Bounties, får en besked. Den hentes kun på Bounties.
   // Det første tal er udgangspunktet (fx efter en genindlæsning) og giver ingen besked.
@@ -144,7 +151,12 @@
     if (e.t === 'recruit' && ui.screen !== 'hero') ui.fresh.hero = true;
     // Mens forsøget fylder skærmen, står floors, Marks og det nye i dets egen oversigt (DungeonRun.svelte).
     const watched = !!ui.run;
-    if (e.t === 'floor' && e.marks > 0 && !watched) toast(`<b>Guardian down</b> · floor ${e.floor} · +${e.marks} Marks`, 4500);
+    if (e.t === 'floor' && e.scrolls > 0 && !watched) toast(`<b>Guardian down</b> · floor ${e.floor} · +${e.scrolls} Scrolls`, 4500);
+    // En ny ability fra en boss. Den første (fra floor'et, der åbner Abilities) har sit unlock-kort.
+    if (e.t === 'ability' && e.id !== ABILITIES[0]!.id) {
+      if (ui.screen !== 'abilities') ui.fresh.abilities = true;
+      toast(`<b>New ability</b> · ${ABILITIES.find(a => a.id === e.id)!.name}`, 6000);
+    }
     if (e.t === 'floorUnlock' && !watched) {
       // Det, der er bygget, har sit eget unlock-kort. Resten får en besked, så mærket ikke er tavst.
       const u = DUNGEON_UNLOCKS.find(x => x.id === e.id);
@@ -222,6 +234,7 @@
   <header class="hud">
     <div class="hud-in">
       <span class="cur gold" title="Gold" bind:this={goldEl}><Icon name="coin" size={18} /><b>{fmt(shownGold)}</b></span>
+      {#if abilitiesOpen}<span class="cur scroll" title="Scrolls"><Icon name="scroll" size={18} /><b>{fmt(game.abilities.scrolls)}</b></span>{/if}
       {#if bountiesOpen}<span class="cur mark" id="hud-marks" title="Marks"><Icon name="mark" size={18} /><b>{fmt(game.bounties.marks)}</b></span>{/if}
       <button type="button" class="tag" title="Test speed (only for testing)" onclick={cycleSpeed}>Speed ×{ui.speed}</button>
     </div>
@@ -240,6 +253,8 @@
       <MasteryScreen />
     {:else if ui.screen === 'trophies' && masteryOpen}
       <TrophyScreen />
+    {:else if ui.screen === 'abilities' && abilitiesOpen}
+      <AbilitiesScreen />
     {:else if ui.screen === 'bounties' && bountiesOpen}
       <BountiesScreen />
     {:else if ui.screen === 'mounts' && mountsOpen}
@@ -307,6 +322,8 @@
   .cur { display: inline-flex; align-items: center; gap: 6px; font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; }
   .cur.gold { color: var(--gold); }
   .cur.gold b { color: var(--ink); }
+  .cur.scroll { color: var(--scroll); }
+  .cur.scroll b { color: var(--ink); }
   .cur.mark { color: var(--mark); }
   .cur.mark b { color: var(--ink); }
   .tag { margin-left: auto; font: 600 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); background: none; border: 1px dashed var(--rule); border-radius: 6px; padding: 3px 6px; cursor: pointer; }

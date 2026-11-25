@@ -26,7 +26,9 @@ export const MIN_HIT = 0.1;
 export const CRIT = { chance: 0, mult: 1.5 };
 
 // ---------- Gold-shop ----------
-// Gold køber upgrades, der gælder alle helte. Hver upgrade har et maks, og level n koster cost × growth^n.
+// Gold køber upgrades, der gælder alle helte. Hver upgrade har et maks. Det andet level koster cost × growth, og derfra vokser prisen med `late`:
+// de første trin er hurtige, og fra det tredje er hvert trin et mål at spare op til (Jacobs ønske 25. nov. 2026).
+// Trinene er få og store (5 pr. upgrade, Bounty 10), så et køb kan mærkes. Til 25. nov. 2026 var der 10 og 20 små trin.
 // Tempoet (Stride, Recovery, Rest) har et loft, så det ikke stikker af. Bounty er den lange gold sink.
 // Sharpen og Toughen er små og dyre, så gear og ascension stadig er vejen forbi en mur.
 // Unlocks er engangskøb (max 1), der kan ses i banen: Elites og Golden Mobs (se RARE). De står øverst i shoppen.
@@ -44,23 +46,27 @@ export interface ShopDef {
   /** Prisen for det første level og faktoren, den vokser med pr. level. */
   cost: number;
   growth: number;
+  /** Faktoren fra det tredje level, når den er en anden end growth. */
+  late?: number;
 }
 export const SHOP: readonly ShopDef[] = [
   // Priserne er sat lavt (Jacobs ønske 25. nov. 2026), så Elites mærkes hurtigt, efter shoppen er åbnet.
-  { id: 'elites', name: 'Elites', section: 'unlocks', desc: 'Tougher enemies join the fight', step: 1, max: 1, cost: 60, growth: 1 },
-  { id: 'goldens', name: 'Golden Mobs', section: 'unlocks', desc: 'Gilded enemies join the fight', step: 1, max: 1, cost: 150, growth: 1 },
+  // Elites står i shoppen, når Abilities er åbne, og Golden Mobs, når Elites er købt (shopShown i shop.ts), så Scrolls først drypper
+  // langsomt fra kister og vogtere, og købene giver et spring, man kan mærke (Jacobs plan 25. nov. 2026).
+  { id: 'elites', name: 'Elites', section: 'unlocks', desc: 'Tougher enemies join the fight', step: 1, max: 1, cost: 400, growth: 1 },
+  { id: 'goldens', name: 'Golden Mobs', section: 'unlocks', desc: 'Gilded enemies join the fight', step: 1, max: 1, cost: 2500, growth: 1 },
   // Stride og Recovery er få, store trin (25. nov. 2026), så hvert køb kan mærkes. Et trin i Stride koster det samme som det dyreste af de to gamle,
   // det afløser: med prisen for begge gik World 1 langsommere, fordi den første halvdel af trinnet kom senere end før.
-  { id: 'stride', name: 'Stride', section: 'battle', desc: 'Time between enemies', step: 0.4, max: 5, cost: 70, growth: 7.84 },
-  { id: 'recovery', name: 'Recovery', section: 'battle', desc: 'Wait after a hero dies', step: 1, max: 4, cost: 30, growth: 5.3 },
-  { id: 'rest', name: 'Rest', section: 'battle', desc: 'Health restored between fights', step: 0.02, max: 10, cost: 40, growth: 2.4 },
-  { id: 'bounty', name: 'Bounty', section: 'battle', desc: 'Gold from kills', step: 0.05, max: 20, cost: 30, growth: 1.6 },
-  { id: 'sharpen', name: 'Sharpen', section: 'battle', desc: 'Damage for all heroes', step: 0.03, max: 10, cost: 60, growth: 3 },
-  { id: 'toughen', name: 'Toughen', section: 'battle', desc: 'Health for all heroes', step: 0.03, max: 10, cost: 60, growth: 3 },
+  { id: 'stride', name: 'Stride', section: 'battle', desc: 'Time between enemies', step: 0.4, max: 5, cost: 70, growth: 7.84, late: 10 },
+  { id: 'recovery', name: 'Recovery', section: 'battle', desc: 'Wait after a hero dies', step: 1, max: 4, cost: 30, growth: 5.3, late: 7 },
+  { id: 'rest', name: 'Rest', section: 'battle', desc: 'Health restored between fights', step: 0.04, max: 5, cost: 40, growth: 13.824, late: 9 },
+  { id: 'bounty', name: 'Bounty', section: 'battle', desc: 'Gold from kills', step: 0.1, max: 10, cost: 30, growth: 4.096, late: 3.24 },
+  { id: 'sharpen', name: 'Sharpen', section: 'battle', desc: 'Damage for all heroes', step: 0.06, max: 5, cost: 60, growth: 27, late: 12.96 },
+  { id: 'toughen', name: 'Toughen', section: 'battle', desc: 'Health for all heroes', step: 0.06, max: 5, cost: 60, growth: 27, late: 12.96 },
   // Treasure: sjældne møder i banen. Scout tager chest chance fra 2 % til 4 %, og Tracker tager mount chance fra 1 ud af 4.000 til 1 ud af 2.000.
-  { id: 'scout', name: 'Scout', section: 'treasure', desc: 'Chance to find a chest', step: 0.002, max: 10, cost: 120, growth: 2.2 },
-  { id: 'haul', name: 'Haul', section: 'treasure', desc: 'Gold in chests', step: 0.1, max: 10, cost: 100, growth: 2 },
-  { id: 'tracker', name: 'Tracker', section: 'treasure', desc: 'Chance to meet a mount', step: 1 / 40000, max: 10, cost: 300, growth: 2.5 },
+  { id: 'scout', name: 'Scout', section: 'treasure', desc: 'Chance to find a chest', step: 0.004, max: 5, cost: 120, growth: 10.648, late: 7.84 },
+  { id: 'haul', name: 'Haul', section: 'treasure', desc: 'Gold in chests', step: 0.2, max: 5, cost: 100, growth: 8, late: 6.25 },
+  { id: 'tracker', name: 'Tracker', section: 'treasure', desc: 'Chance to meet a mount', step: 1 / 20000, max: 5, cost: 300, growth: 15.625, late: 9 },
 ];
 
 // ---------- helte ----------
@@ -342,7 +348,7 @@ const MEADOW: ZoneDef = {
     mob('wolf', 'Wolf', 'meadow', 2, pw(0, 1), 6, 'armor', 1, 25),
     mob('boar', 'Boar', 'meadow', 3, pw(0, 2), 12, 'amulet', 1, 40, { armor: 0.25 }),
   ],
-  boss: boss('meadow-boss', 'Meadow Brute', 'meadow', pw(0, 2) + 1.75, [{ mob: 'wolf', kills: 90 }, { mob: 'boar', kills: 45 }], { armor: 0.3 }),
+  boss: boss('meadow-boss', 'Meadow Brute', 'meadow', pw(0, 2) + 1.85, [{ mob: 'wolf', kills: 90 }, { mob: 'boar', kills: 45 }], { armor: 0.3 }),
 };
 const FOREST: ZoneDef = {
   id: 'forest', name: 'Forest', world: 1, unlockedBy: 'meadow-boss',
@@ -351,7 +357,7 @@ const FOREST: ZoneDef = {
     mob('bear', 'Bear', 'forest', 2, pw(1, 1), 21, 'weapon', 2, 50),
     mob('treant', 'Treant', 'forest', 3, pw(1, 2), 25, 'amulet', 2, 60, { regen: 0.03 }),
   ],
-  boss: boss('forest-boss', 'Elder Treant', 'forest', pw(1, 2) + 1.3, [{ mob: 'bear', kills: 80 }, { mob: 'treant', kills: 40 }], { armor: 0.3, regen: 0.005 }),
+  boss: boss('forest-boss', 'Elder Treant', 'forest', pw(1, 2) + 1.6, [{ mob: 'bear', kills: 80 }, { mob: 'treant', kills: 40 }], { armor: 0.3, regen: 0.005 }),
 };
 const CAVES: ZoneDef = {
   id: 'caves', name: 'Caves', world: 1, unlockedBy: 'forest-boss',
@@ -360,14 +366,14 @@ const CAVES: ZoneDef = {
     mob('golem', 'Golem', 'caves', 2, pw(2, 1), 38, 'armor', 3, 75, { armor: 0.5 }),
     mob('wraith', 'Wraith', 'caves', 3, pw(2, 2), 46, 'weapon', 3, 100, { swift: true, regen: 0.03 }),
   ],
-  boss: boss('caves-boss', 'Cave Wyrm', 'caves', pw(2, 2) - 0.5, [{ mob: 'golem', kills: 120 }, { mob: 'wraith', kills: 60 }], { armor: 0.5, enrage: true }),
+  boss: boss('caves-boss', 'Cave Wyrm', 'caves', pw(2, 2), [{ mob: 'golem', kills: 120 }, { mob: 'wraith', kills: 60 }], { armor: 0.5, enrage: true }),
 };
 
 export const WORLDS: readonly WorldDef[] = [
   {
     id: 1, name: 'World 1',
     zones: [MEADOW, FOREST, CAVES],
-    warden: boss('warden-1', 'The Warden', 'caves', pw(2, 2) + 1, [{ mob: 'wraith', kills: 150 }], { armor: 0.5, swift: true, regen: 0.005, enrage: true }, 'warden', 'caves-boss'),
+    warden: boss('warden-1', 'The Warden', 'caves', pw(2, 2) + 1.6, [{ mob: 'wraith', kills: 150 }], { armor: 0.5, swift: true, regen: 0.005, enrage: true }, 'warden', 'caves-boss'),
   },
 ];
 
@@ -399,11 +405,9 @@ export const DUNGEON = {
   guardHeal: 1,
   /** Et floor giver kun Gold og XP første gang, det klares: så mange kills på en mob med samme power. Derfor kan dungeonen ikke farmes. */
   firstClear: 3,
-  /** En vogter giver Marks første gang, den falder: dens floor delt med dette tal. */
-  marksPer: 5,
 };
 /** Det, et floor åbner. `built` er false for det, der ikke findes i spillet endnu: floorets mærke står der, men åbner intet. */
-export type DungeonUnlockId = 'shop' | 'bounties' | 'mastery' | 'ascension' | 'hero' | 'mining' | 'world';
+export type DungeonUnlockId = 'shop' | 'abilities' | 'bounties' | 'mastery' | 'ascension' | 'hero' | 'mining' | 'world';
 export interface DungeonUnlock { floor: number; id: DungeonUnlockId; name: string; built: boolean }
 /**
  * Alle systemer åbnes af floors, undtagen mounts (Jacobs valg 21. og 23. nov. 2026). Zoner og worlds åbnes stadig af bosserne,
@@ -412,7 +416,9 @@ export interface DungeonUnlock { floor: number; id: DungeonUnlockId; name: strin
  */
 export const DUNGEON_UNLOCKS: readonly DungeonUnlock[] = [
   { floor: 2, id: 'shop', name: 'Shop', built: true },
-  { floor: 5, id: 'bounties', name: 'Bounties', built: true },
+  // Abilities kom 25. nov. 2026 og tog floor 5, og Bounties rykkede til floor 10.
+  { floor: 5, id: 'abilities', name: 'Abilities', built: true },
+  { floor: 10, id: 'bounties', name: 'Bounties', built: true },
   { floor: 20, id: 'ascension', name: 'Ascension', built: true },
   // Mastery lå på floor 10 til 25. nov. 2026 og er rykket, så de første 20 minutter har færre menuer.
   { floor: 30, id: 'mastery', name: 'Mastery', built: true },
@@ -567,7 +573,7 @@ export interface RareDef {
 }
 export const RARE: Record<RareKind, RareDef> = {
   elite: { unlock: 'elites', chance: 0.06, hp: 2.2, dmg: 1.2, xp: 3, gold: 3, kills: 3, sureDrop: true },
-  golden: { unlock: 'goldens', chance: 0.04, hp: 1, dmg: 0.8, xp: 1, gold: 8, kills: 1, sureDrop: false },
+  golden: { unlock: 'goldens', chance: 0.04, hp: 1, dmg: 0.8, xp: 1, gold: 15, kills: 1, sureDrop: false },
 };
 export const RARE_KINDS: readonly RareKind[] = ['elite', 'golden'];
 export const isRareKind = (id: string | null): id is RareKind => id === 'elite' || id === 'golden';
@@ -575,7 +581,7 @@ export const isRareKind = (id: string | null): id is RareKind => id === 'elite' 
 // ---------- Bounties ----------
 // En tavle med opgaver, der tæller af sig selv og hentes med Claim (bounty.ts). Belønningen er Marks, som køber perks (perks.ts).
 /** Hvad en opgave tæller. `level` er det højeste level, en helt har nået, og `levels` er levels vundet. */
-export type BountyKind = 'kills' | 'mob' | 'gold' | 'level' | 'levels' | 'drops' | 'buys' | 'merges' | 'trophies' | 'elites' | 'bossreq' | 'attempts' | 'chests';
+export type BountyKind = 'kills' | 'mob' | 'gold' | 'level' | 'levels' | 'drops' | 'buys' | 'merges' | 'trophies' | 'elites' | 'bossreq' | 'attempts' | 'chests' | 'abilities' | 'floor';
 export interface BountyGoal {
   kind: BountyKind;
   need: number;
@@ -621,19 +627,21 @@ const FIRST_BOSS = BOSSES[0]!;
  * ikke skal tilbage til en mob, helten er vokset fra.
  */
 export const BOUNTY_CHAIN: readonly ChainStep[] = [
-  { text: 'Kill 10 enemies', kind: 'kills', need: 10, abs: true },
-  { text: 'Kill 25 Slimes', kind: 'mob', ref: 'slime', need: 25, abs: true },
-  { text: 'Buy an upgrade in the Shop', kind: 'buys', need: 1, abs: true },
-  { text: 'Reach Hero Lv 6', kind: 'level', need: 6, abs: true },
-  { text: 'Find a gear drop', kind: 'drops', need: 1, abs: true },
-  { text: 'Kill 10 Wolves', kind: 'mob', ref: 'wolf', need: 10, abs: true },
-  { text: 'Buy 3 upgrades', kind: 'buys', need: 3, abs: true },
+  // Kæden er skrevet om 25. nov. 2026, da Bounties rykkede til floor 10: helten står på ca. Lv 10, når tavlen åbner,
+  // så trinene starter dér og fører gennem Abilities, Elites og dungeonen frem til den første boss.
+  { text: 'Kill 50 enemies', kind: 'kills', need: 50, abs: true },
+  { text: 'Upgrade an ability', kind: 'abilities', need: 1, abs: true },
+  { text: 'Reach Hero Lv 12', kind: 'level', need: 12, abs: true },
   { text: 'Merge an item', kind: 'merges', need: 1, abs: true },
-  { text: 'Reach Hero Lv 10', kind: 'level', need: 10, abs: true },
-  // Var "Earn a Wood trophy" til 25. nov. 2026, hvor Mastery rykkede til floor 30. Trinnet fører til købet i shoppen, hvis Elites ikke er købt.
+  { text: 'Kill 25 Boars', kind: 'mob', ref: 'boar', need: 25, abs: true },
+  { text: 'Buy 5 upgrades in the Shop', kind: 'buys', need: 5, abs: true },
+  { text: 'Clear floor 20 of the dungeon', kind: 'floor', need: 20, abs: true },
+  // Trinnet fører til købet i shoppen, hvis Elites ikke er købt.
   { text: 'Defeat an Elite', kind: 'elites', need: 1, abs: true },
   { text: `Meet the ${FIRST_BOSS.name}'s kill requirement`, kind: 'bossreq', ref: FIRST_BOSS.id, need: FIRST_BOSS.req.reduce((n, r) => n + r.kills, 0), abs: true },
   { text: `Challenge the ${FIRST_BOSS.name}`, kind: 'attempts', need: 1, abs: true },
+  { text: 'Defeat 10 Elites', kind: 'elites', need: 10, abs: true },
+  { text: 'Reach Hero Lv 18', kind: 'level', need: 18, abs: true },
 ];
 
 export type PerkId = 'gilded' | 'double' | 'offline' | 'boss' | 'swap' | 'slot' | 'lure';
@@ -665,3 +673,47 @@ export const PERKS: readonly PerkDef[] = [
   // Lure tager mount chance det meste af vejen fra 0,05 % (med Tracker fyldt op) mod 0,1 %. Resten kommer fra mastery.
   { id: 'lure', name: 'Lure', desc: 'Chance to meet a mount', step: 0.00003, max: 10, cost: 12, opens: 'chain' },
 ];
+
+// ---------- Abilities og Scrolls ----------
+// Trin 2 af "Liv i zonerne" (Jacobs plan, 25. nov. 2026): rene kamp-abilities, der afløser Stances.
+// Reglerne står i ability.ts og kampen i combat.ts. De åbner på deres floor i dungeonen (DUNGEON_UNLOCKS).
+// Hver ability har et svar på en af fjendernes egenskaber, så de vinder på egenskaber og ikke på rå inflation:
+// Power Strike mod Armor, Flurry mod Regenerating, Shield Bash mod Swift og Enrage, Bloodlust i lange kampe, og Second Wind er udholdenhed.
+export type AbilityId = 'power' | 'flurry' | 'wind' | 'bash' | 'lust';
+export interface AbilityDef {
+  id: AbilityId;
+  name: string;
+  /** Hvor den kommer fra: dungeonens floor (gratis), købt for Scrolls, eller en boss (dens nummer i BOSSES), første gang den falder. */
+  from: 'floor' | 'scrolls' | 'boss';
+  boss?: number;
+}
+export const ABILITIES: readonly AbilityDef[] = [
+  { id: 'power', name: 'Power Strike', from: 'floor' },
+  { id: 'flurry', name: 'Flurry', from: 'scrolls' },
+  { id: 'wind', name: 'Second Wind', from: 'boss', boss: 0 },
+  { id: 'bash', name: 'Shield Bash', from: 'boss', boss: 1 },
+  { id: 'lust', name: 'Bloodlust', from: 'boss', boss: 2 },
+];
+/** Et tal, der går fra sit første til sit sidste i lige store skridt fra level 1 til ABILITY.maxLevel. */
+export type Range = [number, number];
+export const ABILITY = {
+  maxLevel: 10,
+  /** Heltens ascension, der åbner hvert slot. */
+  slots: [0, 3, 7],
+  /** Level n → n + 1 koster cost × n² Scrolls, og en ability, der købes, koster buy. */
+  cost: 3, buy: 10,
+  /** Hvert `every`. slag ganges med mult, før fjendens Armor trækkes fra. */
+  power: { every: 5, mult: [1.6, 2.2] as Range },
+  /** Hvert cd. sekund i kamp: `hits` ekstra slag à dmg, og fjenden regenererer ikke i `pause` sekunder bagefter. */
+  flurry: { cd: 8, hits: 2, dmg: [0.5, 0.95] as Range, pause: 3 },
+  /** Under `below` af sit liv heler helten `heal` af det: én gang pr. bossforsøg og pr. blok i dungeonen, og hvert cd. sekund i zonerne. */
+  wind: { below: 0.35, heal: [0.15, 0.3] as Range, cd: 45 },
+  /** Hvert cd. sekund i kamp: et slag à dmg, og fjenden står stille i `stun` sekunder (den slår ikke, og Enrage-uret står stille). */
+  bash: { cd: 10, dmg: 1, stun: [1, 2] as Range },
+  /** For hver `every` sekunder, kampen har varet: +dmg skade, op til `max` gange. */
+  lust: { every: 6, max: 5, dmg: [0.04, 0.08] as Range },
+};
+/** Hvor Scrolls kommer fra: chancen for én fra en kiste og fra en Elite, vogterens floor delt med guardPer, og bosserne første gang (i BOSSES' rækkefølge). */
+export const SCROLLS = { chest: 0.5, elite: 0.5, guardPer: 2, boss: [10, 20, 40, 80] };
+export const abilityValue = (r: Range, level: number): number =>
+  r[0] + ((r[1] - r[0]) * (Math.min(ABILITY.maxLevel, Math.max(1, level)) - 1)) / (ABILITY.maxLevel - 1);

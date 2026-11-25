@@ -1,5 +1,7 @@
+import { abilitiesUnlocked, abilityRun, abilityTuning, bashStun, bossScrolls, fillSlots, flurryDmg, gainScrolls, guardScrolls, loadout, lustDmg, powerMult, syncAbilities, windHeal } from './ability';
 import { chestEnemyId, chestChance, isChestEnemy, openChest, pickChest } from './chest';
 import {
+  ABILITY, SCROLLS, type AbilityId,
   BOSSES, DAMAGE_SPREAD, DUNGEON, DUNGEON_UNLOCKS, ENRAGE, MIN_HIT, RARE, RARE_KINDS, bossDef, enrageMult, floorDef, floorEnemyId, isFloorEnemy, isRareKind, mobAfter, mobDef, xpMult,
   FLOOR_PREFIX, type DungeonUnlockId, type EnemyStats, type RareKind, type Reward,
 } from './data';
@@ -17,7 +19,8 @@ import { itemKey, type Fight, type GameState, type Hero, type ItemKey } from './
 /** Hændelser fra kampen. UI'et bruger dem til flydende tal, toasts og lyd. */
 export type GameEvent =
   /** `weak` er sat, når fjendens Armor tog mere end halvdelen af slaget, `crit`, når slaget var kritisk, og `charge`, når det var mountets Charge. */
-  | { t: 'hit'; hero: string; dmg: number; weak?: true; crit?: true; charge?: true }
+  /** `ability` er sat, når slaget kom fra en ability (Power Strike, Flurry eller Shield Bash). */
+  | { t: 'hit'; hero: string; dmg: number; weak?: true; crit?: true; charge?: true; ability?: AbilityId }
   /** En kiste er åbnet. `first` er sat ved den allerførste, som låser sektionen Treasure op i shoppen. */
   | { t: 'chest'; hero: string; chest: string; rewards: Reward[]; first?: true }
   /** Et mount er på vej ind i banen som det næste møde. */
@@ -34,9 +37,13 @@ export type GameEvent =
   /** Sendes af UI'et, når spilleren ascender en helt (se ascension.ts). `level` er heltens ascension bagefter. */
   | { t: 'ascend'; hero: string; level: number }
   /** En mekanik er blevet låst op: et floor i dungeonen er klaret (eller det første mount er fanget). */
-  | { t: 'unlock'; feature: 'ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties' }
-  /** Et floor i dungeonen er klaret. `first` er sat, første gang det sker: kun da giver det Gold, XP og (for en vogter) Marks. */
-  | { t: 'floor'; hero: string; floor: number; guard?: true; first?: true; gold: number; xp: number; marks: number }
+  | { t: 'unlock'; feature: 'ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties' | 'abilities' }
+  /** Et floor i dungeonen er klaret. `first` er sat, første gang det sker: kun da giver det Gold, XP og (for en vogter) Scrolls. */
+  | { t: 'floor'; hero: string; floor: number; guard?: true; first?: true; gold: number; xp: number; scrolls: number }
+  /** Second Wind har helet helten. */
+  | { t: 'wind'; hero: string; heal: number }
+  /** En ability er låst op (fra et floor eller en boss). */
+  | { t: 'ability'; id: AbilityId }
   /** Et floor har åbnet noget (se DUNGEON_UNLOCKS). Sendes for alle mærker, også dem, der ikke er bygget endnu. */
   | { t: 'floorUnlock'; floor: number; id: DungeonUnlockId }
   /** En ny helt har sluttet sig til (fra et floor i dungeonen). */
@@ -77,6 +84,11 @@ export function spawn(f: Fight, id: string, rare?: RareKind): void {
   if (rare) f.enemy.rare = rare;
   f.phase = 'fight';
   f.atk = 0;
+  if (f.ab) {
+    // Bloodlust bygges op forfra i hver kamp, og Second Wind er klar igen i et nyt bossforsøg og i en ny blok i dungeonen.
+    f.ab.lust = 0;
+    if (f.mode === 'boss' || (f.mode === 'dungeon' && (f.floor - 1) % DUNGEON.guardEvery === 0)) f.ab.windUsed = false;
+  }
 }
 
 /** Starter turen mod det næste møde. Her afgøres det også, om mødet er worldens mount eller en kiste i stedet for heltens mob. */
@@ -118,6 +130,7 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   const hs = heroStats(s, h);
   const f = h.fight;
   if (f.hp > hs.maxHp) f.hp = hs.maxHp;
+  if (f.ab && f.ab.wind > 0) f.ab.wind -= dt;
 
   if (f.phase === 'dead') {
     f.timer -= dt;
@@ -162,6 +175,8 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
     if (f.atk >= 1) {
       const first = s.lifetime.chests === 0;
       const rewards = openChest(s, e.id, h.target);
+      // En kiste kan også rumme en Scroll, når Abilities er åbne.
+      if (abilitiesUnlocked(s) && rand(s) < SCROLLS.chest) gainScrolls(s, 1, 'chest');
       const open: GameEvent & { t: 'chest' } = { t: 'chest', hero: h.id, chest: e.id.slice(e.id.indexOf(':') + 1), rewards };
       if (first) open.first = true;
       ev?.push(open);
@@ -170,36 +185,75 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
     return;
   }
   const def = enemyStats(e.id);
+  // Heltens abilities, eller null, når den ingen har (eller systemet er slået fra): så er kampen præcis som uden dem.
+  const ab = loadout(s, h), run = ab ? abilityRun(f) : null;
 
-  // Regenerating: fjenden heler hele tiden, så helten skal slå hurtigere, end den heler.
-  if (def.regen > 0) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * def.regen * dt);
+  // Shield Bash: fjenden står stille. Den slår ikke, og Enrage-uret står stille imens.
+  const stunned = Math.min(dt, e.stun ?? 0);
+  if (stunned > 0) e.stun = e.stun! - stunned;
+  const live = dt - stunned;
+
+  // Regenerating: fjenden heler hele tiden, så helten skal slå hurtigere, end den heler. Flurry stopper den et øjeblik.
+  const calm = Math.min(dt, e.calm ?? 0);
+  if (calm > 0) e.calm = e.calm! - calm;
+  if (def.regen > 0 && dt > calm) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * def.regen * (dt - calm));
 
   // Enrage: bossen slår hårdere for hver ENRAGE.every sekunder, kampen har varet.
   const stacks = Math.floor(e.t / ENRAGE.every);
-  e.t += dt;
+  e.t += live;
   if (def.enrage && Math.floor(e.t / ENRAGE.every) > stacks) ev?.push({ t: 'enrage', hero: h.id, stacks: stacks + 1 });
 
   const armor = def.armor * (1 - hs.pierce);
   // Boss damage fra Bounties gælder mod bosser og dungeonens vogtere.
   const bossMult = isBossLike(e.id) ? bossDamageMult(s) : 1;
-  f.atk += hs.speed * dt;
-  while (f.atk >= 1 && e.hp > 0) {
-    f.atk -= 1;
+  // Bloodlust: skaden vokser, jo længere kampen har varet.
+  let lust = 1;
+  if (run && ab!.lust) {
+    run.lust += dt;
+    lust = 1 + lustDmg(ab!.lust) * Math.min(ABILITY.lust.max, Math.floor(run.lust / ABILITY.lust.every));
+  }
+  /** Ét slag mod fjenden. `mult` ganges på før Armor, og `own` er heltens eget slag (ikke et ekstra fra en ability). */
+  const strike = (mult: number, own: boolean, by?: AbilityId): void => {
     let raw = hs.damage * bossMult * randRange(s, 1 - DAMAGE_SPREAD, 1 + DAMAGE_SPREAD);
+    if (mult !== 1) raw *= mult;
     // Crit ganges på før Armor, så et crit slår igennem. Der slås kun med terningen, når helten kan critte.
     const crit = hs.critChance > 0 && rand(s) < hs.critChance;
     if (crit) raw *= hs.critMult;
     // Charge: med et mount rammer det første slag i kampen hårdere.
-    const charge = e.hits === 0 && hs.charge > 1;
+    const charge = own && e.hits === 0 && hs.charge > 1;
     if (charge) raw *= hs.charge;
-    e.hits++;
+    if (own) e.hits++;
     const d = soak(raw, armor);
     e.hp -= d;
     const hit: GameEvent & { t: 'hit' } = { t: 'hit', hero: h.id, dmg: d };
     if (charge) hit.charge = true;
     if (d < raw * 0.5) hit.weak = true;
     if (crit) hit.crit = true;
+    if (by) hit.ability = by;
     ev?.push(hit);
+  };
+  f.atk += hs.speed * dt;
+  while (f.atk >= 1 && e.hp > 0) {
+    f.atk -= 1;
+    // Power Strike: hvert n'te slag er hårdere. Tælleren går videre fra kamp til kamp.
+    if (run && ab!.power && ++run.hits >= ABILITY.power.every) {
+      run.hits = 0;
+      strike(lust * powerMult(ab!.power), true, 'power');
+    } else strike(lust, true);
+  }
+  if (run && e.hp > 0) {
+    // Flurry: ekstra slag på en cooldown, og fjenden regenererer ikke lige bagefter.
+    if (ab!.flurry && (run.flurry += dt) >= ABILITY.flurry.cd) {
+      run.flurry = 0;
+      for (let i = 0; i < ABILITY.flurry.hits && e.hp > 0; i++) strike(lust * flurryDmg(ab!.flurry), false, 'flurry');
+      e.calm = ABILITY.flurry.pause;
+    }
+    // Shield Bash: et slag på en cooldown, og fjenden står stille bagefter.
+    if (ab!.bash && e.hp > 0 && (run.bash += dt) >= ABILITY.bash.cd) {
+      run.bash = 0;
+      strike(lust * ABILITY.bash.dmg, false, 'bash');
+      e.stun = bashStun(ab!.bash);
+    }
   }
   if (e.hp <= 0) {
     if (f.mode === 'boss') bossWin(s, h, ev);
@@ -208,12 +262,23 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
     return;
   }
 
-  e.atk += def.speed * dt;
+  e.atk += def.speed * live;
   const taken = soak(def.dmg * (e.rare ? RARE[e.rare].dmg : 1) * (def.enrage ? enrageMult(e.t) : 1), hs.block);
   while (e.atk >= 1 && f.hp > 0) {
     e.atk -= 1;
     f.hp -= taken;
     ev?.push({ t: 'hurt', hero: h.id, dmg: taken });
+  }
+  // Second Wind: under en vis andel af sit liv heler helten. Én gang pr. bossforsøg og pr. blok i dungeonen, og på en cooldown i zonerne.
+  if (run && ab!.wind && f.hp > 0 && f.hp < hs.maxHp * ABILITY.wind.below) {
+    const once = f.mode !== 'farm';
+    if (once ? !run.windUsed : run.wind <= 0) {
+      const before = f.hp;
+      f.hp = Math.min(hs.maxHp, f.hp + hs.maxHp * windHeal(ab!.wind));
+      ev?.push({ t: 'wind', hero: h.id, heal: f.hp - before });
+      if (once) run.windUsed = true;
+      else run.wind = ABILITY.wind.cd;
+    }
   }
   if (f.hp <= 0) die(s, h, ev);
 }
@@ -236,6 +301,7 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   const gold = m.gold * (rare ? rare.gold : 1) * (1 + mb.gold) * goldMult(s);
   s.gold = s.gold.add(gold);
   s.lifetime.gold += gold;
+  if (kind === 'golden') s.lifetime.goldenGold += gold;
 
   let drop: ItemKey | null = null, double = false;
   // En Elite giver altid mobbens drop. Ellers slås der med terningen.
@@ -247,8 +313,11 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
     double = twice > 0 && rand(s) < twice;
     addItems(s, m.drop.slot, m.drop.tier, double ? 2 : 1);
     s.lifetime.drops += double ? 2 : 1;
+    if (kind === 'elite') s.lifetime.eliteDrops += double ? 2 : 1;
     if (s.gear[m.drop.slot].best > before) ev?.push({ t: 'newTier', slot: m.drop.slot, tier: m.drop.tier });
   }
+  // En Elite kan også give en Scroll, når Abilities er åbne.
+  if (kind === 'elite' && abilitiesUnlocked(s) && rand(s) < SCROLLS.elite) gainScrolls(s, 1, 'elite');
   // Kun XP afhænger af level-forskellen og heltens ascension. Gold og drops er de samme for alle.
   const xp = m.xp * (rare ? rare.xp : 1) * xpMult(h.level, m.level) * xpBoost(h) * (1 + mb.xp);
   const kill: GameEvent & { t: 'kill' } = { t: 'kill', hero: h.id, mob: m.id, xp, gold, drop };
@@ -272,27 +341,26 @@ function grantXp(s: GameState, h: Hero, xp: number, ev?: GameEvent[]): void {
 }
 
 /**
- * Et floor i dungeonen er klaret. Første gang flytter det rekorden og giver Gold og XP (og Marks for en vogter),
+ * Et floor i dungeonen er klaret. Første gang flytter det rekorden og giver Gold og XP (og Scrolls for en vogter),
  * og floors med et mærke åbner deres system. Derefter går helten videre til det næste floor og heler på turen som i zonerne.
  * Et floor er ikke et kill: det tæller ikke mod bossernes krav, mastery eller Bounties og giver ingen drops.
  */
 function floorWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
   const f = h.fight, d = floorDef(f.floor), dn = s.dungeon, was = dn.record;
-  const done: GameEvent & { t: 'floor' } = { t: 'floor', hero: h.id, floor: f.floor, gold: 0, xp: 0, marks: 0 };
+  const done: GameEvent & { t: 'floor' } = { t: 'floor', hero: h.id, floor: f.floor, gold: 0, xp: 0, scrolls: 0 };
   if (d.guard) done.guard = true;
   if (f.floor > was) {
     dn.record = f.floor;
     done.first = true;
+    // Power Strike kommer med det floor, der åbner Abilities.
+    syncAbilities(s, ev);
     const mb = masteryBonus(s);
     done.gold = d.gold * DUNGEON.firstClear * (1 + mb.gold) * goldMult(s);
     s.gold = s.gold.add(done.gold);
     s.lifetime.gold += done.gold;
     done.xp = d.xp * DUNGEON.firstClear * xpBoost(h) * (1 + mb.xp);
-    if (d.guard) {
-      done.marks = Math.max(1, Math.round(f.floor / DUNGEON.marksPer));
-      s.bounties.marks += done.marks;
-      s.bounties.earned += done.marks;
-    }
+    // En vogter giver Scrolls, første gang den falder (til 25. nov. 2026 gav den Marks).
+    if (d.guard) done.scrolls = gainScrolls(s, guardScrolls(f.floor), 'guard');
   }
   ev?.push(done);
   if (done.first) {
@@ -302,8 +370,12 @@ function floorWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
       ev?.push({ t: 'floorUnlock', floor: u.floor, id: u.id });
       // Tavlen melder selv, at den er åben, når dens første opgave hænger på den (fillBounties).
       if (u.id === 'mastery') s.mastery.open = true;
-      if (u.id === 'shop' || u.id === 'mastery' || u.id === 'ascension') ev?.push({ t: 'unlock', feature: u.id });
-      if (u.id === 'hero' && s.heroes.length < 2) ev?.push({ t: 'recruit', hero: addHero(s).id });
+      if (u.id === 'shop' || u.id === 'mastery' || u.id === 'ascension' || (u.id === 'abilities' && abilityTuning.on)) ev?.push({ t: 'unlock', feature: u.id });
+      if (u.id === 'hero' && s.heroes.length < 2) {
+        const hero = addHero(s);
+        fillSlots(s, hero);
+        ev?.push({ t: 'recruit', hero: hero.id });
+      }
     }
   }
   // En vogter, der falder, heler helten: den næste blok starter på et nyt liv, også når forsøget fortsætter.
@@ -325,6 +397,11 @@ function bossWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
   // En warden giver worldens mount, første gang den falder. Resten af belønningen kommer, når den er besluttet.
   const m = first ? wardenMount(id) : null;
   if (m) grantMount(s, h, m.id, 'warden', ev);
+  // Første gang giver en boss Scrolls, og zonernes bosser giver hver en ability.
+  if (first && abilitiesUnlocked(s)) {
+    gainScrolls(s, bossScrolls(id), 'boss');
+    syncAbilities(s, ev);
+  }
   f.mode = 'farm';
   f.boss = null;
   walk(s, h, ev);
@@ -386,28 +463,62 @@ export function estimate(s: GameState, h: Hero, enemyId: string, hs: HeroStats =
   // Mod en boss ganges slaget med Boss damage fra Bounties.
   const dmg = hs.damage * (isBossLike(enemyId) ? bossDamageMult(s) : 1);
   const hit = (1 - hs.critChance) * soak(dmg, armor) + hs.critChance * soak(dmg * hs.critMult, armor);
-  // Skade pr. sekund, når det, fjenden heler imens, er trukket fra.
-  const dps = hit * hs.speed - e.regen * e.hp;
-  if (dps <= 0) return { timeToKill: Infinity, damageTaken: Infinity, wins: false, killsPerMinute: 0, difficulty: 'deadly' };
   // Charge: det første slag gør mere end de andre. Det, det gør ekstra, skal resten af slagene ikke klare.
   const first = hs.charge > 1
     ? (1 - hs.critChance) * soak(dmg * hs.charge, armor) + hs.critChance * soak(dmg * hs.critMult * hs.charge, armor)
     : hit;
-  // Kampen slutter på et helt slag.
-  const timeToKill = Math.max(1, Math.ceil(((e.hp - (first - hit)) / dps) * hs.speed - 1e-9)) / hs.speed;
-  const blows = Math.floor(timeToKill * e.speed);
+  const none: Estimate = { timeToKill: Infinity, damageTaken: Infinity, wins: false, killsPerMinute: 0, difficulty: 'deadly' };
+  const ab = loadout(s, h);
+  let timeToKill: number, idle = 0;
+  if (!ab) {
+    // Skade pr. sekund, når det, fjenden heler imens, er trukket fra.
+    const dps = hit * hs.speed - e.regen * e.hp;
+    if (dps <= 0) return none;
+    // Kampen slutter på et helt slag.
+    timeToKill = Math.max(1, Math.ceil(((e.hp - (first - hit)) / dps) * hs.speed - 1e-9)) / hs.speed;
+  } else {
+    // Med abilities: et gennemsnitligt slag ganget med m, og skaden pr. sekund, når Bloodlust ganger med L.
+    const hitAt = (m: number) => (1 - hs.critChance) * soak(dmg * m, armor) + hs.critChance * soak(dmg * hs.critMult * m, armor);
+    const dpsAt = (L: number): number => {
+      let per = hitAt(L);
+      if (ab.power) per += (hitAt(L * powerMult(ab.power)) - per) / ABILITY.power.every;
+      let d = per * hs.speed, regen = e.regen * e.hp;
+      if (ab.flurry) {
+        d += (ABILITY.flurry.hits * hitAt(L * flurryDmg(ab.flurry))) / ABILITY.flurry.cd;
+        regen *= 1 - Math.min(1, ABILITY.flurry.pause / ABILITY.flurry.cd);
+      }
+      if (ab.bash) d += hitAt(L * ABILITY.bash.dmg) / ABILITY.bash.cd;
+      return d - regen;
+    };
+    // Bloodlust deler kampen i stykker med hver sin skade. Uden den er der ét stykke.
+    const top = ab.lust ? ABILITY.lust.max : 0, step = ab.lust ? lustDmg(ab.lust) : 0;
+    let left = e.hp - (first - hit), t = 0;
+    for (let k = 0; ; k++) {
+      const dps = dpsAt(1 + step * k), seg = k < top ? ABILITY.lust.every : Infinity;
+      if (dps > 0 && left <= dps * seg) { t += left / dps; break; }
+      if (k >= top) return none;
+      left = Math.min(e.hp, left - dps * seg);
+      t += seg;
+    }
+    timeToKill = Math.max(1, Math.ceil(t * hs.speed - 1e-9)) / hs.speed;
+    // Shield Bash: fjenden står stille et øjeblik for hver cooldown.
+    if (ab.bash) idle = Math.min(timeToKill, bashStun(ab.bash) * Math.floor(timeToKill / ABILITY.bash.cd));
+  }
+  const blows = Math.floor((timeToKill - idle) * e.speed);
   let damageTaken = blows * soak(e.dmg, hs.block);
   if (e.enrage) {
     // Med Enrage bliver hvert slag hårdere, jo længere kampen har varet.
     damageTaken = 0;
     for (let i = 1; i <= blows; i++) damageTaken += soak(e.dmg * enrageMult(i / e.speed), hs.block);
   }
-  const wins = damageTaken < hs.maxHp;
+  // Second Wind giver liv midt i et bossforsøg. I dungeonen regner dungeonReach med den, én gang pr. blok.
+  const wind = ab?.wind ? hs.maxHp * windHeal(ab.wind) : 0;
+  const wins = damageTaken < hs.maxHp + (BOSS_IDS.has(enemyId) ? wind : 0);
   if (!wins) return { timeToKill, damageTaken, wins, killsPerMinute: 0, difficulty: 'deadly' };
 
   const walkT = walkTime(s, h);
   const cycle = timeToKill + walkT;
-  const net = damageTaken - hs.maxHp * walkHeal(s);
+  const net = damageTaken - hs.maxHp * walkHeal(s) - (wind * cycle) / ABILITY.wind.cd;
   if (net <= 0) {
     return { timeToKill, damageTaken, wins, killsPerMinute: 60 / cycle, difficulty: damageTaken < hs.maxHp * 0.25 ? 'easy' : 'fair' };
   }

@@ -60,6 +60,7 @@ export function grantReward(s: GameState, r: Reward): void {
     case 'gold':
       s.gold = s.gold.add(r.amount);
       s.lifetime.gold += r.amount;
+      s.lifetime.chestGold += r.amount;
       break;
   }
 }

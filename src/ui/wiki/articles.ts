@@ -8,6 +8,7 @@
 //  - Inde i en artikel kan enkelte linjer også vente (se `when` herunder), fx Swift, til Forest er åben.
 //  - Teksten er engelsk som resten af spillet. **fed** skrives med to stjerner.
 import {
+  ABILITIES, ABILITY, SCROLLS, abilitiesUnlocked, abilityLevel, guardScrolls, shopShown, type AbilityId,
   ASCENSION, BASE_DROP_CHANCE, BOSSES, BOUNTY, BREAKPOINTS, CHESTS, CRIT, CURVE, DAMAGE_SPREAD, DUNGEON, DUNGEON_UNLOCKS, ENRAGE, GEAR_CURVE, HERO_BASE, LEVEL_BONUS, MASTERY, MAX_TIER,
   MIN_HIT, MOBS, MOUNTS, PERKS, RARE, SHOP, SKILLS, STAR, STAR_MAX, SWIFT, TIER_NAMES, WALK_TIME, XP_RULE,
   ascensionPowerAt, ascensionUnlocked, levelCap, bountiesUnlocked, chestChance, chestsUnlocked, dungeonStart, floorPower, homeMob, masteryUnlocked, mobDef, nextUnlock, unlockFloor,
@@ -16,7 +17,7 @@ import {
   type EnemyStats, type GameState, type PerkDef, type ShopDef, type SkillDef,
 } from '../../core/index';
 import type { IconName } from '../Icon.svelte';
-import { masteryBonusText } from '../labels';
+import { ABILITY_DESC, abilitySource, abilityText, masteryBonusText } from '../labels';
 import type { Screen } from '../screens';
 
 /** En blok i en artikel: et afsnit, en lille tabel (med valgfri overskrift) eller en punktliste. */
@@ -135,7 +136,7 @@ export const ARTICLES: readonly Article[] = [
         { p: 'Your **record** is the highest floor you have cleared. All heroes share it, and certain floors unlock new parts of the game. The Dungeon screen shows which floors, but not what they hold.' },
         { head: 'Floors', rows: only<[string, string]>(
           ['Each floor', `A little stronger than the last: about ${pct(step(1))} early on and about ${pct(step(100))} around floor 100`],
-          [`Every ${DUNGEON.guardEvery}th floor`, `A Guardian: a longer fight, about as hard as a floor ${DUNGEON.guard} further down. When it falls your hero is restored to full Health${bountiesUnlocked(g) ? ', and it pays Marks the first time' : ''}`],
+          [`Every ${DUNGEON.guardEvery}th floor`, `A Guardian: a longer fight, about as hard as a floor ${DUNGEON.guard} further down. When it falls your hero is restored to full Health${abilitiesUnlocked(g) ? ', and it pays Scrolls the first time' : ''}`],
           ['Where an attempt starts', `Right after the last Guardian you beat. Right now: floor ${dungeonStart(g)}`],
           ['Gold and XP', `Only the first time a floor is cleared, worth ${DUNGEON.firstClear} kills on a mob that strong`],
         ) },
@@ -226,7 +227,7 @@ export const ARTICLES: readonly Article[] = [
   },
 
   {
-    id: 'rare', title: 'Elites and Golden Mobs', group: 'Combat', icon: 'flame', screen: 'shop', see: ['fights', 'gear', 'chests', 'shop'],
+    id: 'rare', title: 'Elites and Golden Mobs', group: 'Combat', icon: 'flame', screen: 'shop', see: ['fights', 'gear', 'chests', 'shop', 'abilities'],
     blurb: 'Rare versions of the mob you are farming.',
     open: g => rareUnlocked(g, 'elite') || rareUnlocked(g, 'golden'),
     body: g => {
@@ -241,6 +242,7 @@ export const ARTICLES: readonly Article[] = [
           ['Gear', e.sureDrop ? "Always drops the mob's gear" : 'As the mob'],
           ['XP and Gold', `×${e.xp} and ×${e.gold}`],
           ['Counts as', `${e.kills} kills`],
+          ['Scrolls', `${pct(SCROLLS.elite)} chance for one`],
         ] }),
         when(elite, { p: `The ${e.kills} kills count everywhere kills count: toward ${join(kinds)}.` }),
         when(elite, { p: 'An Elite that kills your hero is gone when the hero comes back. It is also gone if you send the hero to another mob.' }),
@@ -316,8 +318,8 @@ export const ARTICLES: readonly Article[] = [
     body: g => only<Block>(
       { p: 'What you own is shared. What a hero is, is its own.' },
       { rows: [
-        ['Shared', 'Gear, Gold, Marks, the Shop, perks, trophies, kills, bounties and which mounts you have.'],
-        ['Each hero\'s own', `Level and XP, skill points${ascensionUnlocked(g) ? ', ascension' : ''}, where it stands and which mount it rides.`],
+        ['Shared', `Gear, Gold, Marks, the Shop, perks, trophies, kills, bounties${abilitiesUnlocked(g) ? ', Scrolls, ability levels' : ''} and which mounts you have.`],
+        ['Each hero\'s own', `Level and XP, skill points${ascensionUnlocked(g) ? ', ascension' : ''}${abilitiesUnlocked(g) ? ', its ability slots' : ''}, where it stands and which mount it rides.`],
       ] },
       { p: `The second hero joined when floor ${unlockFloor('hero')} of the Endless Dungeon fell. The dungeon record is shared, and either hero can be sent in.` },
       { p: 'A new hero starts at level 1, but with all the shared gear, so it can stand further in than a new game could.' },
@@ -367,6 +369,7 @@ export const ARTICLES: readonly Article[] = [
         { rows: only<[string, string]>(
           ['Chance per encounter', pct(chestChance(g))],
           when(!!loot, ['Inside', `Gold worth ${loot?.min} to ${loot?.max} kills on the mob the hero is farming`]),
+          when(abilitiesUnlocked(g), ['Scrolls', `${pct(SCROLLS.chest)} chance for one`]),
         ) },
         { p: 'A chest is not a kill. It follows the zone, so a chest further in holds more.' },
         when(shopSectionOpen(g, 'treasure'), { p: 'Scout and Haul in the Shop raise the chance and the Gold.' }),
@@ -380,11 +383,47 @@ export const ARTICLES: readonly Article[] = [
     blurb: 'Upgrades for Gold, for all heroes.',
     open: shopUnlocked,
     body: g => [
-      { p: 'Gold buys upgrades that apply to all heroes. Every upgrade has a maximum, and each level costs more than the last.' },
-      { head: 'Unlocks, bought once', rows: SHOP.filter(d => d.section === 'unlocks').map((d): [string, string] => [d.name, `${d.desc}. ${fmt(d.cost)} Gold`]) },
+      { p: 'Gold buys upgrades that apply to all heroes. Every upgrade has a few large levels. The first two are cheap, and from the third each one is something to save for.' },
+      ...(SHOP.some(d => d.section === 'unlocks' && shopShown(g, d.id))
+        ? [{ head: 'Unlocks, bought once', rows: SHOP.filter(d => d.section === 'unlocks' && shopShown(g, d.id)).map((d): [string, string] => [d.name, `${d.desc}. ${fmt(d.cost)} Gold`]) }]
+        : []),
       { head: 'Per level', rows: SHOP.filter(d => d.section !== 'unlocks' && shopSectionOpen(g, d.section)).map((d): [string, string] => [d.name, `${shopStep(d)}, max ${d.max}`]) },
       { p: 'The speed upgrades have a ceiling on purpose, and Sharpen and Toughen are small. Gear and levels are still the way past a boss.' },
     ],
+  },
+  {
+    id: 'abilities', title: 'Abilities', group: 'Systems', icon: 'ability', screen: 'abilities', see: ['traits', 'dungeon', 'rare', 'chests', 'ascension'],
+    blurb: 'Skills that fire on their own in a fight, and the Scrolls that level them.',
+    open: abilitiesUnlocked,
+    body: g => {
+      // En ability forklares, når den er låst op eller kan købes. Resten står kun med, hvor de kommer fra.
+      const known = ABILITIES.filter(a => abilityLevel(g, a.id) > 0 || a.from === 'scrolls');
+      const hidden = ABILITIES.filter(a => !known.includes(a));
+      const lv = (id: AbilityId) => Math.max(1, abilityLevel(g, id));
+      const rareOn = rareUnlocked(g, 'elite');
+      return only<Block>(
+        { p: 'Abilities fire **on their own** while a hero fights. An ability only works while it sits in one of the hero\'s slots.' },
+        { head: 'What they do now', rows: known.map((a): [string, string] => [a.name, `${ABILITY_DESC[a.id]}. ${abilityText(a.id, lv(a.id))}${abilityLevel(g, a.id) > 0 ? ` (Lv ${abilityLevel(g, a.id)})` : ''}`]) },
+        when(hidden.length > 0, { head: 'Still to find', rows: hidden.map((a): [string, string] => [a.name, abilitySource(g, a.id)]) }),
+        { list: only(
+          `**Power Strike** counts hits across fights, and the hard hit is multiplied before Armor is taken off.`,
+          `**Flurry** and **Shield Bash** have cooldowns that only run while the hero is fighting.`,
+          when(abilityLevel(g, 'flurry') > 0, `After a Flurry the enemy does not regenerate for ${ABILITY.flurry.pause} seconds.`),
+          when(abilityLevel(g, 'bash') > 0, 'A stunned enemy does not attack, and its Enrage timer stands still.'),
+          when(abilityLevel(g, 'wind') > 0, `**Second Wind** works once per boss attempt and once per block of ${DUNGEON.guardEvery} floors in the dungeon. In the zones it has a cooldown of ${ABILITY.wind.cd} seconds.`),
+          when(abilityLevel(g, 'lust') > 0, `**Bloodlust** builds up to ${ABILITY.lust.max} times and starts over in every fight.`),
+        ) },
+        { head: 'Slots', rows: ABILITY.slots.map((a, i): [string, string] => [`Slot ${i + 1}`, a === 0 ? 'From the start' : `Ascension ${a}`]) },
+        { p: 'Slots are each hero\'s own. Abilities can be swapped freely, just not in the middle of a boss attempt or in the dungeon, and two heroes can use the same one.' },
+        { head: 'Scrolls', rows: only<[string, string]>(
+          when(chestsUnlocked(g), ['A chest', `${pct(SCROLLS.chest)} chance for one`]),
+          when(rareOn, ['An Elite', `${pct(SCROLLS.elite)} chance for one`]),
+          ['A Guardian, the first time', `Its floor divided by ${SCROLLS.guardPer}: ${guardScrolls(DUNGEON.guardEvery)} on floor ${DUNGEON.guardEvery}`],
+          ['A boss, the first time', SCROLLS.boss.slice(0, Math.max(1, openZones(g).length)).join(', ')],
+        ) },
+        { p: `Scrolls and ability levels are **permanent and shared** by all heroes. Level n to n + 1 costs ${ABILITY.cost} × n × n Scrolls, up to level ${ABILITY.maxLevel}.` },
+      );
+    },
   },
   {
     id: 'mastery', title: 'Mastery', group: 'Systems', icon: 'trophy', screen: 'mastery', see: ['armor', 'gear'],
@@ -406,7 +445,7 @@ export const ARTICLES: readonly Article[] = [
     },
   },
   {
-    id: 'bounties', title: 'Bounties', group: 'Systems', icon: 'scroll', screen: 'bounties', see: ['dungeon', 'mounts', 'offline'],
+    id: 'bounties', title: 'Bounties', group: 'Systems', icon: 'board', screen: 'bounties', see: ['dungeon', 'mounts', 'offline'],
     blurb: 'The board, Marks and perks.',
     open: bountiesUnlocked,
     body: g => {

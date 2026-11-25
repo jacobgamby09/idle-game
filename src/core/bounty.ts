@@ -17,7 +17,8 @@ import type { Bounty, GameState, Hero } from './state';
 import { mobOpen, reqProgress } from './zones';
 
 /** Tavlen åbner, når dens floor i dungeonen er klaret. */
-export const bountiesUnlocked = (s: GameState): boolean => s.dungeon.record >= unlockFloor('bounties') || s.bounties.claimed > 0;
+export const bountiesUnlocked = (s: GameState): boolean =>
+  s.dungeon.record >= unlockFloor('bounties') || s.bounties.claimed > 0 || s.bounties.slots.some(b => !!b);
 /** Om tavlen har været i brug (en opgave hænger på den, eller en er hentet). */
 export const bountiesStarted = (s: GameState): boolean => s.bounties.claimed > 0 || s.bounties.slots.some(b => !!b);
 /** Om kæden i starten er slut. */
@@ -43,6 +44,8 @@ export function bountyCount(s: GameState, kind: BountyKind, ref?: string): numbe
     case 'merges': return s.mastery.merges;
     case 'trophies': return MASTERY.filter(d => masteryTier(s, d) > 0).length;
     case 'elites': return s.lifetime.elites;
+    case 'abilities': return s.abilities.bought;
+    case 'floor': return s.dungeon.record;
     case 'bossreq': {
       const req = reqProgress(s, ref!);
       return s.defeated[ref!] ? req.reduce((n, r) => n + r.need, 0) : req.reduce((n, r) => n + Math.min(r.kills, r.need), 0);

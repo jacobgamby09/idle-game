@@ -1,7 +1,7 @@
 <script lang="ts">
   // Gold-shoppen: Gold køber upgrades, der gælder alle helte. Øverst står Unlocks: engangskøb, der kan ses i banen (Elites og Golden Mobs).
   // Derunder en sektion pr. system; den første er Battle.
-  import { SHOP, buyShop, canBuyShop, fmt, shopCost, shopMaxed, shopSectionOpen, type RareKind, type ShopDef, type ShopId } from '../core/index';
+  import { SHOP, buyShop, canBuyShop, fmt, shopCost, shopMaxed, shopSectionOpen, shopShown, type RareKind, type ShopDef, type ShopId } from '../core/index';
   import BountyStrip from './bounty/BountyStrip.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { game, save } from './game.svelte';
@@ -34,9 +34,9 @@
   <p class="sub">Spend Gold on upgrades for all your heroes. Every level costs more than the last, so pick what helps you most right now.</p>
 
   <!-- En sektion viser sig først, når dens system er låst op. -->
-  {#each SECTIONS.filter(x => shopSectionOpen(game, x.id)) as sec (sec.id)}
+  {#each SECTIONS.filter(x => shopSectionOpen(game, x.id) && SHOP.some(d => d.section === x.id && shopShown(game, d.id))) as sec (sec.id)}
     <div class="sec"><h2>{sec.title}</h2><span class="sub">{sec.sub}</span></div>
-    {#each SHOP.filter(d => d.section === sec.id) as d (d.id)}
+    {#each SHOP.filter(d => d.section === sec.id && shopShown(game, d.id)) as d (d.id)}
       {@const n = game.shop[d.id]}
       {@const maxed = shopMaxed(game, d.id)}
       {@const can = canBuyShop(game, d.id)}

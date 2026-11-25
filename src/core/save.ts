@@ -1,5 +1,6 @@
 import Decimal from 'break_eternity.js';
-import { BOSSES, BOUNTY_CHAIN, MAX_TIER, MOBS, MOUNTS, PERKS, SHOP, SKILLS, SLOTS, STAR_MAX, ZONES, levelCap, unlockFloor, xpToNext, type BountyKind, type PerkId, type ShopId, type SkillId, type SlotId } from './data';
+import { bossScrolls, fillSlots, guardScrolls, syncAbilities } from './ability';
+import { ABILITIES, ABILITY, BOSSES, BOUNTY_CHAIN, DUNGEON, MAX_TIER, MOBS, MOUNTS, PERKS, SHOP, SKILLS, SLOTS, STAR_MAX, ZONES, levelCap, unlockFloor, xpToNext, type AbilityId, type BountyKind, type PerkId, type ShopId, type SkillId, type SlotId } from './data';
 import { syncRecruits } from './dungeon';
 import { seatMounts, wardenMount } from './mount';
 import { addPoint } from './skills';
@@ -12,7 +13,7 @@ import { mobOpen } from './zones';
 // Kampen gemmes ikke. Helten starter på vej mod sin mob med fuldt liv, og et bossforsøg eller et forsøg i dungeonen i gang er afbrudt (det er gratis at prøve igen).
 
 /** Hæves, når formatet ændres på en måde, der kræver en omskrivning i `migrate`. */
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 
 export interface SavedHero {
   id: string;
@@ -27,6 +28,8 @@ export interface SavedHero {
   mount?: string | null;
   /** Stjerner pr. skill. */
   stars?: Record<string, number>;
+  /** Det, der sidder i heltens slots til abilities. */
+  abilities?: (string | null)[];
   /** Heltens skill points som rækkefølgen, de er sat i. Tallene pr. skill regnes ud fra den ved indlæsning. */
   build: { order: string[]; last: string[]; queue: string[]; repeat: boolean };
 }
@@ -50,8 +53,12 @@ export interface SaveFile {
     mounts?: Record<string, number>;
     mastery: { kills: Record<string, number>; bosses: Record<string, number>; merges: number; ascensions: number; open?: boolean };
     bounties?: { marks: number; earned: number; chain: number; claimed: number; slots: (Bounty | null)[]; swaps: number[]; perks: Record<string, number>; pace?: BountyState['pace'] };
+    abilities?: { scrolls: number; earned: number; from: Record<string, number>; level: Record<string, number>; bought: number };
     dungeon?: { record: number; seen: boolean; attempts: number; last: number };
-    lifetime: { kills: number; deaths: number; drops: number; bossAttempts: number; gold?: number; chests?: number; elites?: number; goldens?: number; maxLevel: number; levels?: number };
+    lifetime: {
+      kills: number; deaths: number; drops: number; bossAttempts: number; gold?: number; chests?: number; elites?: number; goldens?: number;
+      eliteDrops?: number; goldenGold?: number; chestGold?: number; maxLevel: number; levels?: number;
+    };
   };
   /** UI'ets NEW-mærker (skærme, der er låst op og ikke åbnet endnu). Kernen sender dem bare videre. */
   fresh?: string[];
@@ -68,7 +75,7 @@ export function toSave(s: GameState, at: number, fresh: string[] = []): SaveFile
       gold: s.gold.toString(),
       heroes: s.heroes.map(h => ({
         id: h.id, name: h.name, level: h.level, xp: h.xp, target: h.target,
-        ascensions: h.ascensions, ascXp: h.ascXp, mount: h.mount, stars: { ...h.stars },
+        ascensions: h.ascensions, ascXp: h.ascXp, mount: h.mount, stars: { ...h.stars }, abilities: [...h.abilities],
         build: { order: [...h.build.order], last: [...h.build.last], queue: [...h.build.queue], repeat: h.build.repeat },
       })),
       gear: Object.fromEntries(SLOTS.map(sl => [sl.id, { best: s.gear[sl.id].best, stash: [...s.gear[sl.id].stash] }])),
@@ -82,6 +89,7 @@ export function toSave(s: GameState, at: number, fresh: string[] = []): SaveFile
         marks: s.bounties.marks, earned: s.bounties.earned, chain: s.bounties.chain, claimed: s.bounties.claimed,
         slots: s.bounties.slots.map(b => (b ? { ...b } : null)), swaps: [...s.bounties.swaps], perks: { ...s.bounties.perks }, pace: { ...s.bounties.pace },
       },
+      abilities: { scrolls: s.abilities.scrolls, earned: s.abilities.earned, from: { ...s.abilities.from }, level: { ...s.abilities.level }, bought: s.abilities.bought },
       dungeon: { ...s.dungeon },
       lifetime: { ...s.lifetime },
     },
@@ -99,6 +107,7 @@ export function cloneState(s: GameState): GameState {
     const f = s.heroes[i]!.fight;
     h.target = s.heroes[i]!.target;
     h.fight = { ...f, enemy: f.enemy ? { ...f.enemy } : null };
+    if (f.ab) h.fight.ab = { ...f.ab };
   });
   return copy;
 }
@@ -126,6 +135,8 @@ const OLD_UNLOCK = { shopGold: 25, bountyKills: 10, ascensionLevel: 14, recruitA
 /** Mastery lå på floor 10 til og med version 9. Stride havde 10 trin og Recovery 8 (fra 10 sekunder), og de første fire af Recoverys er nu en del af grundtallet. */
 const OLD_MASTERY_FLOOR = 10;
 const OLD_RECOVERY_FREE = 4;
+/** De upgrades i shoppen, der fik halvt så mange trin 25. nov. 2026. */
+const HALVED = ['rest', 'bounty', 'sharpen', 'toughen', 'scout', 'haul', 'tracker'];
 
 /** Kurven i version 6 og 7: ascension level n kostede base × growth^(n − 1) XP. `toNew` regner de gamle levels om til de nye ascensions. */
 const OLD_CURVE = { base: 776, growth: 1.5, toNew: 9 / 19 };
@@ -256,7 +267,41 @@ function migrate(file: Obj): Obj {
     }
     file.v = 10;
   }
+  if (file.v === 10) {
+    // Shoppen har færre og større trin: et nyt trin er to gamle, og et halvt rundes op, så ingen mister noget.
+    // Abilities er kommet, og vogterne giver Scrolls i stedet for Marks: et gammelt gem får de Scrolls, dets vogtere og bosser ville have givet.
+    // (Bounties bliver åben i et gem, der har åbnet den, selv om den nu ligger på floor 10: se bountiesUnlocked.)
+    const st = isObj(file.state) ? file.state : null;
+    if (st) {
+      if (isObj(st.shop)) for (const id of HALVED) st.shop[id] = Math.ceil(int(st.shop[id], 0) / 2);
+      const dn = isObj(st.dungeon) ? st.dungeon : {}, record = int(dn.record, 0);
+      let guard = 0, boss = 0;
+      for (let f = DUNGEON.guardEvery; f <= record; f += DUNGEON.guardEvery) guard += guardScrolls(f);
+      for (const id of Array.isArray(st.defeated) ? st.defeated : []) if (typeof id === 'string') boss += bossScrolls(id);
+      st.abilities = { scrolls: guard + boss, earned: guard + boss, from: { chest: 0, elite: 0, guard, boss }, level: {}, bought: 0 };
+    }
+    file.v = 11;
+  }
   return file;
+}
+
+/**
+ * Abilities: Scrolls og level pr. ability. Det, der er låst op af et floor eller en boss, som allerede er klaret, kommer med (syncAbilities),
+ * og heltenes slots ryddes for det, der ikke er låst op, og fyldes, hvor de står tomme.
+ */
+function loadAbilities(raw: unknown, s: GameState): void {
+  const o = isObj(raw) ? raw : {}, a = s.abilities;
+  a.scrolls = int(o.scrolls, 0);
+  a.earned = Math.max(int(o.earned, 0), a.scrolls);
+  a.bought = int(o.bought, 0);
+  const from = isObj(o.from) ? o.from : {}, level = isObj(o.level) ? o.level : {};
+  a.from = { chest: int(from.chest, 0), elite: int(from.elite, 0), guard: int(from.guard, 0), boss: int(from.boss, 0) };
+  for (const d of ABILITIES) a.level[d.id] = Math.min(ABILITY.maxLevel, int(level[d.id], 0));
+  syncAbilities(s);
+  for (const h of s.heroes) {
+    h.abilities = h.abilities.map(id => (id && a.level[id] > 0 ? id : null));
+    fillSlots(s, h);
+  }
 }
 
 function loadHero(raw: unknown, i: number, s: GameState): Hero {
@@ -270,6 +315,13 @@ function loadHero(raw: unknown, i: number, s: GameState): Hero {
   h.xp = h.level >= levelCap(h.ascensions) ? 0 : num(o.xp, 0);
   h.ascXp = num(o.ascXp, 0);
   h.mount = typeof o.mount === 'string' ? o.mount : null;
+  // Heltens slots læses, som de er gemt. Det, der ikke er låst op, ryddes, når abilities er læst (loadAbilities).
+  if (Array.isArray(o.abilities)) {
+    h.abilities = h.abilities.map((_, k) => {
+      const id = (o.abilities as unknown[])[k];
+      return ABILITIES.some(a => a.id === id) && (o.abilities as unknown[]).indexOf(id) === k ? (id as AbilityId) : null;
+    });
+  }
   // Stjernerne læses før points, fordi de hæver skillenes lofter. Der kan ikke være flere, end helten har ascensions til.
   const stars = isObj(o.stars) ? o.stars : {};
   let left = h.ascensions;
@@ -284,7 +336,7 @@ function loadHero(raw: unknown, i: number, s: GameState): Hero {
   return h;
 }
 
-const KINDS: readonly BountyKind[] = ['kills', 'mob', 'gold', 'level', 'levels', 'drops', 'buys', 'merges', 'trophies', 'elites', 'bossreq', 'attempts', 'chests'];
+const KINDS: readonly BountyKind[] = ['kills', 'mob', 'gold', 'level', 'levels', 'drops', 'buys', 'merges', 'trophies', 'elites', 'abilities', 'floor', 'bossreq', 'attempts', 'chests'];
 /** Tavlen. En opgave, der ikke kan læses, bliver til en tom plads, som får en ny opgave ved næste tick. */
 function loadBounties(raw: unknown): BountyState {
   const o = isObj(raw) ? raw : {}, b = newBounties();
@@ -386,12 +438,14 @@ export function fromSave(raw: unknown): { state: GameState; at: number; fresh: s
   // Et gem med rekorden til Hero 2 får helten, og et mount uden rytter (fra før mounts fik en rytter) går til den første helt til fods.
   syncRecruits(s);
   seatMounts(s);
+  loadAbilities(st.abilities, s);
   const l = isObj(st.lifetime) ? st.lifetime : {};
   s.lifetime = {
     kills: int(l.kills, 0), deaths: int(l.deaths, 0), drops: int(l.drops, 0), bossAttempts: int(l.bossAttempts, 0),
     gold: num(l.gold, 0),
     chests: int(l.chests, 0),
     elites: int(l.elites, 0), goldens: int(l.goldens, 0),
+    eliteDrops: int(l.eliteDrops, 0), goldenGold: num(l.goldenGold, 0), chestGold: num(l.chestGold, 0),
     maxLevel: Math.max(int(l.maxLevel, 1, 1), ...s.heroes.map(h => h.level)),
     // Et gem fra før tælleren kom: de levels, heltene står på nu.
     levels: int(l.levels, s.heroes.reduce((n, h) => n + h.level - 1, 0)),

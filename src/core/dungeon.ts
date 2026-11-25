@@ -6,8 +6,9 @@
 // Et forsøg starter efter den seneste vogter, der er klaret, med fuldt liv, og en vogter, der falder, heler helten helt.
 // Et floor giver kun Gold og XP første gang, det klares, og tæller ikke som et kill, så zonerne er stadig stedet, man farmer.
 // Spillet starter i dungeonen: et nyt spil sender helten ind, den dør på floor 2, og så lander den på sin mob (se startOpening).
+import { loadout, windHeal } from './ability';
 import { attemptStart, endAttempt, estimate, soak } from './combat';
-import { DUNGEON, DUNGEON_UNLOCKS, enrageMult, floorDef, floorEnemyId, unlockFloor, type DungeonUnlock, type DungeonUnlockId } from './data';
+import { ABILITY, DUNGEON, DUNGEON_UNLOCKS, enrageMult, floorDef, floorEnemyId, unlockFloor, type DungeonUnlock, type DungeonUnlockId } from './data';
 import { addHero, heroStats } from './hero';
 import { isMountEnemy } from './mount';
 import { walkHeal, walkTime } from './shop';
@@ -82,15 +83,25 @@ export function leaveDungeon(s: GameState, h: Hero, ev?: GameEvent[]): boolean {
  */
 export function dungeonReach(s: GameState, h: Hero, from = dungeonStart(s), max = 400): number {
   const hs = heroStats(s, h), heal = hs.maxHp * walkHeal(s) * DUNGEON.rest;
-  let hp = hs.maxHp, f = from;
+  // Second Wind giver liv én gang pr. blok: når helten kommer under grænsen, eller midt i den kamp, der ellers ville fælde den.
+  const ab = loadout(s, h), windAmt = ab?.wind ? hs.maxHp * windHeal(ab.wind) : 0;
+  let hp = hs.maxHp, f = from, wind = windAmt > 0;
   for (; f < from + max; f++) {
     const e = estimate(s, h, floorEnemyId(f), hs), d = floorDef(f);
     let taken = e.damageTaken;
     // Fyldes de to angrebsbjælker samtidig, slår helten først, så fjendens sidste slag aldrig falder. estimate() tæller det med.
     const blows = e.timeToKill * d.speed;
     if (Number.isFinite(taken) && blows >= 1 && Math.abs(blows - Math.round(blows)) < 1e-6) taken -= soak(d.dmg * (d.enrage ? enrageMult(Math.round(blows) / d.speed) : 1), hs.block);
-    if (!(taken < hp)) break;
+    if (!(taken < hp)) {
+      if (!wind || !(taken < hp + windAmt)) break;
+      wind = false;
+      hp += windAmt;
+    } else if (wind && hp - taken < hs.maxHp * ABILITY.wind.below) {
+      wind = false;
+      hp += windAmt;
+    }
     hp = Math.min(hs.maxHp, hp - taken + heal + (d.guard ? hs.maxHp * DUNGEON.guardHeal : 0));
+    if (d.guard) wind = windAmt > 0;
   }
   return f - 1;
 }

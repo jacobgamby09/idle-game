@@ -3,7 +3,7 @@ import {
   BOUNTY, BOUNTY_CHAIN, CHEST_CHANCE, MOUNT_CHANCE, OFFLINE_CAP, PERKS, advance, bossDamageMult, bountiesReady, bountiesStarted, bountiesUnlocked,
   bountyDone, bountyProgress, bountySlotOpen, bountySlots, bountyText, buyPerk, canBuyPerk, canSwapBounty, chainDone, chestTuning, claimBounty,
   estimate, fillBounties, mobDef, fromSave, merge, addItems, mountChance, mountTuning, newGame, offlineCap, offlineProgress, perkCost, perkOpen, perkPrice, heroRecruited,
-  perksAffordable, rollBounty, setTarget, swapBounty, tick, toSave, unlockFloor, Decimal, buyShop, type GameEvent, type GameState,
+  perksAffordable, rollBounty, setTarget, swapBounty, tick, toSave, unlockFloor, Decimal, buyShop, type GameEvent, type GameState, syncAbilities, gainScrolls, upgradeAbility,
 } from './index';
 
 afterEach(() => { chestTuning.chance = CHEST_CHANCE; mountTuning.chance = MOUNT_CHANCE; });
@@ -53,14 +53,14 @@ describe('bounties: tavlen åbner', () => {
   it('melder sig én gang, og det første trin er allerede klaret', () => {
     const s = newGame(1), ev: GameEvent[] = [];
     chestTuning.chance = 0; mountTuning.chance = 0;
-    advance(s, 400, 0.05, ev);
+    advance(s, 700, 0.05, ev);
     expect(ev.some(e => e.t === 'unlock')).toBe(false);
     s.dungeon.record = unlockFloor('bounties');
     advance(s, 5, 0.05, ev);
     expect(ev.filter(e => e.t === 'unlock' && e.feature === 'bounties')).toHaveLength(1);
     const first = s.bounties.slots[0]!;
     expect(first.chain).toBe(0);
-    expect(bountyText(first)).toBe('Kill 10 enemies');
+    expect(bountyText(first)).toBe('Kill 50 enemies');
     expect(bountyDone(s, first)).toBe(true);
     expect(bountiesReady(s)).toBe(1);
     // Standard og Long åbner først undervejs i kæden.
@@ -83,38 +83,49 @@ describe('bounties: kæden i starten', () => {
 
   it('et Claim giver 1 Mark og det næste trin', () => {
     const s = opened();
-    const kills = s.mastery.kills.slime!;
+    s.lifetime.kills = 60;
     const c = claimBounty(s, 0)!;
     expect(c).toMatchObject({ marks: 1, gilded: false, opened: null, chainDone: false });
     expect(s.bounties.marks).toBe(1);
     expect(s.bounties.earned).toBe(1);
     expect(s.bounties.chain).toBe(1);
     const next = s.bounties.slots[0]!;
-    expect(bountyText(next)).toBe('Kill 25 Slimes');
-    // Kædens trin tæller i alt, så de 10 første kills er allerede med.
-    expect(bountyProgress(s, next)).toBe(kills);
+    expect(bountyText(next)).toBe('Upgrade an ability');
+    expect(bountyProgress(s, next)).toBe(0);
     expect(bountyDone(s, next)).toBe(false);
     expect(claimBounty(s, 0)).toBeNull();
-    advance(s, 240);
+    // Kædens trin tæller i alt: et level, der er købt for Scrolls, klarer det.
+    s.dungeon.record = Math.max(s.dungeon.record, unlockFloor('abilities'));
+    syncAbilities(s);
+    gainScrolls(s, 3, 'guard');
+    expect(upgradeAbility(s, 'power')).toBe(true);
     expect(bountyDone(s, next)).toBe(true);
   });
 
   it('følger det, spilleren gør: et køb, et merge og et bossforsøg', () => {
     const s = opened();
-    s.bounties.chain = 2; s.bounties.slots[0] = null; fillBounties(s);
-    expect(bountyText(s.bounties.slots[0]!)).toBe('Buy an upgrade in the Shop');
+    s.bounties.chain = 5; s.bounties.slots[0] = null; fillBounties(s);
+    expect(bountyText(s.bounties.slots[0]!)).toBe('Buy 5 upgrades in the Shop');
     expect(bountyDone(s, s.bounties.slots[0]!)).toBe(false);
     s.gold = new Decimal(100);
     expect(buyShop(s, 'stride')).toBe(true);
+    expect(bountyDone(s, s.bounties.slots[0]!)).toBe(false);
+    s.shop.bounty = 4;
     expect(bountyDone(s, s.bounties.slots[0]!)).toBe(true);
 
-    s.bounties.chain = 7; s.bounties.slots[0] = null; fillBounties(s);
+    s.bounties.chain = 6; s.bounties.slots[0] = null; fillBounties(s);
+    expect(bountyText(s.bounties.slots[0]!)).toBe('Clear floor 20 of the dungeon');
+    expect(bountyDone(s, s.bounties.slots[0]!)).toBe(s.dungeon.record >= 20);
+    s.dungeon.record = 20;
+    expect(bountyDone(s, s.bounties.slots[0]!)).toBe(true);
+
+    s.bounties.chain = 3; s.bounties.slots[0] = null; fillBounties(s);
     expect(bountyText(s.bounties.slots[0]!)).toBe('Merge an item');
     addItems(s, 'weapon', 1, 3);
     expect(merge(s, 'weapon', 1)).toBe(2);
     expect(bountyDone(s, s.bounties.slots[0]!)).toBe(true);
 
-    s.bounties.chain = 11; s.bounties.slots[0] = null; fillBounties(s);
+    s.bounties.chain = 9; s.bounties.slots[0] = null; fillBounties(s);
     expect(bountyText(s.bounties.slots[0]!)).toBe('Challenge the Meadow Brute');
     expect(bountyDone(s, s.bounties.slots[0]!)).toBe(false);
     s.lifetime.bossAttempts = 1;
@@ -441,7 +452,7 @@ describe('bounties: gem og offline', () => {
     const ev: GameEvent[] = [];
     tick(back, 0.05, ev);
     expect(ev.some(e => e.t === 'unlock' && e.feature === 'bounties')).toBe(true);
-    expect(bountiesReady(back)).toBe(1);
+    expect(back.bounties.slots[0]).not.toBeNull();
   });
 
   it('en opgave, der ikke kan læses, bliver til en tom plads', () => {

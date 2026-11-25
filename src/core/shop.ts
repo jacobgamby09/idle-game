@@ -1,6 +1,7 @@
 // Gold-shoppen: Gold køber upgrades, der gælder alle helte. Hver upgrade har et maks, og prisen stiger for hvert level.
 // Tempoet i Battle (tid mellem fjender, ventetid efter død, heling) starter langsomt og købes hurtigere her.
 // Shoppen nulstilles ved prestige. Tallene ligger i SHOP i data.ts.
+import { abilitiesUnlocked } from './ability';
 import { RARE, RESPAWN_TIME, SHOP, WALK_HEAL, WALK_TIME, unlockFloor, type RareKind, type ShopDef, type ShopId } from './data';
 import { mountWalkMult } from './mount';
 import type { GameState, Hero } from './state';
@@ -20,13 +21,21 @@ const effect = (s: GameState, id: ShopId): number => shopEffect(id, s.shop[id]);
 /** Prisen for det næste level. */
 export const shopCost = (s: GameState, id: ShopId): number => {
   const d = shopDef(id);
-  return Math.round(d.cost * Math.pow(d.growth, s.shop[id]));
+  const n = s.shop[id];
+  if (d.late === undefined) return Math.round(d.cost * Math.pow(d.growth, n));
+  return Math.round(d.cost * Math.pow(d.growth, Math.min(n, 1)) * Math.pow(d.late, Math.max(0, n - 1)));
 };
 export const shopMaxed = (s: GameState, id: ShopId): boolean => s.shop[id] >= shopDef(id).max;
 /** En sektion viser sig, når dens system er låst op: Unlocks og Battle fra start og Treasure efter den første kiste. */
 export const shopSectionOpen = (s: GameState, section: ShopDef['section']): boolean => section !== 'treasure' || s.lifetime.chests > 0;
+/**
+ * Engangskøbene viser sig ét ad gangen: Elites, når Abilities er åbne (så Scrolls først drypper fra kister og vogtere),
+ * og Golden Mobs, når Elites er købt. Det, der er købt, står der altid.
+ */
+export const shopShown = (s: GameState, id: ShopId): boolean =>
+  id === 'elites' ? s.shop.elites > 0 || abilitiesUnlocked(s) : id === 'goldens' ? s.shop.goldens > 0 || s.shop.elites > 0 : true;
 export const canBuyShop = (s: GameState, id: ShopId): boolean =>
-  shopSectionOpen(s, shopDef(id).section) && !shopMaxed(s, id) && s.gold.gte(shopCost(s, id));
+  shopSectionOpen(s, shopDef(id).section) && shopShown(s, id) && !shopMaxed(s, id) && s.gold.gte(shopCost(s, id));
 
 export function buyShop(s: GameState, id: ShopId): boolean {
   if (!canBuyShop(s, id)) return false;

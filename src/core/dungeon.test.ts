@@ -4,7 +4,7 @@ import {
   addItems, advance, ascensionUnlocked, bountiesStarted, bountiesUnlocked, buyShop, canAscend, canEnterDungeon, challenge, chestTuning, dungeonReach, dungeonReady,
   dungeonRunner, dungeonStart, endOpening, enterDungeon, floorDef, floorPower, fromSave, heroRecruited, heroStats, isGuardFloor, leaveDungeon, masteryUnlocked,
   levelCap, mobDef, mountTuning, newGame, nextUnlock, offlineProgress, setTarget, shopUnlocked, startOpening, tick, toSave, unlockFloor, walkHeal,
-  type GameEvent, type GameState, type Hero, type ShopId,
+  type GameEvent, type GameState, type Hero, type ShopId, syncAbilities, SCROLLS, abilitiesUnlocked, loadout,
 } from './index';
 
 afterEach(() => { chestTuning.chance = CHEST_CHANCE; mountTuning.chance = MOUNT_CHANCE; });
@@ -161,6 +161,10 @@ describe('dungeon: et forsøg', () => {
     const fresh = newGame(4), other = strong(fresh, 20);
     max(fresh, 'rest');
     other.level = h.level; other.xp = h.xp;
+    // Samme rekord og dermed samme abilities som helten i forsøget (Power Strike fra floor 5).
+    fresh.dungeon.record = s.dungeon.record;
+    syncAbilities(fresh);
+    expect(loadout(fresh, other)).toEqual(loadout(s, h));
     expect(dungeonReach(fresh, other, 1)).toBe(dungeonReach(s, h, 11));
   });
 
@@ -197,21 +201,23 @@ describe('dungeon: et forsøg', () => {
     const again = runAttempt(s, h).filter(e => e.t === 'floor');
     const repeats = again.filter(e => e.t === 'floor' && !e.first);
     expect(repeats.length).toBeGreaterThan(0);
-    expect(repeats.every(e => e.t === 'floor' && e.gold === 0 && e.xp === 0 && e.marks === 0)).toBe(true);
+    expect(repeats.every(e => e.t === 'floor' && e.gold === 0 && e.xp === 0 && e.scrolls === 0)).toBe(true);
     expect(s.dungeon.record).toBeGreaterThanOrEqual(record);
     expect(gold).toBeLessThanOrEqual(goldBefore);
     expect(xp1).toBeLessThanOrEqual(h.ascXp);
   });
 
-  it('en vogter giver Marks første gang, den falder', () => {
+  it('en vogter giver Scrolls første gang, den falder', () => {
     const s = newGame(6), h = strong(s);
     enterDungeon(s, h);
     const ev = runAttempt(s, h);
     const guards = ev.filter(e => e.t === 'floor' && e.guard);
     expect(guards.length).toBeGreaterThan(0);
-    expect(guards[0]).toMatchObject({ floor: 10, first: true, marks: Math.round(10 / DUNGEON.marksPer) });
-    expect(s.bounties.marks).toBe(guards.reduce((n, e) => n + (e.t === 'floor' ? e.marks : 0), 0));
-    expect(s.bounties.earned).toBe(s.bounties.marks);
+    expect(guards[0]).toMatchObject({ floor: 10, first: true, scrolls: Math.round(10 / SCROLLS.guardPer) });
+    expect(s.abilities.from.guard).toBe(guards.reduce((n, e) => n + (e.t === 'floor' ? e.scrolls : 0), 0));
+    expect(s.abilities.scrolls).toBe(s.abilities.from.guard);
+    // Vogterne giver ikke længere Marks.
+    expect(s.bounties.marks).toBe(0);
   });
 
   it('helten kan trække sig, og rekorden står', () => {
@@ -245,7 +251,7 @@ describe('dungeon: et forsøg', () => {
 
 describe('dungeon: floors åbner systemerne', () => {
   it('mærkerne ligger fast, og mounts er ikke iblandt', () => {
-    expect(DUNGEON_UNLOCKS.map(u => [u.floor, u.id])).toEqual([[2, 'shop'], [5, 'bounties'], [20, 'ascension'], [30, 'mastery'], [60, 'hero'], [70, 'mining'], [100, 'world']]);
+    expect(DUNGEON_UNLOCKS.map(u => [u.floor, u.id])).toEqual([[2, 'shop'], [5, 'abilities'], [10, 'bounties'], [20, 'ascension'], [30, 'mastery'], [60, 'hero'], [70, 'mining'], [100, 'world']]);
     expect(DUNGEON_UNLOCKS.every((u, i, a) => !i || u.floor > a[i - 1]!.floor)).toBe(true);
     const s = newGame();
     expect(nextUnlock(s)).toMatchObject({ floor: 2 });
@@ -266,9 +272,10 @@ describe('dungeon: floors åbner systemerne', () => {
     expect(s.dungeon.record).toBeGreaterThanOrEqual(20);
     expect([shopUnlocked(s), bountiesUnlocked(s), ascensionUnlocked(s)]).toEqual([true, true, true]);
     const marks = ev.filter(e => e.t === 'floorUnlock').map(e => (e.t === 'floorUnlock' ? e.id : ''));
-    expect(marks.slice(0, 3)).toEqual(['shop', 'bounties', 'ascension']);
+    expect(marks.slice(0, 4)).toEqual(['shop', 'abilities', 'bounties', 'ascension']);
+    expect(abilitiesUnlocked(s)).toBe(true);
     // Hvert system melder sig én gang. Tavlen melder selv, når dens første opgave hænger på den.
-    for (const f of ['shop', 'ascension', 'bounties']) expect(ev.filter(e => e.t === 'unlock' && e.feature === f), f).toHaveLength(1);
+    for (const f of ['shop', 'abilities', 'ascension', 'bounties']) expect(ev.filter(e => e.t === 'unlock' && e.feature === f), f).toHaveLength(1);
     // Mastery ligger på floor 30 og åbner først dér. Når den er åbnet, bliver den ved med at være det.
     const deep = s.dungeon.record >= unlockFloor('mastery');
     expect(masteryUnlocked(s)).toBe(deep);
@@ -280,7 +287,7 @@ describe('dungeon: floors åbner systemerne', () => {
     expect(bountiesStarted(s)).toBe(true);
     // Rækkefølgen følger floors.
     const order = ev.filter(e => e.t === 'unlock').map(e => (e.t === 'unlock' ? e.feature : ''));
-    expect(order.filter(f => f !== 'mastery')).toEqual(['shop', 'bounties', 'ascension']);
+    expect(order.filter(f => f !== 'mastery')).toEqual(['shop', 'abilities', 'bounties', 'ascension']);
   });
 
   it('Ascensions floor kan nås uden ascension, lige omkring det level, hvor det første ascension level er optjent', () => {

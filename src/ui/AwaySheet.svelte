@@ -17,7 +17,8 @@
     ...report.recruits.map(id => ({ kind: 'new', label: 'New hero', text: game.heroes.find(h => h.id === id)?.name ?? 'Hero', to: 'hero' as const })),
     ...(report.bounties ? [{ kind: 'new', label: 'Bounties', text: `${report.bounties} ready to claim`, to: 'bounties' as const }] : []),
     ...report.mounts.map(m => ({ kind: 'trophy', label: m.from ? 'Mount' : 'Mount found', text: m.from ? `${mountDef(m.id).name} · Lv ${m.from} → ${m.to}` : mountDef(m.id).name + (m.to > 1 ? ` · Lv ${m.to}` : ''), to: 'mounts' as const })),
-    ...(report.chests ? [{ kind: 'trophy', label: 'Chests', text: `${fmt(report.chests)} opened` + (report.firstChest ? ' · Treasure unlocked in the Shop' : ''), to: report.firstChest ? 'shop' as const : undefined }] : []),
+    // Kisterne har deres eget felt herover. Den første åbner Treasure i shoppen.
+    ...(report.firstChest ? [{ kind: 'trophy', label: 'First chest', text: 'Treasure unlocked in the Shop', to: 'shop' as const }] : []),
     ...report.bosses.map(id => ({ kind: 'boss', label: 'Defeated', text: bossDef(id).name, to: 'zones' as const })),
     ...report.mobs.map(id => ({ kind: 'new', label: 'New mob', text: `${mobDef(id).name} · ${zoneDef(mobDef(id).zone).name}`, to: 'zones' as const })),
     // Mounts har sin egen linje herover.
@@ -28,6 +29,16 @@
       return { kind: 'trophy', label: 'Trophy', text: `${masteryTierName(d, t.tier)} · ${d.name}`, to: 'mastery' as const };
     }),
   ]);
+  /** De sjældne møder hver for sig, så man kan se, hvad ens unlocks gav imens: antal og udbytte. */
+  const finds = $derived.by(() => {
+    const sc = report.scrolls, parts = (xs: [number, string][]) => xs.filter(x => x[0] > 0).map(x => `${x[1]} ${fmt(x[0])}`).join(' · ');
+    return [
+      ...(sc.total > 0 ? [{ kind: 'scroll', label: 'Scrolls', main: '+' + fmt(sc.total), sub: parts([[sc.elite, 'Elites'], [sc.chest, 'Chests'], [sc.guard, 'Guardians'], [sc.boss, 'Bosses']]), to: 'abilities' as Screen }] : []),
+      ...(report.chests > 0 ? [{ kind: 'chest', label: 'Chests', main: fmt(report.chests), sub: `+${fmt(report.chestGold)} Gold`, to: undefined }] : []),
+      ...(report.elites.n > 0 ? [{ kind: 'elite', label: 'Elites', main: fmt(report.elites.n), sub: `+${fmt(report.elites.drops)} ${report.elites.drops === 1 ? 'drop' : 'drops'}`, to: undefined }] : []),
+      ...(report.goldens.n > 0 ? [{ kind: 'golden', label: 'Golden Mobs', main: fmt(report.goldens.n), sub: `+${fmt(report.goldens.gold)} Gold`, to: undefined }] : []),
+    ];
+  });
   function open(to: Screen) {
     onclose();
     go(to);
@@ -54,6 +65,19 @@
       <div class="tile"><span>Kills</span><b>+{fmt(report.kills)}</b></div>
       <div class="tile"><span>Drops</span><b>{drops ? '+' + fmt(drops) : '—'}</b></div>
     </div>
+
+    {#if finds.length}
+      <div class="finds">
+        {#each finds as f (f.label)}
+          {#if f.to}
+            {@const to = f.to}
+            <button type="button" class="find {f.kind}" onclick={() => open(to)}><span>{f.label}</span><b>{f.main}</b><small>{f.sub}</small></button>
+          {:else}
+            <div class="find {f.kind}"><span>{f.label}</span><b>{f.main}</b><small>{f.sub}</small></div>
+          {/if}
+        {/each}
+      </div>
+    {/if}
 
     <div class="heroes">
       {#each report.heroes as h (h.id)}
@@ -119,6 +143,17 @@
   .tile b { font: 700 15px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .tile.gold span { color: var(--gold); }
 
+  .finds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .find { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--rule); border-radius: 10px; min-width: 0; text-align: left; color: var(--ink); }
+  button.find { cursor: pointer; }
+  .find span { font: 700 10px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .find b { font: 700 15px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .find small { font: 600 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .find.scroll { border-color: var(--scroll); }
+  .find.scroll span, .find.scroll b { color: var(--scroll); }
+  .find.elite span { color: var(--t5); }
+  .find.golden span, .find.chest span { color: var(--gold); }
+  .find.golden small, .find.chest small { color: var(--gold); }
   .heroes { display: flex; flex-direction: column; }
   .hero { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-top: 1px solid var(--rule); font: 600 12px var(--f-mono); font-variant-numeric: tabular-nums; }
   .hero:last-child { border-bottom: 1px solid var(--rule); }
