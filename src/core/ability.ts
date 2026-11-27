@@ -1,5 +1,6 @@
 // Abilities og Scrolls (Trin 2 af "Liv i zonerne"): et permanent system, der afløser Stances.
 // Fælles for kontoen: valutaen Scrolls, hvilke abilities der er låst op, og deres level. Heltens eget: dens slots, og hvad der sidder i dem.
+// Helten har to opsæt (26. nov. 2026): ét til zoner og bosser og ét til dungeonen, så den ikke skal bygges om før hvert Floor og tilbage igen.
 // En ability virker kun, mens den sidder i et slot. Selve effekterne ligger i kampen (combat.ts), og tallene i ABILITY og SCROLLS i data.ts.
 import type { GameEvent } from './combat';
 import { ABILITIES, ABILITY, BOSSES, SCROLLS, abilityValue, unlockFloor, type AbilityId } from './data';
@@ -14,13 +15,20 @@ export const abilityLevel = (s: GameState, id: AbilityId): number => s.abilities
 /** Hvor mange slots helten har: ét fra start og flere ved bestemte ascensions. */
 export const abilitySlots = (h: Hero): number => ABILITY.slots.filter(a => h.ascensions >= a).length;
 
-/** Level for hver ability, der sidder i et af heltens slots (0 for resten), eller null, når helten ingen har. */
-export function loadout(s: GameState, h: Hero): Record<AbilityId, number> | null {
+/** Heltens to opsæt: 'zones' gælder i zonerne og mod bosser, 'dungeon' i Endless Dungeon. */
+export type AbilitySet = 'zones' | 'dungeon';
+/** Det opsæt, helten bruger lige nu. */
+export const activeSet = (h: Hero): AbilitySet => (h.fight.mode === 'dungeon' ? 'dungeon' : 'zones');
+/** Slottene i et af heltens opsæt. */
+export const slotsOf = (h: Hero, set: AbilitySet = 'zones'): (AbilityId | null)[] => (set === 'dungeon' ? h.dungeonAbilities : h.abilities);
+
+/** Level for hver ability, der sidder i et af heltens slots (0 for resten), eller null, når helten ingen har. Uden `set`: det opsæt, helten bruger nu. */
+export function loadout(s: GameState, h: Hero, set: AbilitySet = activeSet(h)): Record<AbilityId, number> | null {
   if (!abilitiesUnlocked(s)) return null;
-  const n = abilitySlots(h);
+  const n = abilitySlots(h), slots = slotsOf(h, set);
   let out: Record<AbilityId, number> | null = null;
   for (let i = 0; i < n; i++) {
-    const id = h.abilities[i];
+    const id = slots[i];
     if (!id || !(s.abilities.level[id] > 0)) continue;
     out ??= { power: 0, flurry: 0, wind: 0, bash: 0, lust: 0 };
     out[id] = s.abilities.level[id];
@@ -41,14 +49,16 @@ export function grantAbility(s: GameState, id: AbilityId, ev?: GameEvent[]): boo
   ev?.push({ t: 'ability', id });
   return true;
 }
-/** Sætter abilities, der er låst op, i heltens ledige slots (fx hos en ny helt, eller når et slot åbner). */
+/** Sætter abilities, der er låst op, i heltens ledige slots i begge opsæt (fx hos en ny helt, eller når et slot åbner). */
 export function fillSlots(s: GameState, h: Hero): void {
   const n = abilitySlots(h);
-  for (let i = 0; i < n; i++) {
-    if (h.abilities[i]) continue;
-    const free = ABILITIES.find(a => s.abilities.level[a.id] > 0 && !h.abilities.includes(a.id));
-    if (!free) return;
-    h.abilities[i] = free.id;
+  for (const slots of [h.abilities, h.dungeonAbilities]) {
+    for (let i = 0; i < n; i++) {
+      if (slots[i]) continue;
+      const free = ABILITIES.find(a => s.abilities.level[a.id] > 0 && !slots.includes(a.id));
+      if (!free) break;
+      slots[i] = free.id;
+    }
   }
 }
 
@@ -81,17 +91,17 @@ export function upgradeAbility(s: GameState, id: AbilityId): boolean {
  * Sætter en ability i et af heltens slots (null tømmer det). Sidder den allerede i et andet slot, bytter de plads.
  * Abilities skiftes frit, bare ikke midt i et bossforsøg eller i dungeonen.
  */
-export function equipAbility(s: GameState, h: Hero, slot: number, id: AbilityId | null): boolean {
+export function equipAbility(s: GameState, h: Hero, slot: number, id: AbilityId | null, set: AbilitySet = 'zones'): boolean {
   if (!abilitiesUnlocked(s) || h.fight.mode !== 'farm' || slot < 0 || slot >= abilitySlots(h)) return false;
   if (id && !(s.abilities.level[id] > 0)) return false;
-  const at = id ? h.abilities.indexOf(id) : -1;
-  if (at >= 0 && at !== slot) h.abilities[at] = h.abilities[slot] ?? null;
-  h.abilities[slot] = id;
+  const slots = slotsOf(h, set), at = id ? slots.indexOf(id) : -1;
+  if (at >= 0 && at !== slot) slots[at] = slots[slot] ?? null;
+  slots[slot] = id;
   return true;
 }
 
 export type ScrollSource = keyof GameState['abilities']['from'];
-/** Giver Scrolls og tæller, hvor de kom fra. Før Abilities er åbne, findes de ikke. */
+/** Giver Scrolls og tæller, hvor de kom fra (`chest` er en Scroll Shard i en kiste; `elite` er fra før 25. nov. 2026, hvor Elites gav dem direkte). Før Abilities er åbne, findes de ikke. */
 export function gainScrolls(s: GameState, n: number, from: ScrollSource): number {
   if (!abilitiesUnlocked(s) || !(n > 0)) return 0;
   s.abilities.scrolls += n;
@@ -107,10 +117,11 @@ export const bossScrolls = (bossId: string): number => SCROLLS.boss[BOSSES.findI
 /** Hvor mange abilities der er råd til at købe eller løfte et level lige nu. */
 export const abilitiesAffordable = (s: GameState): number => ABILITIES.filter(a => canUpgradeAbility(s, a.id)).length;
 /** Om en ability sidder i et af heltens åbne slots. */
-export const abilityEquipped = (h: Hero, id: AbilityId): boolean => h.abilities.slice(0, abilitySlots(h)).includes(id);
-/** Om helten har et åbent slot, der står tomt, mens en ability, den ikke bruger, er låst op. */
+export const abilityEquipped = (h: Hero, id: AbilityId, set: AbilitySet = 'zones'): boolean => slotsOf(h, set).slice(0, abilitySlots(h)).includes(id);
+/** Om helten har et åbent slot, der står tomt i et af sine opsæt, mens en ability, opsættet ikke bruger, er låst op. */
 export const slotWaiting = (s: GameState, h: Hero): boolean =>
-  abilitiesUnlocked(s) && h.abilities.slice(0, abilitySlots(h)).some(x => !x) && ABILITIES.some(a => s.abilities.level[a.id] > 0 && !abilityEquipped(h, a.id));
+  abilitiesUnlocked(s) && (['zones', 'dungeon'] as const).some(set =>
+    slotsOf(h, set).slice(0, abilitySlots(h)).some(x => !x) && ABILITIES.some(a => s.abilities.level[a.id] > 0 && !abilityEquipped(h, a.id, set)));
 
 /** Tallene for en ability på et level, til kampen og til visning. */
 export const powerMult = (lv: number): number => abilityValue(ABILITY.power.mult, lv);

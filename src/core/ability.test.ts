@@ -13,7 +13,7 @@ afterEach(() => { abilityTuning.on = false; });
 /** Et spil, hvor Abilities er åbne, alle mobs kan vælges, og helten står klar til at slås mod en bestemt mob. */
 function facing(mob: string, level = 1): GameState {
   const s = newGame();
-  s.dungeon.record = 20; s.dungeon.seen = true;
+  s.dungeon.record = unlockFloor('ascension'); s.dungeon.seen = true;
   s.defeated['meadow-boss'] = true;
   s.defeated['forest-boss'] = true;
   for (const m of MOBS) s.mobsOpen[m.id] = true;
@@ -64,7 +64,7 @@ describe('abilities: kontakten og oplåsning', () => {
 
   it('en boss giver Scrolls og sin ability, første gang den falder', () => {
     const s = newGame(), h = s.heroes[0]!;
-    s.dungeon.record = 20; s.dungeon.seen = true; h.level = 60;
+    s.dungeon.record = unlockFloor('ascension'); s.dungeon.seen = true; h.level = 60;
     s.gear.weapon.best = 5; s.gear.armor.best = 5;
     s.kills.wolf = 100; s.kills.boar = 50;
     tick(s, STEP);

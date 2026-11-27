@@ -60,27 +60,34 @@ Udgangspunktet er spillets nuværende tilstand i `C:\dev\idle-game` (Endless Dun
 *Udviklet 25. november 2026 som spillets originale nøglesten og røde tråd — vores svar på Idle Obelisk Miners Bomb-system, bygget på "RNG man selv former" og aktiv åbnings-dopamin.*
 
 ### Kerne-loopet
-1. **Indsamling (passivt & offline):** Når helte møder Chests i banen — eller modtager dem fra Guardians, Bosser og Bounties — åbnes de *ikke* automatisk, men lægges på dit **Chest-lager** (starter fx på 10–15 pladser, udvides med Chest Level og Shards).
-2. **Sammensæt din kiste (Shard Slots):** På Chest-skærmen har din kiste et begrænset antal **Shard Slots** (starter på **2 slots** → vokser til **3, 4, 5, 6 slots** via Chest Level).
-3. **Aktiv åbning (dopamin + timing):** Du åbner selv kisterne én ad gangen (*Open*) eller i en kaskade (*Open 5 / Open All*) med visuel rystelse, lyd og opsummering af crits/chains. Fordi kisten bruger de Shards, du har indsat *i åbningsøjeblikket*, kan du strategisk **gemme kister** (fx til efter en ny zone, en Ascension eller et bestemt Shard-setup).
-4. **Offline overflow (anti-straf):** Hvis lageret er fuldt, når man er væk, konverteres overskydende kister automatisk til fx 35 % **Chest XP** (eller *Chest Dust*), så offline-tid aldrig føles helt spildt.
+1. **Indsamling efter tid (passivt & offline):** Én fælles kiste-timer (starter på **1 kiste pr. 15 min**, men første kiste allerede efter ~2,5 min; Shop's `Scout` skærer timeren ned mod ~7,5 min). Når timeren er klar, møder helten en kiste i banen, som lægges på **Chest-lageret** (starter på **10 pladser**, +2 pr. Chest Level).
+2. **Rarity rulles ved fund (`Normal / Rare / Epic / Legendary / Mythic`):**
+   * Hver kiste har sin egen synlige rarity, farve, pixel-art og multiplikator (fx `×1`, `×1,75`, `×3`, `×6`, `×12`) allerede når den findes — så *While you were away* og Chest-lageret straks skaber forventning (*"1 Legendary Chest waiting!"*).
+   * Lageret vises som **5 kompakte rarity-faner** (`Normal ×6`, `Rare ×2`, `Epic ×1`, `Legendary ×0`, `Mythic ×0`).
+3. **Sammensæt din kiste (Shard Slots) & Aktiv åbning:**
+   * Du vælger hvilken rarity på lageret du vil åbne, sætter dine ønskede **Shards** i kistens slots (**Lv 1:** 2 slots · **Lv 5:** 3 · **Lv 12:** 4) og åbner enkeltvis (`Open`) eller samlet for den valgte rarity (`Open All`).
+   * **Taktisk valg:** Brug billige `Chest XP + Gold`-shards på *Normal Chests*, og gem dine sjældne `Scroll + Echo + Gear`-shards til *Epic / Legendary / Mythic Chests*!
+   * **Ekstra overraskelse under åbning:** Ud over `Echo Shard`-chains har enhver kiste en lille chance (~5 %) for at **"Upgrade!"** ét trin op lige før låget springer op (*Rare → EPIC!*), og animationens tyngde skalerer med kistens rarity (hurtig Normal, tung og dramatisk Legendary/Mythic).
+4. **Offline overflow & QoL-perks:**
+   * Hvis lageret er fuldt, auto-åbner kister *ikke* — de giver kun et lille dryp af Chest XP (ca. **20–25 % af basis**), så fuldt lager forbliver en stærk check-in-gulerod.
+   * **QoL-perk (købes senere, fx via Bounties/Marks — ligesom Auto-Merge):** *"Keep Best Chests"* — en ny sjælden kiste på fuldt lager skubber automatisk din laveste kiste ud til overflow, så en Mythic aldrig går tabt.
 
-### Consumable Stacking Shards & RNG
-* **Ingen rodet inventory:** Der findes kun et fast, overskueligt udvalg af navngivne Shard-typer, der **stacker automatisk** (fx `Scroll Shard ×12`, `Gear Shard ×4`, `Echo Shard ×2`).
-* **Forbrug pr. kiste:** Hvert slot husker sin valgte Shard-type og forbruger **1 stk.** fra din stack ved hver åbning (så længe du har `×1+` — intet manuelt gen-indsætningsbesvær). En kiste uden Shards giver stadig et lille basis-udbytte (Gold + lidt Chest XP), så den aldrig er ubrugelig.
-* **Hvor RNG'en lever:**
-  1. **Farming af Shards:** Forskellige zoner, Elites, Bosser, Guardians og senere modes (Mining, Fishing) dropper forskellige Shard-typer.
-  2. **Kiste-kvalitet / Crit ved åbning:** Hver åbning ruller kvalitet (*Normal → Great 1,5× → Gilded 3× → Mythic 10×*!).
-  3. **Modifier Shards**, der skaber kædereaktioner (*Echo*, *Mimic*).
+### Consumable Stacking Shards & Smooth Inventory UI
+* **Klassisk Shard Inventory-gitter:** Et rent gitter (fx 4 kolonner) over alle spillets Shards:
+  * **Uopdagede Shards** vises *greyed out* (skaber samletrang).
+  * **Fundne Shards** viser pixel-ikon, stack-antal (`×12`), **rammefarve efter Shard Tier/Rank** (spillets `--t1` til `--t5`-farver) og tydelig markering hvis den sidder i et aktivt slot.
+  * **Overlay / Bottom-sheet ved tryk:** Viser ikon, navn, Rank/Tier, beskrivelse, drop-kilde, **`Equip / Remove`**-knap samt **Upgrade/Infuse**-sektion med præcise krav til næste Rank.
+* **Forbrug pr. kiste:** Hvert slot husker sin valgte Shard-type og forbruger **1 stk.** fra stacken ved åbning (springes over ved 0). En tom kiste giver stadig lidt basis-Gold + basis-Chest XP.
+* **Hvor RNG'en lever:** (1) Kistens **Rarity** ved fund (`Normal → Mythic`), (2) **Farming af Shards** i verdenen, (3) **~5 % Upgrade-flash** og **Echo/Mimic**-kæder ved åbning.
 
 ### To typer Shards (alle indsatte slots aktiveres samtidig)
 
 **A. Reward Shards *(hvad der kommer ud)***
-* **Chest XP Shard:** Giver XP til selve kisten → **kerne-dilemmaet:** ofrer du et dyrebart slot på at levle kisten op til flere slots og højere Chest-tier, eller tager du ressourcer nu?
-* **Gold Shard:** En stor bunke Gold (skalerer med højeste zone/floor).
-* **Scroll Shard:** Giver Scrolls til Abilities.
-* **Gear Shard:** Giver et gear-drop fra valgt/højeste zone (gem kister til ny zone!).
-* **Hero XP Shard:** Giver XP til en valgt helt (gem kister til lige efter Ascension eller Hero 2!).
+* **Chest XP Shard:** Giver XP til selve kisten → **kerne-dilemmaet:** ofrer du et dyrebart slot på at levle kisten op til flere slots og bedre rarity-chancer, eller tager du ressourcer nu?
+* **Gold Shard:** En stor bunke Gold (skalerer med højeste zone/floor + Shop `Haul`).
+* **Scroll Shard:** Giver Scrolls til Abilities (afløser rå Scrolls fra kister & Elites).
+* **Gear Shard:** Giver et gear-drop fra den mob, den valgte helt står på (bevarer mob-valget efter gear-slot!).
+* **Hero XP Shard:** Giver XP svarende til et antal kills på heltens mob med `xpMult` (dobbelt værd lige efter Ascension / på Hero 2!).
 * **Hunter / Tally Shard:** Tæller som kills mod boss-krav og Mastery.
 * *(Fremtidige modes tilføjer egne Shards: **Marks Shard**, **Ore Shard**, **Vein Surge Shard**, **Bait Shard**, **Mount Shard** …)*
 
@@ -88,7 +95,7 @@ Udgangspunktet er spillets nuværende tilstand i `C:\dev\idle-game` (Endless Dun
 * **Echo Shard** *(D20-vibe)*: `20–25 %` chance for at kisten **genåbner sig selv gratis** (kan *chaine* `×2! ×3! ×4!` uden at bruge ekstra Shards!).
 * **Amplifier Shard:** Alle øvrige Shards i kisten giver **+40–50 % mere**, men optager et slot.
 * **Vault Shard** *(Battery Bomb-vibe)*: Giver intet loot nu, men **hver åbnet kiste hæver permanent kontoens Max Chest Cap eller Chest-kraft med +0,1 % for evigt**.
-* **Gilded Shard:** Øger markant chancen for at kisten critter til *Gilded / Mythic* (`3× / 10×`).
+* **Gilded / Luck Shard:** Hæver chancen for den lille "Upgrade!"-flash ved åbning (*Rare → Epic → Legendary → Mythic*).
 * **Mimic Shard:** Chance for at spawne en **Mimic-kamp** ved åbning — sejr giver `5×` kistens udbytte.
 
 ### Opgradering af kisten vs. opgradering af Shards (Cross-Mode lim!)
@@ -96,19 +103,19 @@ Systemet har **to adskilte vækstspor**, der binder hele spillet sammen over år
 
 1. **Chest Level (drevet af `Chest XP Shard`):**
    * Låser op for flere **Shard Slots** (`2 → 3 → 4 → 5 → 6`).
-   * Øger **Max Chest Storage** (offline-buffer).
-   * Hæver **Chest Tier** (*Wooden → Iron → Gilded → Runic → Mythic*), som ganger grundudbyttet op og låser op for sjældnere Shards.
+   * Øger **Max Chest Storage** (`10`, +2 pr. level).
+   * Hæver **chancen for sjældne kister** (*Rare, Epic, Legendary, Mythic*) i takt med niveauet!
 2. **Shard Rank / Infusion (eget opgraderingslag med Cross-Mode ressourcer!):**
-   Hver Shard-type har sin egen permanente **Rank (`Rank 1 → 10+`)**, som løftes ved at kombinere **ofrede Shards** + ressourcer fra **flere forskellige modes**:
+   Hver Shard-type har sin egen permanente **Rank (`Rank 1 → 10+`)**, vist som rammefarve i Shard-gitteret, som løftes ved at kombinere **ofrede Shards** + ressourcer fra **flere forskellige modes**:
    * *Rank 1 → 2 (World 1 tidligt):* **Gold + ofr X stk. af selve Sharden** *(kortsigtet brug vs. langsigtet opgradering!)*.
    * *Rank 2 → 3 (World 1 midt):* **Marks (Bounties) + Scrolls / Mastery-milepæl**.
    * *Rank 3 → 4 (Floor 70+):* **Ores fra Mining**!
    * *Rank 4 → 5 (World 2):* **Ressourcer fra Fishing** + Dungeon-materialer!
-   * *Bonus-lag (Socket Resonance ved Rank 3/5):* Høje Ranks kan låse **par-synergier** op — fx *"Scroll Shard (Rank 3) + Gold Shard i samme kiste → +25 % chance for ekstra Scroll"*, eller *"Gear Shard + Echo Shard → Echo-åbninger kan rulle +1 Gear Tier"*.
+   * *Bonus-lag (Socket Resonance ved Rank 3/5):* Høje Ranks låser **par-synergier** op — fx *"Scroll Shard (Rank 3) + Gold Shard i samme kiste → +25 % ekstra Scroll"*, eller *"Gear Shard + Echo Shard → Echo-åbninger kan rulle +1 Gear Tier"*.
 
 ### Samspil med Bounties & Shop
-* **Bounty Milestones** (antal hentede bounties i alt) låser op for sjældne Shards (*Echo*, *Marks*, *Gilded*), ekstra Chest Storage og QoL (fx *Bounty Cache*).
-* **Shop (`Treasure`):** `Scout` (Chest chance) og `Haul` (Chest-udbytte) driver hele systemet direkte.
+* **Bounty Perks / Milestones:** Låser op for QoL-perks som **"Keep Best Chests"** (sjældne kister skubber Normal ud på fuldt lager) og **Auto-Merge**, samt sjældne Shards (*Echo*, *Marks*).
+* **Shop (`Treasure`):** `Scout` forkorter kiste-timeren (15 min → 7,5 min) og `Haul` ganger kiste-udbyttet op.
 
 ---
 
@@ -247,7 +254,45 @@ Giver følelsen af klasser og specialiserede builds, men fungerer som **frit ski
 
 ---
 
-## 9. Ubesatte stat-nicher & åbne spørgsmål til næste runde
+## 9. Ny samlet helhedsplan (27. nov. 2026): Dungeons, Booster Packs, Companions & Gear Slot Tiers
+
+*Fokus: Ægte Chase Loot-dopamin, nul loadout-jonglering og høj originalitet (aldrig 1:1 kopier af IOM).*
+
+### A. Adskillelse: Endless Dungeon (ED) vs. Zone Dungeons
+* **Endless Dungeon (ED) → Rene 1-til-1 Boss Encounters:** Hurtige 15–20 sek. boss-kampe (20 Floors i World 1 → uendeligt i World 2+), som styrer system-unlocks og engangsbelønninger.
+* **Zone Dungeons (Keys + Tiers + Auto-Repeat):**
+  * Tre faste 6-kamps Dungeons i World 1: **Sunken Crypt** (Meadow), **Hollow Grove** (Forest), **Wyrm's Vault** (Caves).
+  * **World 1 Keys:** Stacker rent, droppes i alle World 1-zoner (høj chance fra Elites) og virker til alle tre World 1 Dungeons. **Forbruges kun ved sejr.**
+  * **Tiers (`Tier 1 → Tier 2 → Tier 3`):** Låses op ved X klarede runs. Højere Tier = ekstra trait, stærkere basis-loot og nye Chase Drops på Loot Tablen.
+  * **Auto-Repeat (online & offline):** En helt kører automatisk run efter run, så længe der er Keys — falder tilbage til sin mob, når Keys løber tør eller ved død. (Perfekt med Hero 2: Aric farmer Keys, Bryn kører Auto-Dungeon!).
+  * **Afsluttet World-design (fremadrettet progression):** Hver Dungeons Loot Table er fast, når den åbner — nye modes i senere Worlds (fx Fishing i World 2) får deres egne drops i **World 2's** Dungeons, så man rent kan gøre sig 100 % færdig med World 1 og rykke videre uden at skulle tilbage.
+
+### B. Booster Pack Cards *(100 % passiv samling — nul deck-jonglering!)*
+* **Struktur:** **30 World 1-kort** fordelt på **3 Sets à 10 kort** (fx *Meadow*, *Forest*, *Caves*), hver med blanding af **Common, Rare, Epic og 1–2 Legendary**. Nye Worlds tilføjer 3 nye Sets à 10 kort.
+* **To belønningslag:**
+  1. Hvert enkelt fundet kort giver en fast passiv bonus (levler op via duplikater).
+  2. **Set Bonus** ved fx `5/10` og **`10/10`** fuldendt sæt!
+* **Hvor Booster Packs kommer fra:** Købes for in-game currency (fx *Dungeon Tokens/Crests* fra Zone Dungeons, ED & Bounties — *aldrig* rigtige penge!) **og/eller** dropper direkte som **Zone Set Packs** fra hver Zone Dungeon (*Sunken Crypt → Meadow Packs*, *Hollow Grove → Forest Packs*, *Wyrm's Vault → Caves Packs*!).
+* **Ingen Card Dust / crafting af Legendaries:** Sjældne og Legendary kort skal **trækkes i Booster Packs** for at bevare ægte spænding og samlerværdi (duplikater levler blot eksisterende kort op).
+
+### C. Fysiske Companions / Pets *(deltager i Combat, Mining, Fishing m.m.)*
+* Ultra-sjældne Chase Drops fra Dungeons, Mining, Fishing og Chests (`1 Companion pr. helt`, frit skift).
+* Dukker **fysisk op** i pixel-art banen eller aktiviteten med én synlig, aktiv handling (fx *Crypt Hound* bider & påfører Wound + Key-bonus; *Pebble Golem* svinger ekstra hakke i Mining / blokerer 1. slag i kamp; *Ember Wisp* forkorter Ability CD ved crits).
+* Udvikler sig gennem Bond XP + snacks/foder fra bl.a. Fishing i World 2.
+
+### D. Mining → Gear Slot Tiers + Nye Slots + Gear Gems *(100 % Account-delt — nul helte-jonglering!)*
+* **Gear Item Tier (`T1 → T10+`):** Som nu (grund-stats via farming og merges).
+* **Gear Slot Tier (opgraderes med Mining Bars):** Basic (maks T5 gear) → Iron (åbner T6–T7 + Gem Socket 1) → Steel (T8–T9) → Mythril (T10+ + Gem Socket 2). Hvert slot får desuden sin egen sekundære bonus (*Pierce, Sustain, Ability CDR, Thorns*).
+* **Nye Gear Slots (Rings, Boots, Helmet):** Smedes op via Mining Bars (+ evt. Dungeon Blueprints).
+* **Gear Gems:** Sjældne Chase Drops fra Mining, der merges (`3× → næste tier`) og frit sættes i dine delte Gear Sockets.
+
+### E. Loadout-disciplin (holder spillet overskueligt!)
+* **100 % passivt / account-delt (nul jonglering):** Cards, Gear, Gear Slot Tiers, Gems, Mastery, Relics.
+* **Pr. helt (overskueligt & sjovt):** Abilities (1–3 slots), 1 Keystone og 1 Companion/Mount.
+
+---
+
+## 10. Ubesatte stat-nicher & åbne spørgsmål til næste runde
 
 ### Ubesatte mekaniske nicher (godt brændstof til nye modes)
 * **Combat Sustain:** Lifesteal / Leech, Shielding/Barrier pr. kamp *(enormt relevant pga. Endless Dungeon uden heling)*.

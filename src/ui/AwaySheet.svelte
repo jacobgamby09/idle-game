@@ -2,10 +2,10 @@
   // "While you were away": oversigten over, hvad heltene nåede, mens spillet var lukket eller skjult.
   // Den vises efter mindst fem minutters fravær og ligger over skærmen, til den lukkes.
   // Linjerne med det nye er links: et tryk lukker oversigten og åbner skærmen, hvor det bor (i stedet for et unlock-kort pr. linje).
-  import { bossDef, fmt, masteryDef, mobDef, mountDef, offlineCap, zoneDef, type OfflineReport } from '../core/index';
+  import { RARITIES, SHARDS, bossDef, fmt, masteryDef, mobDef, mountDef, offlineCap, zoneDef, type OfflineReport } from '../core/index';
   import { game, go } from './game.svelte';
   import Icon from './Icon.svelte';
-  import { duration, itemName, masteryTierName, slotDef, tierClass } from './labels';
+  import { RARITY_COLOR, duration, itemName, masteryTierName, slotDef, tierClass } from './labels';
   import { TITLES, type Screen } from './screens';
 
   let { report, onclose }: { report: OfflineReport; onclose: () => void } = $props();
@@ -17,7 +17,7 @@
     ...report.recruits.map(id => ({ kind: 'new', label: 'New hero', text: game.heroes.find(h => h.id === id)?.name ?? 'Hero', to: 'hero' as const })),
     ...(report.bounties ? [{ kind: 'new', label: 'Bounties', text: `${report.bounties} ready to claim`, to: 'bounties' as const }] : []),
     ...report.mounts.map(m => ({ kind: 'trophy', label: m.from ? 'Mount' : 'Mount found', text: m.from ? `${mountDef(m.id).name} · Lv ${m.from} → ${m.to}` : mountDef(m.id).name + (m.to > 1 ? ` · Lv ${m.to}` : ''), to: 'mounts' as const })),
-    // Kisterne har deres eget felt herover. Den første åbner Treasure i shoppen.
+    // Kisterne har deres eget felt herover. Den første åbner skærmen Chests (som står under Unlocked) og Treasure i shoppen.
     ...(report.firstChest ? [{ kind: 'trophy', label: 'First chest', text: 'Treasure unlocked in the Shop', to: 'shop' as const }] : []),
     ...report.bosses.map(id => ({ kind: 'boss', label: 'Defeated', text: bossDef(id).name, to: 'zones' as const })),
     ...report.mobs.map(id => ({ kind: 'new', label: 'New mob', text: `${mobDef(id).name} · ${zoneDef(mobDef(id).zone).name}`, to: 'zones' as const })),
@@ -32,12 +32,21 @@
   /** De sjældne møder hver for sig, så man kan se, hvad ens unlocks gav imens: antal og udbytte. */
   const finds = $derived.by(() => {
     const sc = report.scrolls, parts = (xs: [number, string][]) => xs.filter(x => x[0] > 0).map(x => `${x[1]} ${fmt(x[0])}`).join(' · ');
-    return [
-      ...(sc.total > 0 ? [{ kind: 'scroll', label: 'Scrolls', main: '+' + fmt(sc.total), sub: parts([[sc.elite, 'Elites'], [sc.chest, 'Chests'], [sc.guard, 'Guardians'], [sc.boss, 'Bosses']]), to: 'abilities' as Screen }] : []),
-      ...(report.chests > 0 ? [{ kind: 'chest', label: 'Chests', main: fmt(report.chests), sub: `+${fmt(report.chestGold)} Gold`, to: undefined }] : []),
-      ...(report.elites.n > 0 ? [{ kind: 'elite', label: 'Elites', main: fmt(report.elites.n), sub: `+${fmt(report.elites.drops)} ${report.elites.drops === 1 ? 'drop' : 'drops'}`, to: undefined }] : []),
-      ...(report.goldens.n > 0 ? [{ kind: 'golden', label: 'Golden Mobs', main: fmt(report.goldens.n), sub: `+${fmt(report.goldens.gold)} Gold`, to: undefined }] : []),
+    type Find = { kind: string; label: string; main: string; sub: string; bits?: { text: string; color?: string }[]; to?: Screen };
+    // Kisterne ligger på lageret med deres rarity, før noget er åbnet. Det, der ikke var plads til, blev til et dryp af Chest XP.
+    const stored = report.chestsBy.map((n, i) => ({ text: `${n} ${RARITIES[i]!.name}`, color: RARITY_COLOR[i] as string, n })).filter(x => x.n > 0);
+    const shards = SHARDS.map(d => [report.shards[d.id], d.name] as [number, string]), shardsTotal = shards.reduce((n, x) => n + x[0], 0);
+    const list: Find[] = [
+      ...(sc.total > 0 ? [{ kind: 'scroll', label: 'Scrolls', main: '+' + fmt(sc.total), sub: parts([[sc.elite, 'Elites'], [sc.chest, 'Chests'], [sc.guard, 'Dungeon'], [sc.boss, 'Bosses']]), to: 'abilities' as Screen }] : []),
+      ...(report.chests > 0 ? [{
+        kind: 'chest', label: 'Chests', main: '+' + fmt(report.chests - report.chestsOver), sub: '',
+        bits: [...stored, ...(report.chestsOver > 0 ? [{ text: `${report.chestsOver} over storage`, color: 'var(--enemy)' }] : [])], to: 'chests' as Screen,
+      }] : []),
+      ...(shardsTotal > 0 ? [{ kind: 'shard', label: 'Shards', main: '+' + fmt(shardsTotal), sub: parts(shards), to: 'chests' as Screen }] : []),
+      ...(report.elites.n > 0 ? [{ kind: 'elite', label: 'Elites', main: fmt(report.elites.n), sub: `+${fmt(report.elites.drops)} ${report.elites.drops === 1 ? 'drop' : 'drops'}` }] : []),
+      ...(report.goldens.n > 0 ? [{ kind: 'golden', label: 'Golden Mobs', main: fmt(report.goldens.n), sub: `+${fmt(report.goldens.gold)} Gold` }] : []),
     ];
+    return list;
   });
   function open(to: Screen) {
     onclose();
@@ -71,7 +80,10 @@
         {#each finds as f (f.label)}
           {#if f.to}
             {@const to = f.to}
-            <button type="button" class="find {f.kind}" onclick={() => open(to)}><span>{f.label}</span><b>{f.main}</b><small>{f.sub}</small></button>
+            <button type="button" class="find {f.kind}" onclick={() => open(to)}>
+              <span>{f.label}</span><b>{f.main}</b>
+              <small>{#if f.bits}{#each f.bits as bit, i (bit.text)}{i ? ' · ' : ''}<em style:color={bit.color}>{bit.text}</em>{/each}{:else}{f.sub}{/if}</small>
+            </button>
           {:else}
             <div class="find {f.kind}"><span>{f.label}</span><b>{f.main}</b><small>{f.sub}</small></div>
           {/if}
@@ -152,8 +164,10 @@
   .find.scroll { border-color: var(--scroll); }
   .find.scroll span, .find.scroll b { color: var(--scroll); }
   .find.elite span { color: var(--t5); }
-  .find.golden span, .find.chest span { color: var(--gold); }
-  .find.golden small, .find.chest small { color: var(--gold); }
+  .find.golden span { color: var(--gold); }
+  .find.golden small { color: var(--gold); }
+  .find.chest span, .find.shard span { color: var(--accent); }
+  .find small em { font-style: normal; }
   .heroes { display: flex; flex-direction: column; }
   .hero { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-top: 1px solid var(--rule); font: 600 12px var(--f-mono); font-variant-numeric: tabular-nums; }
   .hero:last-child { border-bottom: 1px solid var(--rule); }

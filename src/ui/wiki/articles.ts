@@ -8,16 +8,16 @@
 //  - Inde i en artikel kan enkelte linjer også vente (se `when` herunder), fx Swift, til Forest er åben.
 //  - Teksten er engelsk som resten af spillet. **fed** skrives med to stjerner.
 import {
-  ABILITIES, ABILITY, SCROLLS, abilitiesUnlocked, abilityLevel, guardScrolls, shopShown, type AbilityId,
-  ASCENSION, BASE_DROP_CHANCE, BOSSES, BOUNTY, BREAKPOINTS, CHESTS, CRIT, CURVE, DAMAGE_SPREAD, DUNGEON, DUNGEON_UNLOCKS, ENRAGE, GEAR_CURVE, HERO_BASE, LEVEL_BONUS, MASTERY, MAX_TIER,
+  ABILITIES, ABILITY, SCROLLS, abilitiesUnlocked, abilityLevel, shopShown, type AbilityId,
+  ASCENSION, BASE_DROP_CHANCE, BOSSES, BOUNTY, BREAKPOINTS, CHEST, CRIT, CURVE, DAMAGE_SPREAD, DUNGEON, DUNGEON_UNLOCKS, ENRAGE, GEAR_CURVE, HERO_BASE, LEVEL_BONUS, MASTERY, MAX_TIER,
   MIN_HIT, MOBS, MOUNTS, PERKS, RARE, SHOP, SKILLS, STAR, STAR_MAX, SWIFT, TIER_NAMES, WALK_TIME, XP_RULE,
-  ascensionPowerAt, ascensionUnlocked, levelCap, bountiesUnlocked, chestChance, chestsUnlocked, dungeonStart, floorPower, homeMob, masteryUnlocked, mobDef, nextUnlock, unlockFloor,
+  ascensionPowerAt, ascensionUnlocked, levelCap, bountiesUnlocked, chestCap, chestEvery, chestXpNeed, chestsUnlocked, rarityOdds, RARITIES, SHARDS, dungeonStart, floorInfo, homeMob, masteryUnlocked, mobDef, nextUnlock, unlockFloor,
   masteryVisible, mergeCost, mountChance, mountEffect, mountLevel, mountsUnlocked, offlineCap, openSlots, perkOpen, rareChance, rareUnlocked, respawnTime, shopEffect,
   shopSectionOpen, shopUnlocked, skillOpen, slotOpen, swapsPerBounty, walkHeal, xpBoostAt, zoneOpen, mobBefore, openZones, fmt,
-  type EnemyStats, type GameState, type PerkDef, type ShopDef, type SkillDef,
+  type EnemyStats, type GameState, type PerkDef, type ShardId, type ShopDef, type SkillDef,
 } from '../../core/index';
 import type { IconName } from '../Icon.svelte';
-import { ABILITY_DESC, abilitySource, abilityText, masteryBonusText } from '../labels';
+import { ABILITY_DESC, abilitySource, abilityText, masteryBonusText, shardSource } from '../labels';
 import type { Screen } from '../screens';
 
 /** En blok i en artikel: et afsnit, en lille tabel (med valgfri overskrift) eller en punktliste. */
@@ -78,7 +78,7 @@ function shopStep(d: ShopDef): string {
   if (d.id === 'stride') return `−${d.step.toFixed(1)} s between enemies`;
   if (d.id === 'recovery') return `−${d.step} s wait after a death`;
   if (d.id === 'rest') return `+${pct(d.step)} Health restored between fights`;
-  if (d.id === 'scout') return `+${pct(d.step)} chest chance`;
+  if (d.id === 'scout') return `−${d.step / 60} min between chests`;
   if (d.id === 'tracker') return 'A better chance to meet a mount';
   return `+${pct(d.step)} ${d.desc}`;
 }
@@ -125,26 +125,30 @@ export const ARTICLES: readonly Article[] = [
     id: 'dungeon', title: 'Endless Dungeon', group: 'Basics', icon: 'stairs', screen: 'dungeon', see: ['fights', 'zones', 'numbers'],
     blurb: 'One attempt at a time. Your record opens the rest of the game.',
     body: g => {
-      // Hvor meget stærkere et floor er end det forrige, på hvert af fjendens tal.
-      const step = (f: number) => CURVE.hpGrowth ** (floorPower(f + 1) - floorPower(f)) - 1;
+      // Det næste Floor, som artiklen kan nævne ved navn.
+      const start = dungeonStart(g), info = floorInfo(start);
       const reached = DUNGEON_UNLOCKS.filter(u => u.floor <= g.dungeon.record), next = nextUnlock(g);
       const kinds = only('boss requirements', when(masteryUnlocked(g), 'trophies'), when(bountiesUnlocked(g), 'bounties'));
       const counts = kinds.length > 1 ? `${kinds.slice(0, -1).join(', ')} or ${kinds[kinds.length - 1]}` : kinds[0];
+      const loot = only('Scrolls', when(chestsUnlocked(g), 'Shards'), when(chestsUnlocked(g), 'a chest of a set rarity'));
       return only<Block>(
-        { p: 'The dungeon is **an attempt, not a place to farm**. One hero goes in with full Health and climbs floor by floor until it falls. Then it goes back to its mob.' },
-        { p: `The fight is the same as everywhere else, and everything that makes a hero stronger counts here too. One thing is different: **nothing heals between floors**. The ${DUNGEON.guardEvery} floors up to a Guardian have to be cleared on one Health bar.` },
-        { p: 'Your **record** is the highest floor you have cleared. All heroes share it, and certain floors unlock new parts of the game. The Dungeon screen shows which floors, but not what they hold.' },
-        { head: 'Floors', rows: only<[string, string]>(
-          ['Each floor', `A little stronger than the last: about ${pct(step(1))} early on and about ${pct(step(100))} around floor 100`],
-          [`Every ${DUNGEON.guardEvery}th floor`, `A Guardian: a longer fight, about as hard as a floor ${DUNGEON.guard} further down. When it falls your hero is restored to full Health${abilitiesUnlocked(g) ? ', and it pays Scrolls the first time' : ''}`],
-          ['Where an attempt starts', `Right after the last Guardian you beat. Right now: floor ${dungeonStart(g)}`],
-          ['Gold and XP', `Only the first time a floor is cleared, worth ${DUNGEON.firstClear} kills on a mob that strong`],
+        { p: 'The dungeon is **an attempt, not a place to farm**. One hero goes in with full Health and takes on **one Floor**. Win or lose, it then goes back to its mob.' },
+        { p: `A Floor is a small dungeon of its own: **${DUNGEON.floors.rooms - 1} rooms and a Guardian**, cleared on one Health bar. Nothing heals on the way, and the walk between two rooms is short and always the same.` },
+        { p: 'Your **record** is the highest Floor you have cleared. All heroes share it, and certain Floors unlock new parts of the game. Only whole Floors count, but the Dungeon screen remembers the best room you reached on the next one.' },
+        { head: 'A Floor', rows: only<[string, string]>(
+          ['Rooms', `${DUNGEON.floors.rooms - 1} fights against the same kind of enemy, each a little stronger than the last. Floor 1 and ${DUNGEON.floors.shortUntil} have ${DUNGEON.floors.short - 1}`],
+          ['Guardian', 'The last fight and a long one. When it falls the Floor is cleared and the attempt ends'],
+          ['Where an attempt starts', `Always on the Floor after your record. Right now: Floor ${start}`],
+          ['Gold and XP', `Only the first time a Floor is cleared, worth ${DUNGEON.firstClear} kills for every room`],
+          when(abilitiesUnlocked(g), ['Rewards', `Floors that do not unlock anything give something else the first time: ${loot.join(', ')}. A chest from a Floor is stored even when the storage is full`]),
         ) },
-        { p: `A floor is not a kill. It does not count toward ${counts}, and it drops no gear. The zones are still where you farm.` },
+        { p: `The Dungeon screen shows **everything about the next Floor**: the enemy in its rooms, the Guardian, their traits and exactly what the Floor gives. Further up the ladder you can see that a Floor holds something, but not what. Right now the next Floor has ${info.theme.name} in its rooms.` },
+        when(abilitiesUnlocked(g), { p: 'Each hero has **its own abilities for the dungeon**, set on the Abilities screen. They are separate from the ones it uses in the zones and against bosses, so a hero can be set up for the next Floor without touching the rest.' }),
+        { p: `A room is not a kill. It does not count toward ${counts}, and it drops no gear. The zones are still where you farm.` },
         when(reached.length > 0, { head: 'Unlocked so far', rows: reached.map((u): [string, string] => [`Floor ${u.floor}`, u.name + (u.built ? '' : ' (coming later)')]) }),
-        when(!!next, { p: `The next floor that unlocks something is **floor ${next?.floor}**.` }),
+        when(!!next, { p: `The next Floor that unlocks something is **Floor ${next?.floor}**.` }),
         { p: `While a hero is in the dungeon it cannot be moved${ascensionUnlocked(g) ? ', challenge a boss or ascend' : ' or challenge a boss'}. Retreat pulls it out early, and the record stands.` },
-        { p: 'An attempt **takes over the screen** until it is over. The menus are closed while you watch, and your other heroes keep fighting.' },
+        { p: 'An attempt **takes over the screen** until it is over. The menus are closed while you watch, and your other heroes keep fighting. After a win you can go straight on to the next Floor, unless the win unlocked something new.' },
       );
     },
   },
@@ -242,7 +246,7 @@ export const ARTICLES: readonly Article[] = [
           ['Gear', e.sureDrop ? "Always drops the mob's gear" : 'As the mob'],
           ['XP and Gold', `×${e.xp} and ×${e.gold}`],
           ['Counts as', `${e.kills} kills`],
-          ['Scrolls', `${pct(SCROLLS.elite)} chance for one`],
+          ...(chestsUnlocked(g) ? [['Shards', 'Can drop Scroll, Gear and Echo Shards'] as [string, string]] : []),
         ] }),
         when(elite, { p: `The ${e.kills} kills count everywhere kills count: toward ${join(kinds)}.` }),
         when(elite, { p: 'An Elite that kills your hero is gone when the hero comes back. It is also gone if you send the hero to another mob.' }),
@@ -321,7 +325,7 @@ export const ARTICLES: readonly Article[] = [
         ['Shared', `Gear, Gold, Marks, the Shop, perks, trophies, kills, bounties${abilitiesUnlocked(g) ? ', Scrolls, ability levels' : ''} and which mounts you have.`],
         ['Each hero\'s own', `Level and XP, skill points${ascensionUnlocked(g) ? ', ascension' : ''}${abilitiesUnlocked(g) ? ', its ability slots' : ''}, where it stands and which mount it rides.`],
       ] },
-      { p: `The second hero joined when floor ${unlockFloor('hero')} of the Endless Dungeon fell. The dungeon record is shared, and either hero can be sent in.` },
+      { p: `The second hero joined when Floor ${unlockFloor('hero')} of the Endless Dungeon fell. The dungeon record is shared, and either hero can be sent in.` },
       { p: 'A new hero starts at level 1, but with all the shared gear, so it can stand further in than a new game could.' },
     ),
   },
@@ -358,25 +362,6 @@ export const ARTICLES: readonly Article[] = [
       ];
     },
   },
-  {
-    id: 'chests', title: 'Chests', group: 'Loot', icon: 'coin', see: ['shop', 'fights'],
-    blurb: 'A rare find in the lane, full of Gold.',
-    open: chestsUnlocked,
-    body: g => {
-      const loot = CHESTS[0]?.loot[0];
-      return only<Block>(
-        { p: 'Now and then the next encounter is a chest instead of a mob. One hit opens it, and what is inside counts at once.' },
-        { rows: only<[string, string]>(
-          ['Chance per encounter', pct(chestChance(g))],
-          when(!!loot, ['Inside', `Gold worth ${loot?.min} to ${loot?.max} kills on the mob the hero is farming`]),
-          when(abilitiesUnlocked(g), ['Scrolls', `${pct(SCROLLS.chest)} chance for one`]),
-        ) },
-        { p: 'A chest is not a kill. It follows the zone, so a chest further in holds more.' },
-        when(shopSectionOpen(g, 'treasure'), { p: 'Scout and Haul in the Shop raise the chance and the Gold.' }),
-      );
-    },
-  },
-
   // ---------- Systems ----------
   {
     id: 'shop', title: 'Shop', group: 'Systems', icon: 'coin', screen: 'shop', see: ['fights', 'rare', 'chests', 'mounts'],
@@ -390,6 +375,47 @@ export const ARTICLES: readonly Article[] = [
       { head: 'Per level', rows: SHOP.filter(d => d.section !== 'unlocks' && shopSectionOpen(g, d.section)).map((d): [string, string] => [d.name, `${shopStep(d)}, max ${d.max}`]) },
       { p: 'The speed upgrades have a ceiling on purpose, and Sharpen and Toughen are small. Gear and levels are still the way past a boss.' },
     ],
+  },
+  {
+    id: 'chests', title: 'Chests and Shards', group: 'Systems', icon: 'crate', screen: 'chests', see: ['shop', 'rare', 'abilities', 'dungeon'],
+    blurb: 'Chests you open yourself, and the Shards that shape what they give.',
+    open: chestsUnlocked,
+    body: g => {
+      const c = g.chests, odds = rarityOdds(c.level);
+      // En Shard forklares først, når den er fundet.
+      const what: Record<ShardId, string> = {
+        cxp: `Chest XP ×${CHEST.xpShard}`,
+        gold: `Gold worth ${CHEST.goldShard} more kills`,
+        scroll: `${CHEST.scrolls} Scrolls`,
+        gear: `${CHEST.gear} gear drops from the mob your hero is hunting`,
+        hero: `XP worth ${CHEST.heroXp} kills on the hero's mob. It is not used while the hero is at its level cap`,
+        echo: `${pct(CHEST.echo)} chance that the chest opens again for free, and it can chain`,
+      };
+      const known = SHARDS.filter(d => c.found[d.id] > 0);
+      const share = (p: number): string => (p * 100 < 10 ? `${(p * 100).toFixed(1)}%` : pct(p));
+      return only<Block>(
+        { p: 'A chest turns up in the lane **on a timer**, not by chance. One hit picks it up, and it is **kept until you open it** on the Chests screen. Nothing opens on its own, also while you are away.' },
+        { rows: [
+          ['Time between chests', `${+(chestEvery(g) / 60).toFixed(1)} min`],
+          ['Storage', `${chestCap(g)} chests: ${CHEST.cap}, and ${CHEST.capPer} more per Chest Level`],
+          ['A chest with no room', `Lost, for ${pct(CHEST.drip)} of the Chest XP in a Normal chest`],
+        ] },
+        { head: 'Rarity', rows: RARITIES.map((r, i): [string, string] => [r.name, `Loot ×${r.mult} · ${share(odds[i]!)} of chests`]) },
+        { p: `The rarity is rolled **when the chest is found**, so you can see what is waiting before you open anything. It multiplies everything in the chest. A chest also has a ${pct(CHEST.upgrade)} chance to move up one rarity as it opens.` },
+        { head: 'In every chest', rows: [
+          ['Gold', `Worth ${CHEST.gold} kills on the best mob you have opened`],
+          ['Chest XP', String(CHEST.xp)],
+        ] },
+        { p: 'Each open slot uses **one Shard per chest**. Every rarity keeps its own Shards in its slots, so the good ones can wait for the rare chests.' },
+        when(known.length > 0, { head: 'Shards', rows: known.map((d): [string, string] => [d.name, `${what[d.id]}. Found: ${shardSource(d.id)}`]) }),
+        { head: 'Chest Level', rows: [
+          ['Now', `Level ${c.level} · ${fmt(chestXpNeed(c.level))} Chest XP to the next`],
+          ['Slots', `${CHEST.slots.filter(lv => lv <= 1).length} from the start, ${CHEST.slots.map((lv, i) => (lv <= 1 ? '' : `slot ${i + 1} at Level ${lv}`)).filter(Boolean).join(' and ')}`],
+          ['Each level', `${CHEST.capPer} more chests in storage, and rarer chests`],
+        ] },
+        when(shopSectionOpen(g, 'treasure'), { p: 'Scout in the Shop shortens the time between chests, and Haul raises the Gold in them.' }),
+      );
+    },
   },
   {
     id: 'abilities', title: 'Abilities', group: 'Systems', icon: 'ability', screen: 'abilities', see: ['traits', 'dungeon', 'rare', 'chests', 'ascension'],
@@ -410,15 +436,14 @@ export const ARTICLES: readonly Article[] = [
           `**Flurry** and **Shield Bash** have cooldowns that only run while the hero is fighting.`,
           when(abilityLevel(g, 'flurry') > 0, `After a Flurry the enemy does not regenerate for ${ABILITY.flurry.pause} seconds.`),
           when(abilityLevel(g, 'bash') > 0, 'A stunned enemy does not attack, and its Enrage timer stands still.'),
-          when(abilityLevel(g, 'wind') > 0, `**Second Wind** works once per boss attempt and once per block of ${DUNGEON.guardEvery} floors in the dungeon. In the zones it has a cooldown of ${ABILITY.wind.cd} seconds.`),
+          when(abilityLevel(g, 'wind') > 0, `**Second Wind** works once per boss attempt and once per Floor in the dungeon. In the zones it has a cooldown of ${ABILITY.wind.cd} seconds.`),
           when(abilityLevel(g, 'lust') > 0, `**Bloodlust** builds up to ${ABILITY.lust.max} times and starts over in every fight.`),
         ) },
         { head: 'Slots', rows: ABILITY.slots.map((a, i): [string, string] => [`Slot ${i + 1}`, a === 0 ? 'From the start' : `Ascension ${a}`]) },
-        { p: 'Slots are each hero\'s own. Abilities can be swapped freely, just not in the middle of a boss attempt or in the dungeon, and two heroes can use the same one.' },
+        { p: 'Slots are each hero\'s own, and each hero has **two setups**: one for the zones and bosses and one for the dungeon. Abilities can be swapped freely, just not in the middle of a boss attempt or in the dungeon, and two heroes can use the same one.' },
         { head: 'Scrolls', rows: only<[string, string]>(
-          when(chestsUnlocked(g), ['A chest', `${pct(SCROLLS.chest)} chance for one`]),
-          when(rareOn, ['An Elite', `${pct(SCROLLS.elite)} chance for one`]),
-          ['A Guardian, the first time', `Its floor divided by ${SCROLLS.guardPer}: ${guardScrolls(DUNGEON.guardEvery)} on floor ${DUNGEON.guardEvery}`],
+          when(chestsUnlocked(g), ['A Scroll Shard in a chest', `${CHEST.scrolls} Scrolls, times the rarity of the chest`]),
+          ['Some Floors in the dungeon, the first time', `${Object.values(DUNGEON.floors.rewards).filter(r => r.scrolls).map(r => r.scrolls).slice(0, 3).join(', ')} and more further up`],
           ['A boss, the first time', SCROLLS.boss.slice(0, Math.max(1, openZones(g).length)).join(', ')],
         ) },
         { p: `Scrolls and ability levels are **permanent and shared** by all heroes. Level n to n + 1 costs ${ABILITY.cost} × n × n Scrolls, up to level ${ABILITY.maxLevel}.` },

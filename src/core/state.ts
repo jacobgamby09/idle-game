@@ -1,5 +1,5 @@
 import Decimal from 'break_eternity.js';
-import { ABILITIES, HERO_NAMES, MAX_TIER, MOBS, PERKS, SHOP, SKILLS, SLOTS, type AbilityId, type BountyGoal, type PerkId, type RareKind, type ShopId, type SkillId, type SlotId } from './data';
+import { ABILITIES, CHEST, HERO_NAMES, MAX_TIER, MOBS, PERKS, RARITIES, SHARDS, SHOP, SKILLS, SLOTS, type AbilityId, type BountyGoal, type PerkId, type RareKind, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
 
 // Hele spillets tilstand. Kernen kender ikke til DOM'en, så den kan køre i både browser og Node.
 // Gold er Decimal, fordi den kan vokse sig stor. Kamptal er almindelige tal indtil videre.
@@ -48,6 +48,8 @@ export interface Fight {
   boss: string | null;
   /** Det floor, helten står på i dungeonen. 0 uden for den. */
   floor: number;
+  /** Rummet på floor'et (1 og op), kun i Floor-modellen (DUNGEON.floors i data.ts). */
+  room?: number;
   phase: 'walk' | 'fight' | 'dead';
   /** Nedtælling for 'walk' og 'dead'. */
   timer: number;
@@ -55,7 +57,7 @@ export interface Fight {
   /** Heltens angrebsbjælke, 0 til 1. */
   atk: number;
   enemy: Enemy | null;
-  /** Et særligt møde, der venter for enden af turen (fx 'mount:stag', 'chest:wooden' eller 'elite'). null er heltens mob. */
+  /** Et særligt møde, der venter for enden af turen (fx 'mount:stag', 'chest:chest' eller 'elite'). null er heltens mob. */
   next: string | null;
   /** Tælleværket for heltens abilities. Det findes først, når helten har en ability (se abilityRun i ability.ts). */
   ab?: AbilityRun;
@@ -94,6 +96,8 @@ export interface Hero {
   mount: string | null;
   /** Heltens slots til abilities (se ability.ts). Kun de første er åbne: resten åbner ved bestemte ascensions. */
   abilities: (AbilityId | null)[];
+  /** Heltens opsæt til Endless Dungeon: de samme slots med deres eget indhold, så helten ikke skal bygges om før hvert Floor. */
+  dungeonAbilities: (AbilityId | null)[];
   /** Mob-id, helten farmer. */
   target: string;
   fight: Fight;
@@ -113,7 +117,7 @@ export interface Lifetime {
   bossAttempts: number;
   /** Gold tjent i alt. Låser Gold-shoppen op. */
   gold: number;
-  /** Kister åbnet i alt. Den første låser sektionen Treasure op i shoppen. */
+  /** Kister fundet i alt (også dem, der ikke var plads til). Til 25. nov. 2026 var det kister åbnet i banen. Den første låser Treasure op i shoppen. */
   chests: number;
   /** Elites og Golden Mobs dræbt i alt. */
   elites: number;
@@ -175,14 +179,16 @@ export interface MasteryCounts {
 
 /** Endless Dungeon (se dungeon.ts). Rekorden er fælles for kontoen og åbner spillets systemer. */
 export interface DungeonState {
-  /** Det højeste floor, der er klaret. */
+  /** Det højeste Floor, der er klaret. */
   record: number;
   /** Åbningen er set: et nyt spil starter i dungeonen, og helten lander på sin mob, når den er død første gang. */
   seen: boolean;
   /** Forsøg i alt. */
   attempts: number;
-  /** Det floor, det seneste forsøg nåede (det sidste, der blev klaret). */
+  /** Det Floor, det seneste forsøg nåede (det sidste, der blev klaret). */
   last: number;
+  /** Det bedste rum, der er klaret på det næste Floor ("best 7/10"). Nulstilles, når Floor'et falder. */
+  best: number;
 }
 
 /** Abilities (se ability.ts): Scrolls og level pr. ability er fælles for kontoen og permanente. Level 0 er en ability, der ikke er låst op. */
@@ -199,6 +205,40 @@ export const newAbilities = (): AbilityState => ({
   scrolls: 0, earned: 0, from: { chest: 0, elite: 0, guard: 0, boss: 0 },
   level: Object.fromEntries(ABILITIES.map(a => [a.id, 0])) as Record<AbilityId, number>,
   bought: 0,
+});
+
+/**
+ * Kister og Shards (se chest.ts). Alt er fælles for kontoen og permanent.
+ * En kiste får sin rarity, når den findes, og ligger på lageret, til spilleren åbner den.
+ */
+export interface ChestState {
+  /** Sekunder, til den næste kiste dukker op i banen. Under 0 venter den på en helt i en zone. */
+  timer: number;
+  /** Chest Level og Chest XP mod det næste. */
+  level: number;
+  xp: number;
+  /** Kister på lageret pr. rarity (Normal til Mythic). */
+  stock: number[];
+  /** Shards, der kan bruges, og hvor mange der er fundet i alt. En Shard, der aldrig er fundet, vises som en silhuet. */
+  shards: Record<ShardId, number>;
+  found: Record<ShardId, number>;
+  /** De Shards, der sidder i kistens slots. Hver rarity husker sine egne. */
+  load: (ShardId | null)[][];
+  /** Tællere: kister fundet pr. rarity, åbnet i alt, og hvor mange der ikke var plads til. */
+  gotBy: number[];
+  opened: number;
+  over: number;
+  /** Helten (id), Gear Shards og Hero XP Shards følger: droppet fra dens mob, og XP til den. */
+  hero: string;
+}
+export const newChests = (): ChestState => ({
+  timer: CHEST.first, level: 1, xp: 0,
+  stock: RARITIES.map(() => 0),
+  shards: Object.fromEntries(SHARDS.map(d => [d.id, 0])) as Record<ShardId, number>,
+  found: Object.fromEntries(SHARDS.map(d => [d.id, 0])) as Record<ShardId, number>,
+  load: RARITIES.map(() => CHEST.slots.map(() => null)),
+  gotBy: RARITIES.map(() => 0), opened: 0, over: 0,
+  hero: 'hero-1',
 });
 
 export interface GameState {
@@ -223,6 +263,7 @@ export interface GameState {
   mastery: MasteryCounts;
   bounties: BountyState;
   abilities: AbilityState;
+  chests: ChestState;
   dungeon: DungeonState;
   lifetime: Lifetime;
 }
@@ -236,6 +277,7 @@ export function newHero(id: string, name: string, target = MOBS[0]!.id): Hero {
     stars: emptyPoints(),
     mount: null,
     abilities: [null, null, null],
+    dungeonAbilities: [null, null, null],
     target,
     // hp sættes til max-liv ved første tick.
     fight: { mode: 'farm', boss: null, floor: 0, phase: 'walk', timer: 0, hp: Infinity, atk: 0, enemy: null, next: null },
@@ -271,8 +313,9 @@ export function newGame(seed = 1): GameState {
     mastery: { kills: {}, bosses: {}, merges: 0, ascensions: 0, open: false },
     bounties: newBounties(),
     abilities: newAbilities(),
+    chests: newChests(),
     // Kernen starter et nyt spil på heltens mob. UI'et sender helten ind i dungeonen, når åbningen ikke er set (se dungeon.ts).
-    dungeon: { record: 0, seen: false, attempts: 0, last: 0 },
+    dungeon: { record: 0, seen: false, attempts: 0, last: 0, best: 0 },
     lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0, gold: 0, chests: 0, elites: 0, goldens: 0, eliteDrops: 0, goldenGold: 0, chestGold: 0, maxLevel: 1, levels: 0 },
   };
 }

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ABILITIES, ABILITY, abilitySlots, loadout, type AbilityId, BOSSES, ascensionUnlocked, atCap, bossDef, canAscend, chestDef, floorDef, fmt, leaveDungeon, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem, type GameEvent } from '../../core/index';
+  import { ABILITIES, ABILITY, abilitySlots, loadout, type AbilityId, BOSSES, ascensionUnlocked, atCap, bossDef, canAscend, dungeonFoe, floorRooms, fmt, leaveDungeon, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem, type GameEvent } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
   import { emit, game, go, onFrame, ui } from '../game.svelte';
   import Icon, { type IconName } from '../Icon.svelte';
@@ -17,13 +17,13 @@
   const hero = $derived(game.heroes[index]!);
   const inBoss = $derived(hero.fight.mode === 'boss' && !!hero.fight.boss);
   /** Det floor, helten står på i Endless Dungeon, eller null uden for den. */
-  const floor = $derived(hero.fight.mode === 'dungeon' && hero.fight.floor > 0 ? floorDef(hero.fight.floor) : null);
+  const floor = $derived(hero.fight.mode === 'dungeon' && hero.fight.floor > 0 ? dungeonFoe(hero.fight) : null);
   const mob = $derived(mobDef(hero.target));
   /** Et særligt møde (et vildt mount eller en kiste), der er på vej ind i banen eller står foran helten. */
   const wild = $derived.by(() => {
     const f = hero.fight, id = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : f.mode === 'farm' ? f.next : null;
     if (!id || isRareKind(id)) return null;
-    return isMountEnemy(id) ? `${mountDef(id).name} · rare` : chestDef(id).name;
+    return isMountEnemy(id) ? `${mountDef(id).name} · rare` : 'Chest';
   });
   /** Mobben er en Elite eller en Golden Mob: på vej ind i banen eller i kamp. */
   const rare = $derived.by(() => {
@@ -113,7 +113,7 @@
         </div>
       {/if}
       {#if chips.length}
-        <button type="button" class="abs" aria-label="Abilities: {chips.map(c => c.name).join(', ')}. Open Abilities" onclick={() => go('abilities', index)}>
+        <button type="button" class="abs" aria-label="Abilities: {chips.map(c => c.name).join(', ')}. Open Abilities" onclick={() => { ui.abilitySet = 'zones'; go('abilities', index); }}>
           {#each chips as c (c.id)}
             <span class="abchip" class:full={c.p >= 1} title={c.name}><Icon name={ABILITY_ICON[c.id]} size={13} /><i style="width:{c.p * 100}%"></i></span>
           {/each}
@@ -124,7 +124,7 @@
     {#snippet where()}
       <b>{floor ? 'Endless Dungeon' : zone.name}</b><br>
       {#if floor}
-        <span class="floorname">Floor {floor.floor}{floor.guard ? ' · Guardian' : ''}</span>
+        <span class="floorname">Floor {floor.floor} · {floor.guard ? 'Guardian' : `Room ${hero.fight.room ?? 1}/${floorRooms(floor.floor)}`}</span>
       {:else if inBoss}
         <span class="bossname">{bossDef(hero.fight.boss!).name}</span>
       {:else if wild}

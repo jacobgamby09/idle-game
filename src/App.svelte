@@ -1,10 +1,12 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ABILITIES, abilitiesAffordable, abilitiesUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, type GameEvent } from './core/index';
+  import { ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AwaySheet from './ui/AwaySheet.svelte';
   import BountiesScreen from './ui/BountiesScreen.svelte';
+  import ChestsScreen from './ui/ChestsScreen.svelte';
+  import ShardSheet from './ui/chest/ShardSheet.svelte';
   import DungeonRun from './ui/DungeonRun.svelte';
   import DungeonScreen from './ui/DungeonScreen.svelte';
   import Battle from './ui/battle/Battle.svelte';
@@ -65,12 +67,16 @@
   const abilitiesOpen = $derived(abilitiesUnlocked(game));
   const scrollBuys = $derived(abilitiesOpen ? abilitiesAffordable(game) : 0);
   const slotFree = $derived(abilitiesOpen && game.heroes.some(h => slotWaiting(game, h)));
+  /** Chests står som et låst felt, til den første kiste er fundet. Mærket viser, hvor mange kister der ligger på lageret. */
+  const chestsOpen = $derived(chestsUnlocked(game));
+  const stored = $derived(chestsOpen ? chestsStored(game) : 0);
   const locked = $derived<Partial<Record<Screen, string>>>({
     ...(abilitiesOpen ? {} : { abilities: `Floor ${unlockFloor('abilities')}` }),
     ...(bountiesOpen ? {} : { bounties: `Floor ${unlockFloor('bounties')}` }),
     ...(ascensionOpen ? {} : { ascension: `Floor ${unlockFloor('ascension')}` }),
     ...(masteryOpen ? {} : { mastery: `Floor ${unlockFloor('mastery')}` }),
     ...(shopOpen ? {} : { shop: `Floor ${unlockFloor('shop')}` }),
+    ...(chestsOpen ? {} : { chests: 'First chest' }),
     ...(mountsOpen ? {} : { mounts: 'Rare find' }),
   });
   const badges = $derived<Partial<Record<Screen, string>>>({
@@ -81,11 +87,12 @@
     mounts: ui.fresh.mounts ? 'NEW' : undefined,
     abilities: ui.fresh.abilities ? 'NEW' : slotFree ? '!' : scrollBuys ? String(scrollBuys) : undefined,
     bounties: ready ? String(ready) : ui.fresh.bounties ? 'NEW' : perks ? String(perks) : undefined,
+    chests: ui.fresh.chests ? 'NEW' : stored ? String(stored) : undefined,
     shop: ui.fresh.shop ? 'NEW' : buys ? String(buys) : undefined,
     gear: merges ? String(merges) : undefined,
     zones: bossReady ? '!' : undefined,
   });
-  const waiting = $derived(dungeonCall || merges > 0 || bossReady || points > 0 || ascendReady || buys > 0 || ready > 0 || perks > 0 || slotFree || scrollBuys > 0 || Object.keys(ui.fresh).length > 0);
+  const waiting = $derived(dungeonCall || merges > 0 || bossReady || points > 0 || ascendReady || buys > 0 || ready > 0 || perks > 0 || slotFree || scrollBuys > 0 || stored > 0 || Object.keys(ui.fresh).length > 0);
 
   // En bounty, der bliver klar, mens man står et andet sted end Battle og Bounties, får en besked. Den hentes kun på Bounties.
   // Det første tal er udgangspunktet (fx efter en genindlæsning) og giver ingen besked.
@@ -138,9 +145,10 @@
       if (ui.screen !== 'mastery' && ui.screen !== 'trophies') ui.fresh.mastery = true;
       toast(`<b>${masteryTierName(d, e.tier)} · ${d.name}</b> · ${masteryBonusText(d.bonus, d.step * e.tier)}`, 5000);
     }
-    if (e.t === 'chest' && e.first) {
-      if (ui.screen !== 'shop') ui.fresh.shop = true;
-      toast('<b>First chest</b> · Treasure upgrades are now in the Shop', 7000);
+    // Den første kiste har sit unlock-kort og åbner Treasure i shoppen. Derefter er en kiste en besked, når man ikke står på Chests (som viser den selv).
+    if (e.t === 'chest' && game.lifetime.chests === 1 && ui.screen !== 'shop') ui.fresh.shop = true;
+    if (e.t === 'chest' && !e.first && ui.screen !== 'chests') {
+      toast(e.stored ? `<b>${RARITIES[e.rarity]!.name} chest</b> found` : '<b>Chest storage is full</b> · the chest was lost', 4500);
     }
     if (e.t === 'mount') {
       const name = mountDef(e.mount).name;
@@ -151,7 +159,7 @@
     if (e.t === 'recruit' && ui.screen !== 'hero') ui.fresh.hero = true;
     // Mens forsøget fylder skærmen, står floors, Marks og det nye i dets egen oversigt (DungeonRun.svelte).
     const watched = !!ui.run;
-    if (e.t === 'floor' && e.scrolls > 0 && !watched) toast(`<b>Guardian down</b> · floor ${e.floor} · +${e.scrolls} Scrolls`, 4500);
+    if (e.t === 'floor' && e.first && !watched) toast(`<b>Floor ${e.floor} cleared</b>${e.scrolls > 0 ? ` · +${e.scrolls} Scrolls` : ''}`, 4500);
     // En ny ability fra en boss. Den første (fra floor'et, der åbner Abilities) har sit unlock-kort.
     if (e.t === 'ability' && e.id !== ABILITIES[0]!.id) {
       if (ui.screen !== 'abilities') ui.fresh.abilities = true;
@@ -164,8 +172,7 @@
     }
     if (e.t === 'dungeonEnd' && !watched) {
       const name = game.heroes.find(x => x.id === e.hero)?.name ?? 'Your hero';
-      if (e.record) toast(`<b>Floor ${e.reached}</b> · new record`, 5000);
-      else toast(e.left ? `<b>${name}</b> left the dungeon on floor ${e.reached + 1}` : `<b>${name}</b> fell on floor ${e.reached + 1} · the record is floor ${game.dungeon.record}`, 4500);
+      if (!e.won) toast(e.left ? `<b>${name}</b> left the dungeon on Floor ${e.from}` : `<b>${name}</b> fell on Floor ${e.from}`, 4500);
     }
     if (e.t === 'mobOpen') {
       const m = mobDef(e.mob);
@@ -207,7 +214,8 @@
       onFrame((dt, real) => {
         stepFx(game, real, dt);
         stepRates(real);
-        const target = game.gold.toNumber(), d = target - shownGold;
+        // Gold fra en kiste, der er ved at åbne, tæller først med, når låget springer (ui.hold).
+        const target = game.gold.toNumber() - ui.hold.gold, d = target - shownGold;
         shownGold = Math.abs(d) < .5 ? target : shownGold + d * Math.min(1, real * 9);
       }),
     ];
@@ -224,7 +232,7 @@
   <Opening />
   {:else if ui.run}
   <!-- Et forsøg i dungeonen låser alt andet, til det er slut. Beskeder kan stadig ses, og unlock-kort venter. -->
-  <DungeonRun />
+  {#key ui.run}<DungeonRun />{/key}
   <div class="toast-box low" aria-live="polite">
     {#each toasts as t (t.id)}
       <div class="toast">{@html t.html}</div>
@@ -234,7 +242,7 @@
   <header class="hud">
     <div class="hud-in">
       <span class="cur gold" title="Gold" bind:this={goldEl}><Icon name="coin" size={18} /><b>{fmt(shownGold)}</b></span>
-      {#if abilitiesOpen}<span class="cur scroll" title="Scrolls"><Icon name="scroll" size={18} /><b>{fmt(game.abilities.scrolls)}</b></span>{/if}
+      {#if abilitiesOpen}<span class="cur scroll" title="Scrolls"><Icon name="scroll" size={18} /><b>{fmt(game.abilities.scrolls - ui.hold.scrolls)}</b></span>{/if}
       {#if bountiesOpen}<span class="cur mark" id="hud-marks" title="Marks"><Icon name="mark" size={18} /><b>{fmt(game.bounties.marks)}</b></span>{/if}
       <button type="button" class="tag" title="Test speed (only for testing)" onclick={cycleSpeed}>Speed ×{ui.speed}</button>
     </div>
@@ -257,6 +265,8 @@
       <AbilitiesScreen />
     {:else if ui.screen === 'bounties' && bountiesOpen}
       <BountiesScreen />
+    {:else if ui.screen === 'chests' && chestsOpen}
+      <ChestsScreen />
     {:else if ui.screen === 'mounts' && mountsOpen}
       <MountsScreen />
     {:else if ui.screen === 'shop' && shopOpen}
@@ -290,6 +300,7 @@
   </div>
 
   {#if ui.mobSheet !== null}<MobSheet />{/if}
+  {#if ui.chest.shard !== null && ui.screen === 'chests'}<ShardSheet />{/if}
 
   {#if away.report}
     <AwaySheet report={away.report} onclose={() => (away.report = null)} />

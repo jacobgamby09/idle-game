@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  BOUNTY_CHAIN, CHEST_CHANCE, Decimal, MOUNT_CHANCE, RARE, SAVE_VERSION, SHOP, bountyCount, buyShop, chestTuning, fromSave, heroStats, isRareKind, masteryUnlocked, mobDef, mountTuning,
+  BOUNTY_CHAIN, Decimal, MOUNT_CHANCE, RARE, SAVE_VERSION, SHOP, bountyCount, buyShop, chestTuning, fromSave, heroStats, isRareKind, masteryUnlocked, mobDef, mountTuning,
   newGame, rareChance, rareUnlocked, respawnTime, setTarget, shopCost, shopSectionOpen, soak, tick, toSave, walkTime,
   type GameEvent, type GameState, type RareKind, shopShown, unlockFloor,
 } from './index';
@@ -9,7 +9,7 @@ const BASE = { elite: { ...RARE.elite }, golden: { ...RARE.golden } };
 afterEach(() => {
   Object.assign(RARE.elite, BASE.elite);
   Object.assign(RARE.golden, BASE.golden);
-  chestTuning.chance = CHEST_CHANCE;
+  chestTuning.on = true;
   mountTuning.chance = MOUNT_CHANCE;
 });
 
@@ -24,7 +24,7 @@ function bought(seed: number): GameState {
 
 /** Tvinger en ny tur, hvor det næste møde er `kind` (eller heltens almindelige mob), og spiller, til mobben er død, eller helten er. */
 function fight(s: GameState, kind: RareKind | null, ev: GameEvent[] = []): GameEvent[] {
-  chestTuning.chance = 0; mountTuning.chance = 0;
+  chestTuning.on = false; mountTuning.chance = 0;
   RARE.elite.chance = kind === 'elite' ? 1 : 0;
   RARE.golden.chance = kind === 'golden' ? 1 : 0;
   const h = s.heroes[0]!, from = ev.length;
@@ -79,7 +79,7 @@ describe('Elites og Golden Mobs', () => {
 
   it('kun i zonerne: ikke i et bossforsøg og ikke i dungeonen', () => {
     const s = bought(5), h = s.heroes[0]!;
-    RARE.elite.chance = 1; chestTuning.chance = 0; mountTuning.chance = 0;
+    RARE.elite.chance = 1; chestTuning.on = false; mountTuning.chance = 0;
     for (const mode of ['boss', 'dungeon'] as const) {
       h.fight = { ...h.fight, mode, boss: mode === 'boss' ? 'meadow-boss' : null, floor: mode === 'dungeon' ? 1 : 0, phase: 'dead', timer: 0, enemy: null, next: null };
       tick(s, 0.001);
@@ -87,9 +87,10 @@ describe('Elites og Golden Mobs', () => {
     }
   });
 
-  it('dukker op så tit, som chancen siger, ved siden af kister', () => {
+  it('dukker op så tit, som chancen siger (kister hænger ikke på terningen: de kommer på deres egen timer)', () => {
     const s = bought(7), h = s.heroes[0]!;
     mountTuning.chance = 0;
+    s.chests.timer = Infinity;
     const seen = { elite: 0, golden: 0, chest: 0 }, N = 40000;
     for (let i = 0; i < N; i++) {
       h.fight = { ...h.fight, phase: 'dead', timer: 0, enemy: null, next: null };
@@ -102,13 +103,12 @@ describe('Elites og Golden Mobs', () => {
     expect(seen.elite / N).toBeLessThan(0.065);
     expect(seen.golden / N).toBeGreaterThan(0.036);
     expect(seen.golden / N).toBeLessThan(0.044);
-    expect(seen.chest / N).toBeGreaterThan(0.017);
-    expect(seen.chest / N).toBeLessThan(0.023);
+    expect(seen.chest).toBe(0);
   });
 
   it('en Elite er heltens mob med mere liv og hårdere slag', () => {
     const s = bought(2), h = s.heroes[0]!, m = mobDef('slime');
-    chestTuning.chance = 0; mountTuning.chance = 0; RARE.elite.chance = 1;
+    chestTuning.on = false; mountTuning.chance = 0; RARE.elite.chance = 1;
     h.fight = { ...h.fight, phase: 'dead', timer: 0, enemy: null, next: null };
     tick(s, 0.001);
     expect(h.fight.next).toBe('elite');
@@ -184,7 +184,7 @@ describe('Elites og Golden Mobs', () => {
   it('en Elite går tabt, hvis helten sendes til en anden mob', () => {
     const s = bought(9), h = s.heroes[0]!;
     s.kills.slime = mobDef('wolf').unlock;
-    chestTuning.chance = 0; mountTuning.chance = 0; RARE.elite.chance = 1;
+    chestTuning.on = false; mountTuning.chance = 0; RARE.elite.chance = 1;
     h.fight = { ...h.fight, phase: 'dead', timer: 0, enemy: null, next: null };
     tick(s, 0.001);
     RARE.elite.chance = 0;
@@ -227,8 +227,8 @@ describe('Trin 1: tempo, Mastery og gemmets version 10', () => {
       edit(file.state);
       return fromSave(file)!.state;
     };
-    expect(SAVE_VERSION).toBe(11);
-    // Mastery lå på floor 10: en rekord fra 10 til 29 har åbnet den, og den lukker ikke igen.
+    expect(SAVE_VERSION).toBe(13);
+    // Mastery lå på det gamle floor 10: en rekord fra 10 til 29 har åbnet den, og den lukker ikke igen (heller ikke nu, hvor rekorden regnes om til Floors).
     expect(masteryUnlocked(old(st => { st.dungeon.record = 9; }))).toBe(false);
     expect(masteryUnlocked(old(st => { st.dungeon.record = 10; }))).toBe(true);
     expect(masteryUnlocked(old(st => { st.dungeon.record = 29; }))).toBe(true);

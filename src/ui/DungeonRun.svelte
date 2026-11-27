@@ -1,51 +1,63 @@
 <script lang="ts">
   // Et forsøg i Endless Dungeon fylder hele skærmen, som åbningen (Jacobs ønske 23. nov. 2026):
-  // HUD, menu og bundbar er væk, til forsøget er slut, og spilleren har set, hvor langt helten kom.
+  // HUD, menu og bundbar er væk, til forsøget er slut, og spilleren har set, hvordan det gik.
+  // Et forsøg er ét Floor (26. nov. 2026): rummene og Guardianen står som ruder under banen, og når Guardianen falder,
+  // kommer sejrskortet med det, Floor'et gav og åbnede. Åbnede det ikke et nyt system, kan det næste Floor prøves med det samme.
   // Spillet kører videre imens, så de andre helte farmer. Unlock-kort venter, til man er ude igen.
-  // Tallene i oversigten læses fra tilstanden og ikke fra hændelser, så de også passer, hvis fanen var skjult undervejs.
+  // Udfaldet læses fra tilstanden og ikke kun fra hændelser, så det også passer, hvis fanen var skjult undervejs.
   import { onMount } from 'svelte';
-  import { DUNGEON, DUNGEON_UNLOCKS, abilitiesUnlocked, guardScrolls, heroStats, isGuardFloor, leaveDungeon, type GameEvent } from '../core/index';
+  import { DUNGEON, DUNGEON_UNLOCKS, abilitiesUnlocked, canEnterDungeon, dungeonFoe, enterDungeon, floorInfo, floorRooms, fmt, heroStats, leaveDungeon, type GameEvent } from '../core/index';
   import { drawLane } from './battle/lane';
-  import { SPEEDS, emit, game, go, onEvent, onFrame, ui } from './game.svelte';
+  import { SPEEDS, emit, game, go, onEvent, onFrame, save, ui } from './game.svelte';
+  import { floorRewardParts } from './labels';
 
   // Forsøget, som det så ud, da helten gik ind (sat af DungeonScreen).
   const run = ui.run!;
+  const floor = run.from;
+  const rooms = floorRooms(floor);
+  /** Floor'ets zone. Når forsøget er slut, bliver banen her uden nogen fjende, selv om helten i kernen er på vej hjem til sin mob. */
+  const zone = floorInfo(floor).guard.zone;
   const hero = $derived(game.heroes.find(h => h.id === run.hero) ?? game.heroes[0]!);
   const inside = $derived(hero.fight.mode === 'dungeon');
-  /** Det floor, helten står på. Efter forsøget bliver det stående på det sidste. */
-  let floor = $state(run.from);
-  $effect(() => { if (inside && hero.fight.floor > 0) floor = hero.fight.floor; });
+  /** Rummet, helten står i (Guardianen er det sidste). Efter forsøget bliver det stående. */
+  let room = $state(1);
+  $effect(() => { if (inside && (hero.fight.room ?? 0) > 0) room = hero.fight.room!; });
+  const foe = $derived(inside ? dungeonFoe(hero.fight) : null);
 
   let canvas: HTMLCanvasElement;
   let over = $state(false);
+  let won = $state(false);
   let left = $state(false);
-  /** Hvornår banen fryser, så dødens gnister når at falde til ro. */
+  /** Rum, der blev klaret i forsøget, og det Gold, Floor'et gav (fra hændelsen, når den er set). */
+  let cleared = $state(0);
+  let gold = $state(0);
+  /** Hvornår banen fryser, så de sidste gnister når at falde til ro. */
   let freeze = 0;
   let button: HTMLButtonElement | undefined = $state();
 
-  function down(retreated = false) {
+  function end(e?: GameEvent & { t: 'dungeonEnd' }) {
     if (over) return;
     over = true;
-    left = retreated;
+    won = e ? !!e.won : game.dungeon.record >= floor;
+    left = !!e?.left;
+    cleared = won ? rooms : e?.room ?? room - 1;
     freeze = performance.now() + 900;
   }
   onMount(() => {
     const offs = [
-      onFrame(() => { if (!over || performance.now() < freeze) drawLane(canvas, game, hero, true); }),
-      onEvent(e => { if (e.t === 'dungeonEnd' && e.hero === run.hero) down(!!e.left); }),
+      onFrame(() => { if (!over || performance.now() < freeze) drawLane(canvas, game, hero, true, inside ? null : zone); }),
+      onEvent(e => {
+        if (e.t === 'floor' && e.hero === run.hero && e.first) gold = e.gold;
+        if (e.t === 'dungeonEnd' && e.hero === run.hero) end(e);
+      }),
     ];
     return () => offs.forEach(off => off());
   });
   // Er helten ude af dungeonen uden en hændelse (fx fordi fanen var skjult, og tiden blev spillet imens), er forsøget slut.
-  $effect(() => { if (!inside) down(); });
+  $effect(() => { if (!inside) end(); });
   $effect(() => { if (over) button?.focus(); });
 
   // ---------- mens forsøget kører ----------
-  /** De ti floors frem til den næste vogter, som skal klares på ét liv. */
-  const stretch = $derived.by(() => {
-    const first = Math.floor((floor - 1) / DUNGEON.guardEvery) * DUNGEON.guardEvery + 1;
-    return Array.from({ length: DUNGEON.guardEvery }, (_, i) => first + i);
-  });
   const hp = $derived(Math.max(0, Math.min(1, hero.fight.hp / heroStats(game, hero).maxHp)));
 
   function retreat() {
@@ -58,22 +70,22 @@
   }
 
   // ---------- når det er slut ----------
-  const record = $derived(game.dungeon.record);
-  const beaten = $derived(record > run.record);
-  /** Det højeste floor, helten klarede i forsøget. */
-  const reached = $derived(over ? game.dungeon.last : floor - 1);
-  const cleared = $derived(Math.max(0, reached - run.from + 1));
-  /** Scrolls fra vogtere, der faldt for første gang. */
-  const scrolls = $derived.by(() => {
-    let n = 0;
-    for (let f = run.record + 1; f <= record; f++) if (isGuardFloor(f)) n += guardScrolls(f);
-    return n;
-  });
-  const opened = $derived(DUNGEON_UNLOCKS.filter(u => u.floor > run.record && u.floor <= record));
+  /** Det, Floor'et gav ud over Gold: Scrolls, Shards og en kiste. Scrolls nævnes kun, når Abilities er åbne. */
+  const gives = $derived(won ? floorRewardParts(DUNGEON.floors.rewards[floor], abilitiesUnlocked(game)) : []);
+  const opened = $derived(won ? DUNGEON_UNLOCKS.filter(u => u.floor === floor) : []);
+  /** Det næste Floor kan prøves med det samme, når sejren ikke åbnede et nyt system. */
+  const canNext = $derived(won && opened.length === 0 && canEnterDungeon(game, hero));
 
   function done() {
     ui.run = null;
     go('dungeon');
+  }
+  function tryNext() {
+    const before = game.dungeon.record;
+    if (!enterDungeon(game, hero)) return;
+    save();
+    // Et nyt forsøg er en ny skærm (App.svelte bygger den forfra, når ui.run skifter).
+    ui.run = { hero: hero.id, from: hero.fight.floor, record: before };
   }
 </script>
 
@@ -82,39 +94,55 @@
 
   <header>
     <span class="kick">Endless Dungeon</span>
-    <b>Floor {over ? (beaten ? reached : reached + 1) : floor}</b>
-    <span class="who" class:good={over && beaten}>
-      {#if !over}{hero.name} · Record {run.record ? `floor ${run.record}` : 'none yet'}
-      {:else if beaten}New record
+    {#if over && won}
+      <b class="win">Floor {floor} cleared!</b>
+    {:else}
+      <b>Floor {floor}</b>
+    {/if}
+    <span class="who" class:good={over && won}>
+      {#if !over}{hero.name} · {foe?.guard ? 'Guardian' : `Room ${room}/${rooms}`}
+      {:else if won}New record
       {:else if left}{hero.name} left the dungeon
-      {:else}{hero.name} fell here{/if}
+      {:else if cleared >= rooms - 1}{hero.name} fell to the Guardian
+      {:else}{hero.name} fell in room {cleared + 1}{/if}
     </span>
   </header>
 
-  <canvas bind:this={canvas} class:dim={over && !left} aria-label="{hero.name} fighting in the dungeon"></canvas>
+  <canvas bind:this={canvas} class:dim={over && !won && !left} aria-label="{hero.name} fighting in the dungeon"></canvas>
 
   {#if !over}
     <div class="life">
       <div class="row"><span>Health</span><b>{Math.round(hp * 100)}%</b></div>
       <div class="meter hp" role="img" aria-label="Health {Math.round(hp * 100)}%"><i style="width:{hp * 100}%"></i></div>
-      <ol class="stretch" aria-label="Floors to the next Guardian">
-        {#each stretch as f (f)}
-          <li class:done={f < floor} class:now={f === floor} class:guard={isGuardFloor(f)} title="Floor {f}{isGuardFloor(f) ? ' · Guardian' : ''}"></li>
+      <ol class="stretch" style="grid-template-columns:repeat({rooms}, minmax(0, 1fr))" aria-label="Room {room} of {rooms}">
+        {#each { length: rooms } as _, i (i)}
+          <li class:done={i + 1 < room} class:now={i + 1 === room} class:guard={i + 1 === rooms} title={i + 1 === rooms ? 'Guardian' : `Room ${i + 1}`}></li>
         {/each}
       </ol>
       <button type="button" class="out" onclick={retreat}>Retreat</button>
     </div>
   {:else}
-    <div class="result" aria-live="polite">
+    <div class="result" class:victory={won} aria-live="polite">
       <dl>
-        <div><dt>Floors cleared</dt><dd>{cleared}</dd></div>
-        <div><dt>Record</dt><dd class:good={beaten}>{#if beaten}Floor {run.record} → {record}{:else}Floor {record}{/if}</dd></div>
-        {#if scrolls > 0 && abilitiesUnlocked(game)}<div><dt>Scrolls</dt><dd class="mk">+{scrolls}</dd></div>{/if}
-        {#each opened as u (u.id)}
-          <div><dt>Floor {u.floor}</dt><dd class="new">{u.name}{u.built ? ' unlocked' : ' · coming later'}</dd></div>
-        {/each}
+        {#if won}
+          {#if gold > 0}<div><dt>Gold</dt><dd class="gd">+{fmt(gold)}</dd></div>{/if}
+          {#each gives as g (g.text)}
+            <div><dt>Reward</dt><dd style="color:{g.color}">{g.text}</dd></div>
+          {/each}
+          {#each opened as u (u.id)}
+            <div><dt>Unlocked</dt><dd class="new">{u.name}{u.built ? '' : ' · coming later'}</dd></div>
+          {/each}
+          <div><dt>Record</dt><dd class="good">{run.record ? `Floor ${run.record} → ${floor}` : `Floor ${floor}`}</dd></div>
+        {:else}
+          <div><dt>Rooms cleared</dt><dd>{cleared}/{rooms}</dd></div>
+          {#if game.dungeon.best > 0 && floor === game.dungeon.record + 1}<div><dt>Best</dt><dd>{game.dungeon.best}/{rooms}</dd></div>{/if}
+          <div><dt>Record</dt><dd>{game.dungeon.record ? `Floor ${game.dungeon.record}` : 'None yet'}</dd></div>
+        {/if}
       </dl>
-      <button type="button" class="btn primary" bind:this={button} onclick={done}>Continue</button>
+      <div class="btns">
+        <button type="button" class="btn" class:primary={!canNext} bind:this={button} onclick={done}>Continue</button>
+        {#if canNext}<button type="button" class="btn primary" onclick={tryNext}>Try Floor {floor + 1}</button>{/if}
+      </div>
     </div>
   {/if}
 </div>
@@ -125,6 +153,8 @@
   header { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
   .kick { font: 700 11px var(--f-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
   header b { font: 700 26px var(--f-mono); font-stretch: 112.5%; font-variant-numeric: tabular-nums; }
+  header b.win { color: var(--hero); text-transform: uppercase; letter-spacing: .04em; animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); }
+  @keyframes pop { from { transform: scale(.8); opacity: 0; } }
   .who { font: 600 12px var(--f-mono); color: var(--muted); }
   .who.good { color: var(--hero); }
   canvas { display: block; width: 100%; height: 112px; border: 1.5px solid var(--accent); border-radius: 12px; transition: filter .8s ease; }
@@ -135,9 +165,9 @@
   .row span { font: 600 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
   .row b { font: 700 13px var(--f-mono); font-variant-numeric: tabular-nums; }
   .meter.hp i { display: block; height: 100%; background: var(--hero); transition: width .12s linear; }
-  /* De ti floors på ét liv: klarede er mint, det nuværende har en kant, og vogteren står sidst i fjendens farve. */
-  .stretch { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
-  .stretch li { height: 8px; border-radius: 3px; background: var(--rule); }
+  /* Floor'ets rum på ét liv: klarede er mint, det nuværende er lyst, og Guardianen står sidst i fjendens farve. */
+  .stretch { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
+  .stretch li { height: 12px; border-radius: 3px; background: var(--rule); }
   .stretch li.guard { background: none; border: 1.5px solid var(--enemy); }
   .stretch li.done { background: var(--hero); border: 0; }
   .stretch li.now { background: var(--ink); }
@@ -147,13 +177,15 @@
   .result { align-items: stretch; animation: in .7s ease-out; }
   @keyframes in { from { opacity: 0; transform: translateY(8px); } }
   dl { margin: 0; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+  .victory dl { border: 1.5px solid var(--hero); }
   dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 12px; border-top: 1px solid var(--rule); }
   dl div:first-child { border-top: 0; }
   dt { font: 600 11px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   dd { margin: 0; font: 700 13px var(--f-mono); font-variant-numeric: tabular-nums; text-align: right; }
   dd.good { color: var(--hero); }
-  dd.mk { color: var(--scroll); }
+  dd.gd { color: var(--gold); }
   dd.new { color: var(--accent); }
-  .result .btn { align-self: center; min-width: 140px; margin-top: 6px; }
-  @media (prefers-reduced-motion: reduce) { .result { animation: none; } canvas, .meter.hp i { transition: none; } }
+  .btns { display: flex; justify-content: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+  .btns .btn { min-width: 140px; }
+  @media (prefers-reduced-motion: reduce) { .result, header b.win { animation: none; } canvas, .meter.hp i { transition: none; } }
 </style>

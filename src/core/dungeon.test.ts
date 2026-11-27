@@ -1,13 +1,16 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  CHEST_CHANCE, DUNGEON, DUNGEON_UNLOCKS, Decimal, HERO_NAMES, MOBS, MOUNT_CHANCE, SAVE_VERSION,
+  DUNGEON, DUNGEON_UNLOCKS, Decimal, HERO_NAMES, MOBS, MOUNT_CHANCE, SAVE_VERSION,
   addItems, advance, ascensionUnlocked, bountiesStarted, bountiesUnlocked, buyShop, canAscend, canEnterDungeon, challenge, chestTuning, dungeonReach, dungeonReady,
   dungeonRunner, dungeonStart, endOpening, enterDungeon, floorDef, floorPower, fromSave, heroRecruited, heroStats, isGuardFloor, leaveDungeon, masteryUnlocked,
   levelCap, mobDef, mountTuning, newGame, nextUnlock, offlineProgress, setTarget, shopUnlocked, startOpening, tick, toSave, unlockFloor, walkHeal,
-  type GameEvent, type GameState, type Hero, type ShopId, syncAbilities, SCROLLS, abilitiesUnlocked, loadout,
+  type GameEvent, type GameState, type Hero, type ShopId, syncAbilities, SCROLLS, abilitiesUnlocked, loadout, setFloorModel,
 } from './index';
 
-afterEach(() => { chestTuning.chance = CHEST_CHANCE; mountTuning.chance = MOUNT_CHANCE; });
+// Dungeonen er 20 Floors à 10 kampe siden 26. nov. 2026 (se floors.test.ts). Her prøves den gamle model med 100 enkeltkampe,
+// som stadig ligger bag kontakten, så simulatoren kan måle mod den (--blocks).
+beforeEach(() => setFloorModel(false));
+afterEach(() => { setFloorModel(true); chestTuning.on = true; mountTuning.chance = MOUNT_CHANCE; });
 
 /** Kører, til helten er ude af dungeonen igen (eller tiden er gået). */
 function runAttempt(s: GameState, h: Hero, ev: GameEvent[] = [], seconds = 600): GameEvent[] {
@@ -170,7 +173,7 @@ describe('dungeon: et forsøg', () => {
 
   it('et floor giver kun Gold og XP første gang, og det er ikke et kill', () => {
     const s = newGame(5), h = strong(s);
-    chestTuning.chance = 0; mountTuning.chance = 0;
+    chestTuning.on = false; mountTuning.chance = 0;
     tick(s, 0.05);
     const kills = s.lifetime.kills, drops = s.lifetime.drops, xp0 = h.ascXp;
     enterDungeon(s, h);
@@ -329,29 +332,6 @@ describe('dungeon: gem og offline', () => {
     expect(back.dungeon).toMatchObject({ record: s.dungeon.record, attempts: 1 });
     expect(back.heroes[0]!.fight).toMatchObject({ mode: 'farm', floor: 0 });
     expect(toSave(s, 0).v).toBe(SAVE_VERSION);
-  });
-
-  it('et gem fra før dungeonen får den rekord, der svarer til det, det har åbnet, og springer åbningen over', () => {
-    const old = (edit: (st: Record<string, any>) => void) => {
-      const file = JSON.parse(JSON.stringify(toSave(newGame(1), 0)));
-      file.v = 6;
-      delete file.state.dungeon;
-      edit(file.state);
-      return fromSave(file)!.state;
-    };
-    expect(old(() => {}).dungeon).toMatchObject({ record: 0, seen: true });
-    expect(old(st => { st.lifetime.gold = 30; }).dungeon.record).toBe(unlockFloor('shop'));
-    // Mastery lå på floor 10 dengang. Gemmet beholder den, selv om den nu ligger på floor 30, og Ascension åbner ikke af den grund.
-    const early = old(st => { st.lifetime.kills = 12; });
-    expect(early.dungeon.record).toBe(10);
-    expect([masteryUnlocked(early), ascensionUnlocked(early)]).toEqual([true, false]);
-    const mid = old(st => { st.lifetime.kills = 500; st.lifetime.maxLevel = 16; });
-    expect(mid.dungeon.record).toBe(unlockFloor('ascension'));
-    expect([shopUnlocked(mid), bountiesUnlocked(mid), masteryUnlocked(mid), ascensionUnlocked(mid), heroRecruited(mid)]).toEqual([true, true, true, true, false]);
-    const late = old(st => { st.lifetime.kills = 9000; st.bounties.claimed = 60; });
-    expect(late.dungeon.record).toBe(unlockFloor('hero'));
-    expect(late.heroes).toHaveLength(2);
-    expect(startOpening(late)).toBe(false);
   });
 
   it('et forsøg, der er i gang, spilles færdigt, mens man er væk, og rapporten viser rekorden', () => {

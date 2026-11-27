@@ -1,5 +1,5 @@
 // Bindeleddet mellem kernen og UI'et: spillets tilstand, game loop, hændelser, gemning og offline-tid.
-import { RARE, advance, chestTuning, cloneState, dungeonRunner, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, startOpening, STEP, toSave, type GameEvent, type GameState, type OfflineReport } from '../core/index';
+import { CHEST, RARE, advance, chestTuning, cloneState, dungeonRunner, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, startOpening, STEP, toSave, type GameEvent, type GameState, type OfflineReport, type ShardId } from '../core/index';
 import { duration } from './labels';
 import { TITLES, type Screen } from './screens';
 import { toast } from './toasts.svelte';
@@ -54,10 +54,19 @@ export const ui = $state({
   /** En zone, Zones skal folde ud næste gang (sat af unlock-kortet for en ny zone). Zones nulstiller den. */
   zone: null as string | null,
   /**
-   * Et forsøg i Endless Dungeon, der fylder skærmen (se DungeonRun.svelte): helten, floor'et, den gik ind på, og rekorden før.
+   * Et forsøg i Endless Dungeon, der fylder skærmen (se DungeonRun.svelte): helten, det Floor, den gik ind på, og rekorden før.
    * Sat, når helten sendes ind, og nulstillet, når spilleren har set, hvordan det gik. Imens er resten af UI'et væk.
    */
   run: null as { hero: string; from: number; record: number } | null,
+  /** Hvilket af heltens to opsæt Abilities-skærmen viser: det til zoner og bosser eller det til dungeonen. */
+  abilitySet: 'zones' as 'zones' | 'dungeon',
+  /** Chest-skærmen: den valgte rarity (0 til 4), og den Shard, hvis ark er åbent (se chest/ShardSheet.svelte), eller null. */
+  chest: { sel: 0, shard: null as ShardId | null },
+  /**
+   * Gold og Scrolls, som en kiste har givet, men som HUD'en ikke viser endnu: kernen giver alt, i det øjeblik der trykkes Open,
+   * og tallene i HUD'en følger først med, når låget springer (se ChestsScreen.svelte).
+   */
+  hold: { gold: 0, scrolls: 0 },
   speed: 1,
   /** Skærme, der lige er låst op og ikke er åbnet endnu. De får et NEW-mærke i menuen. */
   fresh: Object.fromEntries((boot?.fresh ?? []).filter(k => k in TITLES).map(k => [k, true])) as Partial<Record<Screen, true>>,
@@ -71,7 +80,7 @@ export const away = $state({ report: null as OfflineReport | null });
 
 // Kun på udviklingsserveren: en dør ind til tilstanden, så sjældne ting (fx et mount) kan prøves i browseren.
 // `away.report` kan sættes for at se oversigten "While you were away" uden at vente.
-if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (globalThis as Record<string, unknown>).__warden = { game, mountTuning, chestTuning, rare: RARE, away };
+if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (globalThis as Record<string, unknown>).__warden = { game, mountTuning, chestTuning, chest: CHEST, rare: RARE, away };
 
 export const SPEEDS = [1, 4, 16] as const;
 
@@ -164,7 +173,7 @@ function catchUp(seconds: number): void {
 }
 
 /** Hændelser, der er værd at gemme med det samme, så de ikke kan gå tabt i de sidste sekunder før et gem. */
-const SAVE_ON = new Set<GameEvent['t']>(['bossWin', 'newTier', 'trophy', 'unlock', 'levelUp', 'mount', 'floorUnlock', 'recruit', 'dungeonEnd', 'mobOpen']);
+const SAVE_ON = new Set<GameEvent['t']>(['bossWin', 'newTier', 'trophy', 'unlock', 'levelUp', 'mount', 'floorUnlock', 'recruit', 'dungeonEnd', 'mobOpen', 'chest']);
 
 /**
  * Starter game loop. Den tegner med requestAnimationFrame, og en reserve-timer holder spillet i gang, når der ikke tegnes.
@@ -231,6 +240,8 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.mobSheet = null;
   ui.zone = null;
   ui.run = null;
+  ui.chest = { sel: 0, shard: null };
+  ui.hold = { gold: 0, scrolls: 0 };
   ui.fresh = {};
   unlocks.queue.length = 0;
   away.report = null;

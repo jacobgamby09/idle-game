@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ABILITIES, BOUNTY_CHAIN, DUNGEON_UNLOCKS, RARE, SAVE_VERSION, SHOP,
   abilitiesUnlocked, bossScrolls, bountiesUnlocked, equipAbility, fromSave, gainScrolls, grantAbility, guardScrolls, newGame, offlineProgress, shopCost, shopDef,
-  shopEffect, shopShown, toSave, unlockFloor, upgradeAbility,
+  shopEffect, shopShown, toSave, unlockFloor, upgradeAbility, OLD_UNLOCK_FLOORS,
   type ShopId,
 } from './index';
 
@@ -16,7 +16,8 @@ describe('Trin 2: shoppen', () => {
     expect(top('bounty')).toBeCloseTo(1);
     expect(top('sharpen')).toBeCloseTo(0.3);
     expect(top('toughen')).toBeCloseTo(0.3);
-    expect(top('scout')).toBeCloseTo(0.02);
+    // Scout er sekunder mellem to kister (25. nov. 2026): fem trin tager 15 minutter ned til 7,5.
+    expect(top('scout')).toBe(450);
     expect(top('haul')).toBeCloseTo(1);
     expect(top('tracker')).toBeCloseTo(1 / 4000);
     for (const d of SHOP) expect(d.max).toBeLessThanOrEqual(10);
@@ -52,12 +53,13 @@ describe('Trin 2: shoppen', () => {
 });
 
 describe('Trin 2: rækkefølgen', () => {
-  it('Abilities åbner på floor 5 og Bounties på floor 10', () => {
-    expect(unlockFloor('abilities')).toBe(5);
-    expect(unlockFloor('bounties')).toBe(10);
+  it('Abilities åbner før Bounties (Floor 2 og 4; i den gamle model floor 5 og 10)', () => {
+    expect(unlockFloor('abilities')).toBe(2);
+    expect(unlockFloor('bounties')).toBe(4);
+    expect([OLD_UNLOCK_FLOORS.abilities, OLD_UNLOCK_FLOORS.bounties]).toEqual([5, 10]);
     expect(DUNGEON_UNLOCKS.find(u => u.id === 'abilities')?.built).toBe(true);
     const s = newGame();
-    s.dungeon.record = 5;
+    s.dungeon.record = 2;
     expect([abilitiesUnlocked(s), bountiesUnlocked(s)]).toEqual([true, false]);
   });
 
@@ -79,7 +81,7 @@ describe('Trin 2: gemmets version 11', () => {
   };
 
   it('et nyt trin er to gamle, og et halvt rundes op', () => {
-    expect(SAVE_VERSION).toBe(11);
+    expect(SAVE_VERSION).toBe(13);
     const s = old(st => { Object.assign(st.shop, { stride: 5, recovery: 4, rest: 10, bounty: 20, sharpen: 5, toughen: 1, scout: 0, haul: 9, tracker: 10 }); });
     expect(s.shop).toMatchObject({ stride: 5, recovery: 4, rest: 5, bounty: 10, sharpen: 3, toughen: 1, scout: 0, haul: 5, tracker: 5 });
   });
@@ -110,7 +112,7 @@ describe('Trin 2: gemmets version 11', () => {
 
   it('Scrolls, level og heltens slots gemmes', () => {
     const s = newGame(2), h = s.heroes[0]!;
-    s.dungeon.record = 20; s.dungeon.seen = true;
+    s.dungeon.record = unlockFloor('ascension'); s.dungeon.seen = true;
     grantAbility(s, 'power'); grantAbility(s, 'flurry');
     h.ascensions = 3;
     expect(equipAbility(s, h, 1, 'flurry')).toBe(true);
@@ -131,22 +133,24 @@ describe('Trin 2: gemmets version 11', () => {
 describe('Trin 2: While you were away', () => {
   it('tæller Scrolls, kister, Elites og Golden Mobs hver for sig', () => {
     const s = newGame(3), h = s.heroes[0]!;
-    s.dungeon.record = 20; s.dungeon.seen = true;
+    s.dungeon.record = unlockFloor('ascension'); s.dungeon.seen = true;
     h.level = 16;
     s.gear.weapon.best = 2; s.gear.armor.best = 2;
     s.shop.elites = 1; s.shop.goldens = 1;
     grantAbility(s, 'power');
     const r = offlineProgress(s, 2 * 3600);
     expect(r.chests).toBeGreaterThan(0);
-    expect(r.chestGold).toBeGreaterThan(0);
+    expect(r.chestsBy.reduce((a, b) => a + b, 0) + r.chestsOver).toBe(r.chests);
     expect(r.elites.n).toBeGreaterThan(0);
     expect(r.elites.drops).toBeGreaterThanOrEqual(r.elites.n);
     expect(r.goldens.n).toBeGreaterThan(0);
     expect(r.goldens.gold).toBeGreaterThan(0);
-    expect(r.scrolls.total).toBeGreaterThan(0);
+    // Kister og Elites giver ikke længere Scrolls direkte: de giver Shards, og Scrolls kommer, når en kiste åbnes.
+    expect(Object.values(r.shards).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
     expect(r.scrolls.total).toBe(r.scrolls.chest + r.scrolls.elite + r.scrolls.guard + r.scrolls.boss);
     expect(r.scrolls.total).toBe(s.abilities.earned);
-    // Guldet fra de sjældne møder er en del af det hele.
-    expect(r.gold.toNumber()).toBeGreaterThan(r.chestGold + r.goldens.gold);
+    // Guldet fra de sjældne møder er en del af det hele. Kisterne ligger på lageret og har ikke givet noget endnu.
+    expect(r.gold.toNumber()).toBeGreaterThan(r.goldens.gold);
+    expect(s.lifetime.chestGold).toBe(0);
   });
 });

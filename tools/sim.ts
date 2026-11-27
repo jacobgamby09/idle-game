@@ -6,7 +6,7 @@
 //   --solo    Hero 2 kommer aldrig (til sammenligning)
 //   --noshop  botten køber ikke i Gold-shoppen (til sammenligning)
 //   --nomount  mountet dukker ikke op i banen (til at vise, at hver boss kan falde uden)
-//   --nochest  ingen kister i banen (til sammenligning)
+//   --nochest  ingen kister (til sammenligning)
 //   --nobounty  botten henter ikke bounties og køber ingen perks (til sammenligning)
 //   --mount   start med mountet på dette level (standard 0)
 //   --redeem=never  botten ascender aldrig (til at vise, at man går i stå uden ascension). Ellers ascender den, når helten står på sit loft
@@ -31,25 +31,39 @@
 //   --oldtempo  Stride og Recovery som før 25. nov. 2026 (10 trin à 0,2 s og 8 trin fra 10 s), til sammenligning.
 //   --save    botten sparer op til Elites og Golden Mobs og køber intet andet imens. Ellers købes de, når de er det billigste, der er råd til.
 //   --latepow=1.5  gør shoppens vækst fra trin 3 stejlere (late opløftet i denne potens). --goldgrowth=1.35: hvor meget mobbernes Gold vokser pr. trin i power (1,5 i spillet).
+//   Kister og Shards (The Chest & Shards, Fase 1) er spillets egne siden 25. nov. 2026, og botten åbner kister ved hvert besøg. Flagene flytter CHEST i data.ts:
+//             én fælles kiste-timer (--cfirst=150, --cevery=900 sek, Scout trækker --cscout=90 sek fra pr. trin), et lager (--ccap=10, --ccapper=2 pr. Chest Level,
+//             --cdrip=0.225 af en basis-kistes Chest XP, når det er fuldt), Chest XP (--cxpbase=250, --cxpgrow=1.4, --cxpshard=10),
+//             udbyttet (--cgold=20 og --cgoldshard=80 kills' Gold, --cscrolls=19, --cgear=5, --cheroxp=30, --cecho=0.25)
+//             og Shards' chancer (--rcxp, --rgold, --rhero pr. kill, --rgolden pr. Golden Mob, --rscroll, --rgear, --recho pr. Elite). --copen=14400 åbner kun hver 4. time.
+//             Rarity rulles ved fund (Normal ×1 til Mythic ×12; --codds=2 ganger chancen for de sjældne, --cupgrade=0.05 er chancen for et trin op ved åbning),
+//             og slots kommer på --cslot3=5 og --cslot4=12. Botten gemmer Scroll, Gear og Echo Shards til Rare og op (--csave=1 er den laveste rarity, de bruges i,
+//             og --creserve=6 er, hvor mange den holder tilbage). --cbot=naive bruger samme rækkefølge på alle kister, og --cloot lader den vælge loot frem for Chest XP.
 //   --noabilities  slår Abilities og Scrolls fra (til sammenligning). Botten vælger ellers de abilities, der giver mest (mod bossen, i dungeonen
 //             og på sin mob), køber Flurry og bruger Scrolls på de abilities, den har brugt, billigst først.
 //             --amax=1 lader dem stå på level 1, --aonly=power,lust begrænser, hvilke botten må bruge, og --acost, --abuy, --schest, --selite og --sguard flytter
 //             prisen (3 × n² og 10 for Flurry) og kilderne (50 % fra en kiste og en Elite, og vogterens floor delt med 2). --aslots=0,3,7 er ascensionen, der åbner hvert slot.
 //   --ehp, --edmg, --ekills, --exp, --egold, --edrop=0, --ggold  overstyrer Elitens tal (liv, skade, kills, XP, Gold og det sikre drop) og Golden Mobs Gold.
 //   --drop=0.04  mobbernes dropchance (0,05 i spillet).
+//   Dungeonen er spillets egen Floor-model (siden 26. nov. 2026): et Floor er 10 kampe på ét liv (5 på Floor 1 og 2), et forsøg er ét Floor,
+//             World 1 er 20 Floors, og Floors imellem giver Scrolls, Shards og garanterede kister. --fnorew fjerner engangsbelønningerne,
+//             --fscrolls=0.5 ganger deres rå Scrolls, --fmargin=0.2 er den andel liv, botten (og READY) kræver tilbage, --fwalk=0.6 er turen mellem rum,
+//             --frooms=10 er rum pr. Floor, --ftheme=1 flytter, hvor i rækken af temaer en zone starter, og --fanchor=12:56,14:68 flytter ankerpunkter (Floor:gammelt floor).
+//   --blocks  den gamle dungeon til sammenligning: 100 enkeltkampe med en vogter på hvert 10. (--dbase, --dlin, --dquad, --dguard, --drest og --dheal hører til den).
 //   --nodungeon  botten går aldrig i dungeonen, og alle systemer er åbne fra start med de gamle krav slået fra (til sammenligning).
 // Botten spiller åbningen i dungeonen og sender derefter en helt ind, når den står til at slå rekorden (dungeonReach).
 // Loggen viser, hvad hver mur krævede: heltens level, gear og ascensions, når en boss bliver klar, og når den falder,
 // og hvor svære mobs i den næste zone er, når zonen åbner.
 import {
-  ABILITIES, ABILITY, SCROLLS, abilitiesUnlocked, abilityCost, abilitySlots, abilityTuning, canUpgradeAbility, upgradeAbility, type AbilityId,
+  ABILITIES, ABILITY, SCROLLS, abilitiesUnlocked, abilityCost, abilitySlots, abilityTuning, canUpgradeAbility, upgradeAbility, slotsOf, type AbilityId, type AbilitySet,
   shopShown,
   ASCENSION, BOSSES, CURVE, GEAR_CURVE, MAX_TIER, MOBS, RARE, SHOP, SKILLS, SLOTS, ZONES, rareUnlocked, tempoTuning,
   addHero, addPoint, advance, ascend, ascensionPending, bossDef, canRide, ride, rider, seatMounts, bossStatus, buyShop, canBuyShop, shopCost, canAscend, canMerge, challenge, estimate, pointsFree, pointsSpent, skillRoom, xpBoost,
+  CHEST, RARITIES, SHARDS, chestCap, chestSlots, chestXpNeed, chestsStored, openChest, type ShardId,
   fmt, heroStats, merge, mobBefore, mobDef, mobOpen, openMobs, zoneDef, chestTuning, mountDef, mountLevel, mountTuning, newGame, openZones, reqProgress, setTarget, xpMult,
   MOUNTS, PERKS, bountiesReady, bountyDone, buyPerk, canBuyPerk, canSwapBounty, claimBounty, heroRecruited, perkCost, perkOpen, swapBounty,
   STAR, STAR_MAX, addStar, levelCap, skillOpen, starsPlaced, starsTotal,
-  DUNGEON, DUNGEON_UNLOCKS, ascensionUnlocked, canEnterDungeon, dungeonReach, dungeonRunner, dungeonStart, endOpening, enterDungeon, resetFloors, shopUnlocked, startOpening, unlockFloor,
+  DUNGEON, DUNGEON_UNLOCKS, ascensionUnlocked, canEnterDungeon, dungeonReach, dungeonRunner, dungeonStart, endOpening, enterDungeon, floorAnchor, floorClear, floorDef, floorRooms, resetFloors, roomKey, setFloorModel, shopUnlocked, startOpening, unlockFloor,
   type DungeonUnlockId, type GameEvent, type GameState, type Hero,
 } from '../src/core/index';
 
@@ -73,6 +87,22 @@ Object.assign(DUNGEON, {
   base: flag('dbase', DUNGEON.base), lin: flag('dlin', DUNGEON.lin), quad: flag('dquad', DUNGEON.quad), guard: flag('dguard', DUNGEON.guard),
   rest: flag('drest', DUNGEON.rest), guardHeal: flag('dheal', DUNGEON.guardHeal),
 });
+// Floor-modellen er spillets egen. --blocks slukker den (den gamle model med 100 enkeltkampe), før de flag, der flytter floors, så de stadig kan overstyre.
+const floorsOn = !args.includes('--blocks');
+if (!floorsOn) setFloorModel(false);
+if (floorsOn) {
+  const F = DUNGEON.floors;
+  Object.assign(F, { margin: flag('fmargin', F.margin), walk: flag('fwalk', F.walk), rooms: flag('frooms', F.rooms) });
+  for (const pair of args.find(a => a.startsWith('--fanchor='))?.split('=')[1]?.split(',') ?? []) {
+    const [n, e] = pair.split(':').map(Number) as [number, number];
+    const at = F.anchors.find(a => a[0] === n);
+    if (at) at[1] = e; else { F.anchors.push([n, e]); F.anchors.sort((a, b) => a[0] - b[0]); }
+  }
+  if (args.includes('--fnorew')) F.rewards = {};
+  F.theme = flag('ftheme', F.theme);
+  // --fscrolls=0.5 ganger de rå Scrolls på Floors (0 fjerner dem og lader kister og Shards blive).
+  for (const r of Object.values(F.rewards)) if (r.scrolls) r.scrolls = Math.round(r.scrolls * flag('fscrolls', 1));
+}
 resetFloors();
 const noDungeon = args.includes('--nodungeon');
 const moveUnlock = (id: DungeonUnlockId, floor: number) => { (DUNGEON_UNLOCKS.find(u => u.id === id) as { floor: number }).floor = floor; };
@@ -107,7 +137,7 @@ ABILITY.cost = flag('acost', ABILITY.cost);
 ABILITY.buy = flag('abuy', ABILITY.buy);
 const aSlots = args.find(a => a.startsWith('--aslots='))?.split('=')[1]?.split(',').map(Number);
 if (aSlots) ABILITY.slots = aSlots;
-Object.assign(SCROLLS, { chest: flag('schest', SCROLLS.chest), elite: flag('selite', SCROLLS.elite), guardPer: flag('sguard', SCROLLS.guardPer) });
+SCROLLS.guardPer = flag('sguard', SCROLLS.guardPer);
 const unlockSave = args.includes('--save');
 Object.assign(RARE.elite, {
   hp: flag('ehp', RARE.elite.hp), dmg: flag('edmg', RARE.elite.dmg), kills: flag('ekills', RARE.elite.kills),
@@ -118,7 +148,7 @@ const dropChance = flag('drop', 0);
 if (dropChance > 0) for (const m of MOBS) m.drop.chance = dropChance;
 const startMount = flag('mount', 0);
 if (noMount) mountTuning.chance = 0;
-if (args.includes('--nochest')) chestTuning.chance = 0;
+if (args.includes('--nochest')) chestTuning.on = false;
 // Til tuning: --mwalk=0.15,0.025 --mcharge=2,0.2 --mpower=0.1,0.03 overstyrer Stags tal (grundtal,tillæg pr. level).
 for (const key of ['walk', 'charge', 'power'] as const) {
   const a = args.find(x => x.startsWith(`--m${key}=`));
@@ -210,7 +240,7 @@ function placeStars(s: GameState): void {
 
 /** Heltens tilstand til loggen: level, gear-tiers, heltens ascension og points sat. */
 function describe(s: GameState, h: Hero): string {
-  return `Lv ${h.level}/${levelCap(h.ascensions)} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · asc ${h.ascensions}${ascensionPending(h) ? ` (+${ascensionPending(h)} venter)` : ''}${h.mount ? ' · rider' : ''} · ${pointsSpent(h)} points · shop ${shopLevels(s)}${abilityNote(s)}`;
+  return `Lv ${h.level}/${levelCap(h.ascensions)} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · asc ${h.ascensions}${ascensionPending(h) ? ` (+${ascensionPending(h)} venter)` : ''}${h.mount ? ' · rider' : ''} · ${pointsSpent(h)} points · shop ${shopLevels(s)}${abilityNote(s)}${chestTuning.on ? ` · chest L${s.chests.level}` : ''}`;
 }
 
 /** Hvor stor en del af et slag heltens Armor tager fra hver Swift-fjende i de åbne zoner (og fra bosser med Swift, der er nået), fx "Spider 12%". */
@@ -236,12 +266,12 @@ function pick<T>(list: T[], n: number): T[][] {
   const [first, ...rest] = list;
   return [...pick(rest, n - 1).map(c => [first!, ...c]), ...pick(rest, n)];
 }
-/** Sætter de abilities i heltens slots, der giver den højeste score. Kun en helt, der farmer, kan skifte. */
-function setLoadout(s: GameState, h: Hero, score: () => number): void {
+/** Sætter de abilities i heltens slots, der giver den højeste score, i opsættet til zoner og bosser eller i det til dungeonen. Kun en helt, der farmer, kan skifte. */
+function setLoadout(s: GameState, h: Hero, score: () => number, set: AbilitySet = 'zones'): void {
   if (!abilitiesUnlocked(s) || h.fight.mode !== 'farm') return;
   const owned = A_IDS.filter(id => s.abilities.level[id] > 0 && (!aOnly || aOnly.includes(id)));
-  const n = Math.min(abilitySlots(h), owned.length);
-  const put = (c: AbilityId[]) => { for (let i = 0; i < h.abilities.length; i++) h.abilities[i] = c[i] ?? null; };
+  const n = Math.min(abilitySlots(h), owned.length), slots = slotsOf(h, set);
+  const put = (c: AbilityId[]) => { for (let i = 0; i < slots.length; i++) slots[i] = c[i] ?? null; };
   let best: AbilityId[] = [], top = -Infinity;
   for (const c of pick(owned, n)) {
     put(c);
@@ -298,6 +328,8 @@ function buyUnlocks(s: GameState): boolean {
 /** Tidspunktet (sekunder) for hvert køb i shoppen, og Gold tjent i alt hvert 5. minut, til målingen af shoppens priser. */
 const shopBuys: number[] = [];
 const goldSeries: number[] = [];
+/** Kister, Elites, Golden Mobs og kills i alt hvert 5. minut, til målingen af kisternes økonomi. */
+const rareSeries: string[] = [];
 
 /** Køber den billigste upgrade i Gold-shoppen, der er råd til, igen og igen. */
 function buyShopUpgrades(s: GameState): void {
@@ -454,6 +486,8 @@ const dSamples: string[] = [];
 /** Hvornår hvert 5. floor blev klaret første gang. */
 const dFirst: string[] = [];
 let dLongest = 0, dBeat = 0;
+/** Floor-modellen: forsøg pr. Floor, hvor længe de vindende tog, og hvor tit et forsøg, botten troede på, fejlede. */
+const fLog = { tries: new Map<number, number>(), wins: [] as number[], fails: 0, failRooms: [] as string[], opening: '' };
 /** Level Cap-modellen: XP tjent i alt og XP, der gik tabt ved loftet, og sekunder ved loftet pr. helt. */
 const capLog = { xp: 0, lost: 0, seconds: new Map<string, number>(), reached: [] as string[] };
 /** Forsøget, der er i gang: hvornår det startede, rekorden dengang, og det, der gjorde helten stærkere siden sidst. */
@@ -464,11 +498,84 @@ function tryDungeon(s: GameState, why: string): void {
   let best: Hero | null = null, reach = s.dungeon.record;
   for (const h of s.heroes) {
     if (!canEnterDungeon(s, h)) continue;
-    setLoadout(s, h, () => dungeonReach(s, h));
+    // I Floor-modellen er spørgsmålet, om helten klarer hele det næste Floor: opsættet vælges efter, hvor meget liv der er tilbage.
+    setLoadout(s, h, () => (floorsOn ? floorClear(s, h).left : dungeonReach(s, h)), 'dungeon');
     const r = dungeonReach(s, h);
     if (r > reach) { reach = r; best = h; }
   }
   if (best && enterDungeon(s, best)) run = { at: s.time, was: s.dungeon.record, why };
+}
+
+// ---------- The Chest & Shards, Fase 1 ----------
+// Kisterne er spillets egne (core/chest.ts): timeren, lageret, rarity ved fund, Shards og åbningen. Her ligger kun botten, der åbner dem,
+// og flagene, der flytter tallene i CHEST. Tallene blev målt som en model her i simulatoren 25. nov. 2026, før de blev bygget ind i spillet.
+Object.assign(CHEST, {
+  first: flag('cfirst', CHEST.first), every: flag('cevery', CHEST.every), scout: flag('cscout', CHEST.scout),
+  cap: flag('ccap', CHEST.cap), capPer: flag('ccapper', CHEST.capPer), drip: flag('cdrip', CHEST.drip),
+  xpBase: flag('cxpbase', CHEST.xpBase), xpGrow: flag('cxpgrow', CHEST.xpGrow), xpShard: flag('cxpshard', CHEST.xpShard),
+  slots: [1, 1, flag('cslot3', CHEST.slots[2]!), flag('cslot4', CHEST.slots[3]!)],
+  upgrade: flag('cupgrade', CHEST.upgrade),
+  gold: flag('cgold', CHEST.gold), goldShard: flag('cgoldshard', CHEST.goldShard),
+  scrolls: flag('cscrolls', CHEST.scrolls), gear: flag('cgear', CHEST.gear), heroXp: flag('cheroxp', CHEST.heroXp), echo: flag('cecho', CHEST.echo),
+  rate: { cxp: flag('rcxp', CHEST.rate.cxp), gold: flag('rgold', CHEST.rate.gold), golden: flag('rgolden', CHEST.rate.golden), scroll: flag('rscroll', CHEST.rate.scroll), gear: flag('rgear', CHEST.rate.gear), hero: flag('rhero', CHEST.rate.hero), echo: flag('recho', CHEST.rate.echo) },
+});
+{
+  const odds = flag('codds', 1);
+  CHEST.odds = CHEST.odds.map(p => p * odds);
+  CHEST.oddsPer = CHEST.oddsPer.map(p => p * odds);
+}
+// Scouts trin i shoppen er sekunder mellem kister.
+SHOP.find(d => d.id === 'scout')!.step = CHEST.scout;
+const SHARD_IDS: ShardId[] = SHARDS.map(d => d.id);
+const CH = {
+  /** Sekunder mellem to åbninger (0: ved hvert besøg), og om botten altid bruger en Chest XP Shard først. */
+  open: flag('copen', 0), xpFirst: !args.includes('--cloot'),
+  /** Botten: `save` gemmer Scroll, Gear og Echo Shards til kister fra `save` og op (1: Rare) og bruger kun dem på en lavere kiste,
+      den har flere af end `reserve`. `naive` bruger samme rækkefølge på alle kister. */
+  bot: (args.find(a => a.startsWith('--cbot='))?.split('=')[1] ?? 'save') as 'save' | 'naive', save: flag('csave', 1), reserve: flag('creserve', 6),
+};
+const zero = (): Record<ShardId, number> => Object.fromEntries(SHARD_IDS.map(id => [id, 0])) as Record<ShardId, number>;
+const five = (): number[] => [0, 0, 0, 0, 0];
+const chest = {
+  lastOpen: 0, level: 1, used: zero(), openedBy: five(), usedIn: { scroll: five(), gear: five(), echo: five() },
+  scrolls: 0, gold: 0, drops: 0, heroXp: 0, echoes: 0, upgrades: 0, marks: [] as string[], series: [] as string[],
+};
+/** Skriver et nyt Chest Level i loggen (det kan komme fra en åbning eller fra dryppet, når lageret er fuldt). */
+function chestLevels(): void {
+  for (; chest.level < s.chests.level; ) {
+    chest.level++;
+    chest.marks.push(`${chest.level}: ${fmtTime(s.time).trim()}`);
+    if (chest.level <= 3 || [CHEST.slots[2], CHEST.slots[3], 8, 10, 20].includes(chest.level)) mark(s, `▣ Chest Lv ${chest.level} · ${chestSlots(s)} slots · lager ${chestCap(s)}`);
+  }
+}
+/** Åbner én kiste: botten sætter Shards i slottene efter kistens rarity og lader spillet åbne den. */
+function openOne(from: number): void {
+  const c = s.chests, h = lead(s);
+  // Gear og Hero XP følger helten, der fører an.
+  c.hero = h.id;
+  const room = h.level < levelCap(h.ascensions);
+  // De gode Shards (Scroll, Echo, Gear) gemmes til de sjældne kister.
+  let want: ShardId[];
+  if (CH.bot === 'naive') want = CH.xpFirst ? ['cxp', 'scroll', 'echo', 'gold', 'gear', 'hero'] : ['scroll', 'gold', 'echo', 'gear', 'hero', 'cxp'];
+  else if (from >= CH.save) want = ['scroll', 'echo', 'gear', 'cxp', 'gold', 'hero'];
+  else want = ['cxp', ...(['scroll', 'gear', 'echo'] as ShardId[]).filter(id => c.shards[id] > CH.reserve), 'gold', 'hero'];
+  const pick = want.filter(id => c.shards[id] > 0 && (id !== 'hero' || room) && (id !== 'scroll' || abilitiesUnlocked(s))).slice(0, chestSlots(s));
+  c.load[from] = CHEST.slots.map((_, i) => pick[i] ?? null);
+  const o = openChest(s, from);
+  if (!o) return;
+  for (const id of o.used) chest.used[id]++;
+  if (o.rarity > o.from) chest.upgrades++;
+  chest.openedBy[o.rarity]!++;
+  for (const id of ['scroll', 'gear', 'echo'] as const) if (o.used.includes(id)) chest.usedIn[id][o.rarity]!++;
+  chest.echoes += o.pops.length - 1;
+  for (const p of o.pops) { chest.gold += p.gold; chest.scrolls += p.scrolls; chest.drops += p.items; chest.heroXp += p.xp; }
+}
+function openChests(): void {
+  if (!chestTuning.on || (CH.open > 0 && s.time - chest.lastOpen < CH.open)) return;
+  chest.lastOpen = s.time;
+  // De sjældne kister først, så de gode Shards havner dér, hvor de ganges mest.
+  for (let ri = RARITIES.length - 1; ri >= 0; ri--) while (s.chests.stock[ri]! > 0) openOne(ri);
+  chestLevels();
 }
 
 // ---------- kørsel ----------
@@ -504,23 +611,35 @@ function pass(seconds: number): GameEvent[] {
       for (const e of dv) if (e.t === 'kill' && e.hero === h.id) capLog.lost += e.xp;
     }
     for (const e of dv) {
+      if (e.t === 'chest' && e.first) mark(s, '▣ Den første kiste');
+      if (e.t === 'chest' && e.rarity >= 3) mark(s, `▣ ${RARITIES[e.rarity]!.name} kiste fundet${e.stored ? '' : ' (ingen plads)'}`);
       if (e.t === 'kill') capLog.xp += e.xp;
       if (e.t === 'kill' && e.rare) { rareLog.met[e.rare]++; if (e.rare === 'elite' && e.drop) rareLog.drops += e.double ? 2 : 1; }
       if (e.t === 'death' && e.rare) rareLog.deaths++;
-      if (e.t === 'floor' && e.first && e.floor % 5 === 0) dFirst.push(`${e.floor}: ${fmtTime(s.time).trim()}`);
+      if (e.t === 'floor' && e.first && (floorsOn || e.floor % 5 === 0)) dFirst.push(`${e.floor}: ${fmtTime(s.time).trim()}`);
       if (e.t === 'floorUnlock') mark(s, `▼ Floor ${e.floor} · ${DUNGEON_UNLOCKS.find(u => u.id === e.id)!.name} (${describe(s, dungeonRunner(s) ?? lead(s))})`);
       if (e.t === 'recruit') mark(s, '▼ Hero 2 slutter sig til');
       if (e.t === 'dungeonEnd') {
         const took = run ? s.time - run.at : 0;
         if (e.record) { dBeat++; dLongest = Math.max(dLongest, took); }
-        if (run?.was === 0) mark(s, `▼ Åbningen: floor ${e.reached} klaret, helten døde på floor ${e.reached + 1} efter ${Math.round(took)} s`);
+        if (floorsOn) {
+          const floor = e.from;
+          fLog.tries.set(floor, (fLog.tries.get(floor) ?? 0) + 1);
+          if (e.won) fLog.wins.push(took);
+          else if (run?.was === 0 && !fLog.opening) fLog.opening = `rum ${e.room}/${floorRooms(floor)} efter ${Math.round(took)} s`;
+          else { fLog.fails++; fLog.failRooms.push(`F${floor}:${e.room}/${floorRooms(floor)}`); }
+        }
+        if (floorsOn && run?.was === 0 && !e.won) mark(s, `▼ Åbningen: helten faldt i rum ${(e.room ?? 0) + 1} af ${floorRooms(e.from)} på Floor ${e.from} efter ${Math.round(took)} s`);
+        else if (floorsOn && e.won) mark(s, `▼ Floor ${e.from} klaret på ${Math.round(took)} s${run?.why ? ` (${run.why})` : ''} · ${describe(s, lead(s))}`);
+        else if (floorsOn) { /* et forsøg, der fejlede, står i oversigten */ }
+        else if (run?.was === 0) mark(s, `▼ Åbningen: floor ${e.reached} klaret, helten døde på floor ${e.reached + 1} efter ${Math.round(took)} s`);
         else if (run?.why) mark(s, `▼ ${run.why}: floor ${run.was} → ${s.dungeon.record} (${Math.round(took)} s fra floor ${e.from})`);
         run = null;
       }
     }
     ev.push(...dv);
     while (D_TIMES.length && s.time >= D_TIMES[0]! * 60 - 1e-6) dSamples.push(`${fmtTime(D_TIMES.shift()! * 60).trim()}: ${s.dungeon.record}`);
-    while (s.time >= (goldSeries.length + 1) * 300 - 1e-6) { goldSeries.push(Math.round(Number(s.lifetime.gold))); aLog.series.push(s.abilities.earned); }
+    while (s.time >= (goldSeries.length + 1) * 300 - 1e-6) { goldSeries.push(Math.round(Number(s.lifetime.gold))); aLog.series.push(s.abilities.earned); rareSeries.push(`${s.lifetime.chests}/${s.lifetime.elites}/${s.lifetime.goldens}/${s.lifetime.kills}`); chest.series.push(`${s.chests.level}/${s.chests.opened}/${chest.scrolls}`); }
   }
   if (!s.dungeon.seen && !dungeonRunner(s)) endOpening(s);
   return ev;
@@ -565,6 +684,7 @@ while (s.time < end - 1e-6) {
   }
   const bestBefore = Object.fromEntries(SLOTS.map(sl => [sl.id, s.gear[sl.id].best]));
   doBounties(s);
+  openChests();
   mergeEverything(s);
   for (const sl of SLOTS) if (s.gear[sl.id].best > bestBefore[sl.id]!) { mark(s, `${sl.id} T${s.gear[sl.id].best} (merge)`); why ||= `${sl.id} T${s.gear[sl.id].best}`; }
   seatMount(s);
@@ -576,6 +696,12 @@ while (s.time < end - 1e-6) {
   watch(() => s.heroes.some(h => h.fight.mode === 'boss'));
   tryDungeon(s, why);
   watch(() => !!dungeonRunner(s));
+  // I Floor-modellen slutter et forsøg ved sejr. En spiller ville trykke "Try Floor N+1", så længe helten står til at klare det næste.
+  for (let i = 0, was = -1; floorsOn && i < 20 && s.dungeon.record !== was; i++) {
+    was = s.dungeon.record;
+    tryDungeon(s, '');
+    watch(() => !!dungeonRunner(s));
+  }
   // Det, forsøget åbnede, bruges med det samme.
   doBounties(s);
   if (shopUnlocked(s)) buyShopUpgrades(s);
@@ -600,6 +726,11 @@ if (!quiet) {
 console.log(`Dungeon: rekord floor ${s.dungeon.record} · ${s.dungeon.attempts} forsøg, ${dBeat} slog rekorden · længste forsøg ${Math.round(dLongest)} s · næste forsøg starter på floor ${dungeonStart(s)} · kurve ${DUNGEON.base} + ${DUNGEON.lin} × (f − 1) + ${DUNGEON.quad} × f² · vogter som ${DUNGEON.guard} floors længere nede`);
 console.log('  Rekord over tid: ' + dSamples.join(' · '));
 console.log('  Floor klaret: ' + dFirst.join(' · '));
+if (floorsOn) {
+  const w = [...fLog.wins].sort((a, b) => a - b), med = w.length ? w[w.length >> 1]! : 0;
+  console.log(`  Floor-modellen: åbningen ${fLog.opening || 'vundet'} · vindende forsøg ${w.length}: ${Math.round(w[0] ?? 0)}-${Math.round(w[w.length - 1] ?? 0)} s (median ${Math.round(med)}) · fejlede forsøg ${fLog.fails}${fLog.failRooms.length ? ` (${fLog.failRooms.join(' ')})` : ''} · bedste rum på næste Floor ${s.dungeon.best ?? 0}/${floorRooms(s.dungeon.record + 1)}`);
+  console.log('  Floors: ' + Array.from({ length: Math.min(22, s.dungeon.record + 2) }, (_, i) => { const n = i + 1, g = floorDef(roomKey(n, floorRooms(n))); return `${n}:${floorDef(roomKey(n, 1)).look}→${Math.round(floorAnchor(n) * 10) / 10}${g.enrage ? 'E' : ''}`; }).join(' '));
+}
 console.log();
 {
   const share = (h: Hero) => `${h.name} ${Math.round(((capLog.seconds.get(h.id) ?? 0) / Math.max(1, s.time)) * 100)}%`;
@@ -621,7 +752,6 @@ console.log('  Gear:  ' + SLOTS.map(sl => {
   return `${sl.name} T${g.best}${stash ? ` [${stash}]` : ''}`;
 }).join(' · '));
 console.log('  Mount: ' + (MOUNTS.map(d => mountLevel(s, d.id) ? `${d.name} Lv ${mountLevel(s, d.id)}/${d.maxLevel}` : '').filter(Boolean).join(' · ') || 'intet') + (noMount ? ' (slået fra)' : ''));
-console.log(`  Kister: ${fmt(s.lifetime.chests)} åbnet`);
 if (RARE.elite.chance > 0 || RARE.golden.chance > 0) {
   console.log(`  Elites: ${fmt(rareLog.met.elite)} dræbt (${rareLog.drops} drops, ${Math.round((rareLog.drops / Math.max(1, s.lifetime.drops)) * 100)}% af alle drops) · Golden Mobs: ${fmt(rareLog.met.golden)} dræbt · dødsfald mod dem: ${rareLog.deaths} · købt: ${rareLog.bought.join(' · ') || 'aldrig'}`);
 }
@@ -634,8 +764,20 @@ if (aOn) {
   console.log(`  Abilities mod bosserne: ${aLog.bossWith.join(' · ') || 'ingen forsøg'} · nu: ${s.heroes.map(h => `${h.name} ${h.abilities.filter(Boolean).join(', ') || 'ingen'}`).join(' · ')}`);
   console.log(`  Scrolls tjent hvert 5. min: ${aLog.series.join(',')}`);
 }
+if (chestTuning.on) {
+  chestLevels();
+  const list = (r: Record<ShardId, number>) => SHARD_IDS.map(id => `${id} ${r[id]}`).join(' · '), c = s.chests;
+  console.log(`  Chests: Lv ${c.level} · fået ${s.lifetime.chests} · åbnet ${c.opened} · over lageret ${c.over} · på lager ${chestsStored(s)}/${chestCap(s)} · Scrolls ${chest.scrolls} · Gold ${fmt(chest.gold)} · drops ${chest.drops} · Hero XP ${fmt(chest.heroXp)} · Echoes ${chest.echoes} · Upgrades ${chest.upgrades} · mod næste level ${Math.round((c.xp / chestXpNeed(c.level)) * 100)}%`);
+  console.log(`  Rarity fundet: ${RARITIES.map((r, i) => `${r.name} ${c.gotBy[i]}`).join(' · ')} | åbnet som: ${RARITIES.map((r, i) => `${r.name} ${chest.openedBy[i]}`).join(' · ')}`);
+  console.log(`  Gode Shards brugt i (Normal til Mythic): scroll ${chest.usedIn.scroll.join('/')} · gear ${chest.usedIn.gear.join('/')} · echo ${chest.usedIn.echo.join('/')}`);
+  console.log(`  Chest level nået: ${chest.marks.join(' · ')}`);
+  console.log(`  Shards fundet: ${list(c.found)}`);
+  console.log(`  Shards brugt: ${list(chest.used)}`);
+  console.log(`  Chest level/åbnet/Scrolls hvert 5. min: ${chest.series.join(',')}`);
+}
 console.log(`  Shopkøb (s): ${shopBuys.join(',')}`);
 console.log(`  Gold tjent hvert 5. min: ${goldSeries.join(',')}`);
+console.log(`  Kister/Elites/Golden/kills hvert 5. min: ${rareSeries.join(',')}`);
 console.log(`  Unlocks (s): elite ${Math.round(rareLog.at.elite ?? -1)} golden ${Math.round(rareLog.at.golden ?? -1)}`);
 console.log(`  Gold ${fmt(s.gold)} · kills ${fmt(s.lifetime.kills)} · dødsfald ${s.lifetime.deaths} · bossforsøg ${s.lifetime.bossAttempts} (${bossFails} tabt) · drops ${fmt(s.lifetime.drops)}`);
 console.log('  Kills: ' + MOBS.filter(m => s.kills[m.id]).map(m => `${m.name} ${fmt(s.kills[m.id]!)}`).join(' · '));

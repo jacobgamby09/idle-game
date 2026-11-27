@@ -5,24 +5,48 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** Abilities og Scrolls med egen skærm, og shoppens få, store trin (25. nov. 2026).
-- **Online:** version 56 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** seneste commit er "Trin 2: Abilities og Scrolls, shoppens store trin og Bounties på floor 10" (25. nov. 2026), pushet til GitHub.
-- **Tests:** 231 består. `npm run check` og `npm run build` er grønne.
+- **Senest tilføjet:** Endless Dungeon som 20 Floors à 10 kampe, med Next Floor, sejrskort og et dungeon-opsæt af abilities pr. helt (26. nov. 2026).
+- **Online:** version 59 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk), med Endless Dungeon som 20 Floors.
+- **Git:** seneste commit er "Trin 2: Abilities og Scrolls, shoppens store trin og Bounties på floor 10" (25. nov. 2026), pushet til GitHub. The Chest & Shards og de 20 Floors er ikke committet endnu.
+- **Tests:** 271 består. `npm run check` og `npm run build` er grønne.
 
 ## Det kan spilles i dag
 
-- **Endless Dungeon:** spillet starter her, rekorden er målestokken, og dens floors åbner systemerne.
+- **Endless Dungeon:** spillet starter her. World 1 er 20 Floors, hvert en mini-dungeon på 10 kampe på ét liv, og rekorden åbner systemerne.
 - **Battle:** ét kort pr. helt med banen i pixel art, mob-ark og næste boss. Elites og Golden Mobs dukker op i banen, når de er købt.
 - **World 1:** Meadow, Forest og Caves med ni mobs, tre bosser og The Warden. Kills på én mob åbner den næste.
-- **Heroes:** to helte (Hero 2 fra floor 60), én ad gangen på skærmen, level med et loft, skill points, stjerner og ascension pr. helt.
+- **Heroes:** to helte (Hero 2 fra Floor 12), én ad gangen på skærmen, level med et loft, skill points, stjerner og ascension pr. helt.
 - **Gear:** fire slots som spor med merge, fælles for alle helte.
-- **Systemer:** Abilities med Scrolls, Gold-shop med engangskøb (Unlocks), Mastery med trophy board, Bounties med perks, mounts (Stag) og kister.
+- **Systemer:** Chests med Shards, Abilities med Scrolls, Gold-shop med engangskøb (Unlocks), Mastery med trophy board, Bounties med perks og mounts (Stag).
 - **Rundt om:** gem og offline-tid, unlock-kort, Wiki, Stats og Options.
 
 ## Log
 
+### 26. nov. 2026
+- **Endless Dungeon er 20 Floors:** et Floor er en mini-dungeon på 10 kampe på ét liv (9 rum og en Guardian; Floor 1 og 2 har 5), med en kort, fast tur mellem rummene. Et forsøg er ét Floor og slutter med en sejr, når Guardianen falder.
+- **Stigen:** Shop på Floor 1, Abilities 2, Bounties 4, Ascension 6, Mastery 8, Hero 2 12, Mining 14 og World 1 mastered 20. Floors imellem giver Scrolls, Shards og garanterede kister (2 Rare, 3 Epic og 1 Legendary), som må ligge over lagerets loft.
+- **Next Floor** på Dungeon-skærmen viser fjenden i rummene og Guardianen med deres egenskaber, antal rum, præcis hvad Floor'et giver eller åbner, og det bedste rum, man har nået ("Best 6/10"). Stigen røber kun, at et Floor holder noget.
+- **Forsøget** har en rude pr. rum under banen. Sejrskortet ("FLOOR N CLEARED!") viser Gold, belønningen og det, der blev åbnet, og "Try Floor N+1" går direkte videre, når sejren ikke åbnede et nyt system.
+- **Åbningen** er Floor 1: helten klarer fire rum og falder til Guardianen efter ca. 25 sekunder.
+- **Dungeon-opsæt:** hver helt har to opsæt af abilities, ét til zoner og bosser og ét til dungeonen. Abilities-skærmen har en vælger for dem.
+- **Temaer:** hvert Floor låner én af zonens mobs, i rækkefølgen "ingen egenskab, så én, så den sværeste". Floor 20 er en lille udgave af The Warden: Armor og Regenerating i rummene, og en Guardian med Enrage.
+- **READY** kræver nu, at helten står til at have 20 % liv tilbage, og skønnet bag er rettet, så det ikke tror, at et crit fælder fjenden hver gang.
+- **Gemmets version 13:** rekorden regnes om (det gamle floor 20 er Floor 6, og 100 er 20), og et gammelt gem får kisterne og Shards for sine Floors.
+- **Wiki:** Endless Dungeon og Abilities er skrevet om. **Simulatoren** bruger de 20 Floors, og `--blocks` giver den gamle model.
+- **Rettet efter Jacobs første gennemspil:** banen bag sejrskortet viser ikke længere en mob, og "GUARDIAN DOWN" skæres ikke over.
+
 ### 25. nov. 2026
+- **The Chest & Shards, Fase 1:** kister åbnes ikke længere af sig selv i banen. En kiste kommer på en timer (den første efter 2,5 minut, derefter hvert kvarter), helten samler den op med ét slag, og den lægges på et lager med 10 pladser.
+- **Rarity rulles, når kisten findes:** Normal ×1, Rare ×1,75, Epic ×3, Legendary ×6 og Mythic ×12. En kiste har 5 % chance for at rykke ét trin op, lige før den åbner.
+- **Skærmen Chests** under Permanent åbner ved den første kiste: Chest Level øverst, kisten på sin scene i pixel art, lageret som fem rarity-faner, kistens slots, Open og Open All, og Shard-gitteret med et ark pr. Shard. Åbningen er tungere, jo sjældnere kisten er.
+- **Seks Shards** sættes i kistens slots og bruges op, én pr. slot pr. kiste: Chest XP, Gold, Scroll, Gear, Hero XP og Echo. Hver rarity husker sine egne. De falder fra kills, Elites, Golden Mobs, vogtere og bosser.
+- **Chest Level** (fra Chest XP) giver flere slots (2, 3 på level 5 og 4 på level 12), 2 pladser mere på lageret pr. level og bedre chance for de sjældne kister. Et fuldt lager giver kun et dryp af Chest XP.
+- **Scrolls kommer nu fra Scroll Shards** i kister. Kister og Elites giver dem ikke længere direkte.
+- **Scout i shoppen** gør tiden mellem to kister kortere (15 minutter ned til 7,5).
+- **"While you were away"** viser kisterne med deres rarity og de Shards, der blev fundet. Menuen viser, hvor mange kister der ligger på lageret.
+- **Gemmets version 12:** et gammelt gem starter med et tomt lager og en kiste lige om hjørnet, og det får Shards for sine vogtere og bosser.
+- **Wiki:** artiklen hedder nu "Chests and Shards" og står under Systems.
+- **Simulatoren** bruger spillets egne kister, og botten åbner dem ved hvert besøg.
 - **Abilities og Scrolls:** fem kamp-abilities (Power Strike, Flurry, Second Wind, Shield Bash og Bloodlust), som virker af sig selv i kampen, mens de sidder i et af heltens slots. Level og Scrolls er fælles og permanente, og slots er heltens egne (1 fra start, 2 ved Ascension 3 og 3 ved Ascension 7).
 - **Skærmen Abilities** under Permanent åbner på floor 5: heltens slots øverst og listen med Equip og køb af level. Scrolls står i HUD'en, og heltens kort på Battle viser dens abilities som små mærker.
 - **Scrolls** kommer fra kister og Elites (50 % for én), vogtere (i stedet for Marks) og bosserne første gang. Bosserne giver også hver sin ability.
@@ -133,10 +157,14 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## På vej
 
+- **Zone Dungeons, og Endless Dungeon som enkelt-bosser** (Jacobs plan 27. nov. 2026): tre Dungeons med Keys, Tiers, Auto-Repeat, Relics og Keystones, og ED som én boss pr. Floor. Planen og Claudes bud står i `CLAUDE.md`. Den snakkes igennem og måles i simulatoren, før noget bygges.
+- **Balance patch efter de 20 Floors:** rummene på Floor 1 er for lette (helten one-shotter dem på Lv 3), bosserne falder lidt tidligere end før, Floor 20 ligger halvanden time efter The Warden, og belønningerne giver flere Scrolls. Jacob spiller det først.
+- **The Chest & Shards, Fase 2:** Shard Ranks (ofre Shards for at opgradere en Shard), nye Shards (Amplifier, Luck) og perken Keep Best Chests. Ikke designet færdigt.
+
 - **Efter Trin 2:** Jacob spiller starten. Åbent er de første Scrolls (de kommer først med vogteren på floor 10), Bloodlust (botten vælger den aldrig) og dungeonens kurve (floor 100 falder tidligere med abilities).
 - **Ascension:** måske sjældnere og større (målt 24. nov. 2026, ikke besluttet, parkeret).
 - **Bounties:** belønningerne skal gentænkes, nu hvor Hero 2 er flyttet.
-- **Mining:** en helt dedikeres, veins i tiers, og sin egen skade. Åbner på floor 70.
+- **Mining:** en helt dedikeres, veins i tiers, og sin egen skade. Åbner på Floor 14.
 - **Fishing:** en helt dedikeres. Hører til World 2.
 - **De ledige floors:** 40, 50, 80 og 90.
 - **Account prestige.**

@@ -1,22 +1,52 @@
-// Endless Dungeon: et forsøg, ikke et sted at farme. Én helt sendes ind og klatrer floor for floor, til den dør,
-// og rekorden (det højeste floor, der er klaret) er fælles for kontoen. Rekorden er målestokken for, hvor langt man er,
-// og bestemte floors åbner spillets systemer (DUNGEON_UNLOCKS i data.ts).
+// Endless Dungeon: et forsøg, ikke et sted at farme. Én helt sendes ind på det næste Floor, og rekorden (det højeste Floor, der er klaret)
+// er fælles for kontoen. Rekorden er målestokken for, hvor langt man er, og bestemte Floors åbner spillets systemer (DUNGEON_UNLOCKS i data.ts).
 // Kampen er den samme som i zonerne (combat.ts): gear, level, skills, ascension, mastery, shoppen og mountet tæller alle.
-// Én ting er anderledes: helten heler ikke mellem floors, så de ti floors mellem to vogtere skal klares på ét liv.
-// Et forsøg starter efter den seneste vogter, der er klaret, med fuldt liv, og en vogter, der falder, heler helten helt.
-// Et floor giver kun Gold og XP første gang, det klares, og tæller ikke som et kill, så zonerne er stadig stedet, man farmer.
-// Spillet starter i dungeonen: et nyt spil sender helten ind, den dør på floor 2, og så lander den på sin mob (se startOpening).
+// Et Floor er en mini-dungeon (siden 26. nov. 2026): 10 kampe på ét liv, 9 rum og en Floor Guardian, uden heling imellem og med en kort, fast tur mellem rummene.
+// Et forsøg er ét Floor: det slutter med en sejr, når Guardianen falder, og helten går tilbage til sin mob. Kun hele Floors tæller,
+// men det bedste rum på det næste Floor huskes (DungeonState.best). Helten bruger sit eget opsæt af abilities i dungeonen (Hero.dungeonAbilities).
+// Et Floor giver kun Gold og XP første gang, det klares, og tæller ikke som et kill, så zonerne er stadig stedet, man farmer.
+// Spillet starter i dungeonen: et nyt spil sender helten ind på Floor 1, den falder til dets Guardian, og så lander den på sin mob (se startOpening).
+// Den gamle model (100 enkeltkampe med en vogter på hvert 10.) ligger bag kontakten DUNGEON.floors.on, som simulatoren kan slukke (--blocks).
 import { loadout, windHeal } from './ability';
 import { attemptStart, endAttempt, estimate, soak } from './combat';
-import { ABILITY, DUNGEON, DUNGEON_UNLOCKS, enrageMult, floorDef, floorEnemyId, unlockFloor, type DungeonUnlock, type DungeonUnlockId } from './data';
+import { ABILITY, DUNGEON, DUNGEON_UNLOCKS, OLD_UNLOCK_FLOORS, enrageMult, floorAnchor, floorDef, floorEnemyId, floorRooms, resetFloors, roomKey, unlockFloor, type DungeonUnlock, type DungeonUnlockId, type FloorDef, type FloorReward } from './data';
 import { addHero, heroStats } from './hero';
 import { isMountEnemy } from './mount';
 import { walkHeal, walkTime } from './shop';
 import type { GameEvent } from './combat';
 import type { GameState, Hero } from './state';
 
-/** Det floor, et forsøg starter på: det første efter den seneste vogter, der er klaret. */
-export const dungeonStart = (s: GameState): number => Math.floor(s.dungeon.record / DUNGEON.guardEvery) * DUNGEON.guardEvery + 1;
+/** Det Floor, et forsøg starter på: det næste efter rekorden. (I den gamle model: det første efter den seneste vogter, der er klaret.) */
+export const dungeonStart = (s: GameState): number =>
+  DUNGEON.floors.on ? s.dungeon.record + 1 : Math.floor(s.dungeon.record / DUNGEON.guardEvery) * DUNGEON.guardEvery + 1;
+
+/**
+ * Tænder eller slukker Floor-modellen (DUNGEON.floors i data.ts): et Floor er 10 kampe på ét liv, og et forsøg er ét Floor.
+ * De Floors, der åbner noget, flytter med. Spillet har den tændt: simulatoren kan slukke den for at måle mod den gamle model (--blocks).
+ */
+export function setFloorModel(on: boolean): void {
+  DUNGEON.floors.on = on;
+  for (const u of DUNGEON_UNLOCKS) (u as { floor: number }).floor = on ? DUNGEON.floors.unlocks[u.id] : OLD_UNLOCK_FLOORS[u.id];
+  resetFloors();
+}
+/** Det Floor, en rekord i den gamle model (100 enkeltkampe) svarer til: det højeste Floor, hvis Guardian lå på eller under det gamle floor. */
+export function floorFromOld(old: number): number {
+  let n = 0;
+  while (n < 400 && floorAnchor(n + 1) <= old) n++;
+  return n;
+}
+/** Hvor mange belønnings-kister Floors til og med `record` har givet. De må ligge over lagerets loft. */
+export const rewardChests = (record: number): number =>
+  Object.entries(DUNGEON.floors.rewards).filter(([n, rw]) => Number(n) <= record && rw.chest !== undefined).length;
+/** Det, man skal vide om et Floor, før man går ind: rummene, temaet (fjenden i rummene), Guardianen, engangsbelønningen og det, Floor'et åbner. */
+export interface FloorInfo { floor: number; rooms: number; theme: FloorDef; guard: FloorDef; reward: FloorReward | undefined; unlock: DungeonUnlock | undefined }
+export function floorInfo(floor: number): FloorInfo {
+  const rooms = floorRooms(floor);
+  return {
+    floor, rooms, theme: floorDef(roomKey(floor, 1)), guard: floorDef(roomKey(floor, rooms)),
+    reward: DUNGEON.floors.rewards[floor], unlock: DUNGEON_UNLOCKS.find(u => u.floor === floor),
+  };
+}
 /** Helten, der er i dungeonen lige nu. Kun én ad gangen. */
 export const dungeonRunner = (s: GameState): Hero | undefined => s.heroes.find(h => h.fight.mode === 'dungeon');
 /** Det floor, helten startede sit forsøg på. */
@@ -52,12 +82,13 @@ export function enterDungeon(s: GameState, h: Hero): boolean {
   f.mode = 'dungeon';
   f.boss = null;
   f.floor = from;
+  f.room = 1;
   f.hp = heroStats(s, h).maxHp;
   f.enemy = null;
   f.next = null;
   f.atk = 0;
   f.phase = 'walk';
-  f.timer = walkTime(s, h);
+  f.timer = DUNGEON.floors.on ? DUNGEON.floors.walk : walkTime(s, h);
   attemptStart.set(h.id, from);
   s.dungeon.attempts++;
   return true;
@@ -82,9 +113,11 @@ export function leaveDungeon(s: GameState, h: Hero, ev?: GameEvent[]): boolean {
  * Bruges til mærket i menuen (helten er blevet stærk nok til at slå rekorden) og af simulatorens bot. Den rigtige kamp svinger lidt.
  */
 export function dungeonReach(s: GameState, h: Hero, from = dungeonStart(s), max = 400): number {
+  // I Floor-modellen tæller kun et helt Floor, og mærket kræver en margin, så et READY sjældent fejler.
+  if (DUNGEON.floors.on) return floorClear(s, h, from).left >= DUNGEON.floors.margin ? from : from - 1;
   const hs = heroStats(s, h), heal = hs.maxHp * walkHeal(s) * DUNGEON.rest;
   // Second Wind giver liv én gang pr. blok: når helten kommer under grænsen, eller midt i den kamp, der ellers ville fælde den.
-  const ab = loadout(s, h), windAmt = ab?.wind ? hs.maxHp * windHeal(ab.wind) : 0;
+  const ab = loadout(s, h, 'dungeon'), windAmt = ab?.wind ? hs.maxHp * windHeal(ab.wind) : 0;
   let hp = hs.maxHp, f = from, wind = windAmt > 0;
   for (; f < from + max; f++) {
     const e = estimate(s, h, floorEnemyId(f), hs), d = floorDef(f);
@@ -105,11 +138,48 @@ export function dungeonReach(s: GameState, h: Hero, from = dungeonStart(s), max 
   }
   return f - 1;
 }
+/**
+ * Floor-modellen: hvordan helten står til at klare et Floor, regnet uden tilfældighed. `rooms` er de rum, den klarer (alle, når Floor'et falder),
+ * og `left` er andelen af dens liv, der er tilbage bagefter (negativ, når den falder undervejs: jo lavere, jo længere fra).
+ * Second Wind giver liv én gang pr. Floor.
+ */
+export function floorClear(s: GameState, h: Hero, floor = dungeonStart(s)): { rooms: number; left: number } {
+  const hs = heroStats(s, h), n = floorRooms(floor);
+  // Rummene er korte kampe, hvor det afgørende er, om et almindeligt slag fælder fjenden. Et gennemsnitsslag med crit regnet ind
+  // tror for tit, at det gør (især mod Armor), og helt uden crit er skønnet for mørkt. Midt imellem ramte udfaldet i en prøve på Floor 20
+  // (26. nov. 2026), så et rum regnes begge veje, og skaden er gennemsnittet. Guardianen er en lang kamp, hvor crit jævner sig ud.
+  const plain = hs.critChance > 0 ? { ...hs, critChance: 0 } : null;
+  const ab = loadout(s, h, 'dungeon'), windAmt = ab?.wind ? hs.maxHp * windHeal(ab.wind) : 0;
+  /** Skaden i én kamp, når fjendens sidste slag ikke falder, fordi helten slår først, hvis de to angrebsbjælker fyldes samtidig. */
+  const takenBy = (id: string, d: { speed: number; dmg: number; enrage: boolean }, as: typeof hs): number => {
+    const e = estimate(s, h, id, as), blows = e.timeToKill * d.speed;
+    let taken = e.damageTaken;
+    if (Number.isFinite(taken) && blows >= 1 && Math.abs(blows - Math.round(blows)) < 1e-6) taken -= soak(d.dmg * (d.enrage ? enrageMult(Math.round(blows) / d.speed) : 1), hs.block);
+    return taken;
+  };
+  let hp = hs.maxHp, wind = windAmt > 0;
+  for (let r = 1; r <= n; r++) {
+    const key = roomKey(floor, r), d = floorDef(key), id = floorEnemyId(key);
+    let taken = takenBy(id, d, hs);
+    if (plain && !d.guard) taken = (taken + takenBy(id, d, plain)) / 2;
+    if (!(taken < hp)) {
+      if (!wind || !(taken < hp + windAmt)) return { rooms: r - 1, left: Number.isFinite(taken) ? (hp + (wind ? windAmt : 0) - taken) / hs.maxHp - (n - r) : -(n - r + 1) };
+      wind = false;
+      hp += windAmt;
+    } else if (wind && hp - taken < hs.maxHp * ABILITY.wind.below) {
+      wind = false;
+      hp += windAmt;
+    }
+    hp = Math.min(hs.maxHp, hp - taken);
+  }
+  return { rooms: n, left: hp / hs.maxHp };
+}
+
 /** Om en helt står til at slå rekorden, hvis den går ind nu. */
 export const dungeonReady = (s: GameState): boolean => s.heroes.some(h => canEnterDungeon(s, h) && dungeonReach(s, h) > s.dungeon.record);
 
 /**
- * Åbningen: et nyt spil starter i dungeonen. Helten vinder lige akkurat floor 1 og dør på floor 2,
+ * Åbningen: et nyt spil starter i dungeonen. Helten klarer de første rum på Floor 1 og falder til dets Guardian,
  * og når spilleren har set beskeden, lander helten på sin mob (endOpening). Kaldes af UI'et, når `seen` er false.
  */
 export function startOpening(s: GameState): boolean {

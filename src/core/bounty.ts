@@ -4,7 +4,7 @@
 // hvor antallet regnes ud fra spillerens tempo den sidste halve time (trackPace), når opgaven kommer, og derefter ligger fast.
 // En opgave gemmer kun sit mål og tællerens værdi, da den kom. Fremskridtet læses fra spillets egne tællere.
 import { xpBoost } from './ascension';
-import { chestChance } from './chest';
+import { chestEvery, chestTuning } from './chest';
 import { estimate, type GameEvent } from './combat';
 import { BOUNTY, BOUNTY_CHAIN, MOBS, SHOP, mobDef, unlockFloor, xpMult, xpToNext, type BountyKind } from './data';
 import { fmt } from './format';
@@ -71,7 +71,7 @@ export function bountyText(b: Bounty): string {
     case 'gold': return `Earn ${fmt(b.need)} Gold`;
     case 'drops': return `Find ${fmt(b.need)} gear ${plural('drop', b.need)}`;
     case 'levels': return `Gain ${b.need} ${plural('level', b.need)}`;
-    case 'chests': return `Open ${fmt(b.need)} ${plural('chest', b.need)}`;
+    case 'chests': return `Find ${fmt(b.need)} ${plural('chest', b.need)}`;
     case 'merges': return b.need === 1 ? 'Merge an item' : `Merge ${b.need} items`;
     default: return `Kill ${fmt(b.need)} enemies`;
   }
@@ -145,8 +145,9 @@ export function rollBounty(s: GameState, slot: number, avoid?: BountyKind): Boun
   // Levels kommer hurtigt lige efter en ascension, så den lange plads (med flest Marks) får ikke den slags.
   const levels = minutes <= BOUNTY.levelsUpTo ? levelsIn(s, h, kpm, minutes * BOUNTY.luck) : 0;
   if (levels >= 1) list.push(make('levels', levels));
-  // De korte opgaver er for korte til kister. Merges er ikke en skabelon: så kunne det betale sig at gemme items til en opgave.
-  if (slot > 0) list.push(make('chests', Math.max(1, Math.round(kpm * minutes * chestChance(s) * BOUNTY.luck))));
+  // De korte opgaver er for korte til kister. Opgaven tæller kister, der er fundet, ikke åbnet: ellers kunne det betale sig at gemme kister til den
+  // (som med merges, der derfor ikke er en skabelon). Kisterne kommer på en timer, så størrelsen følger den.
+  if (slot > 0 && chestTuning.on) list.push(make('chests', Math.max(1, Math.round(((minutes * 60) / chestEvery(s)) * BOUNTY.luck))));
   const free = list.filter(b => !taken.has(b.kind));
   const from = free.length ? free : list;
   return from[Math.floor(rand(s) * from.length)]!;

@@ -63,8 +63,9 @@ export const SHOP: readonly ShopDef[] = [
   { id: 'bounty', name: 'Bounty', section: 'battle', desc: 'Gold from kills', step: 0.1, max: 10, cost: 30, growth: 4.096, late: 3.24 },
   { id: 'sharpen', name: 'Sharpen', section: 'battle', desc: 'Damage for all heroes', step: 0.06, max: 5, cost: 60, growth: 27, late: 12.96 },
   { id: 'toughen', name: 'Toughen', section: 'battle', desc: 'Health for all heroes', step: 0.06, max: 5, cost: 60, growth: 27, late: 12.96 },
-  // Treasure: sjældne møder i banen. Scout tager chest chance fra 2 % til 4 %, og Tracker tager mount chance fra 1 ud af 4.000 til 1 ud af 2.000.
-  { id: 'scout', name: 'Scout', section: 'treasure', desc: 'Chance to find a chest', step: 0.004, max: 5, cost: 120, growth: 10.648, late: 7.84 },
+  // Treasure: kister og sjældne møder. Scout tager tiden mellem to kister fra 15 til 7,5 minut (trinnet er sekunder, som CHEST.scout),
+  // og Tracker tager mount chance fra 1 ud af 4.000 til 1 ud af 2.000.
+  { id: 'scout', name: 'Scout', section: 'treasure', desc: 'Time between chests', step: 90, max: 5, cost: 120, growth: 10.648, late: 7.84 },
   { id: 'haul', name: 'Haul', section: 'treasure', desc: 'Gold in chests', step: 0.2, max: 5, cost: 100, growth: 8, late: 6.25 },
   { id: 'tracker', name: 'Tracker', section: 'treasure', desc: 'Chance to meet a mount', step: 1 / 20000, max: 5, cost: 300, growth: 15.625, late: 9 },
 ];
@@ -381,15 +382,14 @@ export const WORLDS: readonly WorldDef[] = [
 export const ZONES: readonly ZoneDef[] = WORLDS.flatMap(w => w.zones);
 
 // ---------- Endless Dungeon ----------
-// Dungeonen er et forsøg, ikke et sted at farme: én helt klatrer floor for floor, til den dør, og rekorden er fælles for kontoen.
-// Den er målestokken for, hvor langt man er, og dens floors åbner spillets systemer (DUNGEON_UNLOCKS). Reglerne ligger i dungeon.ts.
-// Kampen er den samme som i zonerne, så alt, der gør helten stærkere dér, tæller også her. Én ting er anderledes (23. nov. 2026):
-// helten heler ikke mellem floors, så de ti floors mellem to vogtere skal klares på ét liv, og en vogter, der falder, heler helten helt.
-// Floor f har power base + lin × (f − 1) + quad × f² på samme skala som zonernes mobs (Slime 0, Wolf 1, Wraith 11,4):
-// et floor er ca. 4 % stærkere end det forrige i starten og ca. 8 % ved floor 100. Målt i simulatoren (23. nov. 2026)
-// rækker World 1's styrke til ca. floor 100: The Warden falder, når rekorden er sidst i 90'erne. `quad` blev sat lidt ned (fra 0,0005),
-// da helingen mellem floors forsvandt 23. nov. 2026, så floor 100 stadig falder kort efter The Warden.
-// Grundtallet er sat, så en helt på Lv 1 uden gear altid vinder floor 1 og altid dør på floor 2 (spillet starter i dungeonen).
+// Dungeonen er et forsøg, ikke et sted at farme, og rekorden (det højeste Floor, der er klaret) er fælles for kontoen.
+// Den er målestokken for, hvor langt man er, og dens Floors åbner spillets systemer (DUNGEON_UNLOCKS). Reglerne ligger i dungeon.ts.
+// Kampen er den samme som i zonerne, så alt, der gør helten stærkere dér, tæller også her. Én ting er anderledes: helten heler ikke mellem rum.
+// **Siden 26. nov. 2026 er et Floor en mini-dungeon** (Jacobs plan): 10 kampe på ét liv (9 rum og en Floor Guardian), et forsøg er ét Floor
+// og slutter ved sejr, og World 1 er 20 Floors. Se `floors` herunder.
+// Kurven bag er den gamle fra 23. nov. 2026, hvor et floor var én kamp, og der var 100 af dem i World 1: det gamle floor f har power
+// base + lin × (f − 1) + quad × f² på samme skala som zonernes mobs (Slime 0, Wolf 1, Wraith 11,4), og hvert 10. var en vogter.
+// Den gamle model ligger stadig bag kontakten `floors.on`, så simulatoren kan måle mod den (--blocks) og gamle gem kan regnes om.
 export const DUNGEON = {
   base: 1.2, lin: 0.1, quad: 0.00045,
   /** Hvert `guardEvery`. floor er en vogter: lige så hård som et floor `guard` længere nede, men som en længere kamp (det hele ligger i dens liv). */
@@ -405,7 +405,64 @@ export const DUNGEON = {
   guardHeal: 1,
   /** Et floor giver kun Gold og XP første gang, det klares: så mange kills på en mob med samme power. Derfor kan dungeonen ikke farmes. */
   firstClear: 3,
+  /**
+   * Floor-modellen (Jacobs plan 25. nov. 2026, bygget ind i spillet 26. nov.): et Floor er en mini-dungeon på 10 kampe (9 rum og en Floor Guardian)
+   * på ét liv, et forsøg er ét Floor og slutter ved sejr, og World 1 er 20 Floors. `on` er kontakten: simulatoren slukker den med --blocks (setFloorModel i dungeon.ts).
+   * Kurven er den gamle, flyttet gennem ankerpunkter: Floor N's Guardian svarer til det gamle floor `anchors` giver (lineært imellem,
+   * og `after` gamle floors pr. Floor efter det sidste), og rummene før den til de gamle floors lige under. Så lander systemerne, hvor de er målt.
+   */
+  floors: {
+    on: true,
+    /** Rum pr. Floor (med Guardian), og de første `shortUntil` Floors, som kun har `short`. */
+    rooms: 10, short: 5, shortUntil: 2,
+    /** Sekunder mellem to rum, uanset Stride og mount. */
+    walk: 0.6,
+    /**
+     * Et Floor har ét tema: alle rum låner én af zonens mobs. Rækkefølgen i hver zone er "ingen egenskab, så én, så den sværeste" (Jacobs ja 26. nov. 2026),
+     * så det første Floor i Forest ikke kræver det Shield, zonen selv åbner. `theme` flytter, hvor i rækken en zone starter (til simulatoren).
+     */
+    themes: { meadow: ['slime', 'wolf', 'boar'], forest: ['bear', 'treant', 'spider'], caves: ['bat', 'golem', 'wraith'] } as Record<string, string[]>,
+    theme: 0,
+    /**
+     * Floors med deres eget tema. Floor 20 er World 1's sidste og en lille udgave af The Warden (Jacobs ønske 26. nov. 2026):
+     * Armor og Regenerating i rummene, og en Guardian med The Wardens figur, Armor og Enrage (som zonens andre Guardians).
+     * Med Regenerating oveni svingede kampens længde så meget, at READY fejlede 11 gange på seks gennemspil (målt 26. nov. 2026).
+     */
+    special: {
+      20: {
+        room: { name: "Warden's Guard", look: 'golem', props: { armor: 0.5, regen: 0.03 } },
+        guard: { name: "Warden's Shade", look: 'warden-1', props: { armor: 0.5, enrage: true } },
+      },
+    } as Record<number, { room: FloorTheme; guard: FloorTheme }>,
+    anchors: [[1, 2], [2, 5], [4, 10], [6, 20], [8, 30], [12, 60], [14, 70], [20, 100]] as [number, number][],
+    after: 5,
+    /** Floor 1 er åbningen og har sine egne tal: rummenes og Guardianens power, og hvad Guardianens liv ganges med. */
+    open: { room: -1.5, guard: 1, hp: 1.5 },
+    /** De Floors, der åbner noget (Jacobs stige). */
+    unlocks: { shop: 1, abilities: 2, bounties: 4, ascension: 6, mastery: 8, hero: 12, mining: 14, world: 20 } as Record<DungeonUnlockId, number>,
+    /** Engangsbelønninger på Floors imellem: Scrolls, Shards og en garanteret kiste af en rarity (0 til 4), som må ligge over lagerets loft. */
+    rewards: {
+      3: { chest: 1 },
+      5: { scrolls: 10, shards: { scroll: 2 } },
+      7: { chest: 2 },
+      9: { scrolls: 15, shards: { hero: 2 } },
+      10: { chest: 1, shards: { echo: 2 } },
+      11: { scrolls: 20, shards: { scroll: 2 } },
+      13: { chest: 2, shards: { hero: 2 } },
+      15: { scrolls: 25, shards: { scroll: 2 } },
+      16: { chest: 3 },
+      17: { scrolls: 30, shards: { echo: 2 } },
+      18: { chest: 2 },
+      19: { scrolls: 40, shards: { scroll: 2 } },
+    } as Record<number, FloorReward>,
+    /** READY kræver, at helten står til at have denne andel af sit liv tilbage, når Guardianen falder (10 % fejlede for tit i målingen). */
+    margin: 0.2,
+  },
 };
+/** Det, et Floor giver første gang, ud over Gold og XP. */
+export interface FloorReward { scrolls?: number; shards?: Partial<Record<ShardId, number>>; chest?: number }
+/** Et tema skrevet i hånden: navn, figuren, der lånes, og egenskaberne. */
+export interface FloorTheme { name: string; look: string; props: EnemyProps }
 /** Det, et floor åbner. `built` er false for det, der ikke findes i spillet endnu: floorets mærke står der, men åbner intet. */
 export type DungeonUnlockId = 'shop' | 'abilities' | 'bounties' | 'mastery' | 'ascension' | 'hero' | 'mining' | 'world';
 export interface DungeonUnlock { floor: number; id: DungeonUnlockId; name: string; built: boolean }
@@ -414,18 +471,12 @@ export interface DungeonUnlock { floor: number; id: DungeonUnlockId; name: strin
  * og det, der bor inde i et system, åbnes af systemet selv. Et floor må aldrig kræve det, det selv åbner:
  * Ascensions floor nås uden ascension. Det er synligt fra start, hvilke floors der åbner noget, men ikke hvad.
  */
-export const DUNGEON_UNLOCKS: readonly DungeonUnlock[] = [
-  { floor: 2, id: 'shop', name: 'Shop', built: true },
-  // Abilities kom 25. nov. 2026 og tog floor 5, og Bounties rykkede til floor 10.
-  { floor: 5, id: 'abilities', name: 'Abilities', built: true },
-  { floor: 10, id: 'bounties', name: 'Bounties', built: true },
-  { floor: 20, id: 'ascension', name: 'Ascension', built: true },
-  // Mastery lå på floor 10 til 25. nov. 2026 og er rykket, så de første 20 minutter har færre menuer.
-  { floor: 30, id: 'mastery', name: 'Mastery', built: true },
-  { floor: 60, id: 'hero', name: 'Second hero', built: true },
-  { floor: 70, id: 'mining', name: 'Mining', built: false },
-  { floor: 100, id: 'world', name: 'World 1 mastered', built: false },
-];
+export const DUNGEON_UNLOCKS: readonly DungeonUnlock[] = (
+  [['shop', 'Shop', true], ['abilities', 'Abilities', true], ['bounties', 'Bounties', true], ['ascension', 'Ascension', true],
+    ['mastery', 'Mastery', true], ['hero', 'Second hero', true], ['mining', 'Mining', false], ['world', 'World 1 mastered', false]] as const
+).map(([id, name, built]) => ({ floor: DUNGEON.floors.unlocks[id], id, name, built }));
+/** De floors, systemerne lå på i den gamle model med 100 enkeltkampe (til 26. nov. 2026). Bruges af gamle gem og af simulatorens --blocks. */
+export const OLD_UNLOCK_FLOORS: Record<DungeonUnlockId, number> = { shop: 2, abilities: 5, bounties: 10, ascension: 20, mastery: 30, hero: 60, mining: 70, world: 100 };
 export const unlockFloor = (id: DungeonUnlockId): number => DUNGEON_UNLOCKS.find(u => u.id === id)?.floor ?? Infinity;
 
 export const FLOOR_PREFIX = 'floor:';
@@ -443,6 +494,54 @@ export interface FloorDef extends EnemyStats {
   xp: number; gold: number;
 }
 const FLOORS = new Map<number, FloorDef>();
+
+// ---------- Floor-modellen ----------
+/** Hvor mange rum et Floor har, med Guardianen. */
+export const floorRooms = (floor: number): number => (floor <= DUNGEON.floors.shortUntil ? DUNGEON.floors.short : DUNGEON.floors.rooms);
+/** Det gamle floor, et Floors Guardian svarer til (lineært mellem ankerpunkterne). */
+export function floorAnchor(floor: number): number {
+  const a = DUNGEON.floors.anchors, last = a[a.length - 1]!;
+  if (floor >= last[0]) return last[1] + DUNGEON.floors.after * (floor - last[0]);
+  for (let i = 1; i < a.length; i++) {
+    const [n0, e0] = a[i - 1]!, [n1, e1] = a[i]!;
+    if (floor <= n1) return e0 + ((e1 - e0) * (floor - n0)) / (n1 - n0);
+  }
+  return last[1];
+}
+/** Et rum som ét tal, så det kan stå i et fjende-id: Floor 12, rum 7 er 1207. */
+export const roomKey = (floor: number, room: number): number => floor * 100 + room;
+/**
+ * Fjenden i et rum. Et Floor har ét tema: alle rum låner egenskaberne fra én af zonens mobs (de skifter fra Floor til Floor),
+ * og Guardianen låner zonens boss. Rummene stiger i power frem mod Guardianen, som en blok i den gamle model.
+ */
+/** Zonen, et Floor låner sine figurer og egenskaber fra (efter det gamle floor, dets Guardian svarer til). */
+const floorZoneAt = (floor: number): number => Math.min(ZONES.length - 1, Math.floor((Math.max(1, floorAnchor(floor)) - 1) / DUNGEON.band));
+function roomDef(floor: number, room: number): FloorDef {
+  const F = DUNGEON.floors, rooms = floorRooms(floor), guard = room >= rooms, E = floorAnchor(floor);
+  const zi = floorZoneAt(floor), z = ZONES[zi]!;
+  // Temaet følger zonens række, talt fra zonens første Floor.
+  let nth = 0;
+  for (let n = floor - 1; n >= 1 && floorZoneAt(n) === zi; n--) nth++;
+  const order = F.themes[z.id], themeId = order ? order[(nth + F.theme) % order.length] : undefined;
+  const own = F.special[floor], special = own ? (guard ? own.guard : own.room) : undefined;
+  const mobFrom = z.mobs.find(m => m.id === themeId) ?? z.mobs[(nth + F.theme) % z.mobs.length]!;
+  const from = special ? { id: special.look, name: special.name, props: special.props } : guard ? z.boss : mobFrom;
+  let power: number, hp = 1;
+  if (floor === 1) {
+    power = guard ? F.open.guard : F.open.room;
+    if (guard) hp = F.open.hp;
+  } else {
+    power = floorPower(E - (rooms - room));
+    // Guardianens ekstra styrke ligger i dens liv, som vogteren i den gamle model.
+    if (guard) hp = (CURVE.hpGrowth * CURVE.dmgGrowth) ** (floorPower(E + DUNGEON.guard) - power);
+  }
+  const e = enemy(power, from.props, { hp, dmg: 1, speed: 1 });
+  const worth = power + Math.log(hp) / Math.log(CURVE.hpGrowth * CURVE.dmgGrowth);
+  return {
+    ...e, floor, guard, name: special ? special.name : guard ? 'Guardian' : from.name, look: from.id, zone: z.id,
+    xp: grow(CURVE.xp, CURVE.xpGrowth, worth), gold: grow(CURVE.gold, CURVE.goldGrowth, worth),
+  };
+}
 /**
  * Fjenden på et floor. Egenskaberne følger zonerne, så Armor, Swift og Regenerating mødes dér først:
  * de første `band` floors låner Meadows mobs, de næste Forests og så videre, og vogteren låner zonens boss.
@@ -450,6 +549,12 @@ const FLOORS = new Map<number, FloorDef>();
 export function floorDef(floor: number): FloorDef {
   let d = FLOORS.get(floor);
   if (d) return d;
+  // I Floor-modellen er tallet et rum (roomKey).
+  if (DUNGEON.floors.on) {
+    d = roomDef(Math.floor(floor / 100), floor % 100);
+    FLOORS.set(floor, d);
+    return d;
+  }
   const z = ZONES[Math.min(ZONES.length - 1, Math.floor((floor - 1) / DUNGEON.band))]!;
   const guard = isGuardFloor(floor), from = guard ? z.boss : z.mobs[((floor - 1) % DUNGEON.band) % z.mobs.length]!;
   const power = floorPower(floor), extra = guard ? floorPower(floor + DUNGEON.guard) - power : 0;
@@ -462,6 +567,8 @@ export function floorDef(floor: number): FloorDef {
   FLOORS.set(floor, d);
   return d;
 }
+/** Et Floors Guardian (i den gamle model: floor'et selv). */
+export const guardDef = (floor: number): FloorDef => floorDef(DUNGEON.floors.on ? roomKey(floor, floorRooms(floor)) : floor);
 /** Smider de regnede floors væk, når simulatoren har ændret kurven. */
 export const resetFloors = (): void => FLOORS.clear();
 export const MOBS: readonly MobDef[] = ZONES.flatMap(z => z.mobs);
@@ -528,28 +635,57 @@ export const MOUNTS: readonly MountDef[] = [
   { id: 'stag', name: 'Stag', world: 1, maxLevel: 10, walk: { base: 0.25, step: 0.015 }, charge: { base: 2.5, step: 0.15 }, power: { base: 0.1, step: 0.01 } },
 ];
 
-// ---------- kister ----------
-// En kiste er et sjældent møde i banen. Indholdet kommer fra en loot-tabel, så nyt indhold er data og ikke kode:
-// en ny slags belønning er et nyt led i Reward og LootEntry (og en gren i chest.ts), og en ny slags kiste er en ny linje i CHESTS.
-/** Det, en kiste (eller senere andre kilder) kan give. */
-export type Reward =
-  | { kind: 'gold'; amount: number };
-/** En linje i en loot-tabel. For Gold er min og max antal kills på den mob, helten står på. */
-export type LootEntry =
-  | { kind: 'gold'; weight: number; min: number; max: number };
-export interface ChestDef {
-  id: string;
-  name: string;
-  /** Hvor tit denne slags kiste dukker op i forhold til de andre. */
-  weight: number;
-  /** Én linje vælges ud fra vægten, hver gang kisten åbnes. */
-  loot: readonly LootEntry[];
-}
-/** Chancen for, at det næste møde er en kiste i stedet for en mob. */
-export const CHEST_CHANCE = 0.02;
-export const CHESTS: readonly ChestDef[] = [
-  { id: 'wooden', name: 'Chest', weight: 1, loot: [{ kind: 'gold', weight: 1, min: 6, max: 12 }] },
+// ---------- kister og Shards (The Chest & Shards, Fase 1) ----------
+// En kiste kommer på en fælles timer og dukker op i banen hos en helt i en zone. Ét slag lægger den på lageret med en rarity,
+// der rulles i samme øjeblik. Spilleren sætter Shards i kistens slots og åbner den selv på skærmen Chests (chest.ts).
+// Chest Level (fra Chest XP) giver flere slots, et større lager og bedre chance for de sjældne kister.
+/** De fem rarities og det, de ganger kistens udbytte med. Indekset (0 til 4) er det, der gemmes. */
+export const RARITIES = [
+  { id: 'normal', name: 'Normal', mult: 1 },
+  { id: 'rare', name: 'Rare', mult: 1.75 },
+  { id: 'epic', name: 'Epic', mult: 3 },
+  { id: 'legendary', name: 'Legendary', mult: 6 },
+  { id: 'mythic', name: 'Mythic', mult: 12 },
+] as const;
+/** En Shard sættes i et af kistens slots og bruges op, én pr. slot pr. åbning. */
+export type ShardId = 'cxp' | 'gold' | 'scroll' | 'gear' | 'hero' | 'echo';
+export interface ShardDef { id: ShardId; name: string }
+export const SHARDS: readonly ShardDef[] = [
+  { id: 'cxp', name: 'Chest XP' },
+  { id: 'gold', name: 'Gold' },
+  { id: 'scroll', name: 'Scroll' },
+  { id: 'gear', name: 'Gear' },
+  { id: 'hero', name: 'Hero XP' },
+  { id: 'echo', name: 'Echo' },
 ];
+/** Tallene er målt som en model i simulatoren 25. nov. 2026 (se CLAUDE.md). Simulatoren kan flytte dem med flag. */
+export const CHEST = {
+  /** Sekunder til den første kiste, mellem kister, hvad hvert trin af Scout trækker fra, og det korteste, der kan blive mellem to. */
+  first: 150, every: 900, scout: 90, minEvery: 60,
+  /** Lagerets pladser fra start og pr. Chest Level, og andelen af en basis-kistes Chest XP, en kiste giver, når lageret er fuldt. */
+  cap: 10, capPer: 2, drip: 0.225,
+  /** Chest XP: level L koster xpBase × xpGrow^(L − 1). En kiste giver `xp` gange sin rarity, og en Chest XP Shard ganger det med `xpShard`. */
+  xpBase: 250, xpGrow: 1.4, xp: 10, xpShard: 10,
+  /** Det Chest Level, hvert slot åbner på. */
+  slots: [1, 1, 5, 12],
+  /** Chancen for Rare, Epic, Legendary og Mythic, når en kiste findes: på level 1, hvad hvert level lægger til, og loftet. */
+  odds: [0.12, 0.03, 0.006, 0.001], oddsPer: [0.012, 0.007, 0.0025, 0.0008], oddsMax: [0.4, 0.2, 0.1, 0.04],
+  /** Chancen for, at en kiste rykker ét trin op, lige før den åbner. */
+  upgrade: 0.05,
+  /** Gold som kills' værd på den bedste åbne mob: i enhver kiste, og tillægget fra en Gold Shard. */
+  gold: 20, goldShard: 80,
+  /** Hvad en Scroll Shard, en Gear Shard og en Hero XP Shard giver (Scrolls, drops og kills' XP), før kistens rarity ganger. */
+  scrolls: 19, gear: 5, heroXp: 30,
+  /** Echo: chancen for, at kisten åbner sig selv igen uden nye Shards, og det højeste antal åbninger i én kæde. */
+  echo: 0.25, echoMax: 8,
+  /** Chancen for en Shard: pr. kill (Chest XP, Gold og Hero XP uden for den første zone), pr. Golden Mob (Gold) og pr. Elite (Scroll, Gear, Echo). */
+  rate: { cxp: 0.005, gold: 0.003, golden: 0.03, hero: 0.003, scroll: 0.05, gear: 0.03, echo: 0.01 },
+  /** Den allerførste kiste har en startpakke med, så begge slots kan fyldes med det samme. */
+  start: { cxp: 3, gold: 3 } as Partial<Record<ShardId, number>>,
+  /** Faste Shards første gang: fra en vogter i dungeonen og fra en boss. */
+  guard: { scroll: 1, hero: 1 } as Partial<Record<ShardId, number>>,
+  boss: { gear: 2 } as Partial<Record<ShardId, number>>,
+};
 
 // ---------- Elites og Golden Mobs ----------
 // En sjælden udgave af heltens egen mob (Jacobs og Geminis plan, 24. nov. 2026). Mødet afgøres på turen som mount og kiste (walk i combat.ts),
@@ -635,7 +771,8 @@ export const BOUNTY_CHAIN: readonly ChainStep[] = [
   { text: 'Merge an item', kind: 'merges', need: 1, abs: true },
   { text: 'Kill 25 Boars', kind: 'mob', ref: 'boar', need: 25, abs: true },
   { text: 'Buy 5 upgrades in the Shop', kind: 'buys', need: 5, abs: true },
-  { text: 'Clear floor 20 of the dungeon', kind: 'floor', need: 20, abs: true },
+  // Trinnet følger det Floor, der åbner Ascension.
+  { text: `Clear Floor ${DUNGEON.floors.unlocks.ascension} of the dungeon`, kind: 'floor', need: DUNGEON.floors.unlocks.ascension, abs: true },
   // Trinnet fører til købet i shoppen, hvis Elites ikke er købt.
   { text: 'Defeat an Elite', kind: 'elites', need: 1, abs: true },
   { text: `Meet the ${FIRST_BOSS.name}'s kill requirement`, kind: 'bossreq', ref: FIRST_BOSS.id, need: FIRST_BOSS.req.reduce((n, r) => n + r.kills, 0), abs: true },
@@ -714,6 +851,6 @@ export const ABILITY = {
   lust: { every: 6, max: 5, dmg: [0.04, 0.08] as Range },
 };
 /** Hvor Scrolls kommer fra: chancen for én fra en kiste og fra en Elite, vogterens floor delt med guardPer, og bosserne første gang (i BOSSES' rækkefølge). */
-export const SCROLLS = { chest: 0.5, elite: 0.5, guardPer: 2, boss: [10, 20, 40, 80] };
+export const SCROLLS = { guardPer: 2, boss: [10, 20, 40, 80] };
 export const abilityValue = (r: Range, level: number): number =>
   r[0] + ((r[1] - r[0]) * (Math.min(ABILITY.maxLevel, Math.max(1, level)) - 1)) / (ABILITY.maxLevel - 1);

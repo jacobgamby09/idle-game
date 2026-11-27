@@ -1,9 +1,9 @@
 import { abilitiesUnlocked, abilityRun, abilityTuning, bashStun, bossScrolls, fillSlots, flurryDmg, gainScrolls, guardScrolls, loadout, lustDmg, powerMult, syncAbilities, windHeal } from './ability';
-import { chestEnemyId, chestChance, isChestEnemy, openChest, pickChest } from './chest';
+import { CHEST_ENEMY, chestDue, collectChest, grantChest, grantShards, isChestEnemy, shardDrops } from './chest';
 import {
-  ABILITY, SCROLLS, type AbilityId,
-  BOSSES, DAMAGE_SPREAD, DUNGEON, DUNGEON_UNLOCKS, ENRAGE, MIN_HIT, RARE, RARE_KINDS, bossDef, enrageMult, floorDef, floorEnemyId, isFloorEnemy, isRareKind, mobAfter, mobDef, xpMult,
-  FLOOR_PREFIX, type DungeonUnlockId, type EnemyStats, type RareKind, type Reward,
+  ABILITY, CHEST, type AbilityId, type ShardId,
+  BOSSES, DAMAGE_SPREAD, DUNGEON, DUNGEON_UNLOCKS, ENRAGE, MIN_HIT, RARE, RARE_KINDS, bossDef, enrageMult, floorDef, floorEnemyId, floorRooms, isFloorEnemy, isRareKind, mobAfter, mobDef, roomKey, xpMult,
+  FLOOR_PREFIX, type DungeonUnlockId, type EnemyStats, type FloorDef, type RareKind,
 } from './data';
 import { addItems } from './gear';
 import { xpBoost } from './ascension';
@@ -21,8 +21,10 @@ export type GameEvent =
   /** `weak` er sat, når fjendens Armor tog mere end halvdelen af slaget, `crit`, når slaget var kritisk, og `charge`, når det var mountets Charge. */
   /** `ability` er sat, når slaget kom fra en ability (Power Strike, Flurry eller Shield Bash). */
   | { t: 'hit'; hero: string; dmg: number; weak?: true; crit?: true; charge?: true; ability?: AbilityId }
-  /** En kiste er åbnet. `first` er sat ved den allerførste, som låser sektionen Treasure op i shoppen. */
-  | { t: 'chest'; hero: string; chest: string; rewards: Reward[]; first?: true }
+  /** En kiste er fundet i banen. `rarity` er rullet nu, `stored` er, om der var plads på lageret, og `first` er sat ved den allerførste. */
+  | { t: 'chest'; hero: string; rarity: number; stored: boolean; first?: true }
+  /** Et kill gav en Shard (se chest.ts). */
+  | { t: 'shard'; hero: string; id: ShardId }
   /** Et mount er på vej ind i banen som det næste møde. */
   | { t: 'mountSeen'; hero: string; mount: string }
   /** Et mount er fanget (level 1) eller har fået et nyt level, i banen eller fra en warden. */
@@ -37,9 +39,11 @@ export type GameEvent =
   /** Sendes af UI'et, når spilleren ascender en helt (se ascension.ts). `level` er heltens ascension bagefter. */
   | { t: 'ascend'; hero: string; level: number }
   /** En mekanik er blevet låst op: et floor i dungeonen er klaret (eller det første mount er fanget). */
-  | { t: 'unlock'; feature: 'ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties' | 'abilities' }
+  | { t: 'unlock'; feature: 'ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties' | 'abilities' | 'chests' }
   /** Et floor i dungeonen er klaret. `first` er sat, første gang det sker: kun da giver det Gold, XP og (for en vogter) Scrolls. */
   | { t: 'floor'; hero: string; floor: number; guard?: true; first?: true; gold: number; xp: number; scrolls: number }
+  /** Floor-modellen: et rum på et Floor er klaret (ikke Guardianen: den giver `floor`). */
+  | { t: 'room'; hero: string; floor: number; room: number }
   /** Second Wind har helet helten. */
   | { t: 'wind'; hero: string; heal: number }
   /** En ability er låst op (fra et floor eller en boss). */
@@ -49,7 +53,8 @@ export type GameEvent =
   /** En ny helt har sluttet sig til (fra et floor i dungeonen). */
   | { t: 'recruit'; hero: string }
   /** Et forsøg i dungeonen er slut, fordi helten døde eller trak sig. `reached` er det sidste floor, den klarede, og `from` det, den startede på. */
-  | { t: 'dungeonEnd'; hero: string; reached: number; from: number; record: boolean; left?: true }
+  /** Floor-modellen: `won` er sat, når forsøget sluttede med, at Floor'ets Guardian faldt, og `room` er det sidste rum, der blev klaret. */
+  | { t: 'dungeonEnd'; hero: string; reached: number; from: number; record: boolean; left?: true; won?: true; room?: number }
   /** En mob er åbnet af kills på zonens forrige mob (se mobOpen i zones.ts). */
   | { t: 'mobOpen'; mob: string }
   /** Et trofæ har nået et nyt trin (se mastery.ts). */
@@ -62,6 +67,13 @@ export type GameEvent =
   | { t: 'bossLose'; hero: string; boss: string };
 
 const BOSS_IDS = new Set(BOSSES.map(b => b.id));
+
+/** Fjenden, helten møder i dungeonen: floor'et, eller rummet på Floor'et i Floor-modellen. */
+export const dungeonEnemyId = (f: Fight): string => floorEnemyId(DUNGEON.floors.on ? roomKey(f.floor, f.room ?? 1) : f.floor);
+/** Fjenden i det rum, helten står i i dungeonen. */
+export const dungeonFoe = (f: Fight): FloorDef => floorDef(floorOf(dungeonEnemyId(f)));
+/** Om helten står ved starten af det stykke, der skal klares på ét liv (en blok, eller et Floor i Floor-modellen). */
+const blockStart = (f: Fight): boolean => (DUNGEON.floors.on ? (f.room ?? 1) === 1 : (f.floor - 1) % DUNGEON.guardEvery === 0);
 
 /** Floorets nummer for en fjende i dungeonen, fx 12 for 'floor:12'. */
 export const floorOf = (id: string): number => Number(id.slice(FLOOR_PREFIX.length));
@@ -87,7 +99,7 @@ export function spawn(f: Fight, id: string, rare?: RareKind): void {
   if (f.ab) {
     // Bloodlust bygges op forfra i hver kamp, og Second Wind er klar igen i et nyt bossforsøg og i en ny blok i dungeonen.
     f.ab.lust = 0;
-    if (f.mode === 'boss' || (f.mode === 'dungeon' && (f.floor - 1) % DUNGEON.guardEvery === 0)) f.ab.windUsed = false;
+    if (f.mode === 'boss' || (f.mode === 'dungeon' && blockStart(f))) f.ab.windUsed = false;
   }
 }
 
@@ -96,19 +108,21 @@ function walk(s: GameState, h: Hero, ev?: GameEvent[]): void {
   const f = h.fight;
   f.enemy = null;
   f.phase = 'walk';
-  f.timer = walkTime(s, h);
+  // I Floor-modellen er turen mellem to rum kort og fast, uanset Stride og mount.
+  f.timer = f.mode === 'dungeon' && DUNGEON.floors.on ? DUNGEON.floors.walk : walkTime(s, h);
   f.atk = 0;
   f.next = null;
   if (f.mode !== 'farm') return;
-  // Ét slag med terningen afgør mødet: først det sjældne mount, så kisten, så en Elite eller en Golden Mob, ellers heltens mob.
+  // Ét slag med terningen afgør mødet: først det sjældne mount, så en Elite eller en Golden Mob, ellers heltens mob.
+  // En kiste hænger ikke på terningen: den kommer på sin egen timer og går forud for alt andet end mountet (chestDue i chest.ts).
   const m = mountFor(s, h.target), mount = m ? mountChance(s) : 0, r = rand(s);
   if (m && r < mount) {
     f.next = mountEnemyId(m.id);
     ev?.push({ t: 'mountSeen', hero: h.id, mount: m.id });
-  } else if (r < mount + chestChance(s)) {
-    f.next = chestEnemyId(pickChest(s).id);
+  } else if (chestDue(s)) {
+    f.next = CHEST_ENEMY;
   } else {
-    let at = mount + chestChance(s);
+    let at = mount;
     for (const kind of RARE_KINDS) {
       at += rareChance(s, kind);
       if (r < at) { f.next = kind; break; }
@@ -153,7 +167,7 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
         f.phase = 'fight';
         f.atk = 0;
       } else {
-        spawn(f, f.mode === 'boss' && f.boss ? f.boss : f.mode === 'dungeon' ? floorEnemyId(f.floor) : h.target);
+        spawn(f, f.mode === 'boss' && f.boss ? f.boss : f.mode === 'dungeon' ? dungeonEnemyId(f) : h.target);
       }
       f.next = null;
     }
@@ -173,13 +187,8 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   if (isChestEnemy(e.id)) {
     f.atk += hs.speed * dt;
     if (f.atk >= 1) {
-      const first = s.lifetime.chests === 0;
-      const rewards = openChest(s, e.id, h.target);
-      // En kiste kan også rumme en Scroll, når Abilities er åbne.
-      if (abilitiesUnlocked(s) && rand(s) < SCROLLS.chest) gainScrolls(s, 1, 'chest');
-      const open: GameEvent & { t: 'chest' } = { t: 'chest', hero: h.id, chest: e.id.slice(e.id.indexOf(':') + 1), rewards };
-      if (first) open.first = true;
-      ev?.push(open);
+      // Kisten lægges på lageret med sin rarity. Den åbnes ikke her: det gør spilleren selv på skærmen Chests.
+      collectChest(s, h, ev);
       walk(s, h, ev);
     }
     return;
@@ -316,8 +325,8 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
     if (kind === 'elite') s.lifetime.eliteDrops += double ? 2 : 1;
     if (s.gear[m.drop.slot].best > before) ev?.push({ t: 'newTier', slot: m.drop.slot, tier: m.drop.tier });
   }
-  // En Elite kan også give en Scroll, når Abilities er åbne.
-  if (kind === 'elite' && abilitiesUnlocked(s) && rand(s) < SCROLLS.elite) gainScrolls(s, 1, 'elite');
+  // Shards til kisterne: alle mobs kan give dem, og Elites og Golden Mobs deres egne (chest.ts).
+  shardDrops(s, h, m, kind, ev);
   // Kun XP afhænger af level-forskellen og heltens ascension. Gold og drops er de samme for alle.
   const xp = m.xp * (rare ? rare.xp : 1) * xpMult(h.level, m.level) * xpBoost(h) * (1 + mb.xp);
   const kill: GameEvent & { t: 'kill' } = { t: 'kill', hero: h.id, mob: m.id, xp, gold, drop };
@@ -346,6 +355,7 @@ function grantXp(s: GameState, h: Hero, xp: number, ev?: GameEvent[]): void {
  * Et floor er ikke et kill: det tæller ikke mod bossernes krav, mastery eller Bounties og giver ingen drops.
  */
 function floorWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
+  if (DUNGEON.floors.on) { roomWin(s, h, ev); return; }
   const f = h.fight, d = floorDef(f.floor), dn = s.dungeon, was = dn.record;
   const done: GameEvent & { t: 'floor' } = { t: 'floor', hero: h.id, floor: f.floor, gold: 0, xp: 0, scrolls: 0 };
   if (d.guard) done.guard = true;
@@ -360,23 +370,15 @@ function floorWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
     s.lifetime.gold += done.gold;
     done.xp = d.xp * DUNGEON.firstClear * xpBoost(h) * (1 + mb.xp);
     // En vogter giver Scrolls, første gang den falder (til 25. nov. 2026 gav den Marks).
-    if (d.guard) done.scrolls = gainScrolls(s, guardScrolls(f.floor), 'guard');
+    if (d.guard) {
+      done.scrolls = gainScrolls(s, guardScrolls(f.floor), 'guard');
+      grantShards(s, CHEST.guard);
+    }
   }
   ev?.push(done);
   if (done.first) {
     grantXp(s, h, done.xp, ev);
-    for (const u of DUNGEON_UNLOCKS) {
-      if (u.floor <= was || u.floor > dn.record) continue;
-      ev?.push({ t: 'floorUnlock', floor: u.floor, id: u.id });
-      // Tavlen melder selv, at den er åben, når dens første opgave hænger på den (fillBounties).
-      if (u.id === 'mastery') s.mastery.open = true;
-      if (u.id === 'shop' || u.id === 'mastery' || u.id === 'ascension' || (u.id === 'abilities' && abilityTuning.on)) ev?.push({ t: 'unlock', feature: u.id });
-      if (u.id === 'hero' && s.heroes.length < 2) {
-        const hero = addHero(s);
-        fillSlots(s, hero);
-        ev?.push({ t: 'recruit', hero: hero.id });
-      }
-    }
+    floorUnlocks(s, was, ev);
   }
   // En vogter, der falder, heler helten: den næste blok starter på et nyt liv, også når forsøget fortsætter.
   if (d.guard && DUNGEON.guardHeal > 0) {
@@ -384,6 +386,66 @@ function floorWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
     f.hp = Math.min(max, f.hp + max * DUNGEON.guardHeal);
   }
   f.floor++;
+  walk(s, h, ev);
+}
+
+/** Det, rekorden åbner, når den flytter sig fra `was`: systemernes floors og Hero 2. */
+function floorUnlocks(s: GameState, was: number, ev?: GameEvent[]): void {
+  for (const u of DUNGEON_UNLOCKS) {
+    if (u.floor <= was || u.floor > s.dungeon.record) continue;
+    ev?.push({ t: 'floorUnlock', floor: u.floor, id: u.id });
+    // Tavlen melder selv, at den er åben, når dens første opgave hænger på den (fillBounties).
+    if (u.id === 'mastery') s.mastery.open = true;
+    if (u.id === 'shop' || u.id === 'mastery' || u.id === 'ascension' || (u.id === 'abilities' && abilityTuning.on)) ev?.push({ t: 'unlock', feature: u.id });
+    if (u.id === 'hero' && s.heroes.length < 2) {
+      const hero = addHero(s);
+      fillSlots(s, hero);
+      ev?.push({ t: 'recruit', hero: hero.id });
+    }
+  }
+}
+
+/**
+ * Floor-modellen: et rum er klaret. Efter et almindeligt rum går helten videre til det næste uden at hele.
+ * Når Guardianen falder, er Floor'et klaret: rekorden flytter sig, Floor'et giver Gold og XP (som dets rum tilsammen i den gamle model),
+ * sin engangsbelønning og det, det åbner, og forsøget slutter med en sejr. Helten går tilbage til sin mob.
+ */
+function roomWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
+  const f = h.fight, dn = s.dungeon, room = f.room ?? 1, rooms = floorRooms(f.floor);
+  if (room < rooms) {
+    if (f.floor === dn.record + 1) dn.best = Math.max(dn.best, room);
+    ev?.push({ t: 'room', hero: h.id, floor: f.floor, room });
+    f.room = room + 1;
+    walk(s, h, ev);
+    return;
+  }
+  const was = dn.record, floor = f.floor;
+  const done: GameEvent & { t: 'floor' } = { t: 'floor', hero: h.id, floor, guard: true, gold: 0, xp: 0, scrolls: 0 };
+  if (floor > was) {
+    dn.record = floor;
+    dn.best = 0;
+    done.first = true;
+    syncAbilities(s, ev);
+    const mb = masteryBonus(s);
+    for (let r = 1; r <= rooms; r++) {
+      const d = floorDef(roomKey(floor, r));
+      done.gold += d.gold * DUNGEON.firstClear * (1 + mb.gold) * goldMult(s);
+      done.xp += d.xp * DUNGEON.firstClear * xpBoost(h) * (1 + mb.xp);
+    }
+    s.gold = s.gold.add(done.gold);
+    s.lifetime.gold += done.gold;
+    const rw = DUNGEON.floors.rewards[floor];
+    if (rw?.scrolls) done.scrolls = gainScrolls(s, rw.scrolls, 'guard');
+    if (rw?.shards) grantShards(s, rw.shards);
+    if (rw?.chest !== undefined) grantChest(s, rw.chest, ev);
+  }
+  ev?.push(done);
+  if (done.first) {
+    grantXp(s, h, done.xp, ev);
+    floorUnlocks(s, was, ev);
+  }
+  endAttempt(s, h, ev, false, true);
+  f.mode = 'farm';
   walk(s, h, ev);
 }
 
@@ -397,6 +459,7 @@ function bossWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
   // En warden giver worldens mount, første gang den falder. Resten af belønningen kommer, når den er besluttet.
   const m = first ? wardenMount(id) : null;
   if (m) grantMount(s, h, m.id, 'warden', ev);
+  if (first) grantShards(s, CHEST.boss);
   // Første gang giver en boss Scrolls, og zonernes bosser giver hver en ability.
   if (first && abilitiesUnlocked(s)) {
     gainScrolls(s, bossScrolls(id), 'boss');
@@ -427,14 +490,18 @@ function die(s: GameState, h: Hero, ev?: GameEvent[]): void {
 }
 
 /** Forsøget i dungeonen er slut. Rekorden står allerede, så her gemmes kun, hvor langt forsøget nåede. */
-export function endAttempt(s: GameState, h: Hero, ev?: GameEvent[], left = false): void {
-  const f = h.fight, reached = f.floor - 1, from = attemptStart.get(h.id) ?? reached + 1;
+export function endAttempt(s: GameState, h: Hero, ev?: GameEvent[], left = false, won = false): void {
+  const f = h.fight, on = DUNGEON.floors.on;
+  // I Floor-modellen tæller kun hele Floors: et forsøg, der ikke vinder, har nået det samme som før.
+  const reached = on ? (won ? f.floor : f.floor - 1) : f.floor - 1, from = attemptStart.get(h.id) ?? reached + 1;
   s.dungeon.last = reached;
-  const end: GameEvent & { t: 'dungeonEnd' } = { t: 'dungeonEnd', hero: h.id, reached, from, record: reached >= s.dungeon.record && reached >= from };
+  const end: GameEvent & { t: 'dungeonEnd' } = { t: 'dungeonEnd', hero: h.id, reached, from, record: on ? won : reached >= s.dungeon.record && reached >= from };
   if (left) end.left = true;
+  if (on) { end.room = won ? floorRooms(f.floor) : (f.room ?? 1) - 1; if (won) end.won = true; }
   ev?.push(end);
   attemptStart.delete(h.id);
   f.floor = 0;
+  f.room = 0;
 }
 /** Det floor, hver helts forsøg startede på. Kampen gemmes ikke, så det gør dette heller ikke. */
 export const attemptStart = new Map<string, number>();
@@ -468,7 +535,8 @@ export function estimate(s: GameState, h: Hero, enemyId: string, hs: HeroStats =
     ? (1 - hs.critChance) * soak(dmg * hs.charge, armor) + hs.critChance * soak(dmg * hs.critMult * hs.charge, armor)
     : hit;
   const none: Estimate = { timeToKill: Infinity, damageTaken: Infinity, wins: false, killsPerMinute: 0, difficulty: 'deadly' };
-  const ab = loadout(s, h);
+  // Mod et rum i dungeonen gælder heltens dungeon-opsæt, ellers det til zoner og bosser.
+  const ab = loadout(s, h, isFloorEnemy(enemyId) ? 'dungeon' : 'zones');
   let timeToKill: number, idle = 0;
   if (!ab) {
     // Skade pr. sekund, når det, fjenden heler imens, er trukket fra.

@@ -1,4 +1,5 @@
 import { fillBounties, trackPace } from './bounty';
+import { tickChests } from './chest';
 import { tickHero, type GameEvent } from './combat';
 import type { GameState } from './state';
 
@@ -9,6 +10,8 @@ export const STEP = 0.05;
 export function tick(state: GameState, dt: number, ev?: GameEvent[]): void {
   if (!(dt > 0)) return;
   state.time += dt;
+  // Kiste-timeren går før heltene, så en kiste, der er klar, møder den første helt, der går videre.
+  tickChests(state, dt);
   for (const h of state.heroes) tickHero(state, h, dt, ev);
   trackPace(state);
   fillBounties(state, ev);

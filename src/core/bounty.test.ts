@@ -1,17 +1,17 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  BOUNTY, BOUNTY_CHAIN, CHEST_CHANCE, MOUNT_CHANCE, OFFLINE_CAP, PERKS, advance, bossDamageMult, bountiesReady, bountiesStarted, bountiesUnlocked,
+  BOUNTY, BOUNTY_CHAIN, MOUNT_CHANCE, OFFLINE_CAP, PERKS, advance, bossDamageMult, bountiesReady, bountiesStarted, bountiesUnlocked,
   bountyDone, bountyProgress, bountySlotOpen, bountySlots, bountyText, buyPerk, canBuyPerk, canSwapBounty, chainDone, chestTuning, claimBounty,
   estimate, fillBounties, mobDef, fromSave, merge, addItems, mountChance, mountTuning, newGame, offlineCap, offlineProgress, perkCost, perkOpen, perkPrice, heroRecruited,
   perksAffordable, rollBounty, setTarget, swapBounty, tick, toSave, unlockFloor, Decimal, buyShop, type GameEvent, type GameState, syncAbilities, gainScrolls, upgradeAbility,
 } from './index';
 
-afterEach(() => { chestTuning.chance = CHEST_CHANCE; mountTuning.chance = MOUNT_CHANCE; });
+afterEach(() => { chestTuning.on = true; mountTuning.chance = MOUNT_CHANCE; });
 
 /** Et spil, hvor tavlen lige er åbnet: 10 kills, dens floor i dungeonen er klaret, og det første trin i kæden hænger på den. */
 function opened(seed = 1): GameState {
   const s = newGame(seed);
-  chestTuning.chance = 0; mountTuning.chance = 0;
+  chestTuning.on = false; mountTuning.chance = 0;
   const ev: GameEvent[] = [];
   for (let i = 0; i < 20000 && s.lifetime.kills < BOUNTY.unlockKills; i++) tick(s, 0.05, ev);
   s.dungeon.record = unlockFloor('bounties');
@@ -52,7 +52,7 @@ describe('bounties: tavlen åbner', () => {
 
   it('melder sig én gang, og det første trin er allerede klaret', () => {
     const s = newGame(1), ev: GameEvent[] = [];
-    chestTuning.chance = 0; mountTuning.chance = 0;
+    chestTuning.on = false; mountTuning.chance = 0;
     advance(s, 700, 0.05, ev);
     expect(ev.some(e => e.t === 'unlock')).toBe(false);
     s.dungeon.record = unlockFloor('bounties');
@@ -114,9 +114,10 @@ describe('bounties: kæden i starten', () => {
     expect(bountyDone(s, s.bounties.slots[0]!)).toBe(true);
 
     s.bounties.chain = 6; s.bounties.slots[0] = null; fillBounties(s);
-    expect(bountyText(s.bounties.slots[0]!)).toBe('Clear floor 20 of the dungeon');
-    expect(bountyDone(s, s.bounties.slots[0]!)).toBe(s.dungeon.record >= 20);
-    s.dungeon.record = 20;
+    // Trinnet følger det Floor, der åbner Ascension.
+    expect(bountyText(s.bounties.slots[0]!)).toBe(`Clear Floor ${unlockFloor('ascension')} of the dungeon`);
+    expect(bountyDone(s, s.bounties.slots[0]!)).toBe(s.dungeon.record >= unlockFloor('ascension'));
+    s.dungeon.record = unlockFloor('ascension');
     expect(bountyDone(s, s.bounties.slots[0]!)).toBe(true);
 
     s.bounties.chain = 3; s.bounties.slots[0] = null; fillBounties(s);
@@ -475,7 +476,7 @@ describe('bounties: gem og offline', () => {
 
   it('opgaver tæller, mens man er væk, og rapporten siger, hvor mange der er klar', () => {
     const s = newGame(3);
-    chestTuning.chance = 0; mountTuning.chance = 0;
+    chestTuning.on = false; mountTuning.chance = 0;
     s.dungeon.record = unlockFloor('bounties');
     const r = offlineProgress(s, 1800);
     expect(r.unlocked).toContain('bounties');

@@ -2,8 +2,9 @@
   // Abilities (Permanent): Scrolls og level pr. ability er fælles for kontoen, og hver helt har sine egne slots.
   // Øverst vælges helt og slot. Derunder står alle abilities: Equip sætter en i det valgte slot, og Scrolls køber det næste level.
   // En ability virker kun, mens den sidder i et slot. De kan skiftes frit, bare ikke midt i et bossforsøg eller i dungeonen.
+  // Helten har to opsæt (26. nov. 2026): ét til zoner og bosser og ét til dungeonen, valgt i vælgeren over dens slots (ui.abilitySet).
   import {
-    ABILITIES, ABILITY, abilityCost, abilityEquipped, abilityLevel, abilitySlots, canUpgradeAbility, equipAbility, fmt, slotWaiting, upgradeAbility,
+    ABILITIES, ABILITY, abilityCost, abilityEquipped, abilityLevel, abilitySlots, canUpgradeAbility, equipAbility, fmt, slotWaiting, slotsOf, upgradeAbility,
     type AbilityDef, type AbilityId,
   } from '../core/index';
   import { game, save, ui } from './game.svelte';
@@ -19,20 +20,22 @@
 
   /** Det slot, Equip sætter en ability i. Det følger det første tomme, til spilleren selv vælger et. */
   let picked: number | null = $state(null);
-  const firstEmpty = $derived(hero.abilities.slice(0, open).findIndex(x => !x));
+  const set = $derived(ui.abilitySet);
+  const slots = $derived(slotsOf(hero, set));
+  const firstEmpty = $derived(slots.slice(0, open).findIndex(x => !x));
   const slot = $derived(picked !== null && picked < open ? picked : firstEmpty >= 0 ? firstEmpty : 0);
-  $effect(() => { void ui.hero; picked = null; });
+  $effect(() => { void ui.hero; void ui.abilitySet; picked = null; });
 
   const nameOf = (id: AbilityId) => ABILITIES.find(a => a.id === id)!.name;
 
   function equip(id: AbilityId) {
-    if (!equipAbility(game, hero, slot, id)) return;
+    if (!equipAbility(game, hero, slot, id, set)) return;
     picked = null;
     save();
   }
   function clear(id: AbilityId) {
-    const at = hero.abilities.indexOf(id);
-    if (at >= 0 && equipAbility(game, hero, at, null)) { picked = at; save(); }
+    const at = slots.indexOf(id);
+    if (at >= 0 && equipAbility(game, hero, at, null, set)) { picked = at; save(); }
   }
   function buy(a: AbilityDef, card: HTMLElement | null) {
     if (!upgradeAbility(game, a.id)) return;
@@ -47,9 +50,13 @@
 
   <section class="card slots" aria-label="{hero.name}'s ability slots">
     <div class="shd"><b>{hero.name}</b><span>{busy ? (hero.fight.mode === 'boss' ? 'In a boss fight' : 'In the dungeon') : 'Slots'}</span></div>
+    <div class="seg" role="group" aria-label="Which setup to change">
+      <button type="button" aria-pressed={set === 'zones'} onclick={() => (ui.abilitySet = 'zones')}>Zones and bosses</button>
+      <button type="button" aria-pressed={set === 'dungeon'} onclick={() => (ui.abilitySet = 'dungeon')}>Dungeon</button>
+    </div>
     <div class="row">
       {#each ABILITY.slots as need, i (i)}
-        {@const id = hero.abilities[i]}
+        {@const id = slots[i]}
         {#if i < open}
           <button type="button" class="slot" class:sel={slot === i} class:empty={!id} aria-pressed={slot === i}
             aria-label="Slot {i + 1}: {id ? nameOf(id) : 'empty'}" onclick={() => (picked = i)}>
@@ -79,7 +86,7 @@
     {@const cost = abilityCost(game, a.id)}
     {@const can = canUpgradeAbility(game, a.id)}
     {#if lv > 0}
-      {@const on = abilityEquipped(hero, a.id)}
+      {@const on = abilityEquipped(hero, a.id, set)}
       {@const maxed = lv >= ABILITY.maxLevel}
       <section class="card ab" class:on class:can>
         <span class="ic"><Icon name={ABILITY_ICON[a.id]} size={24} /></span>

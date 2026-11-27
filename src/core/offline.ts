@@ -2,7 +2,8 @@ import Decimal from 'break_eternity.js';
 import { abilitiesUnlocked } from './ability';
 import { ascensionUnlocked, atCap } from './ascension';
 import { bountiesReady, bountiesStarted } from './bounty';
-import { BOSSES, MAX_TIER, MOBS, MOUNTS, SLOTS, type SlotId } from './data';
+import { chestsUnlocked } from './chest';
+import { BOSSES, MAX_TIER, MOBS, MOUNTS, SHARDS, SLOTS, type ShardId, type SlotId } from './data';
 import { MASTERY, masteryTier, masteryUnlocked } from './mastery';
 import { mountLevel, mountsUnlocked } from './mount';
 import { offlineCap } from './perks';
@@ -34,11 +35,14 @@ export interface OfflineReport {
   trophies: { id: string; tier: number }[];
   /** Bosser, der faldt (kun hvis et forsøg var i gang, da spilleren gik). */
   bosses: string[];
-  /** Kister, der blev åbnet, og om den allerførste var imellem (den låser Treasure op i shoppen). */
+  /** Kister, der blev fundet imens: i alt, pr. rarity for dem, der kom på lageret, hvor mange der ikke var plads til, og om den allerførste nogensinde var imellem (den åbner Treasure i shoppen). */
   chests: number;
+  chestsBy: number[];
+  chestsOver: number;
   firstChest: boolean;
-  /** Det, de sjældne møder gav imens: Gold fra kisterne, Elites med deres items, Golden Mobs med deres Gold, og Scrolls pr. kilde. */
-  chestGold: number;
+  /** Shards fundet imens, pr. slags. */
+  shards: Record<ShardId, number>;
+  /** Det, de sjældne møder gav imens: Elites med deres items, Golden Mobs med deres Gold, og Scrolls pr. kilde. */
   elites: { n: number; drops: number };
   goldens: { n: number; gold: number };
   scrolls: { total: number; chest: number; elite: number; guard: number; boss: number };
@@ -47,7 +51,7 @@ export interface OfflineReport {
   /** Bounties, der er klar til at blive hentet. */
   bounties: number;
   /** Mekanikker, der blev låst op. */
-  unlocked: ('ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties' | 'abilities')[];
+  unlocked: ('ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties' | 'abilities' | 'chests')[];
   /** Rekorden i dungeonen før og efter (kun forskellige, hvis et forsøg var i gang, da spilleren gik). */
   record: { from: number; to: number };
   /** Helte, der sluttede sig til imens (id). */
@@ -70,6 +74,7 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
   const mounts = MOUNTS.map(d => mountLevel(s, d.id));
   const hadBounties = bountiesStarted(s), record = s.dungeon.record, hadAbilities = abilitiesUnlocked(s);
   const l0 = { ...s.lifetime }, a0 = { earned: s.abilities.earned, ...s.abilities.from };
+  const c0 = { stock: [...s.chests.stock], over: s.chests.over, found: { ...s.chests.found }, open: chestsUnlocked(s) };
   const shut = MOBS.filter(m => !mobOpen(s, m.id)).map(m => m.id);
 
   // Ingen hændelser samles, så selv fire timer er regnet på et øjeblik.
@@ -81,8 +86,10 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
     kills: s.lifetime.kills - kills,
     deaths: s.lifetime.deaths - deaths,
     chests: s.lifetime.chests - chests,
+    chestsBy: s.chests.stock.map((n, i) => n - c0.stock[i]!),
+    chestsOver: s.chests.over - c0.over,
     firstChest: chests === 0 && s.lifetime.chests > 0,
-    chestGold: s.lifetime.chestGold - l0.chestGold,
+    shards: Object.fromEntries(SHARDS.map(d => [d.id, s.chests.found[d.id] - c0.found[d.id]])) as Record<ShardId, number>,
     elites: { n: s.lifetime.elites - l0.elites, drops: s.lifetime.eliteDrops - l0.eliteDrops },
     goldens: { n: s.lifetime.goldens - l0.goldens, gold: s.lifetime.goldenGold - l0.goldenGold },
     scrolls: {
@@ -121,6 +128,7 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
   if (!hadAscension && ascensionUnlocked(s)) r.unlocked.push('ascension');
   if (!hadMounts && mountsUnlocked(s)) r.unlocked.push('mounts');
   if (!hadAbilities && abilitiesUnlocked(s)) r.unlocked.push('abilities');
+  if (!c0.open && chestsUnlocked(s)) r.unlocked.push('chests');
   if (!hadBounties && bountiesStarted(s)) r.unlocked.push('bounties');
   return r;
 }

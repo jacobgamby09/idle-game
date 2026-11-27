@@ -26,7 +26,7 @@ export const shopCost = (s: GameState, id: ShopId): number => {
   return Math.round(d.cost * Math.pow(d.growth, Math.min(n, 1)) * Math.pow(d.late, Math.max(0, n - 1)));
 };
 export const shopMaxed = (s: GameState, id: ShopId): boolean => s.shop[id] >= shopDef(id).max;
-/** En sektion viser sig, når dens system er låst op: Unlocks og Battle fra start og Treasure efter den første kiste. */
+/** En sektion viser sig, når dens system er låst op: Unlocks og Battle fra start og Treasure, når den første kiste er fundet. */
 export const shopSectionOpen = (s: GameState, section: ShopDef['section']): boolean => section !== 'treasure' || s.lifetime.chests > 0;
 /**
  * Engangskøbene viser sig ét ad gangen: Elites, når Abilities er åbne (så Scrolls først drypper fra kister og vogtere),

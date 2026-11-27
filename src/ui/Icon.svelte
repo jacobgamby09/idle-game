@@ -37,6 +37,8 @@
     awind: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/><path d="M12 9.5v5M9.5 12h5"/>',
     abash: '<path d="M10 4l6 2.6V11c0 3.9-2.5 6.8-6 8.6-3.5-1.8-6-4.7-6-8.6V6.6z"/><path d="M19 8.5l2.2-1M19.5 12H22M19 15.5l2.2 1"/>',
     alust: '<path d="M12 3c3 4.5 6 7.6 6 11a6 6 0 0 1-12 0c0-3.4 3-6.5 6-11z"/><path d="M9.5 14a2.5 2.5 0 0 0 2.5 2.5"/>',
+    // Chests: en kiste med låg og lås (ikonet 'chest' er en Chestplate).
+    crate: '<path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8.5H4z"/><path d="M4 12h16M12 10.5v3.5"/>',
     star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>',
   } as const;
   export type IconName = keyof typeof PATHS;

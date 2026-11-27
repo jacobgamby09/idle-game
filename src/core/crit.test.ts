@@ -9,7 +9,7 @@ import {
 function facing(mob: string, level = 1): GameState {
   const s = newGame();
   // Dungeonens floors har åbnet systemerne (her til og med Ascension), så trofæer og skills virker.
-  s.dungeon.record = 20; s.mastery.open = true;
+  s.dungeon.record = 6; s.mastery.open = true;
   s.defeated['meadow-boss'] = true;
   s.defeated['forest-boss'] = true;
   // Alle mobs er åbne, uden om deres kill-krav.
@@ -124,7 +124,7 @@ describe('Pierce og Block fra mastery', () => {
 
   it('Block fra trofæer ganger Shield op', () => {
     const s = newGame(), h = s.heroes[0]!;
-    s.dungeon.record = 20; s.mastery.open = true;
+    s.dungeon.record = 6; s.mastery.open = true;
     addItems(s, 'shield', 2);
     const base = heroStats(s, h).block;
     s.mastery.kills.spider = 100;

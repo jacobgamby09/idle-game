@@ -1,4 +1,4 @@
-export type Screen = 'battle' | 'menu' | 'dungeon' | 'gear' | 'hero' | 'shop' | 'ascension' | 'mastery' | 'trophies' | 'mounts' | 'bounties' | 'abilities' | 'zones' | 'stats' | 'wiki' | 'options' | 'logs';
+export type Screen = 'battle' | 'menu' | 'dungeon' | 'gear' | 'hero' | 'shop' | 'ascension' | 'mastery' | 'trophies' | 'mounts' | 'bounties' | 'abilities' | 'chests' | 'zones' | 'stats' | 'wiki' | 'options' | 'logs';
 
 export const TITLES: Record<Screen, string> = {
   battle: 'Battle',
@@ -13,6 +13,7 @@ export const TITLES: Record<Screen, string> = {
   mounts: 'Mounts',
   bounties: 'Bounties',
   abilities: 'Abilities',
+  chests: 'Chests',
   zones: 'Zones',
   stats: 'Stats',
   wiki: 'Wiki',

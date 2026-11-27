@@ -2,12 +2,13 @@
 // Tekst (skadetal, LEVEL UP) tegnes bagefter i fuld opløsning, så den står skarpt.
 // Effekterne lever kun her: kernen sender hændelser, og banen gør dem synlige.
 import {
-  bossDef, floorDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, parseItem, walkTime, xpToNext,
+  RARITIES, bossDef, dungeonFoe, guardDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, parseItem, walkTime, xpToNext,
   type GameEvent, type GameState, type Hero,
 } from '../../core/index';
 import { G, LANE_H, LAYER_W, R, getScene } from '../art/biomes';
 import { mk } from '../art/pixels';
 import { ESSENCE_COLORS, HERO_COLORS, RARE_COLORS, chestArt, enemyArt, heroArt, itemIcon, mountArt, tierColor } from '../art/sprites';
+import { RARITY_ART, SHARD_ART } from '../chest/art';
 import { bonusText, itemName, itemNameOf } from '../labels';
 import { bump, signals } from './signals.svelte';
 
@@ -35,6 +36,8 @@ export interface LaneFx {
   armor: number;
   /** Lysring ved level up, 1 → 0. */
   glow: number;
+  /** Farverne på den seneste fjende i dungeonen, til gnisterne, når et rum er klaret. */
+  foe?: readonly string[];
   /** Mountets Charge: et ekstra ryk frem (tæller ned), og en pause, før ordet "CHARGE" må vises igen. */
   rush: number;
   chargeCd: number;
@@ -140,14 +143,17 @@ export function laneEvent(e: GameEvent): void {
       else if (fx.armor <= 0) { float(fx, 'ARMOR', DULL, fx.ex, G - 20, true); fx.armor = 2.5; }
       break;
     case 'chest': {
-      // Kisten springer op: mønter flyver hjem til Gold, og tallet er gyldent.
+      // Kisten er samlet op: dens rarity viser sig nu, i sin egen farve. Den åbnes først på skærmen Chests.
+      const col = RARITY_ART[e.rarity]!.col;
       fx.hit = .12;
-      const gold = e.rewards.reduce((n, r) => n + (r.kind === 'gold' ? r.amount : 0), 0);
-      burst(fx, fx.ex, G - 9, [WHITE, GOLD, GOLD, '#d99a56'], 16, 75);
-      coins(fx, 6);
-      if (gold > 0) float(fx, '+' + fmt(gold), GOLD, fx.ex, G - 26, true);
+      burst(fx, fx.ex, G - 9, [WHITE, col, col, '#d99a56'], 12 + e.rarity * 6, 75);
+      float(fx, e.stored ? `${RARITIES[e.rarity]!.name.toUpperCase()} CHEST` : 'STORAGE FULL', e.stored ? col : DULL, fx.ex, G - 26, true);
       break;
     }
+    case 'shard':
+      // Et kill gav en Shard: ordet i Shardens farve.
+      float(fx, 'SHARD', SHARD_ART[e.id].col, fx.ex + rnd(-6, 6), G - 32, true);
+      break;
     case 'mountSeen':
       float(fx, '!', GOLD, fx.W - 16, G - 30, true);
       break;
@@ -190,20 +196,22 @@ export function laneEvent(e: GameEvent): void {
       newTier = null;
       break;
     }
+    case 'room':
+      // Et rum på et Floor er klaret: fjenden sprænger som efter et kill, og helten går videre.
+      burst(fx, fx.ex, G - 8, fx.foe ?? [ACCENT], 11, 62);
+      break;
     case 'floor': {
-      // Et floor i dungeonen er klaret. Første gang giver det Gold og XP, som flyver hjem ligesom efter et kill.
-      burst(fx, fx.ex, G - 8, enemyArt(floorDef(e.floor).look).colors, e.guard ? 22 : 11, e.guard ? 85 : 62);
-      if (e.gold > 0) coins(fx, e.guard ? 6 : Math.max(1, Math.min(4, Math.round(Math.log10(e.gold + 1) * 1.6))));
+      // Floor'ets Guardian er faldet. Første gang giver Floor'et Gold og XP, som flyver hjem ligesom efter et kill.
+      burst(fx, fx.ex, G - 8, enemyArt(guardDef(e.floor).look).colors, 22, 85);
+      if (e.gold > 0) coins(fx, 6);
       for (let i = 0; e.xp > 0 && i < 3 && fx.fly.length < MAX_FLY; i++) {
         fx.fly.push({ kind: 'xp', t: 0, x0: fx.ex, y0: G - 10, x1: fx.ex + rnd(-10, 10), y1: G - 14 - rnd(0, 8), d1: .16, arc: 0, wait: .06 * i, x2: Math.max(4, fx.xp * fx.W), y2: LANE_H + 2, d2: .4 });
       }
-      // En vogter, der falder, heler helten: lysringen fra et level up viser det.
-      if (e.guard) { fx.glow = 1; float(fx, 'GUARDIAN DOWN', GOLD, fx.ex, G - 34, true); }
-      else if (e.first) float(fx, 'FLOOR ' + e.floor, ACCENT, fx.ex, G - 30, true);
+      float(fx, 'GUARDIAN DOWN', GOLD, fx.ex, G - 27, true);
       break;
     }
     case 'dungeonEnd':
-      if (e.record && e.reached > 1) fx.banner = { text: `NEW RECORD · FLOOR ${e.reached}`, t: 2.6 };
+      // Sejren står på forsøgets egen skærm (DungeonRun.svelte), så banen siger den ikke en gang til.
       break;
     case 'levelUp':
       fx.glow = 1;
@@ -309,7 +317,11 @@ function bar(b: Ctx, x: number, y: number, w: number, h: number, p: number, bg: 
 }
 
 /** Tegner heltens bane. `plain` udelader teksten over en død helt (åbningen har sin egen besked). */
-export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = false): void {
+/**
+ * `hold` er en zone, banen skal blive i uden nogen fjende: et forsøg i dungeonen er slut, og helten er i kernen allerede på vej hjem til sin mob,
+ * men skærmen viser stadig det tomme rum (se DungeonRun.svelte).
+ */
+export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = false, hold: string | null = null): void {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const W = cv.clientWidth, Hc = cv.clientHeight;
   if (!W || !Hc) return;
@@ -327,9 +339,10 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
 
   const inBoss = f.mode === 'boss' && !!f.boss;
   // I dungeonen låner floor'et sin figur og sin baggrund fra zonerne.
-  const fl = f.mode === 'dungeon' && f.floor > 0 ? floorDef(f.floor) : null;
+  const fl = f.mode === 'dungeon' && f.floor > 0 ? dungeonFoe(f) : null;
   const enemyId = fl ? fl.look : inBoss ? f.boss! : h.target;
-  const sc = getScene(fl ? fl.zone : inBoss ? bossDef(f.boss!).zone : mobDef(h.target).zone, Wi);
+  if (fl) fx.foe = enemyArt(fl.look).colors;
+  const sc = getScene(hold ?? (fl ? fl.zone : inBoss ? bossDef(f.boss!).zone : mobDef(h.target).zone), Wi);
   const hx = Math.max(30, Math.round(Wi * .22)), ex = hx + Math.min(110, Math.round(Wi * .45));
   fx.W = Wi; fx.hx = hx; fx.ex = ex; fx.xp = h.xp / xpToNext(h.level);
 
@@ -412,7 +425,9 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
   // Et særligt møde (et vildt mount eller en kiste): det kommer ind fra højre i stedet for mobben og står stille, til helten har slået.
   const special = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : f.phase === 'walk' && f.mode === 'farm' && !isRareKind(f.next) ? f.next : null;
   const wildId = special && isMountEnemy(special) ? special : null;
-  if (special && !wildId) {
+  if (hold) {
+    // Rummet er tomt: hverken den næste mob eller et møde i heltens zone hører til her.
+  } else if (special && !wildId) {
     const chest = chestArt(sc.sh);
     const p = f.phase === 'walk' ? 1 - Math.max(0, f.timer) / walkTime(s, h) : 1;
     const cx = Math.round(ex + (Wi + 12 - ex) * (1 - p)) - 8;

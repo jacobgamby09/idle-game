@@ -1,9 +1,10 @@
 // Små hjælpere til tekst i UI'et.
 import {
   ABILITIES, ABILITY, BOSSES, bashStun, flurryDmg, lustDmg, powerMult, windHeal, unlockFloor, zoneDef, zoneOpen, type AbilityId,
-  BOUNTY, BOUNTY_CHAIN, CHEST_CHANCE, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RARE, RESPAWN_TIME, SLOTS, STAR, TIER_NAMES, WALK_HEAL, WALK_TIME, bountyDone, fmt, gearStat,
+  BOUNTY, BOUNTY_CHAIN, CHEST, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RARE, RESPAWN_TIME, SLOTS, STAR, TIER_NAMES, WALK_HEAL, WALK_TIME, ZONES, bountyDone, chestHero, fmt, gearStat, mobDef, shardValue,
   lureChance, mountChance, parseItem, perkDef, perkEffect, rareUnlocked, shopEffect, skillDef,
-  type Bounty, type BonusKind, type EnemyStats, type GameState, type ItemKey, type MasteryDef, type PerkId, type ShopId, type SkillId, type SlotId,
+  RARITIES, SHARDS, type FloorReward,
+  type Bounty, type BonusKind, type EnemyStats, type GameState, type ItemKey, type MasteryDef, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId,
 } from '../core/index';
 import type { IconName } from './Icon.svelte';
 import type { Screen } from './screens';
@@ -93,7 +94,7 @@ export function shopValue(id: ShopId, level: number): string {
   if (id === 'stride') return `${(WALK_TIME - e).toFixed(1)}s`;
   if (id === 'recovery') return `${(RESPAWN_TIME - e).toFixed(0)}s`;
   if (id === 'rest') return `${Math.round((WALK_HEAL + e) * 100)}%`;
-  if (id === 'scout') return `${((CHEST_CHANCE + e) * 100).toFixed(1)}%`;
+  if (id === 'scout') return `${+((CHEST.every - e) / 60).toFixed(1)} min`;
   if (id === 'tracker') return `1 in ${Math.round(1 / (MOUNT_CHANCE + e)).toLocaleString('en-US')}`;
   return `+${Math.round(e * 100)}%`;
 }
@@ -190,3 +191,54 @@ export function abilitySource(s: GameState, id: AbilityId): string {
   const b = BOSSES[a.boss!]!;
   return zoneOpen(s, b.zone) ? `Defeat ${b.name}` : `${zoneDef(b.zone).name} boss`;
 }
+
+// ---------- kister og Shards ----------
+/** Rarity-farverne som CSS-variabler (Normal til Mythic). De samme farver står som hex i chest/art.ts til lærredet. */
+export const RARITY_COLOR = ['var(--r1)', 'var(--r2)', 'var(--r3)', 'var(--r4)', 'var(--r5)'] as const;
+/** Det, et Floor i dungeonen giver første gang, som korte led: "Rare chest", "+10 Scrolls", "2 Scroll Shards". Scrolls nævnes først, når Abilities er åbne. */
+export function floorRewardParts(rw: FloorReward | undefined, scrollsKnown = true): { text: string; color: string }[] {
+  const out: { text: string; color: string }[] = [];
+  if (!rw) return out;
+  if (rw.chest !== undefined) out.push({ text: `${RARITIES[rw.chest]!.name} chest`, color: RARITY_COLOR[rw.chest]! });
+  if (rw.scrolls && scrollsKnown) out.push({ text: `+${rw.scrolls} Scrolls`, color: 'var(--scroll)' });
+  for (const d of SHARDS) {
+    const n = rw.shards?.[d.id] ?? 0;
+    if (n > 0 && (d.id !== 'scroll' || scrollsKnown)) out.push({ text: `${n} ${d.name} Shard${n === 1 ? '' : 's'}`, color: 'var(--ink)' });
+  }
+  return out;
+}
+/** Hvad en Shard gør, til dens ark. */
+export const SHARD_DESC: Record<ShardId, string> = {
+  cxp: 'The chest gives far more Chest XP.',
+  gold: 'Adds a pile of Gold to the chest.',
+  scroll: 'Adds Scrolls to the chest.',
+  gear: 'Adds gear drops from the mob your hero is hunting.',
+  hero: 'Adds XP for one hero, as kills on its mob.',
+  echo: 'The chest may open itself again for free. It can chain.',
+};
+/** Hvor en Shard findes. */
+export const shardSource = (id: ShardId): string => ({
+  cxp: 'All mobs',
+  gold: 'All mobs · Golden Mobs',
+  scroll: 'Elites · Dungeon Floors',
+  gear: 'Elites · Bosses',
+  hero: `Mobs beyond ${ZONES[0]!.name} · Dungeon Floors`,
+  echo: 'Elites · Dungeon Floors',
+})[id];
+/** Det, en Shard lægger til i en kiste af en rarity lige nu: "+33 Scrolls", "+15 Sword T1" eller "25% to reopen". */
+export function shardText(s: GameState, id: ShardId, rarity: number): string {
+  const v = shardValue(s, id, rarity);
+  switch (id) {
+    case 'cxp': return `+${fmt(v)} Chest XP`;
+    case 'gold': return `+${fmt(v)} Gold`;
+    case 'scroll': return `+${fmt(v)} Scrolls`;
+    case 'gear': { const d = mobDef(chestHero(s).target).drop; return `+${fmt(v)} ${itemName(d.slot, d.tier)}`; }
+    case 'hero': return `+${fmt(v)} XP`;
+    case 'echo': return `${Math.round(v * 100)}% to reopen`;
+  }
+}
+/** Tid som minutter og sekunder: "12:34". */
+export const clock = (seconds: number): string => {
+  const t = Math.max(0, Math.ceil(seconds));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+};

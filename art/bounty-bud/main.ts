@@ -3,7 +3,7 @@
 // Mock: alt om Bounties (kæden, tavlen, Marks, Rank og perks) ligger kun i denne fil. Intet gemmes.
 import {
   Decimal, MAX_TIER, MOBS, SHOP, STEP, addItems, advance, bossDef, bossStatus, buyShop, canBuyShop, canChallenge, canMerge, challenge,
-  chestDef, estimate, fmt, goldMult, isChestEnemy, isMountEnemy, merge, mergeCost, mobDef, mountChance, mountDef, newGame, openSlots,
+  estimate, fmt, goldMult, isChestEnemy, isMountEnemy, merge, mergeCost, mobDef, mountChance, mountDef, newGame, openSlots,
   reqProgress, setTarget, shopCost, shopMaxed, shopUnlocked, xpMult, xpToNext, zoneDef,
   type GameEvent, type GameState, type Hero, type ShopId,
 } from '../../src/core/index';
@@ -339,7 +339,7 @@ function battle(): string {
   const special = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : f.mode === 'farm' ? f.next : null;
   const xm = inBoss ? 1 : xpMult(hero.level, mob.level);
   const line = inBoss ? `<span class="bossname">${bossDef(f.boss!).name}</span>`
-    : special ? `<span class="wild">${isMountEnemy(special) ? `${mountDef(special).name} · rare` : chestDef(special).name}</span>`
+    : special ? `<span class="wild">${isMountEnemy(special) ? `${mountDef(special).name} · rare` : 'Chest'}</span>`
     : `${mob.name} <span class="mlv">Lv ${mob.level}</span>`;
   return `<div class="view-in" data-k="battle">
     ${strip()}

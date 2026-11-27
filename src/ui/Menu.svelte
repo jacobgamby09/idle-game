@@ -16,6 +16,7 @@
     { title: 'Permanent', tiles: [
       { id: 'abilities', label: 'Abilities', icon: 'ability' },
       { id: 'bounties', label: 'Bounties', icon: 'board' },
+      { id: 'chests', label: 'Chests', icon: 'crate' },
       { id: 'gear', label: 'Gear', icon: 'sword' },
       { id: 'mastery', label: 'Mastery', icon: 'trophy' },
       { id: 'mounts', label: 'Mounts', icon: 'mount' },

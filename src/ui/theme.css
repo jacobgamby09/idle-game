@@ -33,6 +33,12 @@
   --t4: #ff7a8a;
   /* T5 og op: violet. Højere tiers får egne farver, når de bliver aktuelle. */
   --t5: #c98aff;
+  /* Kisternes rarity (Normal til Mythic): de klassiske farver grå, blå, lilla, orange og rød (Jacobs valg 25. nov. 2026). */
+  --r1: #c3c7de;
+  --r2: #74aaff;
+  --r3: #c98aff;
+  --r4: #ff9a3c;
+  --r5: #ff4d64;
   --f-ui: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --gutter-l: max(16px, env(safe-area-inset-left, 0px));

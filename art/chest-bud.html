@@ -1,0 +1,984 @@
+<meta charset="utf-8">
+<title>Chest Opening Sketch</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Martian+Mono:wdth,wght@75..112.5,400..700&display=swap">
+<style>
+  /* Skitse af The Chest & Shards, anden udgave (25. nov. 2026): rarity rulles ved fund, lageret er fem rarity-faner,
+     Shards ligger i et gitter med et ark, og åbningens drama følger kistens rarity.
+     Kun følelsen: tallene er pladsholdere, og intet gemmes. Spillet har ét udseende (mørkt), så siden har det også. */
+  :root {
+    --outer: #110c20; --bg: #1a1330; --surface: #271f45; --ink: #f0eaff; --muted: #a99fc8; --rule: #41366a;
+    --hero: #4fe0a8; --enemy: #ff7f5f; --accent: #8e96ff; --accent-soft: #322c66; --on-accent: #17112b;
+    --gold: #ffcf4a; --essence: #6fd8ff; --scroll: #ffa45c; --mark: #ff8fc7;
+    --t1: #c3c7de; --t2: #74aaff; --t3: #ffd24a; --t4: #ff7a8a; --t5: #c98aff;
+    --f-ui: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-mono: "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--outer); color: var(--ink); font: 14px/1.4 var(--f-ui); }
+  button { font-family: inherit; }
+  .app { max-width: 440px; margin: 0 auto; min-height: 100vh; background: var(--bg); padding-block: 0 24px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 10px; }
+  .hud { display: flex; gap: 14px; align-items: center; margin: 0 -16px; padding: 10px 16px; background: var(--surface); border-bottom: 1.5px solid var(--ink); font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; flex-wrap: wrap; }
+  .hud span { display: inline-flex; gap: 6px; align-items: center; }
+  .hud i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .hud .tag { margin-left: auto; font: 600 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); border: 1px dashed var(--rule); border-radius: 6px; padding: 3px 6px; }
+  .shead { display: flex; align-items: baseline; justify-content: space-between; margin-top: 2px; }
+  h1 { margin: 0; font: 700 22px var(--f-mono); font-stretch: 112.5%; }
+  .store { font: 600 12px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .store b { color: var(--ink); font-size: 14px; }
+  .store.full b { color: var(--enemy); }
+  /* Chest Level står øverst, så man ser sin Chest XP vokse, mens man åbner. Et tryk viser, hvad level giver. */
+  .lvwrap { position: relative; }
+  .lvbtn { width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer;
+    font: 700 12px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .lvbtn .meter { flex: 1; min-width: 0; display: block; }
+  .lvbtn .xp { color: var(--muted); font-weight: 600; }
+  .lvbtn .info { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--muted); color: var(--muted); font: 700 10px/15px var(--f-mono); text-align: center; }
+  .lvbtn[aria-expanded="true"] { border-color: var(--accent); }
+  .lvbtn[aria-expanded="true"] .info { border-color: var(--accent); color: var(--accent); }
+  .lvbtn.lvflash { animation: lvup .7s ease-out; }
+  @keyframes lvup { 0% { box-shadow: 0 0 0 0 var(--accent); background: var(--accent-soft); } 100% { box-shadow: 0 0 0 10px transparent; } }
+  .lvpop { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 20; display: flex; flex-direction: column; gap: 9px; border-color: var(--accent); box-shadow: 0 10px 28px rgba(0, 0, 0, .6); }
+  .perks { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 600 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .perks b { color: var(--ink); }
+  .perks .next { margin-left: auto; color: var(--accent); }
+  .odds { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 18px; font: 600 12px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .odds b { text-align: right; }
+  .odds .nx { text-align: right; color: var(--muted); }
+  .odds .lab { text-align: right; }
+  .odds .lab:first-child { text-align: left; }
+
+  .stage { position: relative; border: 1.5px solid var(--ink); border-radius: 14px; overflow: hidden; background: #0d0920; }
+  .stage canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; }
+  .banner { position: absolute; left: 0; right: 0; top: 13%; text-align: center; pointer-events: none; font: 700 22px var(--f-mono); font-stretch: 112.5%; letter-spacing: .04em;
+    text-shadow: 0 2px 0 #0d0920, 0 0 14px currentColor; opacity: 0; }
+  .banner.show { animation: pop .9s cubic-bezier(.2, 1.4, .3, 1) forwards; }
+  .banner.show.big { font-size: 27px; animation: pop-big 1.5s cubic-bezier(.2, 1.4, .3, 1) forwards; }
+  .banner.sub2 { top: 29%; font-size: 14px; }
+  .banner.sub2.big { top: 32%; font-size: 15px; }
+  @keyframes pop { 0% { opacity: 0; transform: scale(.4); } 14% { opacity: 1; transform: scale(1.18); } 28% { transform: scale(1); } 78% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+  @keyframes pop-big { 0% { opacity: 0; transform: scale(.2); } 10% { opacity: 1; transform: scale(1.35); } 20% { transform: scale(.96); } 28% { transform: scale(1.04); } 36% { transform: scale(1); } 84% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
+  .count { position: absolute; right: 10px; top: 7px; font: 700 12px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; }
+  /* Udbyttet fra den seneste åbning står i bunden af scenen. */
+  .lootbar { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 10px 6px; display: flex; flex-direction: column; gap: 1px; pointer-events: none;
+    background: linear-gradient(to top, rgba(13, 9, 32, .94) 62%, rgba(13, 9, 32, 0)); font-variant-numeric: tabular-nums; }
+  .lootbar .sum { font: 600 10px var(--f-mono); color: var(--muted); }
+  .lootbar .rows { display: flex; flex-wrap: wrap; gap: 1px 11px; font: 700 12px var(--f-mono); }
+  .lootbar.in { animation: lootin .28s cubic-bezier(.2, 1.3, .3, 1); }
+  @keyframes lootin { from { opacity: 0; transform: translateY(8px); } }
+  .pix { image-rendering: pixelated; image-rendering: crisp-edges; display: block; flex: none; }
+
+  /* Lageret: fem rarity-faner. */
+  .tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+  .tab { --c: var(--t1); min-width: 0; border: 1.5px solid var(--rule); border-radius: 10px; background: var(--surface); color: var(--ink); cursor: pointer; padding: 7px 2px 6px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .tab .top { display: flex; align-items: center; gap: 5px; font: 700 13px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .tab .nm { font: 700 8.5px var(--f-mono); font-stretch: 75%; letter-spacing: .07em; text-transform: uppercase; color: var(--c); }
+  .tab[aria-selected="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 15%, var(--surface)); box-shadow: inset 0 -3px 0 var(--c); }
+  .tab.none .top { color: var(--muted); }
+  .tab.none .nm { opacity: .6; }
+  .tab.bump { animation: bump .5s cubic-bezier(.2, 1.4, .3, 1); }
+  @keyframes bump { 0% { transform: scale(1); } 30% { transform: scale(1.14) translateY(-3px); box-shadow: 0 0 0 2px var(--c); } 100% { transform: scale(1); } }
+
+  .card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 10px 12px; }
+  .meter { height: 8px; background: var(--bg); border: 1px solid var(--rule); border-radius: 5px; overflow: hidden; }
+  .meter i { display: block; height: 100%; background: var(--accent); transition: width .2s ease-out; }
+
+  /* Slottene hører til den valgte rarity: boksen har fanens farve og siger det med et mærke. */
+  .slotbox { --c: var(--t1); border: 1.5px solid color-mix(in srgb, var(--c) 60%, var(--rule)); border-radius: 12px; background: color-mix(in srgb, var(--c) 9%, var(--bg)); padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 6px; }
+  .slotbox .lab { color: var(--c); }
+  .slothead { display: flex; justify-content: space-between; gap: 8px; }
+  .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .slot { --rk: var(--rule); min-height: 58px; border-radius: 10px; border: 1.5px solid var(--rk); background: var(--surface); color: var(--ink); padding: 6px 4px 5px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font: 600 10px var(--f-mono); min-width: 0; }
+  button.slot { cursor: pointer; }
+  .slot b { font: 700 10px var(--f-mono); text-align: center; line-height: 1.15; overflow-wrap: anywhere; }
+  .slot small { color: var(--muted); font: 600 10px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .slot.empty { border-style: dashed; color: var(--muted); background: transparent; }
+  .slot.locked { border-style: dashed; color: var(--muted); background: transparent; opacity: .7; }
+  .slot.out small { color: var(--enemy); }
+
+  .btns { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+  .btns.one { grid-template-columns: 1fr; }
+  .btn { height: 52px; border-radius: 12px; border: 1.5px solid var(--ink); background: var(--surface); color: var(--ink); font: 700 15px var(--f-mono); cursor: pointer; }
+  #open, #openall { font-size: 13px; white-space: nowrap; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+
+  /* Shard-gitteret. Rammens farve er Shardens rank: rank 1 er rolig grå, så de højere ranks træder frem. */
+  .sec { display: flex; align-items: baseline; justify-content: space-between; margin-top: 4px; }
+  .sec h2 { margin: 0; font: 700 14px var(--f-mono); }
+  .sec span { font: 600 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 8px; }
+  .cell { --rk: #544a7e; --rkt: var(--muted); position: relative; min-width: 0; min-height: 88px; border: 2px solid var(--rk); border-radius: 12px; background: var(--surface); color: var(--ink); cursor: pointer;
+    padding: 13px 3px 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+  .cell b { font: 700 10px var(--f-mono); text-align: center; line-height: 1.15; }
+  .cell small { font: 600 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .cell.zero small { color: var(--enemy); }
+  .cell .rk { position: absolute; top: 4px; left: 6px; font: 700 8.5px var(--f-mono); letter-spacing: .04em; color: var(--rkt); }
+  /* Sidder Sharden i et slot, er den markeret i mint. */
+  .cell.on { background: color-mix(in srgb, var(--hero) 13%, var(--surface)); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--hero); }
+  .cell .pin { position: absolute; top: -8px; right: -4px; height: 17px; border-radius: 9px; background: var(--hero); color: var(--on-accent); font: 700 8.5px var(--f-mono); letter-spacing: .06em;
+    display: grid; place-items: center; padding: 0 6px; border: 1.5px solid var(--bg); }
+  /* En pil, når der er råd til næste rank. */
+  .cell .upg { position: absolute; bottom: -7px; right: -4px; width: 19px; height: 19px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font: 700 12px/16px var(--f-mono); text-align: center; border: 1.5px solid var(--bg); }
+  .grid.hint .cell:not(.unk) { animation: bump .5s cubic-bezier(.2, 1.4, .3, 1); }
+  .cell.unk { border: 1.5px dashed var(--rule); background: transparent; color: var(--muted); cursor: default; }
+  .cell.unk b { color: var(--muted); }
+  .cell.new { animation: bump .6s cubic-bezier(.2, 1.4, .3, 1); }
+
+  /* Arket ved tryk på en Shard, i samme stil som mob-arket. */
+  .scrim { position: fixed; inset: 0; z-index: 40; display: flex; align-items: flex-end; justify-content: center; background: rgba(17, 12, 32, .6); animation: fade .16s ease-out; }
+  .sheet { --rk: #544a7e; --rkt: var(--muted); width: 100%; max-width: 440px; max-height: 88%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; background: var(--surface); border-top: 1.5px solid var(--ink); border-radius: 18px 18px 0 0;
+    padding: 8px max(16px, env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); animation: rise .22s cubic-bezier(.2, .9, .3, 1); }
+  @keyframes fade { from { opacity: 0; } }
+  @keyframes rise { from { transform: translateY(60%); } }
+  .grip { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--rule); flex: none; }
+  .sh-top { display: flex; gap: 12px; align-items: center; }
+  .sh-ico { flex: none; width: 62px; height: 74px; border: 2px solid var(--rk); border-radius: 12px; background: var(--bg); display: grid; place-items: center; }
+  .sh-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; align-items: flex-start; }
+  .sh-id h3 { margin: 0; font: 700 18px var(--f-mono); }
+  .sh-id .ln { display: flex; gap: 8px; align-items: center; font: 600 12px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .rank { font: 700 10px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--rkt); border: 1.5px solid var(--rk); border-radius: 6px; padding: 2px 6px; }
+  .rank.flash { animation: bump .5s cubic-bezier(.2, 1.4, .3, 1); }
+  .x { flex: none; align-self: flex-start; width: 36px; height: 36px; border-radius: 10px; border: 1px solid var(--rule); background: none; color: var(--muted); font: 700 14px var(--f-mono); cursor: pointer; }
+  .sh-desc { margin: 0; font-size: 14px; text-wrap: pretty; }
+  .vals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .box { min-width: 0; background: var(--bg); border: 1px solid var(--rule); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; }
+  .box small { font: 700 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .box b { font: 700 13px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .box.nx b { color: var(--hero); }
+  .src { font: 600 12px var(--f-mono); color: var(--muted); }
+  .src b { color: var(--ink); font-weight: 600; }
+  .lab { font: 700 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font: 600 11px var(--f-mono); padding: 9px 10px; border-radius: 8px; border: 1px solid var(--rule); background: none; color: var(--ink); cursor: pointer; }
+  .chip.cur { border-color: var(--accent); background: var(--accent-soft); }
+  .chip i { font-style: normal; color: var(--muted); margin-right: 5px; }
+  .up { border-top: 1px solid var(--rule); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .need { display: flex; flex-direction: column; gap: 5px; }
+  .need div { display: flex; justify-content: space-between; gap: 10px; font: 600 12px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .need .ok { color: var(--hero); }
+  .need .short { color: var(--enemy); }
+  .need .lock { color: var(--muted); }
+  .sheet .btn { height: 48px; font-size: 14px; }
+
+  .panel { border: 1.5px dashed var(--rule); border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 9px; margin-top: 4px; }
+  .panel h2 { margin: 0; font: 700 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .seg { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .seg > span { flex: none; width: 62px; font: 600 11px var(--f-mono); color: var(--muted); }
+  .seg button { font: 600 11px var(--f-mono); padding: 6px 9px; border-radius: 8px; border: 1px solid var(--rule); background: none; color: var(--ink); cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .note { margin: 0; font-size: 12px; color: var(--muted); text-wrap: pretty; }
+  @media (prefers-reduced-motion: reduce) { .banner.show, .banner.show.big { animation: none; opacity: 1; } .meter i { transition: none; } .scrim, .sheet, .tab.bump, .cell.new, .rank.flash, .lvbtn.lvflash, .lootbar.in, .grid.hint .cell { animation: none; } }
+</style>
+
+<div class="app">
+  <div class="hud">
+    <span><i style="background:var(--gold)"></i><b id="h-gold">0</b></span>
+    <span><i style="background:var(--scroll)"></i><b id="h-scrolls">0</b></span>
+    <span><i style="background:var(--mark)"></i><b id="h-marks">0</b></span>
+    <span class="tag">Sketch</span>
+  </div>
+  <div class="shead"><h1>Chests</h1><span class="store" id="store-box"><b id="store">9/10</b> stored</span></div>
+  <div class="lvwrap">
+    <button class="lvbtn" id="lvbtn" type="button" aria-expanded="false" aria-controls="lvpop">
+      <b id="lvname">Chest Lv 1</b>
+      <span class="meter"><i id="lvbar" style="width:0%"></i></span>
+      <span class="xp" id="lvxp">0/75</span>
+      <span class="info" aria-hidden="true">i</span>
+    </button>
+    <div class="card lvpop" id="lvpop" hidden>
+      <div class="perks" id="perks"></div>
+      <div class="odds" id="odds"></div>
+    </div>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="cv" width="160" height="80" aria-label="The selected chest with Shards in its sockets"></canvas>
+    <div class="banner" id="banner"></div>
+    <div class="banner sub2" id="banner2"></div>
+    <div class="count" id="count"></div>
+    <div class="lootbar" id="lootbar" aria-live="polite" hidden>
+      <div class="sum" id="loot-sum"></div>
+      <div class="rows" id="loot-rows"></div>
+    </div>
+  </div>
+
+  <div class="tabs" id="tabs" role="tablist" aria-label="Stored chests by rarity"></div>
+
+  <div class="slotbox" id="slotbox">
+    <div class="slothead"><span class="lab" id="slotlab">Normal slots</span><span class="lab" id="slotmult">Loot ×1</span></div>
+    <div class="slots" id="slots"></div>
+  </div>
+
+  <div class="btns" id="btns">
+    <button class="btn primary" id="open">Open</button>
+    <button class="btn" id="openall">Open All</button>
+  </div>
+
+  <div class="sec"><h2>Shards</h2><span id="found"></span></div>
+  <div class="grid" id="grid"></div>
+
+  <section class="panel">
+    <h2>Sketch controls</h2>
+    <div class="seg" id="c-level"><span>Level</span></div>
+    <div class="seg" id="c-find"><span>Find</span></div>
+    <div class="seg" id="c-add"><span>Add</span></div>
+    <div class="seg" id="c-up"><span>Upgrade</span></div>
+    <div class="seg" id="c-echo"><span>Echo</span></div>
+    <div class="seg" id="c-misc"><span>Shards</span></div>
+    <p class="note">Only the feel is real here. The numbers are placeholders and nothing is saved. Each rarity keeps its own Shards in its slots, and pressing Open in the middle of an opening jumps straight to the next chest of that rarity.</p>
+  </section>
+</div>
+
+<div class="scrim" id="scrim" hidden>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-name"></div>
+</div>
+
+<script>
+'use strict';
+// ---------- data (pladsholdere) ----------
+// Fem rarities, rullet når kisten findes. Farverne er de klassiske (Jacobs valg): grå, blå, lilla, orange og rød.
+const RAR = [
+  { id: 'normal', name: 'Normal', mult: 1, col: '#c3c7de', charge: .2, hold: .42, n: 14,
+    pal: { out: '#2a1b3d', a: '#7a4b2e', b: '#96623a', c: '#b98450', band: '#8f93a8', bandL: '#c3c7de', lock: '#c3c7de', in: '#1a1030' } },
+  { id: 'rare', name: 'Rare', mult: 1.75, col: '#74aaff', charge: .34, hold: .5, n: 30,
+    pal: { out: '#161a36', a: '#3a4a78', b: '#4f64a0', c: '#7a94d0', band: '#262c4c', bandL: '#b8d0ff', lock: '#74aaff', in: '#0e1430' } },
+  { id: 'epic', name: 'Epic', mult: 3, col: '#c98aff', charge: .55, hold: .62, n: 52,
+    pal: { out: '#1c1030', a: '#5a2f96', b: '#7a44c0', c: '#a472ea', band: '#34205e', bandL: '#e6d4ff', lock: '#f0e0ff', in: '#1c0c36' } },
+  { id: 'legendary', name: 'Legendary', mult: 6, col: '#ff9a3c', charge: .95, hold: .85, n: 84,
+    pal: { out: '#2e1608', a: '#b05c12', b: '#e08a22', c: '#ffbe52', band: '#7a2e12', bandL: '#fff0a0', lock: '#ffffff', in: '#2a1406' } },
+  { id: 'mythic', name: 'Mythic', mult: 12, col: '#ff4d64', charge: 1.45, hold: 1.15, n: 130,
+    pal: { out: '#14060c', a: '#3a0e1c', b: '#5c142c', c: '#8c2440', band: '#1e0a12', bandL: '#ff7a88', lock: '#ff4d64', in: '#240610' } },
+];
+const GHOST = { out: '#1a1238', a: '#1d1538', b: '#211840', c: '#261c4a', band: '#1d1538', bandL: '#261c4a', lock: '#2c2052', in: '#120c26' };
+const RI = id => RAR.findIndex(r => r.id === id);
+// En ranks farve: rammen og teksten. Rank 1 er rolig grå, så rank 2 til 5 (blå, guld, rød, violet) træder frem.
+const RKF = ['', '#544a7e', 'var(--t2)', 'var(--t3)', 'var(--t4)', 'var(--t5)'], RKT = ['', 'var(--muted)', 'var(--t2)', 'var(--t3)', 'var(--t4)', 'var(--t5)'];
+const rankStyle = (el, rank) => { el.style.setProperty('--rk', RKF[rank]); el.style.setProperty('--rkt', RKT[rank]); };
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const dec = n => (Math.round(n * 100) / 100).toLocaleString('en-US');
+const rk = rank => 1 + .25 * (rank - 1);   // hvad en rank ganger Shardens tal med
+
+const SHAPES = {
+  diamond: [[3, 1], [2, 3], [1, 5], [0, 7], [0, 7], [1, 5], [2, 3], [3, 1], [3, 1]],
+  hex: [[2, 3], [1, 5], [0, 7], [0, 7], [0, 7], [0, 7], [0, 7], [1, 5], [2, 3]],
+  spike: [[3, 1], [3, 1], [2, 3], [2, 3], [1, 5], [1, 5], [1, 5], [2, 3], [3, 1]],
+};
+// De seks første er Fase 1. Amplifier og Luck er Fase 2 og står her, så gitteret har noget, der ikke er fundet endnu.
+const SHARDS = {
+  cxp: { name: 'Chest XP', col: '#8e96ff', dark: '#4a4fb0', light: '#d6d9ff', shape: 'diamond', desc: 'Adds Chest XP to the chest.', src: 'All mobs · Bounties',
+    val: (r, m) => `+${fmt(30 * rk(r) * m)} Chest XP` },
+  gold: { name: 'Gold', col: '#ffcf4a', dark: '#b07a1a', light: '#fff3b0', shape: 'hex', desc: 'Adds a pile of Gold to the chest.', src: 'All mobs · Golden Mobs',
+    val: (r, m) => `+${fmt(1200 * rk(r) * m)} Gold` },
+  scroll: { name: 'Scroll', col: '#ffa45c', dark: '#b05a22', light: '#ffe0c0', shape: 'spike', desc: 'Adds Scrolls to the chest.', src: 'Elites · Dungeon guardians',
+    val: (r, m) => `+${fmt(4 * rk(r) * m)} Scrolls` },
+  gear: { name: 'Gear', col: '#c3c7de', dark: '#6b7090', light: '#ffffff', shape: 'diamond', desc: 'Adds gear drops from the mob your hero is fighting.', src: 'Elites · Bosses',
+    val: (r, m) => `+${dec(rk(r) * m)} gear drops` },
+  hero: { name: 'Hero XP', col: '#4fe0a8', dark: '#1f8a66', light: '#c8ffe8', shape: 'spike', desc: 'Adds XP for one hero, as kills on its mob.', src: 'Mobs in Forest and Caves · Dungeon guardians',
+    val: (r, m) => `+${fmt(1500 * rk(r) * m)} Hero XP` },
+  echo: { name: 'Echo', col: '#6fd8ff', dark: '#2a7fb0', light: '#e0f8ff', shape: 'hex', desc: 'The chest may open itself again for free. It can chain.', src: 'Elites · Bounties', mod: true,
+    val: r => `${Math.round((.25 + .05 * (r - 1)) * 100)}% to reopen` },
+  amp: { name: 'Amplifier', col: '#ff8fc7', dark: '#a8407a', light: '#ffd9ec', shape: 'diamond', desc: 'Every other Shard in the chest gives more.', src: 'Later', mod: true,
+    val: r => `Other Shards +${Math.round((.5 + .1 * (r - 1)) * 100)}%` },
+  luck: { name: 'Luck', col: '#b6e85a', dark: '#5e8a1e', light: '#ecffc0', shape: 'hex', desc: 'Raises the chance that the chest upgrades one rarity as it opens.', src: 'Later', mod: true,
+    val: r => `+${Math.round((.15 + .05 * (r - 1)) * 100)}% upgrade chance` },
+};
+const SHARD_IDS = Object.keys(SHARDS);
+// Næste rank koster ofrede Shards og noget fra et andet system.
+const RANKUP = [null, { shards: 8, gold: 2000 }, { shards: 20, marks: 15, scrolls: 40 }, { shards: 40, ore: 30 }, { shards: 80, fish: 20 }];
+const RES = { gold: { name: 'Gold' }, marks: { name: 'Marks' }, scrolls: { name: 'Scrolls' }, ore: { name: 'Ore', lock: 'Mining · Floor 70' }, fish: { name: 'Fish', lock: 'World 2' } };
+const UPGRADE = .05, SLOT_LEVELS = [1, 1, 5, 12];
+const need = lv => Math.round(75 * Math.pow(1.5, lv - 1));
+/** Chancen for hver rarity, når en kiste findes. Chest Level flytter den mod de sjældne. */
+function odds(lv) {
+  const k = lv - 1;
+  const mythic = Math.min(.04, .001 + .0008 * k), legendary = Math.min(.1, .006 + .0025 * k), epic = Math.min(.2, .03 + .007 * k), rare = Math.min(.4, .12 + .012 * k);
+  return [1 - rare - epic - legendary - mythic, rare, epic, legendary, mythic];
+}
+
+const st = {
+  level: 1, cxp: 0, sel: 'normal', bump: null, fresh: null, lockUntil: 0,
+  stock: { normal: 6, rare: 2, epic: 1, legendary: 0, mythic: 0 },
+  // Hver rarity husker sine egne Shards i sine slots.
+  load: { normal: ['cxp', 'gold', null, null], rare: ['cxp', 'gold', null, null], epic: [null, null, null, null], legendary: [null, null, null, null], mythic: [null, null, null, null] },
+  shards: { cxp: { n: 12, rank: 1, found: true }, gold: { n: 14, rank: 1, found: true }, scroll: { n: 6, rank: 1, found: true }, gear: { n: 4, rank: 1, found: true },
+    hero: { n: 0, rank: 1, found: false }, echo: { n: 3, rank: 1, found: true }, amp: { n: 0, rank: 1, found: false }, luck: { n: 0, rank: 1, found: false } },
+  gold: 3200, scrolls: 24, marks: 22, xp: 0, items: 0,
+  force: { upgrade: 'random', echo: 'random' },
+  reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+};
+const cap = () => 10 + 2 * (st.level - 1);
+const total = () => RAR.reduce((n, r) => n + st.stock[r.id], 0);
+const openSlots = () => SLOT_LEVELS.filter(l => st.level >= l).length;
+const slotOf = id => { const i = st.load[st.sel].indexOf(id); return i >= 0 && i < openSlots() ? i : -1; };
+/** Er der råd til Shardens næste rank? */
+function canUpgrade(id) {
+  const s = st.shards[id], c = RANKUP[s.rank];
+  if (!s.found || !c || s.n < c.shards) return false;
+  for (const k in c) if (k !== 'shards' && (RES[k].lock || st[k] < c[k])) return false;
+  return true;
+}
+/** Vælg den højeste rarity, der er mindst én kiste af. Giver true, hvis valget flyttede sig. */
+function pickBest() {
+  for (let i = RAR.length - 1; i >= 0; i--) if (st.stock[RAR[i].id]) {
+    if (st.sel === RAR[i].id) return false;
+    st.sel = RAR[i].id; st.bump = st.sel;
+    return true;
+  }
+  return false;
+}
+
+// ---------- ét kast med terningerne: hele åbningen (Upgrade og Echo-kæde) afgøres, før animationen starter ----------
+function rollChest(rid) {
+  // Hvert slot bruger én Shard fra sin stack. Et slot uden Shards springes over.
+  const load = st.load[rid], used = [];
+  for (let i = 0; i < openSlots(); i++) {
+    const id = load[i];
+    if (id && st.shards[id].n > 0) { st.shards[id].n--; used.push(id); }
+  }
+  const has = id => used.includes(id), rank = id => st.shards[id].rank;
+  // Upgrade: en lille chance for, at kisten rykker ét trin op, lige før låget springer.
+  let ri = RI(rid), up = false;
+  const chance = UPGRADE + (has('luck') ? .15 + .05 * (rank('luck') - 1) : 0);
+  if (ri < RAR.length - 1 && (st.force.upgrade === 'always' || (st.force.upgrade === 'random' && Math.random() < chance))) { ri++; up = true; }
+  const m = RAR[ri].mult, amp = has('amp') ? 1.5 + .1 * (rank('amp') - 1) : 1;
+  const one = () => {
+    const r = { gold: 250 * m, cxp: 10 * m, scrolls: 0, items: 0, xp: 0 };
+    if (has('cxp')) r.cxp += 30 * rk(rank('cxp')) * m * amp;
+    if (has('gold')) r.gold += 1200 * rk(rank('gold')) * m * amp;
+    if (has('scroll')) r.scrolls += Math.round(4 * rk(rank('scroll')) * m * amp);
+    if (has('gear')) { const g = rk(rank('gear')) * m * amp; r.items += Math.floor(g) + (Math.random() < g % 1 ? 1 : 0); }
+    if (has('hero')) r.xp += 1500 * rk(rank('hero')) * m * amp;
+    return r;
+  };
+  // Echo: en gratis genåbning uden nye Shards. Den kan gå i kæde.
+  const pops = [], wanted = st.force.echo === 'random' ? null : Number(st.force.echo), echo = .25 + .05 * (rank('echo') - 1);
+  for (let k = 0; k < 9; k++) {
+    pops.push(one());
+    if (!(wanted !== null ? k + 1 < wanted : has('echo') && Math.random() < echo)) break;
+  }
+  return { from: RI(rid), ri, up, used, pops };
+}
+function grant(r) {
+  st.gold += r.gold || 0; st.scrolls += r.scrolls || 0; st.xp += r.xp || 0; st.items += r.items || 0; st.cxp += r.cxp || 0;
+  let up = false;
+  while (st.cxp >= need(st.level)) { st.cxp -= need(st.level); st.level++; up = true; }
+  return up;
+}
+/** En kiste findes: rarity rulles nu og kan ses på lageret med det samme. Er lageret fuldt, bliver den til et dryp af Chest XP. */
+function findChest(force) {
+  let ri = force;
+  if (ri === undefined) { let r = Math.random(); ri = 0; odds(st.level).some((p, i) => { ri = i; if (r < p) return true; r -= p; return false; }); }
+  if (total() >= cap()) { grant({ cxp: 2 }); return -1; }
+  st.stock[RAR[ri].id]++;
+  return ri;
+}
+
+// ---------- pixel art ----------
+const cv = document.getElementById('cv'), x = cv.getContext('2d');
+x.imageSmoothingEnabled = false;
+let g = x;   // lærredet, R tegner på lige nu (scenen, eller et lille ikon)
+const W = 160, H = 80, FLOOR = 60, CX = 80;
+const R = (c, px, py, w, h) => { g.fillStyle = c; g.fillRect(Math.round(px), Math.round(py), w, h); };
+/** Et lille ikon i pixel art til UI'et: tegnet én gang og skaleret op uden udjævning. */
+function pix(w, h, s, fn) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h; c.style.width = w * s + 'px'; c.style.height = h * s + 'px'; c.className = 'pix'; c.setAttribute('aria-hidden', 'true');
+  const old = g; g = c.getContext('2d'); fn(); g = old;
+  return c;
+}
+const fx = { parts: [], loot: [], shake: 0, flash: 0, glow: 0, glowCol: '#ffffff', glowDecay: 1.4, rays: 0, raysDecay: 1.3, raysLen: 80, ring: 0, ring2: 0, ringIn: 0, dark: 0 };
+const anim = { lid: 0, hop: 0, wob: 0, gems: 0, lock: 0, mini: 0, charge: 0, cri: 0, lastRi: 0 };
+let run = null;   // åbningen, der er i gang: en liste af trin med tidspunkter
+
+const dispRi = () => (run ? run.showRi : anim.lid > .02 ? anim.lastRi : RI(st.sel));
+const ghost = () => !run && anim.lid <= .02 && !st.stock[st.sel];
+
+function drawBack(time) {
+  // Hvælvingen: farvebånd, der falmer mod gulvet, og et gulv med fliser.
+  const bands = ['#0d0920', '#120c2a', '#181033', '#1f1540', '#271b4d'];
+  bands.forEach((c, i) => R(c, 0, i * 10, W, 12));
+  R('#271b4d', 0, 48, W, FLOOR - 48);
+  for (const ax of [22, 80, 138]) { R('#1a1238', ax - 14, FLOOR - 44, 28, 44); R('#1a1238', ax - 11, FLOOR - 48, 22, 4); R('#1a1238', ax - 7, FLOOR - 51, 14, 3); R('#120c2a', ax - 9, FLOOR - 40, 18, 40); }
+  R('#3a2c6a', 0, FLOOR, W, 1); R('#22183f', 0, FLOOR + 1, W, H - FLOOR - 1);
+  for (let i = 0; i < 9; i++) R('#2c2052', i * 20 - 6, FLOOR + 6 + (i % 2) * 6, 12, 1);
+  // Lyset bag kisten har kistens farve: svagt i hvile, og stærkt lige efter en åbning.
+  const ri = dispRi(), gh = ghost();
+  const a = (gh ? .18 : .3 + ri * .05) + .08 * Math.sin(time * 2) + fx.glow + anim.charge * .25;
+  const col = fx.glow > .05 ? fx.glowCol : gh ? '#3a2c6a' : RAR[ri].col;
+  for (let i = 3; i >= 1; i--) { x.globalAlpha = Math.min(.5, a * .16 * (4 - i)); R(col, CX - 14 * i, FLOOR - 16 - 9 * i, 28 * i, 9 * i + 10); }
+  x.globalAlpha = 1;
+  // De sjældne kister dæmper rummet, mens de lader op.
+  if (fx.dark > 0) { x.globalAlpha = Math.min(.7, fx.dark); R('#05030c', 0, 0, W, H); x.globalAlpha = 1; }
+}
+function drawRays(time) {
+  if (fx.rays <= 0) return;
+  x.globalAlpha = Math.min(1, fx.rays) * .5;
+  for (let i = 0; i < 12; i++) {
+    const a = time * 1.6 + (i * Math.PI) / 6;
+    for (let d = 14; d < fx.raysLen; d += 3) R(fx.glowCol, CX + Math.cos(a) * d, FLOOR - 26 + Math.sin(a) * d * .7, i % 2 ? 2 : 1, i % 2 ? 2 : 1);
+  }
+  x.globalAlpha = 1;
+}
+function drawChest(time) {
+  const ri = dispRi(), gh = ghost(), p = gh ? GHOST : RAR[ri].pal, bw = 46, bh = 22;
+  // En Mythic kiste svæver lidt over gulvet.
+  const float = ri === 4 && !gh && !st.reduced ? 2 + Math.round(Math.sin(time * 2)) : 0;
+  const lift0 = Math.round(anim.hop) + float;
+  const ox = CX - bw / 2 + Math.round(anim.wob), oy = FLOOR - bh - lift0;
+  x.globalAlpha = .45; R('#000000', CX - 24 + anim.wob * .3 + lift0, FLOOR, 48 - lift0 * 2, 2); x.globalAlpha = 1;
+  const lidH = Math.round(12 - 5 * anim.lid), lift = Math.round(13 * anim.lid);
+  // Åbningen: mørkt indre med lys i kistens farve.
+  if (anim.lid > .05) {
+    R(p.out, ox, oy - lift + lidH - 1, bw, lift + 2);
+    R(p.in, ox + 2, oy - lift + lidH, bw - 4, lift);
+    x.globalAlpha = Math.min(1, .35 + fx.glow); R(fx.glowCol, ox + 4, oy - 3, bw - 8, 3); R('#ffffff', ox + 10, oy - 2, bw - 20, 2); x.globalAlpha = 1;
+  }
+  // Kroppen.
+  R(p.out, ox - 1, oy - 1, bw + 2, bh + 2);
+  R(p.b, ox, oy, bw, bh); R(p.c, ox, oy, bw, 2); R(p.a, ox, oy + bh - 4, bw, 4);
+  for (let i = 1; i < 4; i++) R(p.a, ox + i * 11 + 1, oy + 2, 1, bh - 6);
+  for (const bx of [5, bw - 9]) { R(p.band, ox + bx, oy, 4, bh); R(p.bandL, ox + bx, oy, 1, bh); }
+  // Låget: det løfter sig og bliver smallere, når kisten åbner.
+  const ly = oy - lidH - lift;
+  R(p.out, ox - 1, ly - 1, bw + 2, lidH + 2);
+  R(p.b, ox, ly, bw, lidH); R(p.c, ox + 1, ly, bw - 2, 2); R(p.out, ox - 1, ly - 1, 2, 2); R(p.out, ox + bw - 1, ly - 1, 2, 2);
+  R(p.a, ox, ly + lidH - 2, bw, 2);
+  for (const bx of [5, bw - 9]) { R(p.band, ox + bx, ly, 4, lidH); R(p.bandL, ox + bx, ly, 1, lidH); }
+  // Låsen. Den blinker hvidt, når Shards rammer den.
+  const lk = anim.lock > 0 ? '#ffffff' : p.lock;
+  R(p.out, CX - 4 + anim.wob, oy - 3, 8, 9); R(lk, CX - 3 + anim.wob, oy - 2, 6, 7); R(p.out, CX - 1 + anim.wob, oy + 1, 2, 3);
+  if (gh) return;
+  // Hver rarity har sit kendetegn.
+  if (ri === 1) { for (const rx of [2, 14, 30, 42]) { R(p.bandL, ox + rx, oy + 4, 1, 1); R(p.bandL, ox + rx, oy + bh - 6, 1, 1); } if (time % 2.4 < .12) R('#ffffff', CX - 2 + anim.wob, oy - 1, 2, 2); }
+  if (ri === 2 || ri === 3) { for (let i = 0; i < 3; i++) if ((Math.floor(time * 3) + i) % 4 === 0) R('#ffffff', ox + 8 + i * 15, ly + 2 + i, 1, 1); R(p.bandL, ox, oy + 9, bw, 1); }
+  if (ri === 3) { R(p.bandL, ox, oy + bh - 1, bw, 1); R(p.band, ox, ly, 2, 2); R(p.band, ox + bw - 2, ly, 2, 2); R('#fff3b0', CX - 1 + anim.wob, ly + 3, 2, 2); R('#ffffff', CX - 1 + anim.wob, ly + 3, 1, 1); }
+  if (ri === 4) {
+    x.globalAlpha = .55 + .45 * Math.sin(time * 4 + anim.charge * 20);
+    for (const [rx, ry] of [[13, 6], [14, 8], [13, 10], [15, 12], [31, 6], [30, 8], [32, 10], [31, 12], [22, 15], [24, 15]]) R(p.bandL, ox + rx, oy + ry, 1, 1);
+    x.globalAlpha = 1;
+  }
+  // Lyset siver ud ved sprækken, mens en sjælden kiste lader op.
+  if (anim.charge > 0 && anim.cri >= 2 && anim.lid < .05) {
+    const col = RAR[anim.cri].col;
+    x.globalAlpha = anim.charge; R(col, ox + 1, oy - 1, bw - 2, 1);
+    if (anim.cri >= 3) {
+      x.globalAlpha = anim.charge * .6; R('#ffffff', ox + 7, oy - 1, bw - 14, 1);
+      for (let k = 0; k < 5; k++) { const len = Math.round(anim.charge * (5 + anim.cri * 3) * Math.random()); x.globalAlpha = anim.charge * .45; R(col, ox + 5 + k * 9 + Math.round(Math.random() * 2), oy - 1 - len, 1, len); }
+    }
+    x.globalAlpha = 1;
+  }
+}
+function gem(id, gx, gy, sil) {
+  const d = SHARDS[id];
+  SHAPES[d.shape].forEach(([o, w], i) => {
+    if (sil) { R('#2c2052', gx - 3 + o, gy - 4 + i, w, 1); return; }
+    R(d.dark, gx - 3 + o, gy - 4 + i, w, 1); if (w > 2) R(d.col, gx - 3 + o, gy - 4 + i, w - 1, 1); if (w > 4) R(d.light, gx - 3 + o + 1, gy - 4 + i, 1, 1);
+  });
+}
+const gemIcon = (id, s, sil) => pix(9, 11, s, () => gem(id, 4, 5, sil));
+function miniChest(ri, none) {
+  return pix(14, 10, 2, () => {
+    const p = none ? GHOST : RAR[ri].pal;
+    R(p.out, 0, 0, 14, 10); R(p.b, 1, 1, 12, 8); R(p.c, 1, 1, 12, 1); R(p.a, 1, 7, 12, 2); R(p.out, 1, 4, 12, 1);
+    R(p.band, 2, 1, 2, 8); R(p.band, 10, 1, 2, 8); R(p.bandL, 2, 1, 1, 8); R(p.bandL, 10, 1, 1, 8); R(p.lock, 6, 3, 2, 3);
+  });
+}
+const socketX = i => CX + (i - (openSlots() - 1) / 2) * 24;
+function drawSockets(time) {
+  const load = st.load[run ? RAR[run.res ? run.res.from : run.from].id : st.sel];
+  for (let i = 0; i < openSlots(); i++) {
+    const sx = socketX(i), id = load[i];
+    const on = id && (st.shards[id].n > 0 || (run && run.used && run.used.includes(id)));
+    R('#120c26', sx - 6, FLOOR + 8, 12, 5); R('#3a2c6a', sx - 5, FLOOR + 7, 10, 2); R('#4a3a82', sx - 5, FLOOR + 7, 10, 1);
+    if (!on) continue;
+    // Under en åbning trækker krystallen ind i låsen.
+    const k = anim.gems, bob = Math.round(Math.sin(time * 3 + i));
+    const gx = sx + (CX - sx) * k * k, gy = FLOOR + 1 + bob + (FLOOR - 22 - (FLOOR + 1)) * k;
+    if (k < 1) gem(id, gx, gy);
+    if (k > 0 && k < 1 && Math.random() < .6) fx.parts.push({ x: gx, y: gy, vx: (Math.random() - .5) * 20, vy: -10 - Math.random() * 20, t: 0, life: .25, col: SHARDS[id].light, s: 1, g: 0 });
+  }
+}
+/** Selve braget. Jo sjældnere kisten er, jo mere fylder det: gnister, stråler, ringe, glimt og rystelse. */
+function burst(ri, big = 1) {
+  const q = RAR[ri], n = Math.round(q.n * big * (st.reduced ? 0 : 1));
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI * Math.random(), v = 40 + Math.random() * (80 + ri * 24);
+    fx.parts.push({ x: CX + (Math.random() - .5) * 20, y: FLOOR - 26, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 1.25, t: 0, life: .5 + Math.random() * (.5 + ri * .12), col: Math.random() < .35 ? '#ffffff' : q.col, s: Math.random() < .2 + ri * .06 ? 2 : 1, g: 190 });
+  }
+  fx.glow = ri === 0 ? .5 : 1; fx.glowCol = ri === 0 ? '#ffe9a8' : q.col; fx.glowDecay = [1.6, 1.4, 1.1, .8, .55][ri]; fx.dark = 0;
+  if (st.reduced) return;
+  if (ri >= 2) { fx.rays = [0, 0, .7, 1.25, 2.1][ri] * big; fx.raysDecay = [0, 0, 1.4, 1, .75][ri]; fx.raysLen = [0, 0, 46, 72, 96][ri]; }
+  if (ri >= 3) fx.ring = 1;
+  if (ri === 4) fx.ring2 = 1.4;
+  fx.flash = [0, 0, .3, .6, 1.3][ri] * big; fx.shake = [0, 0, 0, .22, .5][ri] * big;
+}
+function lootFly(r, ri) {
+  if (st.reduced) return;
+  const add = (kind, n) => { for (let i = 0; i < n; i++) fx.loot.push({ kind, x: CX + (Math.random() - .5) * 14, y: FLOOR - 24, vx: (Math.random() - .5) * (70 + ri * 14), vy: -80 - Math.random() * (60 + ri * 12), t: -i * .03, life: .9 + ri * .08 }); };
+  add('coin', Math.min(16, 3 + ri * 2 + Math.round(Math.log10(r.gold + 1))));
+  add('cxp', 2 + ri);
+  if (r.scrolls) add('scroll', Math.min(8, r.scrolls));
+  if (r.items) add('gear', Math.min(6, r.items));
+  if (r.xp) add('star', 3 + ri);
+}
+function drawLoot(l) {
+  const px = l.x, py = l.y;
+  if (l.kind === 'coin') { R('#b07a1a', px - 2, py - 2, 5, 5); R('#ffcf4a', px - 1, py - 2, 3, 5); R('#ffcf4a', px - 2, py - 1, 5, 3); R('#fff3b0', px - 1, py - 1, 1, 2); }
+  else if (l.kind === 'scroll') { R('#b05a22', px - 3, py - 2, 7, 5); R('#ffe0c0', px - 2, py - 2, 5, 5); R('#ffa45c', px - 3, py - 2, 1, 5); R('#ffa45c', px + 3, py - 2, 1, 5); R('#b05a22', px - 1, py, 3, 1); }
+  else if (l.kind === 'gear') { R('#6b7090', px, py - 4, 2, 6); R('#ffffff', px, py - 4, 1, 5); R('#ffcf4a', px - 2, py + 2, 6, 1); R('#7a4b2e', px, py + 3, 2, 2); }
+  else if (l.kind === 'star') { R('#4fe0a8', px - 2, py, 5, 1); R('#4fe0a8', px, py - 2, 1, 5); R('#c8ffe8', px, py, 1, 1); R('#1f8a66', px - 1, py - 1, 1, 1); R('#1f8a66', px + 1, py + 1, 1, 1); }
+  else { R('#4a4fb0', px - 1, py - 2, 3, 5); R('#8e96ff', px - 2, py - 1, 5, 3); R('#d6d9ff', px - 1, py - 1, 1, 1); }
+}
+
+// ---------- animationen ----------
+let last = performance.now(), clock = 0;
+const $ = id => document.getElementById(id);
+const B1 = $('banner'), B2 = $('banner2'), COUNT = $('count');
+const banner = (el, text, col, big) => { el.textContent = text; el.style.color = col; el.classList.remove('show', 'big'); void el.offsetWidth; if (text) { el.classList.add('show'); if (big) el.classList.add('big'); } };
+const rarText = ri => `${RAR[ri].name.toUpperCase()} ×${RAR[ri].mult}${ri >= 4 ? '!!' : ri >= 2 ? '!' : ''}`;
+const sumPops = pops => pops.reduce((a, p) => { for (const k in p) a[k] = (a[k] || 0) + p[k]; return a; }, {});
+
+function popNow(r, i) {
+  const ri = run.res.ri;
+  anim.lid = 1; anim.lock = .1; anim.lastRi = ri; anim.charge = 0;
+  burst(ri, i > 0 ? .8 : 1);
+  if (i > 0) fx.flash *= .4;   // et Echo blinker i forvejen, når låget smækker
+  lootFly(r, ri);
+  if (i === 0 && ri >= 1) banner(B1, rarText(ri), RAR[ri].col, ri >= 3);
+  if (i > 0) banner(B2, `ECHO ×${i + 1}!`, SHARDS.echo.col, ri >= 3);
+  const up = grant(r);
+  renderHud();   // Chest XP-bjælken øverst vokser, i det øjeblik låget springer
+  return up;
+}
+/** Efter den sidste kiste i en rarity skifter skærmen selv til den højeste, der er kister i. Open er låst et øjeblik bagefter,
+    så et hurtigt tryk mere ikke åbner en sjælden kiste ved et uheld. */
+function autoSwitch() {
+  if (st.stock[st.sel] || !pickBest()) return;
+  st.lockUntil = clock + .7; setTimeout(render, 750);
+  if (anim.lid <= .02) anim.hop = 4; else anim.enter = true;
+}
+/** Én kiste: optakten følger kistens rarity (kort for Normal, lang og tung for Legendary og Mythic), så springer låget,
+    og for hvert Echo smækker det i og springer igen. Et Upgrade afbryder optakten med et glimt og en ny, kort optakt. */
+function startOpen() {
+  const rid = st.sel;
+  if (!st.stock[rid]) return;
+  const was = st.level, res = rollChest(rid);
+  st.stock[rid]--;
+  const segs = [], steps = [];
+  let t = st.reduced ? 0 : RAR[res.from].charge;
+  segs.push({ t0: 0, t1: t, ri: res.from, p: 0 });
+  if (res.up) {
+    steps.push({ at: t, upgrade: true });
+    const c = st.reduced ? 0 : .42 + .09 * res.ri;
+    segs.push({ t0: t, t1: t + c, ri: res.ri, p: 0 }); t += c;
+  }
+  const gap = .5 + res.ri * .07;
+  res.pops.forEach((r, i) => {
+    if (i > 0) steps.push({ at: t - .16, slam: true });
+    steps.push({ at: t, pop: r, i });
+    if (i < res.pops.length - 1) t += gap;
+  });
+  run = { kind: 'one', t: 0, segs, steps, end: t + (st.reduced ? .05 : RAR[res.ri].hold), res, used: res.used, was, total: sumPops(res.pops), showRi: res.from };
+  anim.gems = 0; anim.lid = 0; fx.loot.length = 0;
+  showLoot(null); anim.enter = false;
+  render();
+}
+function finishOne(skip) {
+  // Det, der ikke er nået endnu, gives med det samme, så et tryk midt i animationen aldrig koster noget.
+  for (const s of run.steps) if (s.pop && !s.given) { s.given = true; grant(s.pop); }
+  const res = run.res, q = RAR[res.ri];
+  const bits = [`<b style="color:${q.col}">${q.name} ×${q.mult}</b>`, res.up && `upgraded from ${RAR[res.from].name}`, res.pops.length > 1 && `Echo ×${res.pops.length}`].filter(Boolean);
+  showLoot(run.total, bits.join(' · '));
+  anim.lastRi = res.ri;
+  if (st.level > run.was && !skip) levelBanner(run.was);
+  anim.gems = 0; anim.wob = 0; anim.hop = 0; anim.charge = 0; fx.dark = 0;
+  if (skip) { anim.lid = 0; fx.loot.length = 0; }
+  run = null;
+  autoSwitch();
+  render();
+}
+function levelBanner(was) {
+  const slots = SLOT_LEVELS.filter(l => l > was && l <= st.level).length;
+  banner(B1, `CHEST LEVEL ${st.level}`, '#8e96ff');
+  banner(B2, [slots ? `SLOT ${openSlots()}` : '', `STORAGE ${cap()}`, 'RARER CHESTS'].filter(Boolean).join(' · '), '#ffffff');
+  fx.ring = 1; fx.glow = 1; fx.glowCol = '#8e96ff'; fx.glowDecay = 1.2;
+}
+/** Open All: alle kister i den valgte rarity i en kaskade, og så en samlet opsummering. Sjældne kister får længere tid hver. */
+function startAll() {
+  const rid = st.sel, n = st.stock[rid], from = RI(rid);
+  if (!n) return;
+  const was = st.level, list = [];
+  for (let i = 0; i < n; i++) list.push(rollChest(rid));
+  st.stock[rid] = 0;
+  const dt = st.reduced ? 0 : Math.max([.045, .07, .13, .24, .38][from], Math.min([.16, .2, .3, .45, .6][from], 1.3 / n));
+  const steps = list.map((res, i) => ({ at: .18 + i * dt, res, i }));
+  run = { kind: 'all', t: 0, steps, end: .18 + n * dt + .45 + from * .12, list, used: [...new Set(list.flatMap(r => r.used))], was, n, from, showRi: from };
+  anim.gems = 0; fx.loot.length = 0;
+  showLoot(null); anim.enter = false;
+  render();
+}
+function finishAll(skip) {
+  for (const s of run.steps) if (!s.given) { s.given = true; for (const p of s.res.pops) grant(p); }
+  const total = sumPops(run.list.flatMap(r => r.pops)), ups = run.list.filter(r => r.up).length, echoes = run.list.reduce((n, r) => n + r.pops.length - 1, 0);
+  const q = RAR[run.from];
+  const bits = [`<b style="color:${q.col}">${run.n} ${q.name} ${run.n === 1 ? 'Chest' : 'Chests'}</b>`, ups && `${ups} upgraded to ${RAR[run.from + 1].name}`, echoes && `${echoes} ${echoes === 1 ? 'Echo' : 'Echoes'}`].filter(Boolean);
+  showLoot(total, bits.join(' · '));
+  COUNT.textContent = '';
+  if (st.level > run.was && !skip) levelBanner(run.was);
+  anim.lid = 0; anim.gems = 0; anim.wob = 0; anim.hop = 0; anim.charge = 0; fx.dark = 0;
+  run = null;
+  autoSwitch();
+  render();
+}
+function step(dt) {
+  clock += dt;
+  const d = st.reduced ? 99 : dt;
+  if (run) {
+    run.t += dt;
+    if (run.kind === 'one') {
+      const seg = st.reduced ? null : run.segs.find(s => run.t >= s.t0 && run.t < s.t1);
+      if (seg) {
+        // Optakten: kisten ryster, krystallerne trækker ind, og de sjældne dæmper rummet, trækker lys til sig og banker som et hjerte.
+        const p = (run.t - seg.t0) / (seg.t1 - seg.t0), ri = seg.ri;
+        anim.charge = p; anim.cri = ri;
+        anim.wob = Math.sin(run.t * 70) * (.6 + ri * .45) * (.35 + p);
+        anim.gems = Math.min(1, run.t / Math.min(.26, run.segs[0].t1 || .26));
+        anim.hop = ri === 4 ? 3 * p + Math.sin(run.t * 9) * p : p > .8 ? (p - .8) * (12 + ri * 3) : 0;
+        if (ri >= 3) {
+          fx.dark = p * (ri === 4 ? .62 : .45);
+          if (Math.random() < .35 + p * .6) {
+            const a = -Math.PI * Math.random(), rad = 44 + Math.random() * 26, life = .32;
+            fx.parts.push({ x: CX + Math.cos(a) * rad, y: FLOOR - 22 + Math.sin(a) * rad * .8, vx: (-Math.cos(a) * rad) / life, vy: (-Math.sin(a) * rad * .8) / life, t: 0, life, col: Math.random() < .3 ? '#ffffff' : RAR[ri].col, s: 1, g: 0 });
+          }
+        }
+        if (ri === 4) for (const th of [.3, .52, .7, .84, .94]) if (seg.p < th && p >= th) { fx.shake = .1 + th * .12; fx.ringIn = 1; fx.glow = .5; fx.glowCol = RAR[4].col; fx.glowDecay = 2; }
+        if (ri === 3) for (const th of [.5, .8]) if (seg.p < th && p >= th) { fx.shake = .08; fx.ringIn = 1; }
+        seg.p = p;
+      } else { anim.charge = 0; anim.wob = 0; anim.gems = 1; anim.hop = Math.max(0, anim.hop - dt * 30); }
+      for (const s of run.steps) {
+        if (s.done || run.t < s.at) continue;
+        s.done = true;
+        if (s.upgrade) {
+          // Kisten rykker ét trin op, lige før låget springer.
+          const to = run.res.ri, c = RAR[to].col;
+          run.showRi = to;
+          fx.flash = .7; fx.ring = 1; fx.glow = 1; fx.glowCol = c; fx.glowDecay = 1.2; fx.shake = .15; anim.hop = 4;
+          if (!st.reduced) for (let i = 0; i < 34; i++) { const a = Math.random() * Math.PI * 2, v = 30 + Math.random() * 70; fx.parts.push({ x: CX, y: FLOOR - 14, vx: Math.cos(a) * v, vy: Math.sin(a) * v, t: 0, life: .4 + Math.random() * .3, col: Math.random() < .4 ? '#ffffff' : c, s: 1, g: 60 }); }
+          banner(B1, 'UPGRADE!', c, true);
+          banner(B2, `${RAR[run.res.from].name.toUpperCase()} → ${RAR[to].name.toUpperCase()}!`, '#ffffff', true);
+        } else if (s.slam) { anim.lid = 0; fx.flash = .5; fx.glowCol = SHARDS.echo.col; anim.hop = 2; }
+        else { s.given = true; popNow(s.pop, s.i); }
+      }
+      if (run.t >= run.end) finishOne(false);
+    } else {
+      anim.gems = Math.min(1, run.t / .18);
+      for (const s of run.steps) {
+        if (s.done || run.t < s.at) continue;
+        s.done = true; s.given = true;
+        for (const p of s.res.pops) grant(p);
+        run.showRi = s.res.ri; anim.lastRi = s.res.ri;
+        anim.lid = 1; anim.mini = .06 + s.res.ri * .03; anim.hop = 2;
+        burst(s.res.ri, s.res.ri >= 3 ? .7 : .45);
+        if (s.res.up) banner(B1, 'UPGRADE!', RAR[s.res.ri].col);
+        else if (s.res.ri >= 3) banner(B1, rarText(s.res.ri), RAR[s.res.ri].col);
+        if (s.res.pops.length > 1) banner(B2, `ECHO ×${s.res.pops.length}!`, SHARDS.echo.col);
+        COUNT.textContent = `${s.i + 1}/${run.n}`;
+        renderHud();
+      }
+      anim.mini -= dt; if (anim.mini <= 0 && run && run.t < run.end - .45) anim.lid = Math.max(0, anim.lid - dt * 14);
+      anim.hop = Math.max(0, anim.hop - dt * 30);
+      if (run && run.t >= run.end) finishAll(false);
+    }
+  } else {
+    if (anim.lid > 0) {
+      anim.lid = Math.max(0, anim.lid - d * 2.2 * (anim.lid < .98 ? 3 : .6));
+      // Den næste rarity lander med et lille hop, når låget er lukket.
+      if (anim.lid <= .02 && anim.enter) { anim.enter = false; anim.hop = 4; }
+    }
+    anim.hop = Math.max(0, anim.hop - dt * 22);
+    // I hvile: gløder stiger fra en Legendary kiste, og støv svæver om en Mythic.
+    const ri = dispRi();
+    if (ri >= 3 && !ghost() && !st.reduced && anim.lid <= .02 && Math.random() < dt * (ri === 4 ? 9 : 6))
+      fx.parts.push({ x: CX + (Math.random() - .5) * (ri === 4 ? 70 : 44), y: FLOOR - 4 - Math.random() * (ri === 4 ? 40 : 8), vx: (Math.random() - .5) * 6, vy: -8 - Math.random() * 14, t: 0, life: .9 + Math.random() * .6, col: Math.random() < .25 ? '#ffffff' : RAR[ri].col, s: 1, g: 0 });
+  }
+  anim.lock = Math.max(0, anim.lock - dt);
+  fx.glow = Math.max(0, fx.glow - d * fx.glowDecay); fx.rays = Math.max(0, fx.rays - d * fx.raysDecay); fx.flash = Math.max(0, fx.flash - d * 4); fx.shake = Math.max(0, fx.shake - d);
+  fx.ring = Math.max(0, fx.ring - d * 2); fx.ring2 = Math.max(0, fx.ring2 - d * 2); fx.ringIn = Math.max(0, fx.ringIn - d * 4);
+  if (!run) fx.dark = Math.max(0, fx.dark - d * 3);
+  for (const p of fx.parts) { p.t += dt; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+  fx.parts = fx.parts.filter(p => p.t < p.life && p.y < H + 4);
+  for (const l of fx.loot) { l.t += dt; if (l.t < 0) continue; l.vy += 210 * dt; l.x += l.vx * dt; l.y += l.vy * dt; }
+  fx.loot = fx.loot.filter(l => l.t < l.life);
+}
+function ringAt(k, col, grow) {
+  const r = (grow ? 1 - k : k) * 56 + 6;
+  x.globalAlpha = Math.min(1, grow ? k : 1 - k + .3);
+  for (let a = 0; a < 40; a++) R(col, CX + Math.cos(a * .157) * r, FLOOR - 24 + Math.sin(a * .157) * r * .6, 2, 2);
+  x.globalAlpha = 1;
+}
+function draw() {
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  R('#0d0920', 0, 0, W, H);   // så en rystelse aldrig efterlader en stribe fra forrige billede i kanten
+  if (fx.shake > 0) x.translate(Math.round((Math.random() - .5) * 5 * fx.shake * 3), Math.round((Math.random() - .5) * 4 * fx.shake * 3));
+  drawBack(clock); drawRays(clock); drawChest(clock); drawSockets(clock);
+  if (fx.ring > 0) ringAt(fx.ring, fx.glowCol, true);
+  if (fx.ring2 > 0 && fx.ring2 <= 1) ringAt(fx.ring2, '#ffffff', true);
+  if (fx.ringIn > 0) ringAt(fx.ringIn, fx.glowCol, false);
+  for (const p of fx.parts) { x.globalAlpha = Math.max(0, 1 - p.t / p.life); R(p.col, p.x, p.y, p.s, p.s); }
+  x.globalAlpha = 1;
+  for (const l of fx.loot) if (l.t >= 0) { x.globalAlpha = Math.min(1, (l.life - l.t) * 4); drawLoot(l); }
+  x.globalAlpha = 1;
+  if (fx.flash > 0) { x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = Math.min(.9, fx.flash); R('#ffffff', 0, 0, W, H); x.globalAlpha = 1; }
+}
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  step(dt); draw();
+  requestAnimationFrame(frame);
+}
+
+// ---------- UI ----------
+const pct = p => (p * 100 < 10 ? (p * 100).toFixed(1).replace(/\.0$/, '') : Math.round(p * 100)) + '%';
+let seenLevel = null;
+function renderHud() {
+  $('h-gold').textContent = fmt(st.gold); $('h-scrolls').textContent = fmt(st.scrolls); $('h-marks').textContent = fmt(st.marks);
+  // Chest Level og lageret står øverst og følger med, mens kisterne åbnes.
+  $('store').textContent = `${total()}/${cap()}`;
+  $('store-box').classList.toggle('full', total() >= cap());
+  $('lvname').textContent = `Chest Lv ${st.level}`;
+  $('lvxp').textContent = `${fmt(st.cxp)}/${fmt(need(st.level))}`;
+  $('lvbar').style.width = Math.min(100, (st.cxp / need(st.level)) * 100) + '%';
+  const b = $('lvbtn');
+  b.setAttribute('aria-label', `Chest level ${st.level}, ${fmt(st.cxp)} of ${fmt(need(st.level))} Chest XP. Show what the level gives`);
+  if (seenLevel !== null && st.level > seenLevel) { b.classList.remove('lvflash'); void b.offsetWidth; b.classList.add('lvflash'); }
+  seenLevel = st.level;
+}
+function render() {
+  renderHud();
+  const sel = RAR[RI(st.sel)], have = st.stock[st.sel], load = st.load[st.sel];
+
+  // Lageret: én fane pr. rarity.
+  const tabs = $('tabs'); tabs.innerHTML = '';
+  RAR.forEach((r, i) => {
+    const b = document.createElement('button'), n = st.stock[r.id];
+    b.type = 'button'; b.className = 'tab' + (n ? '' : ' none') + (st.bump === r.id ? ' bump' : '');
+    b.style.setProperty('--c', r.col);
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(st.sel === r.id));
+    b.setAttribute('aria-label', `${r.name} chests: ${n}`);
+    const top = document.createElement('span'); top.className = 'top';
+    top.append(miniChest(i, !n), `×${n}`);
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = r.name;
+    b.append(top, nm);
+    b.onclick = () => { if (run) (run.kind === 'one' ? finishOne : finishAll)(true); st.sel = r.id; st.lockUntil = 0; anim.lid = 0; anim.enter = false; render(); };
+    tabs.appendChild(b);
+  });
+  st.bump = null;
+
+  // Kistens slots, som den valgte rarity husker dem. Boksen har fanens farve, så det er tydeligt, hvis slots det er.
+  $('slotbox').style.setProperty('--c', sel.col);
+  $('slotlab').textContent = `${sel.name} slots`; $('slotmult').textContent = `Loot ×${sel.mult}`;
+  const box = $('slots'); box.innerHTML = '';
+  SLOT_LEVELS.forEach((lv, i) => {
+    const open = i < openSlots(), id = open ? load[i] : null;
+    // Et fyldt slot åbner Shardens ark. Et tomt slot er ikke en knap: Shards sættes i fra gitteret.
+    const b = document.createElement(id ? 'button' : 'div');
+    if (!open) { b.className = 'slot locked'; b.innerHTML = `<b>Slot ${i + 1}</b><small>Lv ${lv}</small>`; }
+    else if (!id) { b.className = 'slot empty'; b.innerHTML = `<b>Slot ${i + 1}</b><small>empty</small>`; b.onclick = hintGrid; }
+    else {
+      const s = st.shards[id];
+      b.type = 'button'; b.className = 'slot' + (s.n ? '' : ' out'); b.style.setProperty('--rk', RKF[s.rank]);
+      b.append(gemIcon(id, 2));
+      b.insertAdjacentHTML('beforeend', `<b>${SHARDS[id].name}</b><small>×${s.n}</small>`);
+      b.setAttribute('aria-label', `Slot ${i + 1} of the ${sel.name} chest: ${SHARDS[id].name} Shard, ${s.n} left`);
+      b.onclick = () => openSheet(id);
+    }
+    box.appendChild(b);
+  });
+
+  // Én bred knap, når der kun er én kiste af den valgte rarity. Open All kommer, når der er flere.
+  const wide = have <= 1;
+  $('btns').classList.toggle('one', wide); $('openall').hidden = wide;
+  $('open').disabled = (!have && !run) || clock < st.lockUntil;
+  $('open').textContent = have ? (wide ? `Open ${sel.name} Chest` : `Open ${sel.name}`) : run ? 'Skip' : total() ? `No ${sel.name} chests` : 'No chests';
+  $('openall').textContent = `Open All · ${have}`;
+
+  // Shard-gitteret.
+  const grid = $('grid'); grid.innerHTML = '';
+  let found = 0;
+  for (const id of SHARD_IDS) {
+    const s = st.shards[id], d = SHARDS[id];
+    if (!s.found) {
+      const c = document.createElement('div'); c.className = 'cell unk'; c.setAttribute('aria-label', 'A Shard you have not found yet');
+      c.append(gemIcon(id, 3, true)); c.insertAdjacentHTML('beforeend', '<b>???</b>');
+      grid.appendChild(c); continue;
+    }
+    found++;
+    const at = slotOf(id), c = document.createElement('button');
+    c.type = 'button'; c.className = 'cell' + (at >= 0 ? ' on' : '') + (s.n ? '' : ' zero') + (st.fresh === id ? ' new' : '');
+    rankStyle(c, s.rank);
+    const up = canUpgrade(id);
+    c.setAttribute('aria-label', `${d.name} Shard, rank ${s.rank}, ${s.n} in stock${at >= 0 ? ', in slot ' + (at + 1) : ''}${up ? ', can be upgraded' : ''}`);
+    c.insertAdjacentHTML('beforeend', `<span class="rk">R${s.rank}</span>`);
+    c.append(gemIcon(id, 3));
+    c.insertAdjacentHTML('beforeend', `<b>${d.name}</b><small>×${s.n}</small>${at >= 0 ? `<span class="pin">SLOT ${at + 1}</span>` : ''}${up ? '<span class="upg">↑</span>' : ''}`);
+    c.onclick = () => openSheet(id);
+    grid.appendChild(c);
+  }
+  st.fresh = null;
+  $('found').textContent = `${found}/${SHARD_IDS.length} found`;
+
+  // Det, et tryk på Chest Level viser: slots, lager og chancen for hver rarity nu og på næste level.
+  const nextSlot = SLOT_LEVELS.findIndex(l => l > st.level);
+  $('perks').innerHTML = `<span>Slots <b>${openSlots()}</b></span><span>Storage <b>${cap()}</b></span>${nextSlot >= 0 ? `<span class="next">Slot ${nextSlot + 1} · Lv ${SLOT_LEVELS[nextSlot]}</span>` : ''}`;
+  const o = odds(st.level), o2 = odds(st.level + 1);
+  $('odds').innerHTML = `<span class="lab">Chests found</span><span class="lab">Now</span><span class="lab">Lv ${st.level + 1}</span>`
+    + RAR.map((r, i) => `<span style="color:${r.col}">${r.name}</span><b>${pct(o[i])}</b><span class="nx">${pct(o2[i])}</span>`).join('');
+  if (sheetId) renderSheet();
+}
+/** Udbyttet fra den seneste åbning, i bunden af scenen. Uden noget at vise er linjen væk. */
+function showLoot(r, sum) {
+  const bar = $('lootbar');
+  if (!r && !sum) { bar.hidden = true; return; }
+  const row = (v, label, c) => (v ? `<span style="color:${c}">+${fmt(v)} ${label}</span>` : '');
+  $('loot-sum').innerHTML = sum || ''; $('loot-sum').hidden = !sum;
+  $('loot-rows').innerHTML = r ? row(r.gold, 'Gold', 'var(--gold)') + row(r.cxp, 'Chest XP', 'var(--accent)') + row(r.scrolls, 'Scrolls', 'var(--scroll)') + row(r.items, 'gear', '#c3c7de') + row(r.xp, 'Hero XP', 'var(--hero)') : '';
+  bar.hidden = false; bar.classList.remove('in'); void bar.offsetWidth; bar.classList.add('in');
+}
+function hintGrid() { const el = $('grid'); el.classList.remove('hint'); void el.offsetWidth; el.classList.add('hint'); }
+// Et tryk midt i en åbning hopper straks videre. De første øjeblikke af en Legendary eller Mythic kan ikke springes over ved et uheld,
+// og et tryk, der afslutter den sidste kiste i en rarity, åbner ikke den næste rarity i samme tryk.
+const guarded = () => clock < st.lockUntil || (run && run.kind === 'one' && run.res.ri >= 3 && run.t < .3);
+const skip = () => { const was = st.sel; (run.kind === 'one' ? finishOne : finishAll)(true); return st.sel === was && st.stock[st.sel] > 0; };
+$('open').onclick = () => { if (guarded()) return; if (run && !skip()) return; startOpen(); };
+$('openall').onclick = () => { if (guarded()) return; if (run && !skip()) return; startAll(); };
+$('lvbtn').onclick = () => { const p = $('lvpop'); p.hidden = !p.hidden; $('lvbtn').setAttribute('aria-expanded', String(!p.hidden)); };
+document.addEventListener('click', e => { if (!$('lvpop').hidden && !e.target.closest('.lvwrap')) { $('lvpop').hidden = true; $('lvbtn').setAttribute('aria-expanded', 'false'); } });
+
+// ---------- arket for én Shard ----------
+let sheetId = null, rankFlash = false;
+function equip(id, slot) {
+  const L = st.load[st.sel], cur = slotOf(id);
+  if (cur >= 0) L[cur] = null;
+  L[slot] = id;
+}
+function renderSheet() {
+  const id = sheetId, d = SHARDS[id], s = st.shards[id], sel = RAR[RI(st.sel)], L = st.load[st.sel], at = slotOf(id), sheet = $('sheet');
+  const m = d.mod ? 1 : sel.mult, cost = RANKUP[s.rank], can = canUpgrade(id);
+  let empty = -1;
+  for (let i = 0; i < openSlots(); i++) if (!L[i]) { empty = i; break; }
+  let needs = '';
+  if (cost) {
+    needs += `<div><span>${d.name} Shards</span><b class="${s.n >= cost.shards ? 'ok' : 'short'}">${s.n}/${cost.shards}</b></div>`;
+    for (const k in cost) {
+      if (k === 'shards') continue;
+      const r = RES[k], ok = !r.lock && st[k] >= cost[k];
+      needs += r.lock ? `<div><span>${r.name}</span><b class="lock">${cost[k]} · ${r.lock}</b></div>` : `<div><span>${r.name}</span><b class="${ok ? 'ok' : 'short'}">${fmt(st[k])}/${fmt(cost[k])}</b></div>`;
+    }
+  }
+  rankStyle(sheet, s.rank);
+  sheet.innerHTML = `
+    <span class="grip"></span>
+    <div class="sh-top">
+      <span class="sh-ico" id="sh-ico"></span>
+      <div class="sh-id">
+        <h3 id="sh-name">${d.name} Shard</h3>
+        <div class="ln"><span class="rank${rankFlash ? ' flash' : ''}">Rank ${s.rank}</span><span>×${s.n} in stock</span></div>
+      </div>
+      <button class="x" id="sh-close" type="button" aria-label="Close">✕</button>
+    </div>
+    <p class="sh-desc">${d.desc}</p>
+    <div class="vals">
+      <div class="box"><small>${d.mod ? 'Now' : `In ${/^[AEIOU]/.test(sel.name) ? 'an' : 'a'} ${sel.name} chest`}</small><b>${d.val(s.rank, m)}</b></div>
+      ${cost ? `<div class="box nx"><small>Rank ${s.rank + 1}</small><b>${d.val(s.rank + 1, m)}</b></div>` : `<div class="box"><small>Rank</small><b>Max</b></div>`}
+    </div>
+    <div class="src">Found: <b>${d.src}</b></div>
+    <div class="lab" style="color:${sel.col}">${sel.name} slots${at >= 0 ? ` · in slot ${at + 1}` : empty < 0 ? ' · full' : ''}</div>
+    ${at >= 0 ? `<button class="btn" id="sh-main" type="button">Unequip</button>`
+      : empty >= 0 ? `<button class="btn primary" id="sh-main" type="button">Equip</button>`
+      : `<div class="chips" id="sh-chips"></div>`}
+    ${cost ? `<div class="up">
+      <div class="lab">Upgrade to Rank ${s.rank + 1}</div>
+      <div class="need">${needs}</div>
+      <button class="btn" id="sh-up" type="button" ${can ? '' : 'disabled'}>Upgrade</button>
+    </div>` : ''}`;
+  rankFlash = false;
+  $('sh-ico').append(gemIcon(id, 5));
+  // Slot-vælgeren viser sig kun, når alle slots er fyldt: så vælger man, hvilken Shard den nye afløser.
+  const chips = $('sh-chips');
+  if (chips) for (let i = 0; i < openSlots(); i++) {
+    const c = document.createElement('button'), cur = L[i];
+    c.type = 'button'; c.className = 'chip';
+    c.innerHTML = `<i>Replace</i>${SHARDS[cur].name}`;
+    c.setAttribute('aria-label', `Put this Shard in slot ${i + 1}, replacing ${SHARDS[cur].name}`);
+    c.onclick = () => { equip(id, i); closeSheet(); };
+    chips.appendChild(c);
+  }
+  $('sh-close').onclick = closeSheet;
+  const main = $('sh-main');
+  if (main) main.onclick = () => { if (at >= 0) L[at] = null; else equip(id, empty); closeSheet(); };
+  const up = $('sh-up');
+  if (up) up.onclick = () => {
+    // Shards ofres: det, der bruges på en rank, kan ikke bruges i en kiste.
+    s.n -= cost.shards;
+    for (const k in cost) if (k !== 'shards') st[k] -= cost[k];
+    s.rank++; rankFlash = true;
+    render();
+  };
+}
+function openSheet(id) { sheetId = id; $('scrim').hidden = false; renderSheet(); $('sh-close').focus(); }
+function closeSheet() { sheetId = null; $('scrim').hidden = true; render(); }
+$('scrim').addEventListener('click', e => { if (e.target === $('scrim')) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheetId) closeSheet(); });
+
+// ---------- skitsens egne knapper ----------
+function seg(id, options, get, set) {
+  const box = $(id);
+  for (const [value, label] of options) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = label;
+    b.onclick = () => { set(value); for (const o of box.querySelectorAll('button')) o.setAttribute('aria-pressed', String(o === b && get() === value)); render(); };
+    b.setAttribute('aria-pressed', String(get() === value));
+    box.appendChild(b);
+  }
+}
+const act = (id, label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => { fn(); render(); }; $(id).appendChild(b); return b; };
+function found(ri) {
+  if (ri < 0) { banner(B2, 'STORAGE FULL · +2 CHEST XP', '#a99fc8'); return; }
+  st.bump = RAR[ri].id;
+  if (!st.stock[st.sel]) pickBest();   // står man på en tom rarity, følger skærmen med
+  banner(B2, `${RAR[ri].name.toUpperCase()} CHEST FOUND`, RAR[ri].col);
+}
+seg('c-level', [[1, '1'], [5, '5 · Slot 3'], [12, '12 · Slot 4'], [20, '20']], () => st.level, v => { st.level = v; st.cxp = 0; });
+act('c-find', 'Find a chest', () => found(findChest()));
+act('c-find', 'Away 2 h', () => {
+  // Otte kister, mens man var væk: rarity er rullet og står i oversigten, før noget er åbnet.
+  const got = [0, 0, 0, 0, 0]; let over = 0;
+  for (let i = 0; i < 8; i++) { const ri = findChest(); if (ri < 0) over++; else got[ri]++; }
+  const bits = RAR.map((r, i) => got[i] && `${got[i]} ${r.name}`).filter(Boolean);
+  showLoot(null, ['<b style="color:var(--ink)">While you were away</b>', bits.length ? bits.join(' · ') : 'No room for chests', over && `${over} over storage · +${over * 2} Chest XP`].filter(Boolean).join(' · '));
+  const best = got.reduce((b, n, i) => (n ? i : b), -1);
+  if (best >= 0) found(best);
+});
+RAR.forEach((r, i) => act('c-add', `+${r.name}`, () => found(findChest(i))));
+seg('c-up', [['random', 'Random 5%'], ['always', 'Always'], ['never', 'Never']], () => st.force.upgrade, v => (st.force.upgrade = v));
+seg('c-echo', [['random', 'Random 25%'], ['2', 'Chain ×2'], ['3', 'Chain ×3']], () => st.force.echo, v => (st.force.echo = v));
+act('c-misc', 'Refill', () => { for (const k in st.shards) if (st.shards[k].found) st.shards[k].n += 10; });
+act('c-misc', 'Discover next', () => { const id = SHARD_IDS.find(k => !st.shards[k].found); if (id) { st.shards[id].found = true; st.shards[id].n = 5; st.fresh = id; } });
+act('c-misc', '+5,000 Gold', () => { st.gold += 5000; });
+{
+  const rm = act('c-misc', '', () => { st.reduced = !st.reduced; });
+  const label = () => { rm.textContent = st.reduced ? 'Motion: reduced' : 'Motion: full'; };
+  rm.addEventListener('click', label); label();
+}
+pickBest();   // skærmen åbner på den højeste rarity, der er kister i
+render();
+requestAnimationFrame(frame);
+</script>

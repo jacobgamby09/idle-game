@@ -10,10 +10,10 @@ export {
   addPoint, autoFill, canAddPoint, canRespec, pointsFree, pointsSpent, pointsToPlace, pointsTotal, respec, respecCost, setRepeat,
   addStar, canAddStar, skillDef, skillMax, skillOpen, skillRoom, starsFree, starsPlaced, starsTotal,
 } from './skills';
-export { tickHero, enemyStats, estimate, floorOf, soak, type GameEvent, type Estimate, type Difficulty } from './combat';
+export { tickHero, dungeonEnemyId, dungeonFoe, enemyStats, estimate, floorOf, soak, type GameEvent, type Estimate, type Difficulty } from './combat';
 export {
   attemptFrom, canEnterDungeon, dungeonReach, dungeonReady, dungeonRunner, dungeonStart, dungeonUnlocked, endOpening, enterDungeon, heroRecruited,
-  leaveDungeon, nextUnlock, startOpening, syncRecruits,
+  floorClear, floorFromOld, floorInfo, leaveDungeon, nextUnlock, rewardChests, setFloorModel, startOpening, syncRecruits, type FloorInfo,
 } from './dungeon';
 export {
   zoneOpen, openZones, openSlots, slotOpen, reqProgress, bossStatus, canChallenge, challenge, setTarget, worldCleared, mobGate, mobOpen, openMobs,
@@ -31,7 +31,11 @@ export {
   MOUNT_PREFIX, canRide, gainMount, heroMount, isMountEnemy, mountChance, mountDef, mountEffect, mountFor, mountLevel, mountTuning, mountsUnlocked, ride, rider,
   seatMounts,
 } from './mount';
-export { CHEST_PREFIX, chestChance, chestDef, chestGoldMult, chestTuning, chestsUnlocked, isChestEnemy } from './chest';
+export {
+  CHEST_ENEMY, CHEST_PREFIX, chestBase, chestCap, chestCapAt, chestEvery, chestGoldMult, chestGoldUnit, chestHero, chestSlots, chestSlotsAt, chestTuning, chestXpNeed,
+  chestsFound, chestsStored, chestsUnlocked, collectChest, equipShard, findShard, isChestEnemy, openAllChests, openChest, rarityOdds, setChestHero, shardSlot, shardUsable,
+  grantChest, shardValue, shardsFound, unequipShard, type ChestLoot, type ChestOpening,
+} from './chest';
 export {
   bountiesReady, bountiesStarted, bountiesUnlocked, bountyCount, bountyDone, bountyProgress, bountySlotOpen, bountyText, canSwapBounty, chainDone,
   claimBounty, fillBounties, rollBounty, swapBounty, type Claim,
@@ -42,7 +46,7 @@ export {
 } from './perks';
 export {
   abilitiesAffordable, abilitiesUnlocked, abilityCost, abilityEquipped, abilityLevel, abilitySlots, abilityTuning, bashStun, canUpgradeAbility, slotWaiting, equipAbility, fillSlots, flurryDmg, gainScrolls,
-  grantAbility, guardScrolls, bossScrolls, abilityRun, loadout, lustDmg, powerMult, syncAbilities, upgradeAbility, windHeal,
+  grantAbility, guardScrolls, bossScrolls, abilityRun, loadout, lustDmg, powerMult, syncAbilities, upgradeAbility, windHeal, activeSet, slotsOf, type AbilitySet,
 } from './ability';
 export { tick, advance, STEP } from './tick';
 export { SAVE_VERSION, cloneState, fromSave, toSave, type SaveFile } from './save';
