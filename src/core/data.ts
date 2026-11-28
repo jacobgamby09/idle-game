@@ -622,6 +622,8 @@ export type RelicId = 'bone' | 'signet' | 'fang' | 'dew' | 'cloak' | 'keyring';
 export type KeystoneId = 'momentum' | 'echo' | 'thorns';
 export interface ZdDef {
   id: ZdId; name: string;
+  /** Bossens navn (Jacobs ønske 28. nov. 2026: rigtige navne i stedet for "Sunken Crypt Boss"). Figuren lånes stadig fra zonens boss. */
+  bossName: string;
   /** Zonen, Dungeonen hører til: dens slots dropper, og dens figurer lånes. */
   zone: string;
   /** Bossen, der åbner Dungeonen. */
@@ -661,15 +663,15 @@ export const ZD = {
 // har Enrage, så Shield Bash har et.
 export const ZDUNGEONS: readonly ZdDef[] = [
   {
-    id: 'crypt', name: 'Sunken Crypt', zone: 'meadow', opens: 'meadow-boss', rooms: [5.5, 6.5], boss: 7.0,
+    id: 'crypt', name: 'Sunken Crypt', bossName: 'Bone Brute', zone: 'meadow', opens: 'meadow-boss', rooms: [5.5, 6.5], boss: 7.0,
     props: { armor: 0.3, regen: 0.02 }, bossProps: { armor: 0.3, regen: 0.01 }, gear: 2, scrolls: 4, relics: ['bone', 'signet'], keystone: 'momentum',
   },
   {
-    id: 'grove', name: 'Hollow Grove', zone: 'forest', opens: 'forest-boss', rooms: [8.0, 9.0], boss: 9.5,
+    id: 'grove', name: 'Hollow Grove', bossName: 'Bramble Lord', zone: 'forest', opens: 'forest-boss', rooms: [8.0, 9.0], boss: 9.5,
     props: { swift: true, regen: 0.02 }, bossProps: { swift: true, regen: 0.01, enrage: true }, gear: 3, scrolls: 8, relics: ['fang', 'dew'], keystone: 'echo',
   },
   {
-    id: 'vault', name: "Wyrm's Vault", zone: 'caves', opens: 'caves-boss', rooms: [12.5, 13.5], boss: 14.0,
+    id: 'vault', name: "Wyrm's Vault", bossName: 'Vault Wyrm', zone: 'caves', opens: 'caves-boss', rooms: [12.5, 13.5], boss: 14.0,
     props: { armor: 0.5, swift: true, regen: 0.02 }, bossProps: { armor: 0.5, swift: true, regen: 0.01, enrage: true }, gear: 4, scrolls: 14, relics: ['cloak', 'keyring'], keystone: 'thorns',
   },
 ];
@@ -723,7 +725,7 @@ export function zdEnemy(enemyId: string): ZdEnemy {
   const power = guard ? def.boss : def.rooms[0] + ((def.rooms[1] - def.rooms[0]) * (room - 1)) / Math.max(1, ZD.rooms - 1);
   const e = enemy(power, guard ? def.bossProps : def.props, guard ? { hp: ZD.bossHp, dmg: ZD.bossDmg, speed: 1 } : { hp: ZD.roomHp, dmg: 1, speed: 1 });
   d = {
-    ...e, name: guard ? `${def.name} Boss` : z.mobs[(room - 1) % z.mobs.length]!.name, dungeon: id, room, guard,
+    ...e, name: guard ? def.bossName : z.mobs[(room - 1) % z.mobs.length]!.name, dungeon: id, room, guard,
     look: guard ? z.boss.id : z.mobs[(room - 1) % z.mobs.length]!.id, zone: z.id, power, gold: grow(CURVE.gold, CURVE.goldGrowth, power),
   };
   ZD_ENEMIES.set(enemyId, d);

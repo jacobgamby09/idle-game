@@ -4,7 +4,7 @@
   // Boksen har heltens skill points (ét pr. level, se SkillPoints.svelte), og nederst fører en linje til Ascension, når den er låst op.
   // Gear giver grundtallene, og hvert level ganger Damage og Health op (LEVEL_BONUS).
   import {
-    ascensionUnlocked, atCap, bossDef, canAscend, fmt, heroMount, heroStats, levelCap, levelMult, mobDef, pointsToPlace, slotOpen, starsFree,
+    KEYSTONES, ascensionUnlocked, atCap, bossDef, canAscend, fmt, heroMount, heroStats, keystoneSlot, levelCap, levelMult, mobDef, pointsToPlace, slotOpen, starsFree, zdDef,
     xpBoost, xpToNext, zoneDef, type Hero,
   } from '../core/index';
   import GearSlots from './GearSlots.svelte';
@@ -23,6 +23,9 @@
   const cap = $derived(levelCap(hero.ascensions));
   const capped = $derived(atCap(hero));
   const mount = $derived(heroMount(game, hero));
+  /** Heltens Keystone står her, når den første er fundet, så Heroes giver det fulde overblik (Jacobs ønske 28. nov. 2026). Den skiftes på Dungeons. */
+  const stoneSlot = $derived(keystoneSlot(game));
+  const stone = $derived(hero.keystone ? KEYSTONES.find(k => k.id === hero.keystone)! : null);
   /** En helt, der har points eller en stjerne at sætte, får en prik i vælgeren, så det ikke gemmer sig bag den anden helt. */
   const waiting = (h: Hero) => pointsToPlace(h) > 0 || starsFree(h) > 0;
 </script>
@@ -45,7 +48,7 @@
       <div class="row">
         <span class="sub">{#if capped}At the level cap{:else}XP {fmt(hero.xp)} / {fmt(need)}{/if}</span>
         <button type="button" class="where" title="Move {hero.name} on the Zones screen" onclick={() => go('zones', index)}>
-          {#if hero.fight.mode === 'dungeon'}Dungeon · Floor {hero.fight.floor}{:else}{zoneDef(boss ? boss.zone : mob.zone).name} · {boss ? boss.name : mob.name}{/if}
+          {#if hero.fight.delve}{zdDef(hero.fight.delve).name}{:else if hero.fight.mode === 'dungeon'}The Spire · Floor {hero.fight.floor}{:else}{zoneDef(boss ? boss.zone : mob.zone).name} · {boss ? boss.name : mob.name}{/if}
         </button>
       </div>
       <div class="stats" class:four={slotOpen(game, 'shield')}>
@@ -54,11 +57,12 @@
         <div class="st"><small>{slotOpen(game, 'shield') ? 'Speed' : 'Attack speed'}</small><b>{d.speed.toFixed(2)}/s</b></div>
         {#if slotOpen(game, 'shield')}<div class="st" title="Taken off every hit the hero takes"><small>Armor</small><b>{fmt(d.block)}</b></div>{/if}
       </div>
-      {#if d.critChance > 0 || d.pierce > 0 || mount}
+      {#if d.critChance > 0 || d.pierce > 0 || mount || stoneSlot}
         <div class="more">
           {#if mount}<span title="{hero.name} rides this mount. Charge multiplies the first hit of every fight">Rides {mount.def.name} <b>Lv {mount.level}</b> · Charge ×<b>{d.charge.toFixed(2)}</b></span>{/if}
           {#if d.critChance > 0}<span title="Chance for a hit to be critical, and what a critical hit is multiplied by">Crit <b>{Math.round(d.critChance * 100)}%</b> ×<b>{d.critMult.toFixed(1)}</b></span>{/if}
           {#if d.pierce > 0}<span title="Share of an enemy's Armor that is ignored">Pierce <b>{Math.round(d.pierce * 100)}%</b></span>{/if}
+          {#if stoneSlot}<button type="button" class="stone" onclick={() => go('dungeons', index)}>Keystone <b>{stone ? stone.name : 'Empty'}</b> ›</button>{/if}
         </div>
       {/if}
       <SkillPoints {index} />
@@ -84,6 +88,7 @@
   .st:last-child { border-right: 0; }
   .more { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 -12px; padding: 7px 12px 9px; border-top: 1px solid var(--rule); font: 500 11px var(--f-mono); color: var(--muted); }
   .more b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .more .stone { background: none; border: 0; padding: 0; font: inherit; color: var(--gold); cursor: pointer; }
   .st small { display: block; font: 600 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
   .asc { display: flex; align-items: center; gap: 12px; margin: 0 -12px; padding: 10px 12px; border: 0; border-top: 1px solid var(--rule); background: var(--essence-soft); cursor: pointer; text-align: left; }
   .a-stat { display: inline-flex; align-items: center; gap: 5px; font: 700 12px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }

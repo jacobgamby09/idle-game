@@ -1,7 +1,9 @@
 <script lang="ts">
   // Dungeons (Permanent): World 1's tre Zone Dungeons, bygget ind i spillet 28. nov. 2026 (Jacobs plan 27. nov., uden Tiers).
-  // Øverst Keys og en vælger for Dungeon. Derunder den valgte Dungeon: scenen, rummene og bossen med deres egenskaber, loot-tabellen
-  // (det, hvert run giver, og de tre unikke drops med deres chancer: Collection Log), heltens Keystone-slot, Auto-Repeat og knappen.
+  // Øverst en vælger for Dungeon. Derunder den valgte Dungeon: scenen med et mørkt, køligt skær, rummene og bossen med deres egenskaber,
+  // Auto-Repeat og knappen (så den altid kan ses uden at scrolle), og så loot-tabellen: det, hvert run giver, og de tre unikke drops
+  // med deres chancer (Collection Log), og heltens Keystone-slot. Strammet op 28. nov. 2026 efter Jacobs fem punkter: skillelinjer
+  // i stedet for bokse i bokse, rummene på én linje, og Keys står kun i HUD'en og på knappen.
   // Heltens abilities står ikke her: de vælges kun på skærmen Abilities (Jacobs ønske 28. nov. 2026).
   // Et run, spilleren selv starter, fylder skærmen (DelveRun.svelte). Auto-Repeat er en stående ordre og kører på heltens kort på Battle.
   // Skærmen har ingen forklarende tekst (Jacobs ønske 23. nov. 2026): reglerne står i wikien.
@@ -65,10 +67,7 @@
 </script>
 
 <div class="view-in">
-  <div class="shead">
-    <h1>Dungeons</h1>
-    <span class="keys" title="Keys"><Icon name="key" size={16} /><b>{game.zd.keys}</b> {game.zd.keys === 1 ? 'Key' : 'Keys'}</span>
-  </div>
+  <div class="shead"><h1>Dungeons</h1></div>
 
   <HeroSwitch />
 
@@ -89,66 +88,80 @@
   </div>
 
   <section class="card dn" class:full={found >= 3} aria-label={d.name}>
-    <SceneStrip zone={d.zone} h={22} />
+    <!-- Zonens baggrund med et mørkt, køligt skær, så det er zonens underverden og ikke dens solskin. -->
+    <div class="scene {d.id}"><SceneStrip zone={d.zone} h={22} /></div>
     <div class="dnh">
       <div>
         <small>{zone.name}</small>
         <b>{d.name}</b>
       </div>
-      <span class="runs">{ZD.rooms} rooms + Boss{#if wins > 0}<em>{wins} {wins === 1 ? 'run' : 'runs'} won</em>{/if}</span>
+      {#if wins > 0}<span class="runs">{wins} {wins === 1 ? 'run' : 'runs'} won</span>{/if}
     </div>
 
-    <ul class="foes">
-      <li>
-        <span class="fig"><SpriteIcon id={room.look} scale={2} /></span>
-        <span class="who"><small>Rooms</small><b>{zone.mobs.map(m => m.name).join(', ')}</b></span>
+    <div class="foes">
+      <div class="foe">
+        <span class="figs" aria-hidden="true">{#each zone.mobs as m (m.id)}<SpriteIcon id={m.id} scale={2} />{/each}</span>
+        <b>{ZD.rooms} rooms</b>
         <EnemyTags enemy={room} />
-      </li>
-      <li>
-        <span class="fig"><SpriteIcon id={boss.look} scale={2} /></span>
-        <span class="who"><small>Boss</small><b>{boss.name}</b></span>
-        <EnemyTags enemy={boss} />
-      </li>
-    </ul>
-
-    <!-- Loot-tabellen: det, hvert run giver, og de tre unikke drops med deres chancer. Det, der ikke er fundet, er en mørk silhuet. -->
-    <div class="loot">
-      <div class="lh"><small>Every run</small></div>
-      <div class="every">
-        <span class="gd"><Icon name="coin" size={13} /> Gold</span>
-        <span class={tierClass(d.gear)}><b class="tier">T{d.gear}</b> {slots.join(', ')}</span>
-        {#if scrollsKnown}<span class="sc"><Icon name="scroll" size={13} /> +{d.scrolls} Scrolls</span>{/if}
-        <span class="sh">Shard {pct(ZD.shard)}</span>
       </div>
-
-      <div class="lh"><small>Collection</small><b class:done={found >= 3}>{found}/3</b></div>
-      <ul class="uniq">
-        {#each d.relics as id (id)}
-          {@const r = RELICS.find(x => x.id === id)!}
-          {@const lv = game.zd.relics[id] ?? 0}
-          <li class:missing={lv === 0}>
-            <span class="gem relic"><Icon name="relic" size={18} /></span>
-            <span class="what">
-              <b>{r.name}{#if lv > 0}<i>Lv {lv}/{r.max}</i>{/if}</b>
-              <span>{relicText(id, lv)}{#if lv > 0 && lv < r.max}<em>&nbsp;→ {relicText(id, lv + 1).match(/\d+%/)?.[0]}</em>{/if}</span>
-            </span>
-            <span class="odds">{pct(r.chance)}</span>
-          </li>
-        {/each}
-        {#each KEYSTONES.filter(k => k.id === d.keystone) as k (k.id)}
-          {@const has = game.zd.keystones[k.id]}
-          <li class:missing={!has} class="stone">
-            <span class="gem key"><Icon name="keystone" size={18} /></span>
-            <span class="what">
-              <b>{k.name}<i>Keystone</i></b>
-              <span>{keystoneText(k.id)}</span>
-            </span>
-            <span class="odds">{has ? '✓' : pct(k.chance)}</span>
-          </li>
-        {/each}
-      </ul>
-      {#if found >= 3}<p class="bonus">+{pct(ZD.collection)} Keys in {zone.name}</p>{/if}
+      <div class="foe">
+        <span class="figs" aria-hidden="true"><SpriteIcon id={boss.look} scale={2} /></span>
+        <b>{boss.name}<small>Boss</small></b>
+        <EnemyTags enemy={boss} />
+      </div>
     </div>
+
+    <div class="go">
+      <div class="auto">
+        <span>
+          <b>Auto-Repeat</b>
+          {#if !autoOpen(game, d.id)}<small><Icon name="lock" size={11} /> Win one run</small>
+          {:else if hero.auto && hero.auto !== d.id}<small>{hero.name} repeats {ZDUNGEONS.find(x => x.id === hero.auto)!.name}</small>{/if}
+        </span>
+        <button type="button" class="sw" role="switch" aria-checked={hero.auto === d.id} aria-label="Auto-Repeat {d.name} with {hero.name}" disabled={!autoOpen(game, d.id)} onclick={toggleAuto}><i></i></button>
+      </div>
+      <button type="button" class="btn primary block" disabled={!canEnterDelve(game, hero, d.id)} onclick={enter}>Enter {d.name} <span class="cost"><Icon name="key" size={14} /> 1</span></button>
+      {#if stop}<p class="sub">{stop}</p>{/if}
+    </div>
+
+    <!-- Loot-tabellen: det, hvert run giver, og de tre unikke drops med deres chancer. Det, der ikke er fundet, er en silhuet. -->
+    <div class="lh"><small>Every run</small></div>
+    <div class="every">
+      <span class="gd"><Icon name="coin" size={13} /> Gold</span>
+      <span class={tierClass(d.gear)}><b class="tier">T{d.gear}</b> {slots.join(', ')}</span>
+      {#if scrollsKnown}<span class="sc"><Icon name="scroll" size={13} /> +{d.scrolls} Scrolls</span>{/if}
+      <span class="sh">Shard {pct(ZD.shard)}</span>
+    </div>
+
+    <div class="lh">
+      <small>Collection · <b class:done={found >= 3}>{found}/3</b></small>
+      <span class="goal" class:done={found >= 3}>3/3: +{pct(ZD.collection)} {zone.name} Keys</span>
+    </div>
+    <ul class="uniq">
+      {#each d.relics as id (id)}
+        {@const r = RELICS.find(x => x.id === id)!}
+        {@const lv = game.zd.relics[id] ?? 0}
+        <li class:missing={lv === 0}>
+          <span class="gem relic"><Icon name="relic" size={18} /></span>
+          <span class="what">
+            <b>{r.name}<i>{lv}/{r.max}</i></b>
+            <span>{relicText(id, lv)}{#if lv > 0 && lv < r.max}<em>&nbsp;→ {relicText(id, lv + 1).match(/\d+%/)?.[0]}</em>{/if}</span>
+          </span>
+          <span class="odds">{pct(r.chance)}</span>
+        </li>
+      {/each}
+      {#each KEYSTONES.filter(k => k.id === d.keystone) as k (k.id)}
+        {@const has = game.zd.keystones[k.id]}
+        <li class:missing={!has} class="stone">
+          <span class="gem key"><Icon name="keystone" size={18} /></span>
+          <span class="what">
+            <b>{k.name}<i>Keystone</i></b>
+            <span>{keystoneText(k.id)}</span>
+          </span>
+          <span class="odds">{has ? '✓' : pct(k.chance)}</span>
+        </li>
+      {/each}
+    </ul>
 
     {#if keystoneSlot(game)}
       <div class="kslot">
@@ -177,27 +190,11 @@
         {/if}
       </div>
     {/if}
-
-    <div class="auto">
-      <span>
-        <b>Auto-Repeat</b>
-        {#if !autoOpen(game, d.id)}<small><Icon name="lock" size={11} /> Win one run</small>
-        {:else if hero.auto && hero.auto !== d.id}<small>{hero.name} repeats {ZDUNGEONS.find(x => x.id === hero.auto)!.name}</small>{/if}
-      </span>
-      <button type="button" class="sw" role="switch" aria-checked={hero.auto === d.id} aria-label="Auto-Repeat {d.name} with {hero.name}" disabled={!autoOpen(game, d.id)} onclick={toggleAuto}><i></i></button>
-    </div>
-
-    <button type="button" class="btn primary block" disabled={!canEnterDelve(game, hero, d.id)} onclick={enter}>Enter {d.name} <span class="cost"><Icon name="key" size={14} /> 1</span></button>
-    {#if stop}<p class="sub">{stop}</p>{/if}
   </section>
 </div>
 
 <style>
   small { display: block; font: 600 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-  .keys { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--f-mono); color: var(--muted); }
-  .keys :global(svg) { color: var(--key); }
-  .keys b { font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; }
-
   .pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .dg { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; min-width: 0; padding: 8px 10px; border: 1.5px solid var(--rule); border-radius: 10px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
   .dg b { font: 700 12px var(--f-mono); overflow-wrap: anywhere; display: inline-flex; align-items: center; gap: 5px; }
@@ -206,25 +203,37 @@
   .dg.full span { color: var(--gold); }
   .dg.locked { border-style: dashed; background: transparent; color: var(--muted); cursor: default; }
 
-  .dn { padding: 12px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .dn { padding: 12px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
   .dn.full { border-color: var(--gold); }
-  .dn :global(canvas) { margin: -12px -12px 0; width: calc(100% + 24px); }
+  /* Scenen: zonens baggrund, afmættet og med et mørkt, køligt skær i Dungeonens egen tone. */
+  .scene { position: relative; margin: -12px -12px 0; --tint: #1c2458; }
+  .scene.grove { --tint: #10302c; }
+  .scene.vault { --tint: #34163c; }
+  .scene :global(canvas) { filter: saturate(.5) brightness(.72) contrast(1.1); }
+  .scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, var(--tint), color-mix(in srgb, var(--tint) 55%, #05030c)); mix-blend-mode: soft-light; opacity: .95; pointer-events: none; }
+  .scene::before { content: ''; position: absolute; inset: 0; z-index: 1; background: radial-gradient(120% 150% at 50% 0%, transparent 45%, rgba(5, 3, 12, .6)); pointer-events: none; }
   .dnh { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
   .dnh b { font: 700 20px var(--f-mono); font-stretch: 112.5%; line-height: 1.15; }
-  .runs { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font: 600 11px var(--f-mono); color: var(--muted); text-align: right; }
-  .runs em { font-style: normal; color: var(--hero); }
-  .foes { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
-  .foes li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 7px 10px 7px 6px; border-top: 1px solid var(--rule); min-height: 52px; }
-  .foes li:first-child { border-top: 0; }
-  .fig { display: grid; place-items: center; }
-  .who { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .who b { font: 700 13px var(--f-mono); overflow-wrap: anywhere; }
-  .foes :global(.tags) { justify-content: flex-end; max-width: 150px; }
+  .runs { font: 600 11px var(--f-mono); color: var(--hero); white-space: nowrap; }
 
-  .loot { display: flex; flex-direction: column; gap: 8px; }
-  .lh { display: flex; justify-content: space-between; align-items: baseline; }
-  .lh b { font: 700 12px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
-  .lh b.done { color: var(--gold); }
+  /* Rummene og bossen: to linjer med en skillelinje imellem, uden en boks om. */
+  .foes { display: flex; flex-direction: column; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .foe { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 0; min-height: 50px; }
+  .foe + .foe { border-top: 1px solid var(--rule); }
+  .figs { display: flex; align-items: flex-end; min-width: 88px; }
+  .figs :global(canvas + canvas) { margin-left: -4px; }
+  .foe > b { min-width: 0; font: 700 13px var(--f-mono); display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+  .foe > b small { letter-spacing: .12em; }
+  .foe :global(.tags) { justify-content: flex-end; max-width: 150px; }
+
+  /* Knappen og Auto-Repeat står lige under fjenderne, så de kan ses uden at scrolle. */
+  .go { display: flex; flex-direction: column; gap: 8px; }
+
+  .lh { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: -6px; }
+  .lh small b { font-variant-numeric: tabular-nums; color: var(--ink); }
+  .lh small b.done { color: var(--gold); }
+  .goal { font: 600 11px var(--f-mono); color: var(--muted); text-align: right; }
+  .goal.done { color: var(--gold); }
   .every { display: flex; flex-wrap: wrap; gap: 6px; }
   .every span { display: inline-flex; align-items: center; gap: 5px; font: 600 11px var(--f-mono); border: 1px solid var(--rule); border-radius: 999px; padding: 3px 9px; }
   .every .gd :global(svg) { color: var(--gold); }
@@ -232,24 +241,29 @@
   .every .sh { color: var(--muted); }
   .every .tier { font-weight: 700; }
   .every .t1 .tier { color: var(--t1); } .every .t2 .tier { color: var(--t2); } .every .t3 .tier { color: var(--t3); } .every .t4 .tier { color: var(--t4); } .every .t5 .tier { color: var(--t5); }
-  .uniq, .stones { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
-  .uniq li, .stones li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 8px 10px; border-top: 1px solid var(--rule); }
-  .stones li { grid-template-columns: minmax(0, 1fr) auto; }
-  .uniq li:first-child, .stones li:first-child { border-top: 0; }
+  /* Samlingen: rækker med skillelinjer. De fundne Keystones under slottet har stadig deres egen ramme, fordi de folder ud. */
+  .uniq, .stones { list-style: none; margin: 0; padding: 0; }
+  .uniq { border-top: 1px solid var(--rule); }
+  .stones { border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
+  .uniq li, .stones li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+  .uniq li { padding: 9px 0; border-bottom: 1px solid var(--rule); }
+  .uniq li:last-child { border-bottom: 0; padding-bottom: 0; }
+  .stones li { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 10px; border-top: 1px solid var(--rule); }
+  .stones li:first-child { border-top: 0; }
   .gem { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; border: 1.5px solid var(--hero); color: var(--hero); background: var(--bg); }
   .gem.key { border-color: var(--gold); color: var(--gold); }
-  .missing .gem { border-color: var(--rule); border-style: dashed; color: #0b0716; background: #1c1530; }
+  .missing .gem { border-color: #5d5488; border-style: dashed; color: #4f4680; background: #1a1430; }
   .missing .what b, .missing .what span { color: var(--muted); }
   .what { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .what b { font: 700 13px var(--f-mono); display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-  .what b i { font: 600 10px var(--f-mono); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--hero); }
+  .what b i { font: 600 10px var(--f-mono); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--hero); font-variant-numeric: tabular-nums; }
+  .missing .what b i { color: var(--muted); }
   .stone .what b i { color: var(--gold); }
   .stones .what b i { color: var(--muted); }
   .what span { font-size: 12px; color: var(--ink); text-wrap: pretty; }
   .what em { font-style: normal; color: var(--muted); }
   .odds { font: 700 12px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
   .uniq li:not(.missing) .odds { color: var(--hero); }
-  .bonus { margin: 0; font: 600 12px var(--f-mono); color: var(--gold); text-align: right; }
 
   .kit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; width: 100%; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--bg); color: var(--ink); cursor: pointer; text-align: left; }
   .kit small { grid-column: 1 / -1; }

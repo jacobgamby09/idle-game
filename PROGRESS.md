@@ -6,8 +6,8 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Status lige nu
 
 - **Senest tilføjet:** Sprint 1: The Spire med én Guardian pr. Floor, og de tre Dungeons med Keys, Auto-Repeat, Relics og Keystones (28. nov. 2026).
-- **Online:** version 62 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk), med The Spire og Dungeons.
-- **Git:** seneste commit er "Sprint 1: The Spire, Dungeons med Keys og Auto-Repeat, Relics og Keystones" (28. nov. 2026), pushet til GitHub.
+- **Online:** version 63 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk), med The Spire og Dungeons.
+- **Git:** seneste commit er "Dungeons-skærmen strammet op: knappen øverst, krypt-skær, boss-navne og Keystone på Heroes" (28. nov. 2026). Sprint 1 er pushet til GitHub, det seneste commit er ikke.
 - **Tests:** 298 består. `npm run check` og `npm run build` er grønne.
 
 ## Det kan spilles i dag
@@ -23,6 +23,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 28. nov. 2026
+- **Dungeons-skærmen strammet op (version 63):** Enter og Auto-Repeat står lige under fjenderne, scenen har et mørkt, køligt skær, bosserne hedder Bone Brute, Bramble Lord og Vault Wyrm, bokse er blevet til skillelinjer, samlingen viser sit mål ("3/3: +10% Meadow Keys") og Relics deres level ("2/5"), og Heroes viser heltens Keystone.
 - **Fjernet (version 62):** rækken "Dungeon abilities" på The Spire og på Dungeons. Abilities vælges kun på deres egen skærm.
 - **Rettet (version 61):** et skift af ability på "Zones and bosses" gælder nu også i The Spire og i Dungeons. Dungeon-opsættet følger opsættet til zonerne, til man ændrer det på sin egen fane, og "Follow zones again" lader det følge igen.
 - **Sprint 1 er bygget ind i spillet (version 60):** Endless Dungeon hedder The Spire, og et Floor er én kamp mod en Guardian, med dens liv som bjælke og "Best · 34% left". Åbningen er Floor 1's Guardian og slutter med målet om at åbne Shop.
