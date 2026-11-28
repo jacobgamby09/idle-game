@@ -8,7 +8,7 @@
 // Spillet starter i dungeonen: et nyt spil sender helten ind på Floor 1, den falder til dets Guardian, og så lander den på sin mob (se startOpening).
 // Den gamle model (100 enkeltkampe med en vogter på hvert 10.) ligger bag kontakten DUNGEON.floors.on, som simulatoren kan slukke (--blocks).
 import { loadout, windHeal } from './ability';
-import { attemptStart, endAttempt, estimate, soak } from './combat';
+import { attemptStart, endAttempt, enemyStats, estimate, soak } from './combat';
 import { ABILITY, DUNGEON, DUNGEON_UNLOCKS, OLD_UNLOCK_FLOORS, enrageMult, floorAnchor, floorDef, floorEnemyId, floorRooms, resetFloors, roomKey, unlockFloor, type DungeonUnlock, type DungeonUnlockId, type FloorDef, type FloorReward } from './data';
 import { addHero, heroStats } from './hero';
 import { isMountEnemy } from './mount';
@@ -27,6 +27,14 @@ export const dungeonStart = (s: GameState): number =>
 export function setFloorModel(on: boolean): void {
   DUNGEON.floors.on = on;
   for (const u of DUNGEON_UNLOCKS) (u as { floor: number }).floor = on ? DUNGEON.floors.unlocks[u.id] : OLD_UNLOCK_FLOORS[u.id];
+  resetFloors();
+}
+/**
+ * Tænder eller slukker enkelt-bosserne (DUNGEON.floors.solo i data.ts): et Floor er én boss-kamp uden rum foran.
+ * Spillet har dem slukket indtil videre: simulatoren tænder dem for at måle (--bosses, runde 1 af planen fra 27. nov. 2026).
+ */
+export function setSoloModel(on: boolean): void {
+  DUNGEON.floors.solo.on = on;
   resetFloors();
 }
 /** Det Floor, en rekord i den gamle model (100 enkeltkampe) svarer til: det højeste Floor, hvis Guardian lå på eller under det gamle floor. */
@@ -48,7 +56,7 @@ export function floorInfo(floor: number): FloorInfo {
   };
 }
 /** Helten, der er i dungeonen lige nu. Kun én ad gangen. */
-export const dungeonRunner = (s: GameState): Hero | undefined => s.heroes.find(h => h.fight.mode === 'dungeon');
+export const dungeonRunner = (s: GameState): Hero | undefined => s.heroes.find(h => h.fight.mode === 'dungeon' && !h.fight.delve);
 /** Det floor, helten startede sit forsøg på. */
 export const attemptFrom = (h: Hero): number => attemptStart.get(h.id) ?? h.fight.floor;
 
@@ -114,7 +122,7 @@ export function leaveDungeon(s: GameState, h: Hero, ev?: GameEvent[]): boolean {
  */
 export function dungeonReach(s: GameState, h: Hero, from = dungeonStart(s), max = 400): number {
   // I Floor-modellen tæller kun et helt Floor, og mærket kræver en margin, så et READY sjældent fejler.
-  if (DUNGEON.floors.on) return floorClear(s, h, from).left >= DUNGEON.floors.margin ? from : from - 1;
+  if (DUNGEON.floors.on) return floorClear(s, h, from).left >= (DUNGEON.floors.solo.on ? DUNGEON.floors.solo.margin : DUNGEON.floors.margin) ? from : from - 1;
   const hs = heroStats(s, h), heal = hs.maxHp * walkHeal(s) * DUNGEON.rest;
   // Second Wind giver liv én gang pr. blok: når helten kommer under grænsen, eller midt i den kamp, der ellers ville fælde den.
   const ab = loadout(s, h, 'dungeon'), windAmt = ab?.wind ? hs.maxHp * windHeal(ab.wind) : 0;
@@ -144,7 +152,14 @@ export function dungeonReach(s: GameState, h: Hero, from = dungeonStart(s), max 
  * Second Wind giver liv én gang pr. Floor.
  */
 export function floorClear(s: GameState, h: Hero, floor = dungeonStart(s)): { rooms: number; left: number } {
-  const hs = heroStats(s, h), n = floorRooms(floor);
+  return runClear(s, h, Array.from({ length: floorRooms(floor) }, (_, i) => floorEnemyId(roomKey(floor, i + 1))));
+}
+/**
+ * Det samme regnestykke for en række kampe på ét liv (et Floor, eller et run i en Zone Dungeon): den sidste fjende er bossen.
+ * `rooms` er de kampe, helten klarer, og `left` er andelen af dens liv bagefter.
+ */
+export function runClear(s: GameState, h: Hero, ids: string[]): { rooms: number; left: number } {
+  const hs = heroStats(s, h), n = ids.length;
   // Rummene er korte kampe, hvor det afgørende er, om et almindeligt slag fælder fjenden. Et gennemsnitsslag med crit regnet ind
   // tror for tit, at det gør (især mod Armor), og helt uden crit er skønnet for mørkt. Midt imellem ramte udfaldet i en prøve på Floor 20
   // (26. nov. 2026), så et rum regnes begge veje, og skaden er gennemsnittet. Guardianen er en lang kamp, hvor crit jævner sig ud.
@@ -159,9 +174,9 @@ export function floorClear(s: GameState, h: Hero, floor = dungeonStart(s)): { ro
   };
   let hp = hs.maxHp, wind = windAmt > 0;
   for (let r = 1; r <= n; r++) {
-    const key = roomKey(floor, r), d = floorDef(key), id = floorEnemyId(key);
+    const id = ids[r - 1]!, d = enemyStats(id);
     let taken = takenBy(id, d, hs);
-    if (plain && !d.guard) taken = (taken + takenBy(id, d, plain)) / 2;
+    if (plain && r < n) taken = (taken + takenBy(id, d, plain)) / 2;
     if (!(taken < hp)) {
       if (!wind || !(taken < hp + windAmt)) return { rooms: r - 1, left: Number.isFinite(taken) ? (hp + (wind ? windAmt : 0) - taken) / hs.maxHp - (n - r) : -(n - r + 1) };
       wind = false;

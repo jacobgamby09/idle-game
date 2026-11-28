@@ -63,7 +63,8 @@ import {
   fmt, heroStats, merge, mobBefore, mobDef, mobOpen, openMobs, zoneDef, chestTuning, mountDef, mountLevel, mountTuning, newGame, openZones, reqProgress, setTarget, xpMult,
   MOUNTS, PERKS, bountiesReady, bountyDone, buyPerk, canBuyPerk, canSwapBounty, claimBounty, heroRecruited, perkCost, perkOpen, swapBounty,
   STAR, STAR_MAX, addStar, levelCap, skillOpen, starsPlaced, starsTotal,
-  DUNGEON, DUNGEON_UNLOCKS, ascensionUnlocked, canEnterDungeon, dungeonReach, dungeonRunner, dungeonStart, endOpening, enterDungeon, floorAnchor, floorClear, floorDef, floorRooms, resetFloors, roomKey, setFloorModel, shopUnlocked, startOpening, unlockFloor,
+  DUNGEON, DUNGEON_UNLOCKS, ascensionUnlocked, canEnterDungeon, dungeonReach, dungeonRunner, dungeonStart, endOpening, enterDungeon, floorAnchor, floorClear, floorDef, floorEnemyId, floorRooms, resetFloors, roomKey, setFloorModel, setSoloModel, shopUnlocked,
+  RELICS, ZD, ZDUNGEONS, autoOpen, canEnterDelve, enterDelve, setAuto, setZoneDungeons, tierOpen, resetZd, zdClear, zdDef, zdWins, type ZdId, startOpening, unlockFloor,
   type DungeonUnlockId, type GameEvent, type GameState, type Hero,
 } from '../src/core/index';
 
@@ -102,6 +103,30 @@ if (floorsOn) {
   F.theme = flag('ftheme', F.theme);
   // --fscrolls=0.5 ganger de rå Scrolls på Floors (0 fjerner dem og lader kister og Shards blive).
   for (const r of Object.values(F.rewards)) if (r.scrolls) r.scrolls = Math.round(r.scrolls * flag('fscrolls', 1));
+}
+// --bosses: Endless Dungeon som enkelt-bosser (runde 1 af planen fra 27. nov. 2026): ét Floor er én boss-kamp. Liv og skade pr. Floor står i kernen
+// (DUNGEON.floors.solo.tune): --btune=2:6.5:0.55,3:6.7:0.8 flytter enkelte Floors, --btrim=7:1.2,12:0.8 ganger livet, og --bflat dropper tabellen,
+// så alle Floors bruger --bhp=8 og --bdmg=0.6. --bmargin=0.3 er den andel liv, botten (og READY) kræver tilbage, --bregen=0.33 er andelen af
+// temaets Regenerating, --bxp=11 er kills i Gold og XP første gang, og --bopen=1:2.7:1 er åbningens boss (power:liv:skade).
+// --bshadow (uden --bosses) kalibrerer: lige før botten går ind på et Floor med rum, regnes det boss-liv ud, der giver samme skøn, og --bshadow=16
+// vælger også skaden, så kampen varer 16 sekunder.
+const bossesOn = floorsOn && args.includes('--bosses');
+// --btune=2:6.5:0.55,3:6:0.8 sætter liv og skade pr. Floor (også til --bshadow, som så kun finder livet).
+for (const t of args.find(a => a.startsWith('--btune='))?.split('=')[1]?.split(',') ?? []) {
+  const [n, hp, dmg] = t.split(':').map(Number) as [number, number, number];
+  DUNGEON.floors.solo.tune[n] = { hp, dmg };
+}
+if (bossesOn) {
+  const S = DUNGEON.floors.solo;
+  Object.assign(S, { hp: flag('bhp', S.hp), dmg: flag('bdmg', S.dmg), regen: flag('bregen', S.regen), firstClear: flag('bxp', S.firstClear), margin: flag('bmargin', S.margin) });
+  if (args.includes('--bflat')) S.tune = {};
+  const open = args.find(a => a.startsWith('--bopen='))?.split('=')[1]?.split(':').map(Number);
+  if (open?.length === 3) S.open = { power: open[0]!, hp: open[1]!, dmg: open[2]! };
+  for (const pair of args.find(a => a.startsWith('--btrim='))?.split('=')[1]?.split(',') ?? []) {
+    const [n, x] = pair.split(':').map(Number) as [number, number];
+    S.trim[n] = x;
+  }
+  setSoloModel(true);
 }
 resetFloors();
 const noDungeon = args.includes('--nodungeon');
@@ -503,10 +528,169 @@ function tryDungeon(s: GameState, why: string): void {
     const r = dungeonReach(s, h);
     if (r > reach) { reach = r; best = h; }
   }
+  if (best && shadow) shadowBoss(s, best);
   if (best && enterDungeon(s, best)) run = { at: s.time, was: s.dungeon.record, why };
 }
+/**
+ * --bshadow (kun med Floor-modellens rum): lige før botten går ind på et Floor, regnes det boss-liv ud, som ville give en enkelt-boss
+ * samme skøn (andel liv tilbage) som Floor'ets ti kampe, for hver af tre skade-faktorer, og hvor længe den kamp ville vare.
+ * Sådan kalibreres enkelt-bosserne mod de Floors, der er målt (runde 1, 27. nov. 2026).
+ */
+const shadow = floorsOn && !bossesOn && args.some(a => a.startsWith('--bshadow'));
+/** --bshadow=16: den kamplængde, skaden vælges efter (inden for 0,5 til 2,5). --bshadow uden tal bruger den skade, der er sat (--bdmg og tune). */
+const shadowTtk = flag('bshadow', 0);
+const shadowLog: string[] = [];
+function shadowBoss(s: GameState, h: Hero): void {
+  const floor = dungeonStart(s);
+  if (floor === 1) return;
+  const target = floorClear(s, h, floor).left, S = DUNGEON.floors.solo, was = S.tune[floor], hs = heroStats(s, h);
+  const id = floorEnemyId(roomKey(floor, 1));
+  setSoloModel(true);
+  /** Det liv, der giver samme skøn som rummene, når bossen slår med `dmg`, og hvor længe kampen så varer. */
+  const solve = (dmg: number): { hp: number; ttk: number } => {
+    let lo = 0.02, hi = 400;
+    for (let i = 0; i < 40; i++) {
+      const mid = Math.sqrt(lo * hi);
+      S.tune[floor] = { hp: mid, dmg };
+      resetFloors();
+      if (floorClear(s, h, floor).left >= target) lo = mid; else hi = mid;
+    }
+    S.tune[floor] = { hp: lo, dmg };
+    resetFloors();
+    return { hp: lo, ttk: estimate(s, h, id, hs).timeToKill };
+  };
+  let dmg = was?.dmg ?? S.dmg;
+  if (shadowTtk > 0) {
+    let lo = 0.5, hi = 2.5;
+    for (let i = 0; i < 18; i++) { const mid = Math.sqrt(lo * hi); if (solve(mid).ttk > shadowTtk) lo = mid; else hi = mid; }
+    dmg = Math.sqrt(lo * hi);
+  }
+  const r = solve(dmg);
+  if (was) S.tune[floor] = was; else delete S.tune[floor];
+  setSoloModel(false);
+  shadowLog.push(`SHADOW ${floor} ${target.toFixed(2)} ${dmg.toFixed(3)} ${r.hp.toFixed(3)} ${r.ttk.toFixed(1)}`);
+}
 
-// ---------- The Chest & Shards, Fase 1 ----------
+// ---------- Zone Dungeons ----------
+// --dungeons tænder Zone Dungeons (runde 2 af planen fra 27. nov. 2026): Keys dropper i zonerne, og botten tager det første run på et Tier selv,
+// når skønnet (zdClear) giver mindst --zmargin=0.25 liv tilbage, og sætter derefter Auto-Repeat som en stående ordre på en helt.
+// --zkmob=0.004 og --zkelite=0.08 er chancen for en Key pr. kill og pr. Elite, --zroomhp=1.5, --zbosshp=6 og --zbossdmg=1.5 er rummenes og bossens faktorer,
+// --zshift=0.5 flytter alle Tiers' power, --ztier=crypt1:3:4:4.5,grove2:10:11:11.5 sætter enkelte Tiers (første rum:sidste rum:boss),
+// --zscrolls=1,2,3 er Scrolls pr. run, --znorelic fjerner Relics' virkning (de findes stadig), og --znoauto lader botten kun tage de første runs.
+const zdOn = args.includes('--dungeons');
+const zNoAuto = args.includes('--znoauto'), zNoRelic = args.includes('--znorelic');
+if (zdOn) {
+  Object.assign(ZD.keys, { mob: flag('zkmob', ZD.keys.mob), elite: flag('zkelite', ZD.keys.elite) });
+  Object.assign(ZD, { roomHp: flag('zroomhp', ZD.roomHp), bossHp: flag('zbosshp', ZD.bossHp), bossDmg: flag('zbossdmg', ZD.bossDmg), margin: flag('zmargin', ZD.margin), shard: flag('zshard', ZD.shard), gold: flag('zgold', ZD.gold) });
+  const sc = args.find(a => a.startsWith('--zscrolls='))?.split('=')[1]?.split(',').map(Number);
+  if (sc?.length === 3) ZD.scrolls = sc;
+  const shift = flag('zshift', 0);
+  for (const d of ZDUNGEONS) for (const T of d.tiers) { T.rooms = [T.rooms[0] + shift, T.rooms[1] + shift]; T.boss += shift; }
+  for (const t of args.find(a => a.startsWith('--ztier='))?.split('=')[1]?.split(',') ?? []) {
+    const [name, r0, r1, boss] = t.split(':') as [string, string, string, string];
+    const T = zdDef(name.slice(0, -1) as ZdId).tiers[Number(name.slice(-1)) - 1]!;
+    T.rooms = [Number(r0), Number(r1)];
+    T.boss = Number(boss);
+  }
+  if (zNoRelic) for (const r of RELICS) { (r as { base: number }).base = 0; (r as { step: number }).step = 0; }
+  setZoneDungeons(true);
+}
+const zKey = (id: ZdId, tier: number) => `${id}${tier}`;
+/** Pr. Tier: hvornår det åbnede, skønnet for den bedste helt i det øjeblik, den første sejr, og runs vundet og tabt. */
+const zLog = {
+  tiers: new Map<string, { open: number; est: number; first: number; won: number; lost: number; took: number[] }>(),
+  keys: [] as number[], relics: [] as string[], manual: new Map<string, number>(), autoLost: 0,
+};
+const zTier = (id: ZdId, tier: number) => {
+  let t = zLog.tiers.get(zKey(id, tier));
+  if (!t) zLog.tiers.set(zKey(id, tier), t = { open: -1, est: 0, first: -1, won: 0, lost: 0, took: [] });
+  return t;
+};
+/** Den helt, der står bedst til et run på et Tier, med sit dungeon-opsæt valgt efter det, og hvor meget liv den står til at have tilbage. */
+function zBest(s: GameState, id: ZdId, tier: number, only?: (h: Hero) => boolean): { h: Hero; left: number } | null {
+  let best: { h: Hero; left: number } | null = null;
+  for (const h of s.heroes) {
+    if (only && !only(h)) continue;
+    setLoadout(s, h, () => zdClear(s, h, id, tier).left, 'dungeon');
+    const left = zdClear(s, h, id, tier).left;
+    if (!best || left > best.left) best = { h, left };
+  }
+  return best;
+}
+let zHold = false;
+function doDelves(s: GameState): void {
+  if (!zdOn) return;
+  zHold = false;
+  // Nye Tiers: hvad siger skønnet i det øjeblik, de åbner? "Ingen Tier ved ankomst" er, at det er under nul for alle helte.
+  for (const d of ZDUNGEONS) for (let tier = 1; tier <= d.tiers.length; tier++) {
+    const t = zTier(d.id, tier);
+    if (t.open >= 0 || !tierOpen(s, d.id, tier)) continue;
+    t.open = s.time;
+    t.est = zBest(s, d.id, tier)?.left ?? -9;
+    mark(s, `◆ ${d.name} T${tier} åbner: skøn ${(t.est * 100).toFixed(0)} % liv tilbage${t.est > 0 ? ' · KAN KLARES VED ANKOMST' : ''}`);
+  }
+  // Det første run på et Tier tager botten selv, når skønnet giver margin nok.
+  for (const d of ZDUNGEONS) for (let tier = 1; tier <= d.tiers.length; tier++) {
+    if (!tierOpen(s, d.id, tier) || zdWins(s, d.id, tier) > 0) continue;
+    const b = zBest(s, d.id, tier, h => h.fight.mode === 'farm' && h.fight.phase !== 'dead');
+    if (!b || b.left < ZD.margin) continue;
+    // Uden en Key venter botten: den stående ordre sættes på pause, så den næste Key går til det nye Tier.
+    if (!enterDelve(s, b.h, d.id, tier)) { zHold = true; continue; }
+    zLog.manual.set(b.h.id, s.time);
+    watch(() => !!b.h.fight.delve);
+  }
+}
+/**
+ * --zprobe: hvert 10. minut regnes det ud, hvor stærkt hvert Tier højst måtte være, for at den bedste helt lige kunne klare det (skønnet lig marginen):
+ * bossens power, når hele Tier'et flyttes op eller ned. Sådan lægges de ni Tiers efter, hvornår de skal kunne klares.
+ */
+const zProbe = args.includes('--zprobe');
+const zProbeLog: string[] = [];
+let zProbeAt = 0;
+function probeDelves(s: GameState): void {
+  if (!zdOn || !zProbe || s.time < zProbeAt) return;
+  zProbeAt = s.time + 600 - 1e-6;
+  const keep = s.heroes.map(h => [...h.dungeonAbilities]);
+  const parts: string[] = [];
+  for (const d of ZDUNGEONS) for (let tier = 1; tier <= d.tiers.length; tier++) {
+    const T = d.tiers[tier - 1]!, r0 = T.rooms, b0 = T.boss;
+    let lo = -12, hi = 12;
+    for (let i = 0; i < 16; i++) {
+      const mid = (lo + hi) / 2;
+      T.rooms = [r0[0] + mid, r0[1] + mid]; T.boss = b0 + mid;
+      resetZd();
+      if ((zBest(s, d.id, tier)?.left ?? -9) >= ZD.margin) lo = mid; else hi = mid;
+    }
+    T.rooms = r0; T.boss = b0;
+    parts.push(`${zKey(d.id, tier)}=${(b0 + lo).toFixed(2)}`);
+  }
+  resetZd();
+  s.heroes.forEach((h, i) => { h.dungeonAbilities = keep[i]!; });
+  zProbeLog.push(`ZDP ${Math.round(s.time)} ${parts.join(' ')}`);
+}
+/** Sætter den stående ordre til sidst i besøget, når points, ascension og abilities er på plads. */
+function setAutos(s: GameState): void {
+  if (!zdOn) return;
+  if (zNoAuto || zHold) { for (const h of s.heroes) h.auto = null; return; }
+  // Auto-Repeat: først de runs, der åbner det næste Tier, ellers den Dungeon, hvis Relics står lavest, på det højeste Tier, helten klarer sikkert.
+  const open = ZDUNGEONS.flatMap(d => d.tiers.map((_, i) => ({ d, tier: i + 1 }))).filter(x => autoOpen(s, x.d.id, x.tier));
+  const need = open.filter(x => x.tier < x.d.tiers.length && !tierOpen(s, x.d.id, x.tier + 1));
+  const relicSum = (d: (typeof ZDUNGEONS)[number]) => d.relics.reduce((n, r) => n + (s.zd.relics[r] ?? 0), 0);
+  const farm = [...open].sort((a, b) => relicSum(a.d) - relicSum(b.d) || b.tier - a.tier);
+  let target: { id: ZdId; tier: number; h: Hero } | null = null;
+  for (const x of [...need, ...farm]) {
+    // Helst helten, der ikke fører an, så den stærkeste bliver ved med at farme. Ellers den, der står bedst.
+    const second = s.heroes.length > 1 ? zBest(s, x.d.id, x.tier, h => h !== lead(s)) : null;
+    const b = second && second.left >= ZD.margin ? second : zBest(s, x.d.id, x.tier);
+    if (b && b.left >= ZD.margin) { target = { id: x.d.id, tier: x.tier, h: b.h }; break; }
+  }
+  for (const h of s.heroes) if (h !== target?.h) h.auto = null;
+  if (target) {
+    setAuto(s, target.h, { id: target.id, tier: target.tier });
+    setLoadout(s, target.h, () => zdClear(s, target!.h, target!.id, target!.tier).left, 'dungeon');
+  }
+}
+
 // Kisterne er spillets egne (core/chest.ts): timeren, lageret, rarity ved fund, Shards og åbningen. Her ligger kun botten, der åbner dem,
 // og flagene, der flytter tallene i CHEST. Tallene blev målt som en model her i simulatoren 25. nov. 2026, før de blev bygget ind i spillet.
 Object.assign(CHEST, {
@@ -619,6 +803,20 @@ function pass(seconds: number): GameEvent[] {
       if (e.t === 'floor' && e.first && (floorsOn || e.floor % 5 === 0)) dFirst.push(`${e.floor}: ${fmtTime(s.time).trim()}`);
       if (e.t === 'floorUnlock') mark(s, `▼ Floor ${e.floor} · ${DUNGEON_UNLOCKS.find(u => u.id === e.id)!.name} (${describe(s, dungeonRunner(s) ?? lead(s))})`);
       if (e.t === 'recruit') mark(s, '▼ Hero 2 slutter sig til');
+      if (e.t === 'key') { const hr = Math.floor(s.time / 3600); zLog.keys[hr] = (zLog.keys[hr] ?? 0) + 1; }
+      if (e.t === 'delve') {
+        const t = zTier(e.id, e.tier), by = zLog.manual.get(e.hero);
+        if (e.won) {
+          t.won++;
+          if (t.first < 0) { t.first = s.time; mark(s, `◆ ${zdDef(e.id).name} T${e.tier} klaret første gang · ${describe(s, s.heroes.find(h => h.id === e.hero)!)}`); }
+          for (const r of e.relics) { zLog.relics.push(`${r.id}:${r.level}:${Math.round(s.time)}`); mark(s, `◇ ${RELICS.find(x => x.id === r.id)!.name} Lv ${r.level}`); }
+        } else {
+          t.lost++;
+          if (by === undefined) zLog.autoLost++;
+          mark(s, `◆ ${zdDef(e.id).name} T${e.tier}: helten faldt i rum ${e.room + 1}${by === undefined ? ' (Auto-Repeat stopper)' : ''}`);
+        }
+        zLog.manual.delete(e.hero);
+      }
       if (e.t === 'dungeonEnd') {
         const took = run ? s.time - run.at : 0;
         if (e.record) { dBeat++; dLongest = Math.max(dLongest, took); }
@@ -702,6 +900,8 @@ while (s.time < end - 1e-6) {
     tryDungeon(s, '');
     watch(() => !!dungeonRunner(s));
   }
+  // Zone Dungeons: de første runs på nye Tiers, og Auto-Repeat som en stående ordre.
+  doDelves(s);
   // Det, forsøget åbnede, bruges med det samme.
   doBounties(s);
   if (shopUnlocked(s)) buyShopUpgrades(s);
@@ -713,6 +913,8 @@ while (s.time < end - 1e-6) {
   chooseTargets(s);
   for (const h of s.heroes) setLoadout(s, h, farmScore(s, h));
   spendScrolls(s);
+  probeDelves(s);
+  setAutos(s);
 }
 const ms = performance.now() - t0;
 
@@ -726,6 +928,19 @@ if (!quiet) {
 console.log(`Dungeon: rekord floor ${s.dungeon.record} · ${s.dungeon.attempts} forsøg, ${dBeat} slog rekorden · længste forsøg ${Math.round(dLongest)} s · næste forsøg starter på floor ${dungeonStart(s)} · kurve ${DUNGEON.base} + ${DUNGEON.lin} × (f − 1) + ${DUNGEON.quad} × f² · vogter som ${DUNGEON.guard} floors længere nede`);
 console.log('  Rekord over tid: ' + dSamples.join(' · '));
 console.log('  Floor klaret: ' + dFirst.join(' · '));
+if (zdOn) {
+  const z = s.zd;
+  console.log(`Zone Dungeons: Keys fundet ${z.found}, brugt ${z.used}, tilbage ${z.keys} · runs vundet ${z.won}, tabt ${z.lost} (heraf ${zLog.autoLost} på Auto-Repeat) · Scrolls ${z.scrolls} · rum ×${ZD.roomHp} liv, boss ×${ZD.bossHp} liv og ×${ZD.bossDmg} skade · Keys ${ZD.keys.mob}/${ZD.keys.elite}`);
+  for (const d of ZDUNGEONS) for (let tier = 1; tier <= d.tiers.length; tier++) {
+    const t = zTier(d.id, tier), T = d.tiers[tier - 1]!;
+    console.log(`ZD ${zKey(d.id, tier)} open=${Math.round(t.open)} est=${t.est.toFixed(2)} first=${Math.round(t.first)} won=${t.won} lost=${t.lost} power=${T.rooms[0]}-${T.rooms[1]}/${T.boss}`);
+  }
+  console.log('ZDKEYS ' + Array.from({ length: Math.ceil(hours) }, (_, i) => zLog.keys[i] ?? 0).join(' '));
+  console.log('ZDRELICS ' + RELICS.map(r => `${r.id}=${z.relics[r.id]}`).join(' ') + ' | ' + zLog.relics.join(' '));
+  for (const line of zProbeLog) console.log(line);
+  console.log(`ZDSUM found=${z.found} used=${z.used} won=${z.won} lost=${z.lost} autolost=${zLog.autoLost} scrolls=${z.scrolls}`);
+}
+if (shadowLog.length) console.log(shadowLog.join('\n'));
 if (floorsOn) {
   const w = [...fLog.wins].sort((a, b) => a - b), med = w.length ? w[w.length >> 1]! : 0;
   console.log(`  Floor-modellen: åbningen ${fLog.opening || 'vundet'} · vindende forsøg ${w.length}: ${Math.round(w[0] ?? 0)}-${Math.round(w[w.length - 1] ?? 0)} s (median ${Math.round(med)}) · fejlede forsøg ${fLog.fails}${fLog.failRooms.length ? ` (${fLog.failRooms.join(' ')})` : ''} · bedste rum på næste Floor ${s.dungeon.best ?? 0}/${floorRooms(s.dungeon.record + 1)}`);

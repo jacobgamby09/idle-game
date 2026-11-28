@@ -11,6 +11,7 @@ import { addItems } from './gear';
 import { gainXp } from './hero';
 import { masteryBonus } from './mastery';
 import { rand } from './rng';
+import { chestSpeed } from './relics';
 import { goldMult } from './shop';
 import { autoFill } from './skills';
 import type { GameState, Hero } from './state';
@@ -79,7 +80,7 @@ function gainChestXp(s: GameState, n: number): number {
 // ---------- kisten i banen ----------
 /** Timeren går hele tiden, også under 0, mens kisten venter på en helt i en zone. */
 export function tickChests(s: GameState, dt: number): void {
-  if (chestTuning.on) s.chests.timer -= dt;
+  if (chestTuning.on) s.chests.timer -= dt * chestSpeed(s);
 }
 /** Om den næste helt, der går mod et møde i en zone, møder en kiste. Der er højst én kiste i banerne ad gangen. */
 export const chestDue = (s: GameState): boolean =>

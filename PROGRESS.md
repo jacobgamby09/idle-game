@@ -7,8 +7,8 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 - **Senest tilføjet:** Endless Dungeon som 20 Floors à 10 kampe, med Next Floor, sejrskort og et dungeon-opsæt af abilities pr. helt (26. nov. 2026).
 - **Online:** version 59 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk), med Endless Dungeon som 20 Floors.
-- **Git:** seneste commit er "Trin 2: Abilities og Scrolls, shoppens store trin og Bounties på floor 10" (25. nov. 2026), pushet til GitHub. The Chest & Shards og de 20 Floors er ikke committet endnu.
-- **Tests:** 271 består. `npm run check` og `npm run build` er grønne.
+- **Git:** seneste commit er "The Chest & Shards, Endless Dungeon som 20 Floors og planen for Zone Dungeons" (27. nov. 2026), ikke pushet. Runde 1 og 2 (enkelt-bosser og Zone Dungeons i kernen, simulatoren og tests) er ikke committet endnu.
+- **Tests:** 287 består. `npm run check` og `npm run build` er grønne.
 
 ## Det kan spilles i dag
 
@@ -21,6 +21,13 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 - **Rundt om:** gem og offline-tid, unlock-kort, Wiki, Stats og Options.
 
 ## Log
+
+### 28. nov. 2026
+- **Zone Dungeons, Keys og Relics, kun i simulatoren:** Sunken Crypt, Hollow Grove og Wyrm's Vault med tre Tiers hver, Keys fra zonerne, Auto-Repeat som en stående ordre og seks Relics ligger i kernen bag en slukket kontakt (`--dungeons`). Spillet er uændret. De ni Tiers er lagt efter en måling, så intet Tier kan klares, når det åbner (0 af 108 åbninger på 12 seeds).
+- **Endless Dungeon skal hedde The Spire** (Jacobs valg). Navnet skiftes, når skærmene bygges om.
+
+### 27. nov. 2026
+- **Enkelt-bosser i Endless Dungeon, kun i simulatoren:** et Floor som én boss-kamp ligger i kernen bag en slukket kontakt (`--bosses`). Spillet er uændret. Bosserne er kalibreret mod de 20 Floors (liv ×6 til ×11, skade ×0,5 til ×1, kampe på ca. 18 sekunder), og åbningen er én boss, som helten på Lv 1 falder til efter 13 sekunder.
 
 ### 26. nov. 2026
 - **Endless Dungeon er 20 Floors:** et Floor er en mini-dungeon på 10 kampe på ét liv (9 rum og en Guardian; Floor 1 og 2 har 5), med en kort, fast tur mellem rummene. Et forsøg er ét Floor og slutter med en sejr, når Guardianen falder.
@@ -157,7 +164,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## På vej
 
-- **Zone Dungeons, og Endless Dungeon som enkelt-bosser** (Jacobs plan 27. nov. 2026): tre Dungeons med Keys, Tiers, Auto-Repeat, Relics og Keystones, og ED som én boss pr. Floor. Planen og Claudes bud står i `CLAUDE.md`. Den snakkes igennem og måles i simulatoren, før noget bygges.
+- **Zone Dungeons, og Endless Dungeon som enkelt-bosser** (Jacobs plan 27. nov. 2026): tre Dungeons med Keys, Tiers, Auto-Repeat, Relics og Keystones, og ED som én boss pr. Floor (med nyt navn: The Spire eller The Gauntlet). Runde 1 (ED som enkelt-bosser) og runde 2 (Zone Dungeons, Keys og Relics) er målt i simulatoren bag slukkede kontakter. Runde 3 (Keystones) måles, før skærmene bygges.
 - **Balance patch efter de 20 Floors:** rummene på Floor 1 er for lette (helten one-shotter dem på Lv 3), bosserne falder lidt tidligere end før, Floor 20 ligger halvanden time efter The Warden, og belønningerne giver flere Scrolls. Jacob spiller det først.
 - **The Chest & Shards, Fase 2:** Shard Ranks (ofre Shards for at opgradere en Shard), nye Shards (Amplifier, Luck) og perken Keep Best Chests. Ikke designet færdigt.
 

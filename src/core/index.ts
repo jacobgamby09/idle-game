@@ -11,9 +11,11 @@ export {
   addStar, canAddStar, skillDef, skillMax, skillOpen, skillRoom, starsFree, starsPlaced, starsTotal,
 } from './skills';
 export { tickHero, dungeonEnemyId, dungeonFoe, enemyStats, estimate, floorOf, soak, type GameEvent, type Estimate, type Difficulty } from './combat';
+export { autoOpen, canEnterDelve, enterDelve, leaveDelve, setAuto, setZoneDungeons, tierOpen, topTier, zdAnyOpen, zdClear, zdOpen, zdRooms, zdWins } from './zonedungeon';
+export { boneMult, chestSpeed, cooldownSpeed, relicValue } from './relics';
 export {
   attemptFrom, canEnterDungeon, dungeonReach, dungeonReady, dungeonRunner, dungeonStart, dungeonUnlocked, endOpening, enterDungeon, heroRecruited,
-  floorClear, floorFromOld, floorInfo, leaveDungeon, nextUnlock, rewardChests, setFloorModel, startOpening, syncRecruits, type FloorInfo,
+  floorClear, runClear, floorFromOld, floorInfo, leaveDungeon, nextUnlock, rewardChests, setFloorModel, setSoloModel, startOpening, syncRecruits, type FloorInfo,
 } from './dungeon';
 export {
   zoneOpen, openZones, openSlots, slotOpen, reqProgress, bossStatus, canChallenge, challenge, setTarget, worldCleared, mobGate, mobOpen, openMobs,

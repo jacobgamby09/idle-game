@@ -4,6 +4,7 @@ import {
   ABILITY, CHEST, type AbilityId, type ShardId,
   BOSSES, DAMAGE_SPREAD, DUNGEON, DUNGEON_UNLOCKS, ENRAGE, MIN_HIT, RARE, RARE_KINDS, bossDef, enrageMult, floorDef, floorEnemyId, floorRooms, isFloorEnemy, isRareKind, mobAfter, mobDef, roomKey, xpMult,
   FLOOR_PREFIX, type DungeonUnlockId, type EnemyStats, type FloorDef, type RareKind,
+  RELICS, SHARDS, ZD, ZDUNGEONS, ZONES, isZdEnemy, zdDef, zdEnemy, zdEnemyId, type RelicId, type SlotId, type ZdId,
 } from './data';
 import { addItems } from './gear';
 import { xpBoost } from './ascension';
@@ -13,6 +14,7 @@ import { autoFill } from './skills';
 import { bossDamageMult, doubleDropChance } from './perks';
 import { gainMount, isMountEnemy, mountChance, mountDef, mountEnemyId, mountFor, mountsUnlocked, wardenMount } from './mount';
 import { rand, randRange } from './rng';
+import { boneMult, cooldownSpeed, relicValue } from './relics';
 import { goldMult, rareChance, respawnTime, walkHeal, walkTime } from './shop';
 import { itemKey, type Fight, type GameState, type Hero, type ItemKey } from './state';
 
@@ -63,17 +65,22 @@ export type GameEvent =
   | { t: 'newTier'; slot: string; tier: number }
   /** `rare` er sat, når det var en Elite eller en Golden Mob, der fældede helten. */
   | { t: 'death'; hero: string; rare?: RareKind }
+  /** En Key til Zone Dungeons er fundet i en zone. */
+  | { t: 'key'; hero: string }
+  /** Et run i en Zone Dungeon er slut. `won` er sat ved sejr: så står lootet her (Relics, der blev fundet, med deres nye level). */
+  | { t: 'delve'; hero: string; id: ZdId; tier: number; room: number; won?: true; gold: number; scrolls: number; gear?: ItemKey; shard?: ShardId; relics: { id: RelicId; level: number }[]; free?: true }
   | { t: 'bossWin'; hero: string; boss: string }
   | { t: 'bossLose'; hero: string; boss: string };
 
 const BOSS_IDS = new Set(BOSSES.map(b => b.id));
 
 /** Fjenden, helten møder i dungeonen: floor'et, eller rummet på Floor'et i Floor-modellen. */
-export const dungeonEnemyId = (f: Fight): string => floorEnemyId(DUNGEON.floors.on ? roomKey(f.floor, f.room ?? 1) : f.floor);
+export const dungeonEnemyId = (f: Fight): string =>
+  f.delve ? zdEnemyId(f.delve.id, f.delve.tier, f.room ?? 1) : floorEnemyId(DUNGEON.floors.on ? roomKey(f.floor, f.room ?? 1) : f.floor);
 /** Fjenden i det rum, helten står i i dungeonen. */
 export const dungeonFoe = (f: Fight): FloorDef => floorDef(floorOf(dungeonEnemyId(f)));
 /** Om helten står ved starten af det stykke, der skal klares på ét liv (en blok, eller et Floor i Floor-modellen). */
-const blockStart = (f: Fight): boolean => (DUNGEON.floors.on ? (f.room ?? 1) === 1 : (f.floor - 1) % DUNGEON.guardEvery === 0);
+const blockStart = (f: Fight): boolean => (f.delve || DUNGEON.floors.on ? (f.room ?? 1) === 1 : (f.floor - 1) % DUNGEON.guardEvery === 0);
 
 /** Floorets nummer for en fjende i dungeonen, fx 12 for 'floor:12'. */
 export const floorOf = (id: string): number => Number(id.slice(FLOOR_PREFIX.length));
@@ -81,10 +88,11 @@ export const floorOf = (id: string): number => Number(id.slice(FLOOR_PREFIX.leng
 /** Tal for en mob, en boss eller et floor i dungeonen. */
 export function enemyStats(id: string): EnemyStats & { name: string } {
   if (isFloorEnemy(id)) return floorDef(floorOf(id));
+  if (isZdEnemy(id)) return zdEnemy(id);
   return BOSS_IDS.has(id) ? bossDef(id) : mobDef(id);
 }
 /** Om Boss damage fra Bounties gælder mod denne fjende: bosser, wardens og dungeonens vogtere. */
-const isBossLike = (id: string): boolean => BOSS_IDS.has(id) || (isFloorEnemy(id) && floorDef(floorOf(id)).guard);
+const isBossLike = (id: string): boolean => BOSS_IDS.has(id) || (isFloorEnemy(id) && floorDef(floorOf(id)).guard) || (isZdEnemy(id) && zdEnemy(id).guard);
 
 /** Et slag efter et fast fradrag (fjendens Armor eller heltens egen, `block`). Det gør altid mindst MIN_HIT af sin skade. */
 export const soak = (dmg: number, flat: number): number => Math.max(dmg - flat, dmg * MIN_HIT);
@@ -109,10 +117,12 @@ function walk(s: GameState, h: Hero, ev?: GameEvent[]): void {
   f.enemy = null;
   f.phase = 'walk';
   // I Floor-modellen er turen mellem to rum kort og fast, uanset Stride og mount.
-  f.timer = f.mode === 'dungeon' && DUNGEON.floors.on ? DUNGEON.floors.walk : walkTime(s, h);
+  f.timer = f.delve ? ZD.walk : f.mode === 'dungeon' && DUNGEON.floors.on ? DUNGEON.floors.walk : walkTime(s, h);
   f.atk = 0;
   f.next = null;
   if (f.mode !== 'farm') return;
+  // Auto-Repeat er en stående ordre: er der en Key, går helten ind i sin Dungeon i stedet for mod sin mob.
+  if (h.auto && autoReady(s, h) && startDelve(s, h, h.auto.id, h.auto.tier)) return;
   // Ét slag med terningen afgør mødet: først det sjældne mount, så en Elite eller en Golden Mob, ellers heltens mob.
   // En kiste hænger ikke på terningen: den kommer på sin egen timer og går forud for alt andet end mountet (chestDue i chest.ts).
   const m = mountFor(s, h.target), mount = m ? mountChance(s) : 0, r = rand(s);
@@ -144,7 +154,7 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   const hs = heroStats(s, h);
   const f = h.fight;
   if (f.hp > hs.maxHp) f.hp = hs.maxHp;
-  if (f.ab && f.ab.wind > 0) f.ab.wind -= dt;
+  if (f.ab && f.ab.wind > 0) f.ab.wind -= dt * cooldownSpeed(s);
 
   if (f.phase === 'dead') {
     f.timer -= dt;
@@ -213,12 +223,12 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   if (def.enrage && Math.floor(e.t / ENRAGE.every) > stacks) ev?.push({ t: 'enrage', hero: h.id, stacks: stacks + 1 });
 
   const armor = def.armor * (1 - hs.pierce);
-  // Boss damage fra Bounties gælder mod bosser og dungeonens vogtere.
-  const bossMult = isBossLike(e.id) ? bossDamageMult(s) : 1;
+  // Boss damage fra Bounties gælder mod bosser og dungeonens vogtere, og Bone Charm mod alt med Armor. Wyrmscale Cloak gør cooldowns hurtigere.
+  const bossMult = (isBossLike(e.id) ? bossDamageMult(s) : 1) * boneMult(s, def.armor), cds = cooldownSpeed(s);
   // Bloodlust: skaden vokser, jo længere kampen har varet.
   let lust = 1;
   if (run && ab!.lust) {
-    run.lust += dt;
+    run.lust += dt * cds;
     lust = 1 + lustDmg(ab!.lust) * Math.min(ABILITY.lust.max, Math.floor(run.lust / ABILITY.lust.every));
   }
   /** Ét slag mod fjenden. `mult` ganges på før Armor, og `own` er heltens eget slag (ikke et ekstra fra en ability). */
@@ -252,13 +262,13 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   }
   if (run && e.hp > 0) {
     // Flurry: ekstra slag på en cooldown, og fjenden regenererer ikke lige bagefter.
-    if (ab!.flurry && (run.flurry += dt) >= ABILITY.flurry.cd) {
+    if (ab!.flurry && (run.flurry += dt * cds) >= ABILITY.flurry.cd) {
       run.flurry = 0;
       for (let i = 0; i < ABILITY.flurry.hits && e.hp > 0; i++) strike(lust * flurryDmg(ab!.flurry), false, 'flurry');
       e.calm = ABILITY.flurry.pause;
     }
     // Shield Bash: et slag på en cooldown, og fjenden står stille bagefter.
-    if (ab!.bash && e.hp > 0 && (run.bash += dt) >= ABILITY.bash.cd) {
+    if (ab!.bash && e.hp > 0 && (run.bash += dt * cds) >= ABILITY.bash.cd) {
       run.bash = 0;
       strike(lust * ABILITY.bash.dmg, false, 'bash');
       e.stun = bashStun(ab!.bash);
@@ -266,6 +276,7 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   }
   if (e.hp <= 0) {
     if (f.mode === 'boss') bossWin(s, h, ev);
+    else if (f.delve) delveWin(s, h, ev);
     else if (f.mode === 'dungeon') floorWin(s, h, ev);
     else onKill(s, h, hs, ev);
     return;
@@ -297,7 +308,9 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   const f = h.fight;
   const m = mobDef(f.enemy!.id);
   // En Elite tæller som flere kills og giver mere, og en Golden Mob giver mere Gold (RARE i data.ts).
-  const kind = f.enemy!.rare, rare = kind ? RARE[kind] : null, n = rare ? rare.kills : 1;
+  const kind = f.enemy!.rare, rare = kind ? RARE[kind] : null;
+  // Hunter's Fang: en chance for, at killet tæller dobbelt. Der slås kun med terningen, når den er fundet.
+  const fang = relicValue(s, 'fang'), n = (rare ? rare.kills : 1) * (fang > 0 && rand(s) < fang ? 2 : 1);
   const had = s.kills[m.id] ?? 0;
   s.kills[m.id] = had + n;
   s.lifetime.kills += n;
@@ -327,6 +340,15 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   }
   // Shards til kisterne: alle mobs kan give dem, og Elites og Golden Mobs deres egne (chest.ts).
   shardDrops(s, h, m, kind, ev);
+  // Keys til Zone Dungeons dropper i zonerne, når den første Dungeon er åben: en lille chance pr. kill og en høj pr. Elite (Crypt Signet hæver den).
+  if (ZD.on && ZDUNGEONS.some(d => s.defeated[d.opens])) {
+    const chance = kind === 'elite' ? ZD.keys.elite * (1 + relicValue(s, 'signet')) : ZD.keys.mob;
+    if (rand(s) < chance) {
+      s.zd.keys++;
+      s.zd.found++;
+      ev?.push({ t: 'key', hero: h.id });
+    }
+  }
   // Kun XP afhænger af level-forskellen og heltens ascension. Gold og drops er de samme for alle.
   const xp = m.xp * (rare ? rare.xp : 1) * xpMult(h.level, m.level) * xpBoost(h) * (1 + mb.xp);
   const kill: GameEvent & { t: 'kill' } = { t: 'kill', hero: h.id, mob: m.id, xp, gold, drop };
@@ -426,11 +448,11 @@ function roomWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
     dn.best = 0;
     done.first = true;
     syncAbilities(s, ev);
-    const mb = masteryBonus(s);
+    const mb = masteryBonus(s), kills = DUNGEON.floors.solo.on ? DUNGEON.floors.solo.firstClear : DUNGEON.firstClear;
     for (let r = 1; r <= rooms; r++) {
       const d = floorDef(roomKey(floor, r));
-      done.gold += d.gold * DUNGEON.firstClear * (1 + mb.gold) * goldMult(s);
-      done.xp += d.xp * DUNGEON.firstClear * xpBoost(h) * (1 + mb.xp);
+      done.gold += d.gold * kills * (1 + mb.gold) * goldMult(s);
+      done.xp += d.xp * kills * xpBoost(h) * (1 + mb.xp);
     }
     s.gold = s.gold.add(done.gold);
     s.lifetime.gold += done.gold;
@@ -478,7 +500,8 @@ function die(s: GameState, h: Hero, ev?: GameEvent[]): void {
   if (f.enemy?.rare) death.rare = f.enemy.rare;
   ev?.push(death);
   if (f.mode === 'boss' && f.boss) ev?.push({ t: 'bossLose', hero: h.id, boss: f.boss });
-  if (f.mode === 'dungeon') endAttempt(s, h, ev);
+  if (f.delve) endDelve(s, h, ev);
+  else if (f.mode === 'dungeon') endAttempt(s, h, ev);
   f.mode = 'farm';
   f.boss = null;
   f.hp = 0;
@@ -506,6 +529,92 @@ export function endAttempt(s: GameState, h: Hero, ev?: GameEvent[], left = false
 /** Det floor, hver helts forsøg startede på. Kampen gemmes ikke, så det gør dette heller ikke. */
 export const attemptStart = new Map<string, number>();
 
+// ---------- Zone Dungeons ----------
+// Reglerne for, hvad der er åbent, og skønnet over et run ligger i zonedungeon.ts. Her ligger det, kampen selv gør: at gå ind, rum for rum, lootet og døden.
+
+/** Helte, der er i en Zone Dungeon lige nu. Hver af dem skal have sin egen Key. */
+const delvers = (s: GameState): number => s.heroes.filter(h => h.fight.delve).length;
+/** Om heltens stående ordre kan udføres nu: Dungeonen og dens Tier er åbne for Auto-Repeat, og der er en Key, som ingen anden helt er på vej til at bruge. */
+function autoReady(s: GameState, h: Hero): boolean {
+  const a = h.auto!;
+  return ZD.on && !!s.defeated[zdDef(a.id).opens] && (s.zd.wins[a.id][a.tier - 1] ?? 0) >= 1 && s.zd.keys > delvers(s);
+}
+/** Sender helten ind i en Zone Dungeon med fuldt liv, i det første rum. Den, der kalder, har tjekket, at det er tilladt (canEnterDelve). */
+export function startDelve(s: GameState, h: Hero, id: ZdId, tier: number): boolean {
+  const f = h.fight;
+  if (f.mode !== 'farm' || f.phase === 'dead') return false;
+  f.mode = 'dungeon';
+  f.delve = { id, tier };
+  f.boss = null;
+  f.floor = 0;
+  f.room = 1;
+  f.hp = heroStats(s, h).maxHp;
+  f.enemy = null;
+  f.next = null;
+  f.atk = 0;
+  f.phase = 'walk';
+  f.timer = ZD.walk;
+  return true;
+}
+/**
+ * Et rum i en Zone Dungeon er klaret. Efter et almindeligt rum går helten videre uden at hele. Når bossen falder, er runnet vundet:
+ * det bruger en Key (Vault Keyring kan spare den), tæller mod det næste Tier og giver basis-loot (Gold, Scrolls, ét gear-drop fra zonens slots
+ * og måske en Shard) og en chance for hver af Dungeonens Relics. Chase loot er ren RNG: der er ingen pity.
+ */
+function delveWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
+  const f = h.fight, dv = f.delve!, room = f.room ?? 1;
+  if (room <= ZD.rooms) {
+    f.room = room + 1;
+    walk(s, h, ev);
+    return;
+  }
+  const z = s.zd, def = zdDef(dv.id), T = def.tiers[dv.tier - 1]!, boss = zdEnemy(zdEnemyId(dv.id, dv.tier, room));
+  const done: GameEvent & { t: 'delve' } = { t: 'delve', hero: h.id, id: dv.id, tier: dv.tier, room, won: true, gold: 0, scrolls: 0, relics: [] };
+  const spare = relicValue(s, 'keyring');
+  if (spare > 0 && rand(s) < spare) done.free = true;
+  else { z.keys = Math.max(0, z.keys - 1); z.used++; }
+  z.wins[dv.id][dv.tier - 1] = (z.wins[dv.id][dv.tier - 1] ?? 0) + 1;
+  z.won++;
+  done.gold = boss.gold * ZD.gold * (1 + masteryBonus(s).gold) * goldMult(s);
+  s.gold = s.gold.add(done.gold);
+  s.lifetime.gold += done.gold;
+  done.scrolls = gainScrolls(s, ZD.scrolls[dv.tier - 1] ?? 0, 'guard');
+  // Gear: ét item fra en af zonens slots, på Tier'ets tier.
+  const slots = [...new Set(ZONES.find(x => x.id === def.zone)!.mobs.map(m => m.drop.slot))] as SlotId[];
+  const slot = slots[Math.floor(rand(s) * slots.length)]!, before = s.gear[slot].best;
+  addItems(s, slot, T.gear, 1);
+  s.lifetime.drops++;
+  done.gear = itemKey(slot, T.gear);
+  if (s.gear[slot].best > before) ev?.push({ t: 'newTier', slot, tier: T.gear });
+  if (rand(s) < ZD.shard) {
+    const id = SHARDS[Math.floor(rand(s) * SHARDS.length)]!.id;
+    grantShards(s, { [id]: 1 });
+    done.shard = id;
+  }
+  for (const r of RELICS) {
+    if (r.dungeon !== dv.id || !(rand(s) < r.chance[dv.tier - 1]!)) continue;
+    if ((z.relics[r.id] ?? 0) < r.max) z.relics[r.id] = (z.relics[r.id] ?? 0) + 1;
+    else done.scrolls += gainScrolls(s, ZD.relicScrolls, 'guard');
+    done.relics.push({ id: r.id, level: z.relics[r.id] });
+  }
+  z.scrolls += done.scrolls;
+  ev?.push(done);
+  f.delve = null;
+  f.room = 0;
+  f.mode = 'farm';
+  walk(s, h, ev);
+}
+/** Helten døde i en Zone Dungeon (eller trak sig): ingen Key er brugt, og dens stående ordre stopper. */
+export function endDelve(s: GameState, h: Hero, ev?: GameEvent[]): void {
+  const f = h.fight, dv = f.delve;
+  if (!dv) return;
+  s.zd.lost++;
+  h.auto = null;
+  ev?.push({ t: 'delve', hero: h.id, id: dv.id, tier: dv.tier, room: (f.room ?? 1) - 1, gold: 0, scrolls: 0, relics: [] });
+  f.delve = null;
+  f.room = 0;
+}
+
 // ---------- vurdering af sværhedsgrad ----------
 
 export type Difficulty = 'easy' | 'fair' | 'hard' | 'deadly';
@@ -527,8 +636,9 @@ export function estimate(s: GameState, h: Hero, enemyId: string, hs: HeroStats =
   const e = enemyStats(enemyId);
   // Et gennemsnitligt slag efter crit og fjendens Armor (minus heltens Pierce).
   const armor = e.armor * (1 - hs.pierce);
-  // Mod en boss ganges slaget med Boss damage fra Bounties.
-  const dmg = hs.damage * (isBossLike(enemyId) ? bossDamageMult(s) : 1);
+  // Mod en boss ganges slaget med Boss damage fra Bounties, og mod Armor med Bone Charm. Wyrmscale Cloak gør abilities' cooldowns kortere.
+  const dmg = hs.damage * (isBossLike(enemyId) ? bossDamageMult(s) : 1) * boneMult(s, e.armor), cds = cooldownSpeed(s);
+  const CD = { flurry: ABILITY.flurry.cd / cds, bash: ABILITY.bash.cd / cds, lust: ABILITY.lust.every / cds, wind: ABILITY.wind.cd / cds };
   const hit = (1 - hs.critChance) * soak(dmg, armor) + hs.critChance * soak(dmg * hs.critMult, armor);
   // Charge: det første slag gør mere end de andre. Det, det gør ekstra, skal resten af slagene ikke klare.
   const first = hs.charge > 1
@@ -536,7 +646,7 @@ export function estimate(s: GameState, h: Hero, enemyId: string, hs: HeroStats =
     : hit;
   const none: Estimate = { timeToKill: Infinity, damageTaken: Infinity, wins: false, killsPerMinute: 0, difficulty: 'deadly' };
   // Mod et rum i dungeonen gælder heltens dungeon-opsæt, ellers det til zoner og bosser.
-  const ab = loadout(s, h, isFloorEnemy(enemyId) ? 'dungeon' : 'zones');
+  const ab = loadout(s, h, isFloorEnemy(enemyId) || isZdEnemy(enemyId) ? 'dungeon' : 'zones');
   let timeToKill: number, idle = 0;
   if (!ab) {
     // Skade pr. sekund, når det, fjenden heler imens, er trukket fra.
@@ -552,17 +662,17 @@ export function estimate(s: GameState, h: Hero, enemyId: string, hs: HeroStats =
       if (ab.power) per += (hitAt(L * powerMult(ab.power)) - per) / ABILITY.power.every;
       let d = per * hs.speed, regen = e.regen * e.hp;
       if (ab.flurry) {
-        d += (ABILITY.flurry.hits * hitAt(L * flurryDmg(ab.flurry))) / ABILITY.flurry.cd;
-        regen *= 1 - Math.min(1, ABILITY.flurry.pause / ABILITY.flurry.cd);
+        d += (ABILITY.flurry.hits * hitAt(L * flurryDmg(ab.flurry))) / CD.flurry;
+        regen *= 1 - Math.min(1, ABILITY.flurry.pause / CD.flurry);
       }
-      if (ab.bash) d += hitAt(L * ABILITY.bash.dmg) / ABILITY.bash.cd;
+      if (ab.bash) d += hitAt(L * ABILITY.bash.dmg) / CD.bash;
       return d - regen;
     };
     // Bloodlust deler kampen i stykker med hver sin skade. Uden den er der ét stykke.
     const top = ab.lust ? ABILITY.lust.max : 0, step = ab.lust ? lustDmg(ab.lust) : 0;
     let left = e.hp - (first - hit), t = 0;
     for (let k = 0; ; k++) {
-      const dps = dpsAt(1 + step * k), seg = k < top ? ABILITY.lust.every : Infinity;
+      const dps = dpsAt(1 + step * k), seg = k < top ? CD.lust : Infinity;
       if (dps > 0 && left <= dps * seg) { t += left / dps; break; }
       if (k >= top) return none;
       left = Math.min(e.hp, left - dps * seg);
@@ -570,7 +680,7 @@ export function estimate(s: GameState, h: Hero, enemyId: string, hs: HeroStats =
     }
     timeToKill = Math.max(1, Math.ceil(t * hs.speed - 1e-9)) / hs.speed;
     // Shield Bash: fjenden står stille et øjeblik for hver cooldown.
-    if (ab.bash) idle = Math.min(timeToKill, bashStun(ab.bash) * Math.floor(timeToKill / ABILITY.bash.cd));
+    if (ab.bash) idle = Math.min(timeToKill, bashStun(ab.bash) * Math.floor(timeToKill / CD.bash));
   }
   const blows = Math.floor((timeToKill - idle) * e.speed);
   let damageTaken = blows * soak(e.dmg, hs.block);
@@ -586,7 +696,7 @@ export function estimate(s: GameState, h: Hero, enemyId: string, hs: HeroStats =
 
   const walkT = walkTime(s, h);
   const cycle = timeToKill + walkT;
-  const net = damageTaken - hs.maxHp * walkHeal(s) - (wind * cycle) / ABILITY.wind.cd;
+  const net = damageTaken - hs.maxHp * walkHeal(s) - (wind * cycle) / CD.wind;
   if (net <= 0) {
     return { timeToKill, damageTaken, wins, killsPerMinute: 60 / cycle, difficulty: damageTaken < hs.maxHp * 0.25 ? 'easy' : 'fair' };
   }
