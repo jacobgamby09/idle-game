@@ -48,8 +48,18 @@
 </script>
 
 <script lang="ts">
+  import { hdIconUrl } from './art/hd';
   let { name, size = 22 }: { name: IconName; size?: number } = $props();
+  const hd = $derived(hdIconUrl(name));
 </script>
 
-<svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" stroke-width="1.9"
-  stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html PATHS[name]}</svg>
+{#if hd}
+  <img class="hd" src={hd} width={size} height={size} alt="" aria-hidden="true" />
+{:else}
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" stroke-width="1.9"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html PATHS[name]}</svg>
+{/if}
+
+<style>
+  .hd { display: inline-block; flex: none; object-fit: contain; image-rendering: pixelated; vertical-align: middle; }
+</style>

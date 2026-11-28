@@ -87,7 +87,7 @@
   header { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .kick { font: 700 11px var(--f-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
   header b { font: 700 26px var(--f-mono); font-stretch: 112.5%; font-variant-numeric: tabular-nums; }
-  canvas { display: block; width: 100%; height: 112px; border: 1.5px solid var(--rule); border-radius: 12px; transition: filter .8s ease, opacity .8s ease; }
+  canvas { display: block; width: 100%; height: 136px; border: 1.5px solid var(--rule); border-radius: 12px; transition: filter .8s ease, opacity .8s ease; }
   canvas.dim { filter: saturate(.3) brightness(.6); }
   .stretch { list-style: none; margin: -6px 0 0; padding: 0; display: grid; gap: 4px; }
   .stretch li { height: 12px; border-radius: 3px; background: var(--rule); }

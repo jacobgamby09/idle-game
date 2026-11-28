@@ -5,9 +5,9 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** Sprint 1: The Spire med én Guardian pr. Floor, og de tre Dungeons med Keys, Auto-Repeat, Relics og Keystones (28. nov. 2026).
-- **Online:** version 66 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk), med The Spire og Dungeons.
-- **Git:** seneste commit er "Heltens kort: abilities i stedet for tællere, XP-effekten ved mobben og ny Flurry-tekst" (28. nov. 2026), pushet til GitHub.
+- **Senest tilføjet:** komplet World 1 High-Craft Pixel Art (Batch 1 til 4 — alle 68 assets inkl. 33 ikoner, dedikerede ridende Stag-sprites og playtest-rettelser; 28. nov. 2026, bygget ind af Gemini).
+- **Online:** version 68 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) med hele World 1-grafikken (Batch 1 til 4).
+- **Git:** seneste commit er "World 1 i High-Craft Pixel Art: Batch 1 til 4 bygget ind" (28. nov. 2026), pushet til GitHub.
 - **Tests:** 298 består. `npm run check` og `npm run build` er grønne.
 
 ## Det kan spilles i dag
@@ -23,6 +23,9 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 28. nov. 2026
+- **Batch 4 og playtest-polering bygget ind (version 68):** Gemini har færdiggjort de sidste 31 ikoner (alle 5 kister, 4 valutaer, 6 Shards, 6 Relics, 3 Keystones, 5 Abilities og 4 Gear-slots) samt to dedikerede ridende sprites (`hero-aric-stag` og `hero-bryn-stag`), vendt `mob-slime` mod venstre og forstørret kompakt boss-ikon i `BossBlock`. Hele World 1 kører nu 100 % på High-Craft Pixel Art (68 assets indlejret i `dist/index.html`, 1.018 KB / 542 KB gzip).
+- **Ny grafik i spillet (version 67):** Gemini har bygget Batch 1 til 3 ind: syv baggrunde, Aric og Bryn, Stag, alle syv bosser og 15 mobs (med seks nye til Dungeons' rum) og to ikoner. Billederne ligger inde i `dist/index.html`. Batch 4 (31 ikoner) mangler.
+- **Ny retning for grafikken:** figurer, baggrunde og ikoner bliver billed-assets i højere opløsning efter `docs/ASSET_MANIFEST.md`, lagt i `public/assets/`. Gemini producerer dem og bygger dem ind. Spillet tegner stadig alt i koden, til det er sket.
 - **Version 65:** "+40% XP" står nu ved mobben på heltens kort, og Flurrys tekst er skrevet om, så det er til at se, hvad den gør.
 - **Heltens kort på Battle (version 64):** tællerne under XP-bjælken (Kills, XP/min, Gold/min og Last drop) er afløst af heltens abilities som en tydelig bjælke. Et tryk på en ability folder dens info ud. Bjælken er skjult, til Abilities er låst op.
 - **Dungeons-skærmen strammet op (version 63):** Enter og Auto-Repeat står lige under fjenderne, scenen har et mørkt, køligt skær, bosserne hedder Bone Brute, Bramble Lord og Vault Wyrm, bokse er blevet til skillelinjer, samlingen viser sit mål ("3/3: +10% Meadow Keys") og Relics deres level ("2/5"), og Heroes viser heltens Keystone.

@@ -5,6 +5,7 @@
   import { MOUNTS, WORLDS, canRide, mountChance, mountEffect, mountLevel, ride, rider, type Hero, type MountDef } from '../core/index';
   import Icon, { type IconName } from './Icon.svelte';
   import { G, LAYER_W, getScene } from './art/biomes';
+  import { drawHdBg, hdBg, hdMountedHero } from './art/hd';
   import { mountArt } from './art/sprites';
   import { game, onFrame, save } from './game.svelte';
   import { toast } from './toasts.svelte';
@@ -30,19 +31,37 @@
 
   const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const SCALE = 3, H = 50;
-  /** Tegner mountet i spring foran sin world, som pixel art i en hel skala. */
+  /** Tegner mountet i spring foran sin world i High-Craft Pixel Art (med fallback). */
   function portrait(cv: HTMLCanvasElement, m: MountDef) {
     let t = 0;
     return onFrame((_dt, real) => {
       t += real;
-      const W = Math.ceil(cv.clientWidth / SCALE);
-      if (!W) return;
-      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const cssW = cv.clientWidth, cssH = cv.clientHeight || H * SCALE;
+      if (!cssW) return;
       const x = cv.getContext('2d');
       if (!x) return;
-      // Rytteren er helten, der har mountet lige nu.
       const who = rider(game, m.id);
-      const sc = getScene(zone(m), W), art = mountArt(m.id, sc.sh, who ? game.heroes.indexOf(who) : 0), gy = H - 6;
+      const variant = who ? Math.max(0, game.heroes.indexOf(who)) : 0;
+      const bgImg = hdBg(zone(m)), mountedImg = hdMountedHero(m.id, variant);
+      if (bgImg && mountedImg) {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        if (cv.width !== Math.round(cssW * dpr) || cv.height !== Math.round(cssH * dpr)) {
+          cv.width = Math.round(cssW * dpr);
+          cv.height = Math.round(cssH * dpr);
+        }
+        x.setTransform(dpr, 0, 0, dpr, 0, 0);
+        x.imageSmoothingEnabled = false;
+        const floorY = Math.round(cssH * 0.84);
+        drawHdBg(x, bgImg, cssW, cssH, floorY, still ? 0 : t * 72);
+        const gallop = still ? 0 : -Math.round(Math.abs(Math.sin(t * 10)) * 5);
+        const mh = Math.round(cssH * 0.66);
+        const mw = Math.round(mountedImg.naturalWidth * (mh / mountedImg.naturalHeight));
+        x.drawImage(mountedImg, Math.round(cssW / 2 - mw / 2), floorY - mh + 3 + gallop, mw, mh);
+        return;
+      }
+      const W = Math.ceil(cssW / SCALE);
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const sc = getScene(zone(m), W), art = mountArt(m.id, sc.sh, variant), gy = H - 6;
       x.imageSmoothingEnabled = false;
       x.drawImage(sc.sky, 0, gy - G);
       const off = still ? 0 : t * 60;

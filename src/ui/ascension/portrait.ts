@@ -3,6 +3,7 @@
 // Effekterne: rolige gnister af Essence, gnister der samler sig om helten, mens Ascend-knappen holdes inde,
 // og et glimt med en ring, når helten ascender.
 import { G, LANE_H, LAYER_W, getScene } from '../art/biomes';
+import { drawHdBg, hdBg, hdHero, hdSolid } from '../art/hd';
 import { mk } from '../art/pixels';
 import { ESSENCE_COLORS, heroArt, starIcon } from '../art/sprites';
 
@@ -78,11 +79,57 @@ export function drawPortrait(cv: HTMLCanvasElement, zoneId: string, stars: numbe
   if (!c) return;
 
   const Wi = Math.ceil(W / SCALE);
+  const cx = Math.round(Wi / 2);
+  fx.cx = cx;
+
+  const bgImg = hdBg(zoneId), heroImg = hdHero(variant);
+  if (bgImg && heroImg) {
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, W, H);
+    c.imageSmoothingEnabled = false;
+    const floorY = Math.round(H * 0.84);
+    drawHdBg(c, bgImg, W, H, floorY, 0);
+
+    // Stjerner over helten.
+    const star = starIcon('#181330'), shown = Math.min(stars, MAX_STARS), sw = (star.width + 1) * 3;
+    for (let i = 0; i < shown; i++) {
+      const x = Math.round(W / 2 - (shown * sw - 3) / 2 + i * sw);
+      if (i === shown - 1 && fx.star > .55) c.drawImage(star, x - 6, 4, star.width * 3 + 12, star.height * 3 + 12);
+      else c.drawImage(star, x, 8, star.width * 3, star.height * 3);
+    }
+
+    if (fx.burst > 0) {
+      const r = 18 + (1 - fx.burst) * 140;
+      c.strokeStyle = ESSENCE_COLORS[0];
+      c.lineWidth = 3;
+      c.globalAlpha = Math.min(1, fx.burst * 1.4);
+      c.beginPath();
+      c.ellipse(W / 2, floorY - 30, r, r * .6, 0, 0, Math.PI * 2);
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+
+    const shake = charge > .6 ? Math.round(Math.sin(fx.t * 70) * (charge - .5) * 6) : 0;
+    const white = fx.burst > .7 || (charge > .9 && Math.sin(fx.t * 40) > 0);
+    const hh = Math.round(H * 0.56);
+    const hw = Math.round(heroImg.naturalWidth * (hh / heroImg.naturalHeight));
+    c.drawImage(white ? hdSolid(heroImg, '#ffffff') : heroImg, Math.round(W / 2 - hw / 2 + shake), floorY - hh + 3, hw, hh);
+
+    const sx = W / Wi, sy = floorY / GROUND;
+    for (const p of fx.sparks) {
+      c.fillStyle = p.col;
+      c.globalAlpha = Math.min(1, (1 - p.t / p.life) * 2);
+      c.fillRect(Math.round(p.x * sx), Math.round(p.y * sy), 3, 3);
+    }
+    c.globalAlpha = 1;
+
+    if (fx.burst > .55) { c.fillStyle = '#ffffff'; c.globalAlpha = (fx.burst - .55) / .45; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+    return;
+  }
+
   if (!fx.buf || fx.buf.c.width !== Wi) fx.buf = mk(Wi, VIEW_H);
   const b = fx.buf.x, top = VIEW_H - LANE_H;
   const sc = getScene(zoneId, Wi);
-  const cx = Math.round(Wi / 2);
-  fx.cx = cx;
 
   b.clearRect(0, 0, Wi, VIEW_H);
   b.drawImage(sc.sky, 0, top);

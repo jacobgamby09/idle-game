@@ -1,14 +1,39 @@
 <script lang="ts">
-  // En stribe af zonens baggrund fra banen (himmel og lag) i pixel art, til zonens kort i Zones.
-  // Striben tegnes i halv opløsning og skaleres op uden udjævning, som banen.
+  // En stribe af zonens eller dungeonens High-Craft Pixel Art baggrund (til kort i Zones & Dungeons).
   import { G, LAYER_W, getScene } from '../art/biomes';
+  import { drawHdBg, hdBg, hdBgUrl } from '../art/hd';
 
-  let { zone, h = 20, dim = false }: { zone: string; /** Højden i scenens pixels (halv skærmhøjde). */ h?: number; dim?: boolean } = $props();
+  let { zone, h = 20, dim = false }: { zone: string; /** Højden i halve pixels (visningshøjde = h * 2 px). */ h?: number; dim?: boolean } = $props();
 
   function scene(cv: HTMLCanvasElement, p: { zone: string; h: number }) {
+    let cur = p;
     const draw = (q: { zone: string; h: number }) => {
-      const W = Math.max(40, Math.ceil(cv.clientWidth / 2)), x = cv.getContext('2d');
+      cur = q;
+      const cssW = Math.max(80, cv.clientWidth || 320);
+      const cssH = q.h * 2;
+      const dpr = Math.min(2, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
+      const x = cv.getContext('2d');
       if (!x) return;
+
+      const url = hdBgUrl(q.zone);
+      if (url) {
+        const img = hdBg(q.zone);
+        if (!img) {
+          const loader = new Image();
+          loader.onload = () => draw(cur);
+          loader.src = url;
+          return;
+        }
+        cv.width = Math.round(cssW * dpr);
+        cv.height = Math.round(cssH * dpr);
+        x.setTransform(dpr, 0, 0, dpr, 0, 0);
+        x.imageSmoothingEnabled = false;
+        drawHdBg(x, img, cssW, cssH, Math.round(cssH * 0.84), 0);
+        return;
+      }
+
+      // Fallback til gamle procedurelle lag
+      const W = Math.max(40, Math.ceil(cssW / 2));
       cv.width = W; cv.height = q.h;
       const sc = getScene(q.zone, W), gy = q.h - 5;
       x.imageSmoothingEnabled = false;

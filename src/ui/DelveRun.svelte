@@ -8,6 +8,7 @@
   import { drawLane } from './battle/lane';
   import { SPEEDS, emit, game, go, onEvent, onFrame, save, ui } from './game.svelte';
   import Icon from './Icon.svelte';
+  import { hdIconUrl } from './art/hd';
   import { itemName, keystoneText, relicText, tierClass } from './labels';
 
   const run = ui.delve!;
@@ -36,7 +37,7 @@
   }
   onMount(() => {
     const offs = [
-      onFrame(() => { if (!over || performance.now() < freeze) drawLane(canvas, game, hero, true, inside ? null : d.zone); }),
+      onFrame(() => { if (!over || performance.now() < freeze) drawLane(canvas, game, hero, true, inside ? null : d.id); }),
       onEvent(e => { if (e.t === 'delve' && e.hero === run.hero) finish(e); }),
     ];
     return () => offs.forEach(off => off());
@@ -102,11 +103,13 @@
       {#if won && end}
         {#if end.keystone}
           {@const k = KEYSTONES.find(x => x.id === end!.keystone)!}
-          <div class="chase stone"><Icon name="keystone" size={22} /><span><small>Keystone found</small><b>{k.name}</b><em>{keystoneText(k.id)}</em></span></div>
+          {@const kSrc = hdIconUrl('keystone-' + k.id)}
+          <div class="chase stone">{#if kSrc}<img class="chase-ic" src={kSrc} alt="" />{:else}<Icon name="keystone" size={22} />{/if}<span><small>Keystone found</small><b>{k.name}</b><em>{keystoneText(k.id)}</em></span></div>
         {/if}
         {#each end.relics as r (r.id)}
           {@const def = RELICS.find(x => x.id === r.id)!}
-          <div class="chase"><Icon name="relic" size={22} /><span><small>{r.level === 1 ? 'Relic found' : 'Relic'}</small><b>{def.name} · Lv {r.level}/{def.max}</b><em>{relicText(r.id, r.level)}</em></span></div>
+          {@const rSrc = hdIconUrl('relic-' + r.id)}
+          <div class="chase">{#if rSrc}<img class="chase-ic" src={rSrc} alt="" />{:else}<Icon name="relic" size={22} />{/if}<span><small>{r.level === 1 ? 'Relic found' : 'Relic'}</small><b>{def.name} · Lv {r.level}/{def.max}</b><em>{relicText(r.id, r.level)}</em></span></div>
         {/each}
         <dl>
           <div><dt>Gold</dt><dd class="gd">+{fmt(end.gold)}</dd></div>
@@ -139,8 +142,9 @@
   @keyframes pop { from { transform: scale(.8); opacity: 0; } }
   .who { font: 600 12px var(--f-mono); color: var(--muted); }
   .who.good { color: var(--hero); }
-  canvas { display: block; width: 100%; height: 112px; border: 1.5px solid var(--key); border-radius: 12px; transition: filter .8s ease; }
+  canvas { display: block; width: 100%; height: 136px; border: 1.5px solid var(--key); border-radius: 12px; transition: filter .8s ease; }
   canvas.dim { filter: saturate(.3) brightness(.6); }
+  .chase-ic { width: 28px; height: 28px; flex: none; object-fit: contain; image-rendering: pixelated; }
 
   .life, .result { min-height: 170px; display: flex; flex-direction: column; gap: 10px; }
   .row { display: flex; justify-content: space-between; align-items: baseline; }

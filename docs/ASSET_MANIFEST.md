@@ -55,40 +55,49 @@ Placering: `public/assets/vertical-slice/`
 
 *(Note: I koden i dag ruller zonerne med vandret parallax. Når vi integrerer i spillet, afgør vi om zonerne får 2–3 sømløse parallax-lag pr. biome eller et bredt sømløst scrollebillede.)*
 
-### Batch 2 — Helte, Mount & Resterende Bosser → `public/assets/heroes/`, `public/assets/bosses/`, `public/assets/mounts/`
+### Batch 2 — Alle Helte, Mount & 7 Bosser ✅ Færdig → `public/assets/heroes/`, `public/assets/bosses/`, `public/assets/mounts/`
 | ID | Navn | Rolle | Status |
 |---|---|---|---|
 | `hero-aric` | Aric (Hero 1) | Hero (`→`), mint-teal (`#4fe0a8`) + indigo | ✅ Klar (`public/assets/heroes/`) |
 | `hero-bryn` | Bryn (Hero 2) | Hero (`→`), isblå (`#7fb2ff`) + petrol (`#2c7f86`) | ✅ Klar (`public/assets/heroes/`) |
-| `mount-stag` / `mount-stag-wild` | Stag | Sjældent møde (`←`) & mount (`→`), gylden kronhjort | ✅ Klar (`public/assets/mounts/`) |
-| `boss-bone-brute` | Bone Brute | Sunken Crypt Boss (`←`) | ✅ Klar (`public/assets/bosses/`) |
-| `boss-meadow-brute` | Meadow Brute | Zone 1 Boss (`←`) — massiv horned ogre/minotaur-brute med kølle | ⏸️ Afventer image-gen kvote-reset |
-| `boss-elder-treant` | Elder Treant | Zone 2 Boss (`←`) — ældgammel knudret træ-kolos med glødende rav-øjne | ⏸️ Afventer image-gen kvote-reset |
-| `boss-cave-wyrm` | Cave Wyrm | Zone 3 Boss (`←`) — krystalpansret huledrage med glødende svælg | ⏸️ Afventer image-gen kvote-reset |
-| `boss-warden` | The Warden | World 1 Warden (`←`) — mørk tårnvogter i tung rustning med svævende runer | ⏸️ Afventer image-gen kvote-reset |
-| `boss-bramble-lord` | Bramble Lord | Hollow Grove Boss (`←`) — kronet torne-monark med piskende rødder | ⏸️ Afventer image-gen kvote-reset |
-| `boss-vault-wyrm` | Vault Wyrm | Wyrm's Vault Boss (`←`) — guldskællet skattedrage med smeltet hjerte | ⏸️ Afventer image-gen kvote-reset |
+| `mount-stag` / `mount-stag-wild` | Stag | Sjældent møde (`←`) & vild kronhjort | ✅ Klar (`public/assets/mounts/`) |
+| `hero-aric-stag` / `hero-bryn-stag` | Aric & Bryn på Stag | Dedikerede ridende sprites (`→`) i sadel med gevir frit foran | ✅ Klar (`public/assets/mounts/`) |
+| `boss-meadow-brute` | Meadow Brute | Zone 1 Boss (`←`) — massiv horned minotaur-brute med kølle | ✅ Klar (`public/assets/bosses/`) |
+| `boss-elder-treant` | Elder Treant | Zone 2 Boss (`←`) — ældgammel knudret træ-kolos med rav-kerne | ✅ Klar (`public/assets/bosses/`) |
+| `boss-cave-wyrm` | Cave Wyrm | Zone 3 Boss (`←`) — krystalpansret huledrage med ametyst-ryg | ✅ Klar (`public/assets/bosses/`) |
+| `boss-warden` | The Warden | World 1 Warden (`←`) — tung citadel-vogter med rune-hellebarde | ✅ Klar (`public/assets/bosses/`) |
+| `boss-bone-brute` | Bone Brute | Sunken Crypt Boss (`←`) — skelet-krigsherre med knogleøkse | ✅ Klar (`public/assets/bosses/`) |
+| `boss-bramble-lord` | Bramble Lord | Hollow Grove Boss (`←`) — kronet torne-monark med rod-le | ✅ Klar (`public/assets/bosses/`) |
+| `boss-vault-wyrm` | Vault Wyrm | Wyrm's Vault Boss (`←`) — guldskællet skattedrage med smeltet hjerte | ✅ Klar (`public/assets/bosses/`) |
 
-> **Kvote-optimering (efter reset):** Vi genererer fremover på ren hvid `#FFFFFF`-baggrund i **2×2 / 3×2 sprite sheets** (fx 4 bosser pr. ark, 6 mobs pr. ark, 6–8 ikoner pr. ark). Det gør hele resten af World 1 (6 bosser + 15 mobs + ~26 ikoner) færdig på kun **~10–12 billedgenereringer i alt** i stedet for 47 — med endnu højere ensartethed og 100 % rene `#181330`-konturer!
+### Batch 3 — Alle 15 Mobs (9 Zone + 6 Unikke Dungeon Mobs) ✅ Færdig → `public/assets/mobs/`
+- **Zone 1 (Meadow):** `mob-slime` ✅, `mob-wolf` ✅, `mob-boar` ✅
+- **Zone 2 (Forest):** `mob-spider` ✅, `mob-bear` ✅, `mob-treant` ✅
+- **Zone 3 (Caves):** `mob-bat` ✅, `mob-golem` ✅, `mob-wraith` ✅
+- **Unikke Dungeon-varianter (Sunken Crypt / Hollow Grove / Wyrm's Vault):**
+  - Sunken Crypt: `mob-crypt-skeleton` ✅, `mob-crypt-ghoul` ✅
+  - Hollow Grove: `mob-thorn-spriggan` ✅, `mob-grove-hornet` ✅
+  - Wyrm's Vault: `mob-ember-drake` ✅, `mob-vault-sentinel` ✅
+- *(Elites & Golden Mobs kan køre med code-driven aura/guld-shader på disse sprites eller få dedikerede krone/glød-overlays.)*
 
-### Batch 3 — Alle Mobs (9 Zone Mobs + 6 unikke Dungeon Mobs) → `public/assets/mobs/`
-- **Zone 1 (Meadow):** `mob-slime` (Slime), `mob-wolf` (Wolf), `mob-boar` (Boar)
-- **Zone 2 (Forest):** `mob-spider` (Spider), `mob-bear` (Bear), `mob-treant` (Treant)
-- **Zone 3 (Caves):** `mob-bat` (Bat), `mob-golem` (Golem), `mob-wraith` (Wraith)
-- **Valgfrie unikke Dungeon-varianter (opgraderer rummene fra genbrugte zone-mobs):**
-  - Sunken Crypt: `mob-crypt-skeleton`, `mob-crypt-ghoul`
-  - Hollow Grove: `mob-thorn-spriggan`, `mob-grove-hornet`
-  - Wyrm's Vault: `mob-ember-drake`, `mob-vault-sentinel`
-- *(Elites & Golden Mobs kan enten køre med code-driven aura/guld-shader på disse sprites eller få dedikerede krone/glød-overlays.)*
+### Batch 4 — Alle 33 World 1 Ikoner ✅ Færdig → `public/assets/icons/`
+- **Chests (5 rarities):** `icon-chest-normal` ✅, `icon-chest-rare` ✅, `icon-chest-epic` ✅, `icon-chest-legendary` ✅, `icon-chest-mythic` ✅
+- **Valutaer (4 stk.):** `icon-currency-gold` ✅, `icon-currency-scroll` ✅, `icon-currency-mark` ✅, `icon-currency-key` ✅
+- **Shards (6 stk.):** `icon-shard-cxp` ✅, `icon-shard-gold` ✅, `icon-shard-scroll` ✅, `icon-shard-gear` ✅, `icon-shard-hero` ✅, `icon-shard-echo` ✅
+- **Relics (6 stk.):** `icon-relic-bone-charm` ✅, `icon-relic-crypt-signet` ✅, `icon-relic-hunters-fang` ✅, `icon-relic-grove-dew` ✅, `icon-relic-wyrmscale-cloak` ✅, `icon-relic-vault-keyring` ✅
+- **Keystones (3 stk.):** `icon-keystone-momentum` ✅, `icon-keystone-echo` ✅, `icon-keystone-thorns` ✅
+- **Abilities (5 stk.):** `icon-ability-power` ✅, `icon-ability-flurry` ✅, `icon-ability-wind` ✅, `icon-ability-bash` ✅, `icon-ability-lust` ✅
+- **Gear Slots (4 stk.):** `icon-gear-weapon` ✅, `icon-gear-armor` ✅, `icon-gear-amulet` ✅, `icon-gear-shield` ✅
 
-### Batch 4 — Ikoner: Chests, Shards, Relics, Keystones, Abilities & Gear → `public/assets/icons/`
-- **Chests (5 rarities, lukket + evt. åben):** `normal`, `rare`, `epic`, `legendary` (✅ i Vertical Slice), `mythic`
-- **Shards (6 stk.):** `cxp` (Chest XP), `gold` (Gold), `scroll` (Scroll), `gear` (Gear), `hero` (Hero XP), `echo` (Echo)
-- **Relics (6 stk.):** `bone` (Bone Charm ✅), `signet` (Crypt Signet), `fang` (Hunter's Fang), `dew` (Grove Dew), `cloak` (Wyrmscale Cloak), `keyring` (Vault Keyring)
-- **Keystones (3 stk.):** `momentum` (Momentum Strike), `echo` (Overkill Echo), `thorns` (Iron Thorns)
-- **Abilities (5 stk.):** `power` (Power Strike), `flurry` (Flurry), `wind` (Second Wind), `bash` (Shield Bash), `lust` (Bloodlust)
-- **Gear Slots (4 stk. + Tier-rammer):** `weapon` (Sword), `armor` (Chestplate), `amulet` (Amulet), `shield` (Shield)
-- **Valuta-ikoner (4 stk.):** Gold Coin, Ability Scroll, Bounty Mark, Dungeon Key
+## 4. Integration i spillet (✅ 100 % af World 1 integreret — Batches 1–4 færdige 28. nov. 2026)
+
+- **Single-file build (`vite-plugin-singlefile`):** Alle **68** optimerede Retina WebP-assets (7 baggrunde, 2 helte, 4 Stag/mounted sprites, 7 bosser, 15 mobs, 33 ikoner) ligger i `src/ui/art/assets/` og indlejres automatisk i `dist/index.html` (`1.018 KB` / `542 KB` gzip). Fuld-opløsnings masterfiler ligger i `public/assets/`.
+- **Nyt asset-modul:** `src/ui/art/hd.ts` (preloader, `drawHdBg` med sømløs spejlet zone-scroll og låst `82,5 %` gulvlinje, dedikerede ridende Stag-helte `hero-aric-stag` / `hero-bryn-stag`, hit-flash, låste silhuetter, Elite-aura, Golden Mob-skær, alle 33 ikoner samt unik dungeon-mapping for Sunken Crypt, Hollow Grove og Wyrm's Vault).
+- **Opgraderede skærme & renderere:** `src/ui/battle/lane.ts`, `src/ui/SpriteIcon.svelte`, `src/ui/Icon.svelte`, `src/ui/zones/SceneStrip.svelte`, `src/ui/DungeonsScreen.svelte`, `src/ui/DelveRun.svelte`, `src/ui/DungeonRun.svelte`, `src/ui/ChestsScreen.svelte`, `src/ui/chest/ShardSheet.svelte`, `src/ui/chest/art.ts`, `src/ui/BossBlock.svelte`, `src/ui/ascension/portrait.ts`, `src/ui/MountsScreen.svelte`.
+- **Playtest-rettelser:** `mob-slime` vendt mod venstre (`←`), kompakt boss-ikon i `BossBlock.svelte` forstørret (`1.5×`), og stående helt+hjort erstattet af dedikerede ridende `hero-aric-stag` / `hero-bryn-stag` sprites.
+- **Verificeret:** `npm run check` (0 fejl, 0 advarsler), `npm test` (298/298 bestået), `npm run build` (grøn).
+
+---
 
 ### Batch 5 — Fremtidige Sprints (Sprint 2+)
 - **Sprint 2 — Booster Pack Cards:** 30 World 1-kort (3 sæt à 10 kort) + Booster Pack-emballage

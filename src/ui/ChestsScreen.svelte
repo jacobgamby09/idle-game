@@ -9,10 +9,10 @@
     CHEST, RARITIES, SHARDS, abilitiesUnlocked, atCap, chestCapAt, chestHero, chestSlotsAt, chestXpNeed, chestsStored, fmt, openAllChests, openChest, rarityOdds, shardSlot,
     unlockFloor, type ChestLoot, type GameEvent, type ShardId,
   } from '../core/index';
-  import { createStage, gemIcon, miniChest, RARITY_ART, SHARD_ART, STAGE_H, STAGE_W, type ChestStage, type StageResult } from './chest/art';
+  import { createStage, RARITY_ART, SHARD_ART, STAGE_H, STAGE_W, type ChestStage, type StageResult } from './chest/art';
+  import { hdChestUrl, hdShardUrl } from './art/hd';
   import { emit, game, onEvent, onFrame, save, ui } from './game.svelte';
   import { RARITY_COLOR, clock, itemName } from './labels';
-  import PixelIcon from './PixelIcon.svelte';
 
   const c = $derived(game.chests);
   const sel = $derived(ui.chest.sel);
@@ -247,7 +247,7 @@
       {#key bump.at === i ? bump.n : 0}
         <button type="button" class="tab" class:none={!n} class:bump={bump.at === i && bump.n > 0} role="tab" aria-selected={sel === i}
           aria-label="{r.name} chests: {n}" style:--c={RARITY_COLOR[i]} onclick={() => pick(i)}>
-          <span class="top"><PixelIcon src={miniChest(i, !n)} />×{n}</span>
+          <span class="top"><img class="hd-chest" class:empty={!n} src={hdChestUrl(i)} alt="" />×{n}</span>
           <span class="nm">{r.name}</span>
         </button>
       {/key}
@@ -270,7 +270,7 @@
           {@const why = waits(id)}
           <button type="button" class="slot" class:out={!n || !!why} aria-label="Slot {i + 1} of the {rar.name} chest: {SHARDS.find(d => d.id === id)!.name} Shard, {n} left"
             onclick={() => (ui.chest.shard = id)}>
-            <PixelIcon src={gemIcon(id)} />
+            <img class="hd-shard sm" src={hdShardUrl(id)} alt="" />
             <b>{SHARDS.find(d => d.id === id)!.name}</b>
             <small>{why && n ? why : `×${n}`}</small>
           </button>
@@ -291,13 +291,13 @@
     <div class="grid" class:hint={hint > 0}>
       {#each SHARDS as d (d.id)}
         {#if !(c.found[d.id] > 0)}
-          <div class="cell unk" role="img" aria-label="A Shard you have not found yet"><PixelIcon src={gemIcon(d.id, true)} scale={3} /><b>???</b></div>
+          <div class="cell unk" role="img" aria-label="A Shard you have not found yet"><img class="hd-shard sil" src={hdShardUrl(d.id)} alt="" /><b>???</b></div>
         {:else}
           {@const n = c.shards[d.id]}
           {@const at = shardSlot(game, sel, d.id)}
           <button type="button" class="cell" class:on={at >= 0} class:zero={!n} style:--gem={SHARD_ART[d.id].col}
             aria-label="{d.name} Shard, {n} in stock{at >= 0 ? `, in slot ${at + 1}` : ''}" onclick={() => (ui.chest.shard = d.id)}>
-            <PixelIcon src={gemIcon(d.id)} scale={3} />
+            <img class="hd-shard" src={hdShardUrl(d.id)} alt="" />
             <b>{d.name}</b>
             <small>×{fmt(n)}</small>
             {#if at >= 0}<span class="pin">SLOT {at + 1}</span>{/if}
@@ -313,6 +313,11 @@
   .store b { color: var(--ink); font-size: 14px; }
   .store.full b { color: var(--enemy); }
   .store .next { color: var(--muted); }
+  .hd-chest { width: 24px; height: 22px; object-fit: contain; image-rendering: pixelated; }
+  .hd-chest.empty { filter: grayscale(1) brightness(.45); opacity: .65; }
+  .hd-shard { width: 32px; height: 34px; object-fit: contain; image-rendering: pixelated; }
+  .hd-shard.sm { width: 22px; height: 24px; }
+  .hd-shard.sil { filter: brightness(0) saturate(100%) invert(18%) sepia(26%) saturate(1200%) hue-rotate(218deg) brightness(86%); opacity: .85; }
 
   /* Chest Level står øverst, så man ser sin Chest XP vokse, mens man åbner. Et tryk viser, hvad level giver. */
   .lvwrap { position: relative; }

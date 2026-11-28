@@ -201,7 +201,7 @@
   .xpn.up { color: var(--hero); }
   .props { display: flex; justify-content: flex-end; margin-top: 3px; }
   .props:empty { display: none; }
-  canvas { display: block; width: 100%; height: 112px; border-top: 1.5px solid var(--ink); }
+  canvas { display: block; width: 100%; height: 136px; border-top: 1.5px solid var(--ink); }
   .xp { height: 8px; background: var(--rule); border-top: 1.5px solid var(--ink); box-sizing: content-box; }
   .xp i { display: block; height: 100%; background: var(--hero); transition: width .15s linear; }
   /* Heltens abilities: ét felt pr. åbent slot, med en streg for, hvor tæt den er på at virke igen. Et tryk folder info ud. */

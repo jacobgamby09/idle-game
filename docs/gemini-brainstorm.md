@@ -274,6 +274,7 @@ Giver følelsen af klasser og specialiserede builds, men fungerer som **frit ski
   2. **Set Bonus** ved fx `5/10` og **`10/10`** fuldendt sæt!
 * **Hvor Booster Packs kommer fra:** Købes for in-game currency (fx *Dungeon Tokens/Crests* fra Zone Dungeons, ED & Bounties — *aldrig* rigtige penge!) **og/eller** dropper direkte som **Zone Set Packs** fra hver Zone Dungeon (*Sunken Crypt → Meadow Packs*, *Hollow Grove → Forest Packs*, *Wyrm's Vault → Caves Packs*!).
 * **Ingen Card Dust / crafting af Legendaries:** Sjældne og Legendary kort skal **trækkes i Booster Packs** for at bevare ægte spænding og samlerværdi (duplikater levler blot eksisterende kort op).
+* **Samlet `Collection`-skærm (besluttet 28. nov. 2026):** Når Sprint 2 (Cards) bygges, samler vi spillets passive skatte under én **Collection**-skærm med faner — bl.a. **Cards** og **Relics** (alle Dungeon Relics på tværs af Dungeons samlet ét sted med pixel-art ikoner, level `Lv X/5` og samlet bonus, så *Dungeons* kun er stedet man skaffer dem, mens *Collection* er skattekammeret hvor man ser alt man ejer).
 
 ### C. Fysiske Companions / Pets *(deltager i Combat, Mining, Fishing m.m.)*
 * Ultra-sjældne Chase Drops fra Dungeons, Mining, Fishing og Chests (`1 Companion pr. helt`, frit skift).

@@ -1,4 +1,5 @@
-// Banen på heltekortet som pixel art. Scenen tegnes i lav opløsning (halv størrelse) og skaleres op uden udjævning.
+// Banen på heltekortet som High-Craft Pixel Art (med automatisk fallback til de gamle tekstgitre, hvis et billede ikke er afkodet endnu).
+// Baggrunde, helte, mounts, bosser og mobs tegnes i fuld skarp opløsning (imageSmoothingEnabled = false).
 // Tekst (skadetal, LEVEL UP) tegnes bagefter i fuld opløsning, så den står skarpt.
 // Effekterne lever kun her: kernen sender hændelser, og banen gør dem synlige.
 import {
@@ -6,11 +7,16 @@ import {
   type GameEvent, type GameState, type Hero,
 } from '../../core/index';
 import { G, LANE_H, LAYER_W, R, getScene } from '../art/biomes';
+import {
+  delveEnemyLook, drawHdBg, hdAura, hdBg, hdChest, hdEnemy, hdHero, hdMount, hdMountedHero, hdRareSprite, hdSolid, isHdBoss, preloadHdAssets,
+} from '../art/hd';
 import { mk } from '../art/pixels';
 import { ESSENCE_COLORS, HERO_COLORS, RARE_COLORS, chestArt, enemyArt, heroArt, itemIcon, mountArt, tierColor } from '../art/sprites';
 import { RARITY_ART, SHARD_ART } from '../chest/art';
 import { bonusText, itemName, itemNameOf } from '../labels';
 import { bump, signals } from './signals.svelte';
+
+preloadHdAssets();
 
 interface Float { text: string; col: string; x: number; y: number; t: number; life: number; big: boolean }
 interface Particle { x: number; y: number; vx: number; vy: number; t: number; life: number; col: string; size: number }
@@ -77,7 +83,6 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 function float(fx: LaneFx, text: string, col: string, x: number, y: number, big = false) {
   fx.floats.push({ text, col, x: x + (big ? 0 : rnd(-7, 7)), y, t: 0, life: big ? 1.4 : .8, big });
-  // Store beskeder (drops, level up) må ikke skubbes ud af en byge af skadetal.
   while (fx.floats.length > MAX_FLOATS) {
     const i = fx.floats.findIndex(f => !f.big);
     fx.floats.splice(i >= 0 ? i : 0, 1);
@@ -106,14 +111,12 @@ export function laneEvent(e: GameEvent): void {
     case 'hit':
       fx.hit = .12;
       if (e.charge) {
-        // Charge: mountet løber ind i fjenden. Tallet er gyldent, og ordet vises kun en gang imellem, så det ikke står ved hvert kill.
         fx.rush = .2;
         burst(fx, fx.ex - 7, G - 9, [WHITE, GOLD, GOLD], 10, 70);
         if (fx.chargeCd <= 0) { float(fx, 'CHARGE', GOLD, fx.ex, G - 30, true); fx.chargeCd = 6; }
         float(fx, fmt(e.dmg) + (e.crit ? '!' : ''), e.weak ? DULL : GOLD, fx.ex, G - 22);
         break;
       }
-      // Abilities: Power Strike er et stort orange tal, Flurry er små hurtige slag, og Shield Bash efterlader fjenden lammet.
       if (e.ability === 'power') {
         float(fx, fmt(e.dmg) + (e.crit ? '!' : ''), e.weak ? DULL : SCROLL, fx.ex, G - 25, true);
         burst(fx, fx.ex - 7, G - 9, [WHITE, SCROLL, SCROLL], 11, 66);
@@ -132,18 +135,15 @@ export function laneEvent(e: GameEvent): void {
         break;
       }
       if (e.crit) {
-        // Et crit er gyldent, større og kaster flere gnister.
         float(fx, fmt(e.dmg) + '!', GOLD, fx.ex, G - 24, true);
         burst(fx, fx.ex - 7, G - 9, [WHITE, GOLD, GOLD], 9, 58);
         break;
       }
-      // Et slag, som fjendens Armor tog det meste af, er gråt og giver ingen gnister.
       float(fx, fmt(e.dmg), e.weak ? DULL : WHITE, fx.ex, G - 22);
       if (!e.weak) burst(fx, fx.ex - 7, G - 9, [WHITE, GOLD], 3, 34);
       else if (fx.armor <= 0) { float(fx, 'ARMOR', DULL, fx.ex, G - 20, true); fx.armor = 2.5; }
       break;
     case 'chest': {
-      // Kisten er samlet op: dens rarity viser sig nu, i sin egen farve. Den åbnes først på skærmen Chests.
       const col = RARITY_ART[e.rarity]!.col;
       fx.hit = .12;
       burst(fx, fx.ex, G - 9, [WHITE, col, col, '#d99a56'], 12 + e.rarity * 6, 75);
@@ -151,7 +151,6 @@ export function laneEvent(e: GameEvent): void {
       break;
     }
     case 'shard':
-      // Et kill gav en Shard: ordet i Shardens farve.
       float(fx, 'SHARD', SHARD_ART[e.id].col, fx.ex + rnd(-6, 6), G - 32, true);
       break;
     case 'mountSeen':
@@ -171,7 +170,6 @@ export function laneEvent(e: GameEvent): void {
       burst(fx, fx.ex, G - 12, [HURT, WHITE], 8, 50);
       break;
     case 'wind':
-      // Second Wind: helten heler, og tallet er grønt.
       float(fx, '+' + fmt(e.heal), MINT, fx.hx, G - 28, true);
       burst(fx, fx.hx, G - 10, [WHITE, MINT, MINT], 12, 56);
       break;
@@ -180,7 +178,6 @@ export function laneEvent(e: GameEvent): void {
       float(fx, '-' + fmt(e.dmg), HURT, fx.hx, G - 22);
       break;
     case 'kill': {
-      // En Elite sprænger i flere gnister, og en Golden Mob kaster en byge af mønter.
       burst(fx, fx.ex, G - 8, enemyArt(e.mob, e.rare).colors, e.rare ? 20 : 11, e.rare ? 80 : 62);
       coins(fx, e.rare === 'golden' ? 9 : Math.max(1, Math.min(4, Math.round(Math.log10(e.gold + 1) * 1.6))) + (e.rare ? 2 : 0));
       if (e.rare === 'golden') float(fx, '+' + fmt(e.gold), GOLD, fx.ex, G - 26, true);
@@ -197,11 +194,9 @@ export function laneEvent(e: GameEvent): void {
       break;
     }
     case 'room':
-      // Et rum på et Floor er klaret: fjenden sprænger som efter et kill, og helten går videre.
       burst(fx, fx.ex, G - 8, fx.foe ?? [ACCENT], 11, 62);
       break;
     case 'floor': {
-      // Floor'ets Guardian er faldet. Første gang giver Floor'et Gold og XP, som flyver hjem ligesom efter et kill.
       burst(fx, fx.ex, G - 8, enemyArt(guardDef(e.floor).look).colors, 22, 85);
       if (e.gold > 0) coins(fx, 6);
       for (let i = 0; e.xp > 0 && i < 3 && fx.fly.length < MAX_FLY; i++) {
@@ -211,10 +206,8 @@ export function laneEvent(e: GameEvent): void {
       break;
     }
     case 'dungeonEnd':
-      // Sejren står på forsøgets egen skærm (DungeonRun.svelte), så banen siger den ikke en gang til.
       break;
     case 'delve':
-      // Et run i en Zone Dungeon er vundet: bossen sprænger, Gold flyver hjem, og det sjældne står over banen.
       if (!e.won) break;
       burst(fx, fx.ex, G - 8, fx.foe ?? [ACCENT], 22, 85);
       coins(fx, 6);
@@ -245,7 +238,7 @@ export function laneEvent(e: GameEvent): void {
   }
 }
 
-/** Hvor en flyver er lige nu, eller null før den starter. `u2` er, hvor langt den er på vejen hjem (0 til 1). */
+/** Hvor en flyver er lige nu, eller null før den starter. */
 function flyerPos(f: Flyer, time: number): { x: number; y: number; u2: number } | null {
   if (f.t < 0) return null;
   if (f.t < f.d1) {
@@ -273,7 +266,6 @@ export function stepFx(s: GameState, real: number, dt: number): void {
     fx.flash = Math.max(0, fx.flash - real * 2.5);
     if (h.fight.phase === 'walk') {
       fx.dist += dt;
-      // Et mount sparker lidt støv op, når det løber.
       if (heroMount(s, h) && !reduceMotion) {
         fx.dust += real * 12;
         while (fx.dust > 1 && fx.parts.length < MAX_PARTS) {
@@ -303,33 +295,45 @@ export function stepFx(s: GameState, real: number, dt: number): void {
 }
 
 // ---------- tegning ----------
-/** Billede nr. i af en animation. Virker også for negative tal, så et skævt tidsstempel aldrig giver et tomt billede. */
 const frameAt = <T>(frames: readonly T[], i: number): T => frames[((Math.floor(i) % frames.length) + frames.length) % frames.length || 0]!;
 const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MONO = '"Martian Mono", ui-monospace, monospace';
 type Ctx = CanvasRenderingContext2D;
 
-/** Små glimt om et vildt mount, så det læses som sjældent. */
-export function twinkles(b: Ctx, x: number, y: number, w: number, h: number, t: number, still = false): void {
-  for (let i = 0; i < 5; i++) {
+const FLYING_MOBS = new Set(['bat', 'wraith', 'grove-hornet']);
+const HEAVY_MOBS = new Set(['bear', 'golem', 'treant', 'vault-sentinel', 'crypt-skeleton', 'ember-drake']);
+
+function hdEnemyScaleRatio(id: string): number {
+  if (isHdBoss(id)) return 0.62;
+  if (id === 'slime') return 0.30;
+  if (HEAVY_MOBS.has(id)) return 0.45;
+  return 0.40;
+}
+
+/** Små glimt om et vildt mount eller en Golden Mob, så det læses som sjældent. */
+export function twinkles(b: Ctx, x: number, y: number, w: number, h: number, t: number, still = false, sz = 1): void {
+  for (let i = 0; i < 6; i++) {
     const ph = (t * (.7 + R(i) * .5) + R(i + 7)) % 1;
     if (ph > .55 && !still) continue;
-    const px = Math.round(x - 3 + R(i + 3) * (w + 6)), py = Math.round(y - 4 + R(i + 11) * (h + 2));
+    const px = Math.round(x - 4 + R(i + 3) * (w + 8)), py = Math.round(y - 4 + R(i + 11) * (h + 2));
     b.fillStyle = i % 2 ? GOLD : WHITE;
-    b.fillRect(px, py, 1, 1);
-    if (ph > .15 && ph < .4) { b.fillRect(px - 1, py, 3, 1); b.fillRect(px, py - 1, 1, 3); }
+    b.fillRect(px, py, sz, sz);
+    if (ph > .15 && ph < .4) {
+      b.fillRect(px - sz, py, sz * 3, sz);
+      b.fillRect(px, py - sz, sz, sz * 3);
+    }
   }
 }
 
 function bar(b: Ctx, x: number, y: number, w: number, h: number, p: number, bg: string, col: string) {
-  b.fillStyle = bg; b.fillRect(x, y, w, h);
-  b.fillStyle = col; b.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, p))), h);
+  b.fillStyle = bg; b.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  b.fillStyle = col; b.fillRect(Math.round(x), Math.round(y), Math.round(w * Math.max(0, Math.min(1, p))), Math.round(h));
 }
 
-/** Tegner heltens bane. `plain` udelader teksten over en død helt (åbningen har sin egen besked). */
 /**
- * `hold` er en zone, banen skal blive i uden nogen fjende: et forsøg i dungeonen er slut, og helten er i kernen allerede på vej hjem til sin mob,
- * men skærmen viser stadig det tomme rum (se DungeonRun.svelte).
+ * Tegner heltens bane i High-Craft Pixel Art.
+ * `plain` udelader teksten over en død helt (åbningen har sin egen besked).
+ * `hold` kan være en zone ('meadow'…), en Dungeon ('crypt' | 'grove' | 'vault') eller 'spire' efter et afsluttet run.
  */
 export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = false, hold: string | null = null): void {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -344,19 +348,249 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
 
   const fx = laneFx(h.id), f = h.fight, hs = heroStats(s, h);
   const Wi = Math.ceil(W / 2);
-  if (!fx.buf || fx.buf.c.width !== Wi) fx.buf = mk(Wi, LANE_H);
-  const b = fx.buf.x;
-
   const inBoss = f.mode === 'boss' && !!f.boss;
-  // I dungeonen låner floor'et sin figur og sin baggrund fra zonerne.
   const fl = f.mode === 'dungeon' && (f.floor > 0 || f.delve) ? dungeonFoe(f) : null;
-  const enemyId = fl ? fl.look : inBoss ? f.boss! : h.target;
+  const zoneId = fl ? fl.zone : inBoss ? bossDef(f.boss!).zone : mobDef(h.target).zone;
+  const bgId = hold ?? (f.delve ? f.delve : fl ? 'spire' : zoneId);
+  const enemyId = f.delve && fl ? delveEnemyLook(f.delve, f.room ?? 1, fl.guard) : fl ? fl.look : inBoss ? f.boss! : h.target;
   if (fl) fx.foe = enemyArt(fl.look).colors;
-  const sc = getScene(hold ?? (fl ? fl.zone : inBoss ? bossDef(f.boss!).zone : mobDef(h.target).zone), Wi);
+
   const hx = Math.max(30, Math.round(Wi * .22)), ex = hx + Math.min(110, Math.round(Wi * .45));
   fx.W = Wi; fx.hx = hx; fx.ex = ex; fx.xp = h.xp / xpToNext(h.level);
 
-  // Verden: himmel og lag, der ruller i forskellig fart.
+  const bgImg = hdBg(bgId);
+  const variant = Math.max(0, s.heroes.indexOf(h));
+  const heroImg = hdHero(variant);
+  const sc = getScene(zoneId, Wi);
+  const still = reduceMotion;
+
+  // Hvis HD-baggrund & helt er afkodet, tegner vi hele banen i skarp Retina High-Craft Pixel Art!
+  if (bgImg && heroImg) {
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, W, Hc);
+    c.imageSmoothingEnabled = false;
+
+    const sx = W / Wi;
+    const floorY = Math.round(Hc * 0.825);
+    const sy = floorY / G;
+    const HX = hx * sx;
+    const EX = ex * sx;
+
+    // 1. Baggrund (ruller sømløst i åbne zoner, står fast indrammet i Dungeons, Bosser & The Spire).
+    const scrollPx = !fl && !inBoss && !hold ? fx.dist * 54 : 0;
+    drawHdBg(c, bgImg, W, Hc, floorY, scrollPx);
+
+    // 2. Helten (+ evt. ridende på Stag).
+    const dead = f.phase === 'dead';
+    let hdx = 0;
+    let hdy = 0;
+    if (!still) {
+      if (fx.hit > 0) hdx = Math.round(10 * fx.hit / .12);
+      else if (f.phase === 'fight' && f.atk > .8) hdx = -Math.round((f.atk - .8) / .2 * 5);
+      if (fx.hurt > 0) hdx -= Math.round(6 * fx.hurt / .12);
+      if (f.phase === 'walk') hdy = -Math.round(Math.abs(Math.sin(fx.t * 9)) * 4);
+    }
+
+    if (fx.glow > 0) {
+      const r = (12 + (1 - fx.glow) * 34);
+      c.strokeStyle = MINT;
+      c.lineWidth = 2;
+      c.globalAlpha = fx.glow * .85;
+      c.beginPath();
+      c.ellipse(HX, floorY - 22, r, r * .72, 0, 0, Math.PI * 2);
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+
+    c.globalAlpha = dead ? .35 : 1;
+    const mount = heroMount(s, h);
+    const mountedImg = mount ? hdMountedHero(mount.def.id, variant) : null;
+    let hTop = floorY - Math.round(Hc * 0.42);
+
+    if (mountedImg) {
+      if (!still && fx.rush > 0) hdx += Math.round(14 * fx.rush / .2);
+      const gallop = f.phase === 'walk' && !still ? -Math.round(Math.abs(Math.sin(fx.t * 11)) * 5) : 0;
+      const mh = Math.round(Hc * 0.56);
+      const mw = Math.round(mountedImg.naturalWidth * (mh / mountedImg.naturalHeight));
+      const mx0 = Math.round(HX - mw * 0.52 + hdx);
+      const my0 = floorY - mh + 3 + gallop;
+      hTop = my0;
+      c.drawImage(fx.hurt > .05 ? hdSolid(mountedImg, WHITE) : mountedImg, mx0, my0, mw, mh);
+    } else {
+      const hh = Math.round(Hc * 0.42);
+      const hw = Math.round(heroImg.naturalWidth * (hh / heroImg.naturalHeight));
+      hTop = floorY - hh + 2 + hdy;
+      c.drawImage(fx.hurt > .05 ? hdSolid(heroImg, WHITE) : heroImg, Math.round(HX - hw * 0.5 + hdx), hTop, hw, hh);
+    }
+    c.globalAlpha = 1;
+
+    // 3. Fjenden (Mob, Boss, Dungeon Boss/Mob, vildt Mount eller Kiste).
+    const rare = f.mode === 'farm' ? f.enemy?.rare ?? (f.phase === 'walk' && isRareKind(f.next) ? f.next : null) : null;
+    const special = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : f.phase === 'walk' && f.mode === 'farm' && !isRareKind(f.next) ? f.next : null;
+    const wildId = special && isMountEnemy(special) ? special : null;
+
+    let tagX = -99;
+    let enemyTop = floorY - Math.round(Hc * 0.42);
+    let enemyCenterX = EX;
+    let enemyBarW = 40;
+
+    if (hold) {
+      // Tomt rum efter afsluttet run.
+    } else if (special && !wildId) {
+      const ch = hdChest();
+      const p = f.phase === 'walk' ? 1 - Math.max(0, f.timer) / walkTime(s, h) : 1;
+      const chH = Math.round(Hc * 0.34);
+      const chW = ch ? Math.round(ch.naturalWidth * (chH / ch.naturalHeight)) : 36;
+      const cx = Math.round(EX + (W + chW - EX) * (1 - p) - chW / 2);
+      const cy = floorY - chH + 2;
+      if (ch) c.drawImage(ch, cx, cy, chW, chH);
+      twinkles(c, cx, cy, chW, chH, fx.t, still, 2);
+    } else if (wildId) {
+      const wildImg = hdMount(mountDef(wildId).id, 'wild');
+      const p = f.phase === 'walk' ? 1 - Math.max(0, f.timer) / walkTime(s, h) : 1;
+      const wh = Math.round(Hc * 0.48);
+      const ww = wildImg ? Math.round(wildImg.naturalWidth * (wh / wildImg.naturalHeight)) : 48;
+      const wx = Math.round(EX + (W + ww - EX) * (1 - p) - ww / 2);
+      const wy = floorY - wh + 2 + (f.phase === 'walk' && !still ? -Math.round(Math.abs(Math.sin(fx.t * 8)) * 3) : 0);
+      if (wildImg) c.drawImage(wildImg, wx, wy, ww, wh);
+      twinkles(c, wx, wy, ww, wh, fx.t, still, 2);
+    } else {
+      const foeImg = hdEnemy(enemyId);
+      if (foeImg) {
+        const fh = Math.round(Hc * hdEnemyScaleRatio(enemyId));
+        const fw = Math.round(foeImg.naturalWidth * (fh / foeImg.naturalHeight));
+        const flyLift = FLYING_MOBS.has(enemyId) ? 12 + (still ? 0 : Math.round(Math.sin(fx.t * 4.5) * 4)) : 0;
+        const idleBob = !FLYING_MOBS.has(enemyId) && !still && f.phase === 'walk' ? Math.round(Math.abs(Math.sin(fx.t * 8)) * 3) : 0;
+        const drawFoe = (cx: number, hitFlash: boolean) => {
+          const x = Math.round(cx - fw / 2);
+          const y = floorY - fh + 3 - flyLift - idleBob;
+          enemyTop = y;
+          enemyCenterX = cx;
+          enemyBarW = Math.max(36, Math.min(72, Math.round(fw * 0.72)));
+          tagX = cx;
+          if (rare) {
+            const auraCol = rare === 'elite' ? RARE_COLORS.elite : GOLD;
+            const aura = hdAura(foeImg, auraCol);
+            const padX = Math.round(3 * (fw / foeImg.naturalWidth));
+            const padY = Math.round(3 * (fh / foeImg.naturalHeight));
+            c.globalAlpha = still ? .75 : .45 + .4 * (.5 + .5 * Math.sin(fx.t * 5));
+            c.drawImage(aura, x - padX, y - padY, fw + padX * 2, fh + padY * 2);
+            c.globalAlpha = 1;
+          }
+          const sprite = hitFlash ? hdSolid(foeImg, WHITE) : rare ? hdRareSprite(foeImg, rare) : foeImg;
+          c.drawImage(sprite, x, y, fw, fh);
+          if (rare === 'golden') twinkles(c, x, y, fw, fh, fx.t, still, 2);
+        };
+
+        if (f.phase === 'fight' && f.enemy) {
+          let edx = 0;
+          if (!still) {
+            if (fx.hit > 0) edx = 6;
+            else if (fx.hurt > 0) edx = -Math.round(8 * fx.hurt / .12);
+            else if (f.enemy.atk > .8) edx = Math.round((f.enemy.atk - .8) / .2 * 5);
+          }
+          drawFoe(EX + edx, fx.hit > .05);
+        } else if (f.phase === 'walk') {
+          const p = 1 - Math.max(0, f.timer) / walkTime(s, h);
+          drawFoe(EX + (W + fw / 2 + 8 - EX) * (1 - p), false);
+        }
+      }
+    }
+
+    // 4. Fangst-ring ved mount.
+    if (fx.ring > 0) {
+      const r = 10 + (1 - fx.ring) * 48;
+      c.strokeStyle = GOLD;
+      c.lineWidth = 2.5;
+      c.globalAlpha = fx.ring * .9;
+      c.beginPath();
+      c.ellipse(HX + 8, floorY - 22, r, r * .75, 0, 0, Math.PI * 2);
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+
+    // 5. Gnister, mønter, XP-glimt og item-drops.
+    for (const p of fx.parts) {
+      c.fillStyle = p.col;
+      c.fillRect(Math.round(p.x * sx), Math.round(p.y * sy), p.size * 2, p.size * 2);
+    }
+    for (const flItem of fx.fly) {
+      const p = flyerPos(flItem, fx.t);
+      if (!p) continue;
+      const x = Math.round(p.x * sx), y = Math.round(p.y * sy);
+      if (flItem.kind === 'coin') {
+        c.fillStyle = '#e09a2a'; c.fillRect(x - 2, y - 2, 6, 6);
+        c.fillStyle = GOLD; c.fillRect(x - 2, y - 2, 4, 4);
+      } else if (flItem.kind === 'xp') {
+        c.fillStyle = MINT; c.fillRect(x, y, 4, 4);
+        c.fillStyle = WHITE; c.fillRect(x, y, 2, 2);
+      } else if (flItem.icon) {
+        c.drawImage(flItem.icon, x - 8, y - 8, 16, 16);
+      }
+    }
+
+    // 6. HP- og angrebsbjælker (med dyb #181330 baggrundsramme for maksimal læsbarhed).
+    const hBarW = 38;
+    const hBarY = Math.max(6, hTop - 9);
+    bar(c, HX - hBarW / 2 - 1, hBarY - 1, hBarW + 2, 6, 1, '#181330', '#181330');
+    bar(c, HX - hBarW / 2, hBarY, hBarW, 4, dead ? 0 : Number.isFinite(f.hp) ? f.hp / hs.maxHp : 1, '#2a2248', MINT);
+    bar(c, HX - hBarW / 2, floorY + 7, hBarW, 3, f.phase === 'fight' ? f.atk : 0, '#181330', WHITE);
+
+    if (f.phase === 'fight' && f.enemy && !special) {
+      const eBarY = Math.max(6, enemyTop - 9);
+      bar(c, enemyCenterX - enemyBarW / 2 - 1, eBarY - 1, enemyBarW + 2, 6, 1, '#181330', '#181330');
+      bar(c, enemyCenterX - enemyBarW / 2, eBarY, enemyBarW, 4, f.enemy.hp / f.enemy.maxHp, '#2a2248', '#ff6a5a');
+      bar(c, EX - 19, floorY + 7, 38, 3, f.enemy.atk, '#181330', '#ff6a5a');
+    }
+
+    if (dead) { c.fillStyle = '#181330'; c.globalAlpha = .55; c.fillRect(0, 0, W, Hc); c.globalAlpha = 1; }
+    if (fx.flash > 0 && !still) { c.fillStyle = WHITE; c.globalAlpha = Math.min(1, fx.flash) * .8; c.fillRect(0, 0, W, Hc); c.globalAlpha = 1; }
+
+    // 7. Skarp typografi ovenpå (ELITE-mærke, skadetal, banners, DEFEATED).
+    c.textAlign = 'center';
+    c.lineJoin = 'round';
+    c.strokeStyle = '#181330';
+    if (rare === 'elite' && tagX > -99 && !dead) {
+      c.font = `700 9px ${MONO}`;
+      const y = Math.max(12, enemyTop - 13);
+      c.lineWidth = 3; c.strokeText('ELITE', tagX, y);
+      c.fillStyle = RARE_COLORS.elite; c.fillText('ELITE', tagX, y);
+    }
+    for (const flTxt of fx.floats) {
+      const u = flTxt.t / flTxt.life;
+      const pop = flTxt.big ? 1 : 1 + .55 * Math.max(0, 1 - flTxt.t / .12);
+      c.globalAlpha = Math.min(1, (1 - u) * 2.2);
+      c.font = `700 ${Math.round((flTxt.big ? 12 : 11) * pop)}px ${MONO}`;
+      const x = flTxt.x * sx, y = Math.max(14, flTxt.y * sy - u * (flTxt.big ? 22 : 28));
+      c.lineWidth = 3; c.strokeText(flTxt.text, x, y);
+      c.fillStyle = flTxt.col; c.fillText(flTxt.text, x, y);
+    }
+    c.globalAlpha = 1;
+
+    if (fx.banner) {
+      const a = Math.min(1, fx.banner.t / .3, (2.6 - fx.banner.t) / .15);
+      c.globalAlpha = Math.max(0, a);
+      c.fillStyle = '#181330'; c.fillRect(0, 0, W, 22);
+      c.fillStyle = GOLD; c.font = `700 10px ${MONO}`;
+      c.fillText(fx.banner.text, W / 2, 15);
+      c.globalAlpha = 1;
+    }
+
+    if (dead && !plain) {
+      c.fillStyle = WHITE; c.font = `700 13px ${MONO}`;
+      c.lineWidth = 3; c.strokeText('DEFEATED', W / 2, Hc / 2 - 6);
+      c.fillText('DEFEATED', W / 2, Hc / 2 - 6);
+      c.font = `600 10px ${MONO}`;
+      const back = 'Back in ' + Math.max(0, f.timer).toFixed(1) + 's';
+      c.strokeText(back, W / 2, Hc / 2 + 11);
+      c.fillText(back, W / 2, Hc / 2 + 11);
+    }
+    return;
+  }
+
+  // ---------- fallback til de gamle tekstgitre (kun indtil HD-billeder er afkodet) ----------
+  if (!fx.buf || fx.buf.c.width !== Wi) fx.buf = mk(Wi, LANE_H);
+  const b = fx.buf.x;
   b.clearRect(0, 0, Wi, LANE_H);
   b.drawImage(sc.sky, 0, 0);
   const off = fx.dist * 40;
@@ -364,184 +598,14 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
     let x0 = -(Math.floor(off * L.p) % LAYER_W);
     for (; x0 < Wi; x0 += LAYER_W) b.drawImage(L.c, x0, 0);
   }
-  if (sc.motes) {
-    b.fillStyle = sc.motes.col;
-    for (let i = 0; i < sc.motes.n; i++) {
-      if (Math.sin(fx.t * (1.3 + R(i + sc.motes.seed)) + i * 2.1) < .2) continue;
-      b.fillRect(Math.floor(R(i + sc.motes.seed + 5) * Wi), 6 + Math.floor(R(i + sc.motes.seed + 9) * (G - 14)) + Math.round(Math.sin(fx.t + i) * 1.5), 1, 1);
-    }
-  }
-
-  // Dungeonen er zonens egen baggrund i mørke, så figurerne står frem.
   if (fl) { b.fillStyle = '#0b0718'; b.globalAlpha = .6; b.fillRect(0, 0, Wi, LANE_H); b.globalAlpha = 1; }
-
-  // Helten: trækker sig tilbage lige før slaget, springer frem i slaget og rykker tilbage, når den bliver ramt.
-  const dead = f.phase === 'dead';
-  // Hver helt har sin egen dragt, og kun den, der rider mountet, tegnes til hest.
-  const variant = Math.max(0, s.heroes.indexOf(h));
   const hero = heroArt(sc.sh, variant);
-  const still = reduceMotion;
-  let hdx = 0;
-  if (!still) {
-    if (fx.hit > 0) hdx = Math.round(4 * fx.hit / .12);
-    else if (f.phase === 'fight' && f.atk > .8) hdx = -Math.round((f.atk - .8) / .2 * 2);
-    if (fx.hurt > 0) hdx -= Math.round(2 * fx.hurt / .12);
-  }
-  if (fx.glow > 0) {
-    // Lysring, der vokser ud fra helten ved level up.
-    const r = Math.round(6 + (1 - fx.glow) * 16);
-    b.fillStyle = MINT; b.globalAlpha = fx.glow * .8;
-    for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2; b.fillRect(Math.round(hx + Math.cos(a) * r), Math.round(G - 8 + Math.sin(a) * r * .8), 1, 1); }
-    b.globalAlpha = 1;
-  }
-  b.globalAlpha = dead ? .35 : 1;
-  // Med et mount rider helten: mountet springer, når helten er på vej, og rykker længere frem i sit Charge.
-  const mount = heroMount(s, h);
-  const mart = mount ? mountArt(mount.def.id, sc.sh, variant) : null;
-  let htop = G - 16;
-  if (mart) {
-    const moving = f.phase === 'walk' && !still;
-    const fr = moving ? Math.floor(fx.t * 9) % 2 : 0;
-    if (!still && fx.rush > 0) hdx += Math.round(5 * fx.rush / .2);
-    htop = G - mart.rh;
-    b.drawImage(fx.hurt > .05 ? mart.riddenFlash : mart.ridden[fr]!, hx - 8 - mart.seat + hdx, htop + (moving && fr === 1 ? -1 : 0));
-  } else {
-    const hframe = frameAt(hero.frames, f.phase === 'walk' && !still ? fx.t * 7 : 0);
-    b.drawImage(fx.hurt > .05 ? hero.flash : hframe, hx - 8 + hdx, G - 16);
-  }
-  b.globalAlpha = 1;
-
-  // Fjenden: blinker og skubbes tilbage, når den rammes, og læner sig frem før sit eget slag.
-  // En Elite eller en Golden Mob er heltens egen mob i en anden palet med et skær om sig.
-  const rare = f.mode === 'farm' ? f.enemy?.rare ?? (f.phase === 'walk' && isRareKind(f.next) ? f.next : null) : null;
-  const art = enemyArt(enemyId, rare);
-  /** Hvor fjenden står (midten), så mærket ELITE kan tegnes over den. -99 er ingen fjende. */
-  let tagX = -99;
-  const drawEnemy = (img: HTMLCanvasElement, x: number, y: number, i: number) => {
-    if (art.aura) {
-      b.globalAlpha = still ? .7 : .45 + .4 * (.5 + .5 * Math.sin(fx.t * 5));
-      b.drawImage(frameAt(art.aura, i), x - 1, y - 1);
-      b.globalAlpha = 1;
-    }
-    b.drawImage(img, x, y);
-    if (rare === 'golden') twinkles(b, x, y, art.size, art.size, fx.t, still);
-    tagX = x + art.size / 2;
-  };
-  const fi = art.fps && !still ? fx.t * art.fps : 0;
-  const lift = art.lift + (still ? 0 : Math.round(Math.sin(fx.t * 4) * art.bob));
-  const frame = frameAt(art.frames, art.fps && !still ? fx.t * art.fps : 0);
-  const half = art.size / 2;
-  let mx = -99;
-  // Et særligt møde (et vildt mount eller en kiste): det kommer ind fra højre i stedet for mobben og står stille, til helten har slået.
-  const special = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : f.phase === 'walk' && f.mode === 'farm' && !isRareKind(f.next) ? f.next : null;
-  const wildId = special && isMountEnemy(special) ? special : null;
-  if (hold) {
-    // Rummet er tomt: hverken den næste mob eller et møde i heltens zone hører til her.
-  } else if (special && !wildId) {
-    const chest = chestArt(sc.sh);
-    const p = f.phase === 'walk' ? 1 - Math.max(0, f.timer) / walkTime(s, h) : 1;
-    const cx = Math.round(ex + (Wi + 12 - ex) * (1 - p)) - 8;
-    b.drawImage(chest.frame, cx, G - chest.size);
-    twinkles(b, cx + 2, G - 12, 12, 8, fx.t, still);
-  } else if (wildId) {
-    const wild = mountArt(mountDef(wildId).id, sc.sh);
-    const p = f.phase === 'walk' ? 1 - Math.max(0, f.timer) / walkTime(s, h) : 1;
-    const wx = Math.round(ex + (Wi + 16 - ex) * (1 - p)) - Math.round(wild.w / 2);
-    const fr = f.phase === 'walk' && !still ? Math.floor(fx.t * 6) % 2 : 0;
-    b.drawImage(wild.wild[fr]!, wx, G - wild.h);
-    twinkles(b, wx, G - wild.h, wild.w, wild.h, fx.t, still);
-  } else if (f.phase === 'fight' && f.enemy) {
-    let edx = 0;
-    if (!still) {
-      if (fx.hit > 0) edx = 2;
-      else if (fx.hurt > 0) edx = -Math.round(3 * fx.hurt / .12);
-      else if (f.enemy.atk > .8) edx = Math.round((f.enemy.atk - .8) / .2 * 2);
-    }
-    mx = ex + edx;
-    drawEnemy(fx.hit > .05 ? art.flash : frame, mx - half, G - art.size - lift, fi);
-  } else if (f.phase === 'walk') {
-    // Den næste fjende kommer ind fra højre.
-    const p = 1 - Math.max(0, f.timer) / walkTime(s, h);
-    drawEnemy(frame, Math.round(ex + (Wi + half + 4 - ex) * (1 - p)) - half, G - art.size - lift, fi);
-  }
-
-  // Ringen ved en fangst.
-  if (fx.ring > 0) {
-    const r = Math.round(5 + (1 - fx.ring) * 22);
-    b.fillStyle = GOLD; b.globalAlpha = fx.ring * .9;
-    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; b.fillRect(Math.round(hx + 4 + Math.cos(a) * r), Math.round(G - 10 + Math.sin(a) * r * .8), 1, 1); }
-    b.globalAlpha = 1;
-  }
-
-  // Gnister, mønter, XP og drops.
-  for (const p of fx.parts) { b.fillStyle = p.col; b.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size); }
-  for (const fl of fx.fly) {
-    const p = flyerPos(fl, fx.t);
-    if (!p) continue;
-    const x = Math.round(p.x), y = Math.round(p.y);
-    if (fl.kind === 'coin') {
-      b.fillStyle = '#e09a2a'; b.fillRect(x - 1, y - 1, 3, 3);
-      b.fillStyle = GOLD; b.fillRect(x - 1, y - 1, 2, 2);
-    } else if (fl.kind === 'xp') {
-      b.fillStyle = MINT; b.fillRect(x, y, 2, 2);
-      b.fillStyle = WHITE; b.fillRect(x, y, 1, 1);
-    } else if (fl.icon) {
-      b.drawImage(fl.icon, x - 4, y - 4);
-    }
-  }
-
-  // Liv over hovedet og angrebsbjælker under fødderne.
-  bar(b, hx - 8, htop - 5, 16, 2, dead ? 0 : Number.isFinite(f.hp) ? f.hp / hs.maxHp : 1, sc.sh, MINT);
-  bar(b, hx - 8, G + 5, 16, 1, f.phase === 'fight' ? f.atk : 0, sc.sh, WHITE);
-  if (f.phase === 'fight' && f.enemy && !special) {
-    bar(b, mx - half, G - art.size - lift - 5, art.size, 2, f.enemy.hp / f.enemy.maxHp, sc.sh, '#ff6a5a');
-    bar(b, ex - 8, G + 5, 16, 1, f.enemy.atk, sc.sh, '#ff6a5a');
-  }
-  if (dead) { b.fillStyle = sc.sh; b.globalAlpha = .55; b.fillRect(0, 0, Wi, LANE_H); b.globalAlpha = 1; }
-  // Det hvide glimt, når et mount er fanget.
-  if (fx.flash > 0 && !still) { b.fillStyle = WHITE; b.globalAlpha = Math.min(1, fx.flash) * .8; b.fillRect(0, 0, Wi, LANE_H); b.globalAlpha = 1; }
-
-  // Skalér scenen op uden udjævning, og tegn teksten skarpt ovenpå.
+  b.drawImage(frameAt(hero.frames, f.phase === 'walk' && !still ? fx.t * 7 : 0), hx - 8, G - 16);
+  const art = enemyArt(fl ? fl.look : inBoss ? f.boss! : h.target, null);
+  const frame = frameAt(art.frames, 0);
+  if (!hold && f.phase === 'fight' && f.enemy) b.drawImage(frame, ex - art.size / 2, G - art.size - art.lift);
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, W, Hc);
   c.imageSmoothingEnabled = false;
-  c.drawImage(fx.buf.c, 0, 0, Wi, LANE_H, 0, 0, Wi * 2, LANE_H * 2);
-
-  c.textAlign = 'center';
-  c.lineJoin = 'round';
-  c.strokeStyle = sc.sh;
-  // Mærket over en Elite, så den kan kendes, før kampen starter.
-  if (rare === 'elite' && tagX > -99 && !dead) {
-    c.font = `700 9px ${MONO}`;
-    const x = tagX * 2, y = (G - art.size - lift - 9) * 2;
-    c.lineWidth = 3; c.strokeText('ELITE', x, y);
-    c.fillStyle = RARE_COLORS.elite; c.fillText('ELITE', x, y);
-  }
-  for (const fl of fx.floats) {
-    const u = fl.t / fl.life;
-    // Tallet popper stort op og falder til ro.
-    const pop = fl.big ? 1 : 1 + .6 * Math.max(0, 1 - fl.t / .12);
-    c.globalAlpha = Math.min(1, (1 - u) * 2.2);
-    c.font = `700 ${Math.round((fl.big ? 12 : 11) * pop)}px ${MONO}`;
-    const x = fl.x * 2, y = fl.y * 2 - u * (fl.big ? 20 : 26);
-    c.lineWidth = 3; c.strokeText(fl.text, x, y);
-    c.fillStyle = fl.col; c.fillText(fl.text, x, y);
-  }
-  c.globalAlpha = 1;
-
-  if (fx.banner) {
-    const a = Math.min(1, fx.banner.t / .3, (2.6 - fx.banner.t) / .15);
-    c.globalAlpha = Math.max(0, a);
-    c.fillStyle = sc.sh; c.fillRect(0, 0, W, 20);
-    c.fillStyle = GOLD; c.font = `700 10px ${MONO}`;
-    c.fillText(fx.banner.text, W / 2, 14);
-    c.globalAlpha = 1;
-  }
-
-  if (dead && !plain) {
-    c.fillStyle = WHITE; c.font = `700 12px ${MONO}`;
-    c.fillText('DEFEATED', W / 2, Hc / 2 - 6);
-    c.font = `600 10px ${MONO}`;
-    c.fillText('Back in ' + Math.max(0, f.timer).toFixed(1) + 's', W / 2, Hc / 2 + 10);
-  }
+  c.drawImage(fx.buf.c, 0, 0, Wi, LANE_H, 0, 0, W, Hc);
 }

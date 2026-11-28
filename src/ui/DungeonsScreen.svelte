@@ -16,6 +16,7 @@
   import { game, save, ui } from './game.svelte';
   import HeroSwitch from './HeroSwitch.svelte';
   import Icon from './Icon.svelte';
+  import { DELVE_VISUALS, hdIconUrl } from './art/hd';
   import { keystoneText, relicText, slotDef, tierClass } from './labels';
   import SpriteIcon from './SpriteIcon.svelte';
   import SceneStrip from './zones/SceneStrip.svelte';
@@ -24,6 +25,7 @@
   // Skærmen åbner på en Dungeon, der er åben: den valgte, eller den sidste, der er åbnet.
   $effect(() => { if (!zdOpen(game, ui.dungeon)) ui.dungeon = ZDUNGEONS.filter(d => zdOpen(game, d.id)).at(-1)?.id ?? ZDUNGEONS[0]!.id; });
   const d = $derived(ZDUNGEONS.find(x => x.id === ui.dungeon)!);
+  const vis = $derived(DELVE_VISUALS[d.id]);
   const zone = $derived(zoneDef(d.zone));
   const room = $derived(zdEnemy(zdEnemyId(d.id, 1)));
   const boss = $derived(zdEnemy(zdEnemyId(d.id, ZD.rooms + 1)));
@@ -88,8 +90,8 @@
   </div>
 
   <section class="card dn" class:full={found >= 3} aria-label={d.name}>
-    <!-- Zonens baggrund med et mørkt, køligt skær, så det er zonens underverden og ikke dens solskin. -->
-    <div class="scene {d.id}"><SceneStrip zone={d.zone} h={22} /></div>
+    <!-- Dungeonens egen High-Craft Pixel Art baggrund. -->
+    <div class="scene {d.id}"><SceneStrip zone={d.id} h={36} /></div>
     <div class="dnh">
       <div>
         <small>{zone.name}</small>
@@ -100,12 +102,12 @@
 
     <div class="foes">
       <div class="foe">
-        <span class="figs" aria-hidden="true">{#each zone.mobs as m (m.id)}<SpriteIcon id={m.id} scale={2} />{/each}</span>
+        <span class="figs" aria-hidden="true">{#each vis.mobs as m (m)}<SpriteIcon id={m} scale={2} />{/each}</span>
         <b>{ZD.rooms} rooms</b>
         <EnemyTags enemy={room} />
       </div>
       <div class="foe">
-        <span class="figs" aria-hidden="true"><SpriteIcon id={boss.look} scale={2} /></span>
+        <span class="figs" aria-hidden="true"><SpriteIcon id={vis.boss} scale={2} /></span>
         <b>{boss.name}<small>Boss</small></b>
         <EnemyTags enemy={boss} />
       </div>
@@ -141,8 +143,9 @@
       {#each d.relics as id (id)}
         {@const r = RELICS.find(x => x.id === id)!}
         {@const lv = game.zd.relics[id] ?? 0}
+        {@const iconSrc = hdIconUrl('relic-' + id)}
         <li class:missing={lv === 0}>
-          <span class="gem relic"><Icon name="relic" size={18} /></span>
+          <span class="gem relic">{#if iconSrc}<img class="hd-ic" src={iconSrc} alt="" />{:else}<Icon name="relic" size={18} />{/if}</span>
           <span class="what">
             <b>{r.name}<i>{lv}/{r.max}</i></b>
             <span>{relicText(id, lv)}{#if lv > 0 && lv < r.max}<em>&nbsp;→ {relicText(id, lv + 1).match(/\d+%/)?.[0]}</em>{/if}</span>
@@ -152,8 +155,9 @@
       {/each}
       {#each KEYSTONES.filter(k => k.id === d.keystone) as k (k.id)}
         {@const has = game.zd.keystones[k.id]}
+        {@const kSrc = hdIconUrl('keystone-' + k.id)}
         <li class:missing={!has} class="stone">
-          <span class="gem key"><Icon name="keystone" size={18} /></span>
+          <span class="gem key">{#if kSrc}<img class="hd-ic" src={kSrc} alt="" />{:else}<Icon name="keystone" size={18} />{/if}</span>
           <span class="what">
             <b>{k.name}<i>Keystone</i></b>
             <span>{keystoneText(k.id)}</span>
@@ -168,7 +172,9 @@
         <button type="button" class="kit" aria-expanded={picking} onclick={() => (picking = !picking)} aria-label="{hero.name}'s Keystone. Change it">
           <small>{hero.name}'s Keystone</small>
           <span class="kits">
-            {#if hero.keystone}<span class="ab stone"><Icon name="keystone" size={14} />{KEYSTONES.find(k => k.id === hero.keystone)!.name}</span>
+            {#if hero.keystone}
+              {@const eqSrc = hdIconUrl('keystone-' + hero.keystone)}
+              <span class="ab stone">{#if eqSrc}<img class="hd-ic sm" src={eqSrc} alt="" />{:else}<Icon name="keystone" size={14} />{/if}{KEYSTONES.find(k => k.id === hero.keystone)!.name}</span>
             {:else}<span class="ab none">Empty</span>{/if}
           </span>
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={picking ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'}/></svg>
@@ -205,13 +211,12 @@
 
   .dn { padding: 12px; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
   .dn.full { border-color: var(--gold); }
-  /* Scenen: zonens baggrund, afmættet og med et mørkt, køligt skær i Dungeonens egen tone. */
-  .scene { position: relative; margin: -12px -12px 0; --tint: #1c2458; }
-  .scene.grove { --tint: #10302c; }
-  .scene.vault { --tint: #34163c; }
-  .scene :global(canvas) { filter: saturate(.5) brightness(.72) contrast(1.1); }
-  .scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, var(--tint), color-mix(in srgb, var(--tint) 55%, #05030c)); mix-blend-mode: soft-light; opacity: .95; pointer-events: none; }
-  .scene::before { content: ''; position: absolute; inset: 0; z-index: 1; background: radial-gradient(120% 150% at 50% 0%, transparent 45%, rgba(5, 3, 12, .6)); pointer-events: none; }
+  /* Scenen: Dungeonens egen baggrund med en diskret vignet mod kortkanten. */
+  .scene { position: relative; margin: -12px -12px 0; }
+  .scene::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, transparent 62%, rgba(16, 12, 32, .55)); pointer-events: none; }
+  .hd-ic { width: 26px; height: 26px; object-fit: contain; image-rendering: pixelated; }
+  .hd-ic.sm { width: 16px; height: 16px; }
+  .missing .hd-ic { filter: grayscale(1) brightness(.42); opacity: .75; }
   .dnh { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
   .dnh b { font: 700 20px var(--f-mono); font-stretch: 112.5%; line-height: 1.15; }
   .runs { font: 600 11px var(--f-mono); color: var(--hero); white-space: nowrap; }

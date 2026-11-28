@@ -6,7 +6,7 @@
   // Spillet kører videre imens, så de andre helte farmer. Unlock-kort venter, til man er ude igen.
   // Udfaldet læses fra tilstanden og ikke kun fra hændelser, så det også passer, hvis fanen var skjult undervejs.
   import { onMount } from 'svelte';
-  import { DUNGEON, DUNGEON_UNLOCKS, abilitiesUnlocked, canEnterDungeon, dungeonFoe, enterDungeon, floorInfo, floorRooms, fmt, heroStats, leaveDungeon, type GameEvent } from '../core/index';
+  import { DUNGEON, DUNGEON_UNLOCKS, abilitiesUnlocked, canEnterDungeon, dungeonFoe, enterDungeon, floorRooms, fmt, heroStats, leaveDungeon, type GameEvent } from '../core/index';
   import { drawLane } from './battle/lane';
   import { SPEEDS, emit, game, go, onEvent, onFrame, save, ui } from './game.svelte';
   import { floorRewardParts } from './labels';
@@ -15,8 +15,6 @@
   const run = ui.run!;
   const floor = run.from;
   const rooms = floorRooms(floor);
-  /** Floor'ets zone. Når forsøget er slut, bliver banen her uden nogen fjende, selv om helten i kernen er på vej hjem til sin mob. */
-  const zone = floorInfo(floor).guard.zone;
   const hero = $derived(game.heroes.find(h => h.id === run.hero) ?? game.heroes[0]!);
   const inside = $derived(hero.fight.mode === 'dungeon');
   /** Rummet, helten står i (Guardianen er det sidste). Efter forsøget bliver det stående. */
@@ -51,7 +49,7 @@
   }
   onMount(() => {
     const offs = [
-      onFrame(() => { if (!over || performance.now() < freeze) drawLane(canvas, game, hero, true, inside ? null : zone); }),
+      onFrame(() => { if (!over || performance.now() < freeze) drawLane(canvas, game, hero, true, inside ? null : 'spire'); }),
       onEvent(e => {
         if (e.t === 'floor' && e.hero === run.hero && e.first) gold = e.gold;
         if (e.t === 'dungeonEnd' && e.hero === run.hero) end(e);
@@ -173,7 +171,7 @@
   @keyframes pop { from { transform: scale(.8); opacity: 0; } }
   .who { font: 600 12px var(--f-mono); color: var(--muted); }
   .who.good { color: var(--hero); }
-  canvas { display: block; width: 100%; height: 112px; border: 1.5px solid var(--accent); border-radius: 12px; transition: filter .8s ease; }
+  canvas { display: block; width: 100%; height: 136px; border: 1.5px solid var(--accent); border-radius: 12px; transition: filter .8s ease; }
   canvas.dim { filter: saturate(.3) brightness(.6); }
 
   .life, .result { min-height: 170px; display: flex; flex-direction: column; gap: 10px; }

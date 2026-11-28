@@ -5,8 +5,7 @@
   import { RARITIES, SHARDS, chestHero, chestSlots, equipShard, mobDef, setChestHero, shardSlot, unequipShard, type ShardId } from '../../core/index';
   import { game, save, ui } from '../game.svelte';
   import { RARITY_COLOR, SHARD_DESC, shardSource, shardText } from '../labels';
-  import PixelIcon from '../PixelIcon.svelte';
-  import { gemIcon } from './art';
+  import { hdShardUrl } from '../art/hd';
 
   const id = $derived(ui.chest.shard as ShardId);
   const def = $derived(SHARDS.find(d => d.id === id)!);
@@ -48,7 +47,7 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shard-title">
     <span class="grip" aria-hidden="true"></span>
     <header>
-      <span class="ico"><PixelIcon src={gemIcon(id)} scale={5} /></span>
+      <span class="ico"><img class="hd-shard-big" src={hdShardUrl(id)} alt="" /></span>
       <div class="idn">
         <b id="shard-title">{def.name} Shard</b>
         <span class:zero={!n}>×{n} in stock</span>
@@ -98,6 +97,7 @@
   .grip { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--rule); flex: none; }
   header { display: flex; gap: 12px; align-items: center; }
   .ico { flex: none; width: 62px; height: 74px; border: 2px solid #544a7e; border-radius: 12px; background: var(--bg); display: grid; place-items: center; }
+  .hd-shard-big { width: 46px; height: 52px; object-fit: contain; image-rendering: pixelated; }
   .idn { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .idn b { font: 700 18px var(--f-mono); }
   .idn span { font: 600 12px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }

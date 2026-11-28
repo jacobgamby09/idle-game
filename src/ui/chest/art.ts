@@ -3,6 +3,7 @@
 // Åbningens drama følger kistens rarity: en Normal er hurtig, og en Legendary eller Mythic er tung og lang.
 // Alt, hvad en åbning giver, er afgjort og givet af kernen, før animationen starter (openChest i core/chest.ts). Her vises det bare.
 import { RARITIES, type ChestLoot, type ChestOpening, type ShardId } from '../../core/index';
+import { hdChest, hdShard, hdSolid } from '../art/hd';
 
 export interface Pal { out: string; a: string; b: string; c: string; band: string; bandL: string; lock: string; in: string }
 export interface RarityArt {
@@ -173,11 +174,38 @@ export function createStage(cv: HTMLCanvasElement, view: () => StageView, hooks:
   }
   function drawChest(time: number): void {
     const ri = dispRi(), gh = ghost(), p = gh ? GHOST : art(ri).pal, bw = 46, bh = 22;
-    // En Mythic kiste svæver lidt over gulvet.
     const float = ri === 4 && !gh && !stage.reduced ? 2 + Math.round(Math.sin(time * 2)) : 0;
     const lift0 = Math.round(anim.hop) + float;
     const ox = CX - bw / 2 + Math.round(anim.wob), oy = FLOOR - bh - lift0;
     x.globalAlpha = .45; R('#000000', CX - 24 + anim.wob * .3 + lift0, FLOOR, 48 - lift0 * 2, 2); x.globalAlpha = 1;
+
+    // Brug High-Craft Pixel Art kisten for den aktuelle rarity (med åbnings-pop, glød og hit-flash).
+    const img = hdChest(ri);
+    if (img) {
+      const chH = 42;
+      const chW = Math.round(img.naturalWidth * (chH / img.naturalHeight));
+      const popScale = 1 + anim.lid * 0.14;
+      const dw = Math.round(chW * popScale);
+      const dh = Math.round(chH * popScale);
+      const dx = Math.round(CX - dw / 2 + anim.wob);
+      const dy = Math.round(FLOOR - dh - lift0 - Math.round(anim.lid * 4) + 2);
+      if (anim.lid > .05) {
+        x.globalAlpha = Math.min(.9, .45 + fx.glow);
+        R(fx.glowCol, dx + 6, dy + 2, dw - 12, Math.max(4, Math.round(dh * .35)));
+        R('#ffffff', dx + 12, dy + 4, Math.max(4, dw - 24), 4);
+        x.globalAlpha = 1;
+      }
+      const src = gh ? hdSolid(img, '#261c4a') : anim.lock > 0 ? hdSolid(img, '#ffffff') : img;
+      x.drawImage(src, dx, dy, dw, dh);
+      if (!gh && anim.charge > 0 && anim.cri >= 2 && anim.lid < .05) {
+        const col = art(anim.cri).col;
+        x.globalAlpha = Math.min(.75, anim.charge * .7);
+        R(col, dx + 6, dy + Math.round(dh * .48), dw - 12, 2);
+        x.globalAlpha = 1;
+      }
+      return;
+    }
+
     const lidH = Math.round(12 - 5 * anim.lid), lift = Math.round(13 * anim.lid);
     // Åbningen: mørkt indre med lys i kistens farve.
     if (anim.lid > .05) {
@@ -230,7 +258,15 @@ export function createStage(cv: HTMLCanvasElement, view: () => StageView, hooks:
       if (!s.id || !s.on) return;
       const k = run ? anim.gems : 0, bob = Math.round(Math.sin(time * 3 + i));
       const gx = sx + (CX - sx) * k * k, gy = FLOOR + 1 + bob + (FLOOR - 22 - (FLOOR + 1)) * k;
-      if (k < 1) gem(x, s.id, gx, gy);
+      if (k < 1) {
+        const sImg = hdShard(s.id);
+        if (sImg) {
+          const sh = 14, sw = Math.round(sImg.naturalWidth * (sh / sImg.naturalHeight));
+          x.drawImage(sImg, Math.round(gx - sw / 2), Math.round(gy - sh / 2 - 2), sw, sh);
+        } else {
+          gem(x, s.id, gx, gy);
+        }
+      }
       if (k > 0 && k < 1 && Math.random() < .6) fx.parts.push({ x: gx, y: gy, vx: (Math.random() - .5) * 20, vy: -10 - Math.random() * 20, t: 0, life: .25, col: SHARD_ART[s.id].light, s: 1, g: 0 });
     });
   }

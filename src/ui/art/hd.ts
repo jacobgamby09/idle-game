@@ -1,0 +1,387 @@
+// High-Craft Pixel Art asset registry — komplet World 1 (Batches 1-4: alle 68 assets).
+// Importeret statisk som optimerede Retina WebP, så Vite + vite-plugin-singlefile automatisk indlejrer dem i dist/index.html.
+import type { RareKind, ShardId, ZdId } from '../../core/index';
+
+import bgCaves from './assets/backgrounds/bg-caves.webp';
+import bgForest from './assets/backgrounds/bg-forest.webp';
+import bgHollowGrove from './assets/backgrounds/bg-hollow-grove.webp';
+import bgMeadow from './assets/backgrounds/bg-meadow.webp';
+import bgSunkenCrypt from './assets/backgrounds/bg-sunken-crypt.webp';
+import bgTheSpire from './assets/backgrounds/bg-the-spire.webp';
+import bgWyrmsVault from './assets/backgrounds/bg-wyrms-vault.webp';
+
+import heroAric from './assets/heroes/hero-aric.webp';
+import heroBryn from './assets/heroes/hero-bryn.webp';
+
+import heroAricStag from './assets/mounts/hero-aric-stag.webp';
+import heroBrynStag from './assets/mounts/hero-bryn-stag.webp';
+import mountStag from './assets/mounts/mount-stag.webp';
+import mountStagWild from './assets/mounts/mount-stag-wild.webp';
+
+import bossBoneBrute from './assets/bosses/boss-bone-brute.webp';
+import bossBrambleLord from './assets/bosses/boss-bramble-lord.webp';
+import bossCaveWyrm from './assets/bosses/boss-cave-wyrm.webp';
+import bossElderTreant from './assets/bosses/boss-elder-treant.webp';
+import bossMeadowBrute from './assets/bosses/boss-meadow-brute.webp';
+import bossVaultWyrm from './assets/bosses/boss-vault-wyrm.webp';
+import bossWarden from './assets/bosses/boss-warden.webp';
+
+import mobBat from './assets/mobs/mob-bat.webp';
+import mobBear from './assets/mobs/mob-bear.webp';
+import mobBoar from './assets/mobs/mob-boar.webp';
+import mobCryptGhoul from './assets/mobs/mob-crypt-ghoul.webp';
+import mobCryptSkeleton from './assets/mobs/mob-crypt-skeleton.webp';
+import mobEmberDrake from './assets/mobs/mob-ember-drake.webp';
+import mobGolem from './assets/mobs/mob-golem.webp';
+import mobGroveHornet from './assets/mobs/mob-grove-hornet.webp';
+import mobSlime from './assets/mobs/mob-slime.webp';
+import mobSpider from './assets/mobs/mob-spider.webp';
+import mobThornSpriggan from './assets/mobs/mob-thorn-spriggan.webp';
+import mobTreant from './assets/mobs/mob-treant.webp';
+import mobVaultSentinel from './assets/mobs/mob-vault-sentinel.webp';
+import mobWolf from './assets/mobs/mob-wolf.webp';
+import mobWraith from './assets/mobs/mob-wraith.webp';
+
+// Batch 4 — alle 33 ikoner (Chests, Currencies, Shards, Relics, Keystones, Abilities, Gear)
+import iconAbilityBash from './assets/icons/icon-ability-bash.webp';
+import iconAbilityFlurry from './assets/icons/icon-ability-flurry.webp';
+import iconAbilityLust from './assets/icons/icon-ability-lust.webp';
+import iconAbilityPower from './assets/icons/icon-ability-power.webp';
+import iconAbilityWind from './assets/icons/icon-ability-wind.webp';
+import iconChestEpic from './assets/icons/icon-chest-epic.webp';
+import iconChestLegendary from './assets/icons/icon-chest-legendary.webp';
+import iconChestMythic from './assets/icons/icon-chest-mythic.webp';
+import iconChestNormal from './assets/icons/icon-chest-normal.webp';
+import iconChestRare from './assets/icons/icon-chest-rare.webp';
+import iconCurrencyGold from './assets/icons/icon-currency-gold.webp';
+import iconCurrencyKey from './assets/icons/icon-currency-key.webp';
+import iconCurrencyMark from './assets/icons/icon-currency-mark.webp';
+import iconCurrencyScroll from './assets/icons/icon-currency-scroll.webp';
+import iconGearAmulet from './assets/icons/icon-gear-amulet.webp';
+import iconGearArmor from './assets/icons/icon-gear-armor.webp';
+import iconGearShield from './assets/icons/icon-gear-shield.webp';
+import iconGearWeapon from './assets/icons/icon-gear-weapon.webp';
+import iconKeystoneEcho from './assets/icons/icon-keystone-echo.webp';
+import iconKeystoneMomentum from './assets/icons/icon-keystone-momentum.webp';
+import iconKeystoneThorns from './assets/icons/icon-keystone-thorns.webp';
+import iconRelicBoneCharm from './assets/icons/icon-relic-bone-charm.webp';
+import iconRelicCryptSignet from './assets/icons/icon-relic-crypt-signet.webp';
+import iconRelicGroveDew from './assets/icons/icon-relic-grove-dew.webp';
+import iconRelicHuntersFang from './assets/icons/icon-relic-hunters-fang.webp';
+import iconRelicVaultKeyring from './assets/icons/icon-relic-vault-keyring.webp';
+import iconRelicWyrmscaleCloak from './assets/icons/icon-relic-wyrmscale-cloak.webp';
+import iconShardCxp from './assets/icons/icon-shard-cxp.webp';
+import iconShardEcho from './assets/icons/icon-shard-echo.webp';
+import iconShardGear from './assets/icons/icon-shard-gear.webp';
+import iconShardGold from './assets/icons/icon-shard-gold.webp';
+import iconShardHero from './assets/icons/icon-shard-hero.webp';
+import iconShardScroll from './assets/icons/icon-shard-scroll.webp';
+
+export type HdBgId = 'meadow' | 'forest' | 'caves' | 'crypt' | 'grove' | 'vault' | 'spire';
+
+const BG_URLS: Record<HdBgId, string> = {
+  meadow: bgMeadow,
+  forest: bgForest,
+  caves: bgCaves,
+  crypt: bgSunkenCrypt,
+  grove: bgHollowGrove,
+  vault: bgWyrmsVault,
+  spire: bgTheSpire,
+};
+
+const HERO_URLS: readonly string[] = [heroAric, heroBryn];
+
+const MOUNT_URLS: Record<string, { ride: string; wild: string; mounted: readonly string[] }> = {
+  stag: { ride: mountStag, wild: mountStagWild, mounted: [heroAricStag, heroBrynStag] },
+};
+
+const CHEST_RARITY_URLS: readonly string[] = [
+  iconChestNormal,
+  iconChestRare,
+  iconChestEpic,
+  iconChestLegendary,
+  iconChestMythic,
+];
+
+const SHARD_URLS: Record<ShardId, string> = {
+  cxp: iconShardCxp,
+  gold: iconShardGold,
+  scroll: iconShardScroll,
+  gear: iconShardGear,
+  hero: iconShardHero,
+  echo: iconShardEcho,
+};
+
+const ENEMY_URLS: Record<string, string> = {
+  // Zone 1 - Meadow
+  slime: mobSlime,
+  wolf: mobWolf,
+  boar: mobBoar,
+  'meadow-boss': bossMeadowBrute,
+  // Zone 2 - Forest
+  spider: mobSpider,
+  bear: mobBear,
+  treant: mobTreant,
+  'forest-boss': bossElderTreant,
+  // Zone 3 - Caves
+  bat: mobBat,
+  golem: mobGolem,
+  wraith: mobWraith,
+  'caves-boss': bossCaveWyrm,
+  'warden-1': bossWarden,
+  // Zone Dungeon 1 - Sunken Crypt
+  'crypt-skeleton': mobCryptSkeleton,
+  'crypt-ghoul': mobCryptGhoul,
+  'crypt-boss': bossBoneBrute,
+  // Zone Dungeon 2 - Hollow Grove
+  'thorn-spriggan': mobThornSpriggan,
+  'grove-hornet': mobGroveHornet,
+  'grove-boss': bossBrambleLord,
+  // Zone Dungeon 3 - Wyrm's Vault
+  'ember-drake': mobEmberDrake,
+  'vault-sentinel': mobVaultSentinel,
+  'vault-boss': bossVaultWyrm,
+};
+
+const BOSS_IDS = new Set([
+  'meadow-boss', 'forest-boss', 'caves-boss', 'warden-1',
+  'crypt-boss', 'grove-boss', 'vault-boss',
+]);
+
+export const ICON_URLS: Record<string, string> = {
+  // Chests
+  'chest-normal': iconChestNormal,
+  'chest-rare': iconChestRare,
+  'chest-epic': iconChestEpic,
+  'chest-legendary': iconChestLegendary,
+  'chest-mythic': iconChestMythic,
+  crate: iconChestLegendary,
+  // Currencies
+  coin: iconCurrencyGold,
+  scroll: iconCurrencyScroll,
+  mark: iconCurrencyMark,
+  key: iconCurrencyKey,
+  // Relics
+  'relic-bone': iconRelicBoneCharm,
+  'relic-signet': iconRelicCryptSignet,
+  'relic-fang': iconRelicHuntersFang,
+  'relic-dew': iconRelicGroveDew,
+  'relic-cloak': iconRelicWyrmscaleCloak,
+  'relic-keyring': iconRelicVaultKeyring,
+  // Keystones
+  'keystone-momentum': iconKeystoneMomentum,
+  'keystone-echo': iconKeystoneEcho,
+  'keystone-thorns': iconKeystoneThorns,
+  // Abilities (både AbilityId og IconName-nøgler)
+  'ability-power': iconAbilityPower,
+  'ability-flurry': iconAbilityFlurry,
+  'ability-wind': iconAbilityWind,
+  'ability-bash': iconAbilityBash,
+  'ability-lust': iconAbilityLust,
+  apower: iconAbilityPower,
+  aflurry: iconAbilityFlurry,
+  awind: iconAbilityWind,
+  abash: iconAbilityBash,
+  alust: iconAbilityLust,
+  // Gear slots (både SlotId og IconName-nøgler)
+  'gear-weapon': iconGearWeapon,
+  'gear-armor': iconGearArmor,
+  'gear-amulet': iconGearAmulet,
+  'gear-shield': iconGearShield,
+  sword: iconGearWeapon,
+  chest: iconGearArmor,
+  amulet: iconGearAmulet,
+  shield: iconGearShield,
+  // Shards
+  'shard-cxp': iconShardCxp,
+  'shard-gold': iconShardGold,
+  'shard-scroll': iconShardScroll,
+  'shard-gear': iconShardGear,
+  'shard-hero': iconShardHero,
+  'shard-echo': iconShardEcho,
+};
+
+export interface DelveVisual {
+  bg: HdBgId;
+  boss: string;
+  mobs: readonly [string, string];
+}
+
+export const DELVE_VISUALS: Record<ZdId, DelveVisual> = {
+  crypt: { bg: 'crypt', boss: 'crypt-boss', mobs: ['crypt-skeleton', 'crypt-ghoul'] },
+  grove: { bg: 'grove', boss: 'grove-boss', mobs: ['thorn-spriggan', 'grove-hornet'] },
+  vault: { bg: 'vault', boss: 'vault-boss', mobs: ['ember-drake', 'vault-sentinel'] },
+};
+
+/** Visuel fjende-id for et rum i en Zone Dungeon (unikke dungeon-mobs & dungeon-boss). */
+export function delveEnemyLook(id: ZdId, room: number, guard: boolean): string {
+  const v = DELVE_VISUALS[id];
+  return guard ? v.boss : v.mobs[(Math.max(1, room) - 1) % v.mobs.length]!;
+}
+
+export const isHdBoss = (id: string): boolean => BOSS_IDS.has(id);
+export const hdBgUrl = (id: string): string | null => (BG_URLS as Record<string, string>)[id] ?? null;
+export const hdEnemyUrl = (id: string): string | null => ENEMY_URLS[id] ?? null;
+export const hdHeroUrl = (variant: number): string => HERO_URLS[Math.max(0, variant) % HERO_URLS.length]!;
+export const hdMountUrl = (id: string, kind: 'ride' | 'wild'): string | null => MOUNT_URLS[id]?.[kind] ?? null;
+export const hdMountedHeroUrl = (mountId: string, variant: number): string | null => {
+  const list = MOUNT_URLS[mountId]?.mounted;
+  return list ? list[Math.max(0, variant) % list.length]! : null;
+};
+export const hdChestUrl = (rarity = 0): string => CHEST_RARITY_URLS[Math.max(0, Math.min(CHEST_RARITY_URLS.length - 1, rarity))]!;
+export const hdShardUrl = (id: ShardId): string => SHARD_URLS[id];
+export const hdIconUrl = (key: string): string | null => ICON_URLS[key] ?? null;
+
+// ---------- billedcache (synkron opslag efter indlæsning) ----------
+const imgCache = new Map<string, HTMLImageElement>();
+
+function loadImg(url: string | null): HTMLImageElement | null {
+  if (!url || typeof Image === 'undefined') return null;
+  let img = imgCache.get(url);
+  if (!img) {
+    img = new Image();
+    img.src = url;
+    imgCache.set(url, img);
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+export const hdBg = (id: string): HTMLImageElement | null => loadImg(hdBgUrl(id));
+export const hdHero = (variant: number): HTMLImageElement | null => loadImg(hdHeroUrl(variant));
+export const hdMount = (id: string, kind: 'ride' | 'wild'): HTMLImageElement | null => loadImg(hdMountUrl(id, kind));
+export const hdMountedHero = (mountId: string, variant: number): HTMLImageElement | null => loadImg(hdMountedHeroUrl(mountId, variant));
+export const hdEnemy = (id: string): HTMLImageElement | null => loadImg(hdEnemyUrl(id));
+export const hdChest = (rarity = 0): HTMLImageElement | null => loadImg(hdChestUrl(rarity));
+export const hdShard = (id: ShardId): HTMLImageElement | null => loadImg(hdShardUrl(id));
+
+/** Forudindlæs alle HD-assets i baggrunden ved opstart, så første frame aldrig blinker. */
+export function preloadHdAssets(): void {
+  if (typeof Image === 'undefined') return;
+  for (const url of [
+    ...Object.values(BG_URLS),
+    ...HERO_URLS,
+    ...Object.values(MOUNT_URLS).flatMap(m => [m.ride, m.wild, ...m.mounted]),
+    ...Object.values(ENEMY_URLS),
+    ...CHEST_RARITY_URLS,
+    ...Object.values(SHARD_URLS),
+    ...Object.values(ICON_URLS),
+  ]) {
+    loadImg(url);
+  }
+}
+
+// ---------- afledte effekter (hit-flash, silhuet, Elite-aura, Golden-skær) ----------
+const derivedCache = new Map<string, HTMLCanvasElement>();
+
+function makeCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const x = c.getContext('2d')!;
+  x.imageSmoothingEnabled = false;
+  return [c, x];
+}
+
+/** Hvid hit-flash eller farvet silhuet (bruges til skade-blink og låste mobs). */
+export function hdSolid(img: HTMLImageElement, color: string): HTMLCanvasElement {
+  const key = `solid:${color}:${img.src.slice(-36)}`;
+  let c = derivedCache.get(key);
+  if (!c) {
+    const [cv, x] = makeCanvas(img.naturalWidth, img.naturalHeight);
+    x.drawImage(img, 0, 0);
+    x.globalCompositeOperation = 'source-in';
+    x.fillStyle = color;
+    x.fillRect(0, 0, cv.width, cv.height);
+    c = cv;
+    derivedCache.set(key, c);
+  }
+  return c;
+}
+
+/** Udvidet kontur-glød bag en Elite- eller Golden-fjende. */
+export function hdAura(img: HTMLImageElement, color: string): HTMLCanvasElement {
+  const key = `aura:${color}:${img.src.slice(-36)}`;
+  let c = derivedCache.get(key);
+  if (!c) {
+    const pad = 3;
+    const solid = hdSolid(img, color);
+    const [cv, x] = makeCanvas(img.naturalWidth + pad * 2, img.naturalHeight + pad * 2);
+    for (let dy = -pad; dy <= pad; dy += 2) {
+      for (let dx = -pad; dx <= pad; dx += 2) {
+        if (dx === 0 && dy === 0) continue;
+        x.drawImage(solid, pad + dx, pad + dy);
+      }
+    }
+    c = cv;
+    derivedCache.set(key, c);
+  }
+  return c;
+}
+
+/** Farvetone til Golden Mob (gylden glans) eller Elite (subtil lilla skær). */
+export function hdRareSprite(img: HTMLImageElement, rare: RareKind): HTMLCanvasElement {
+  const key = `rare:${rare}:${img.src.slice(-36)}`;
+  let c = derivedCache.get(key);
+  if (!c) {
+    const [cv, x] = makeCanvas(img.naturalWidth, img.naturalHeight);
+    x.drawImage(img, 0, 0);
+    x.globalCompositeOperation = 'source-atop';
+    if (rare === 'golden') {
+      x.fillStyle = 'rgba(255, 214, 72, 0.52)';
+      x.fillRect(0, 0, cv.width, cv.height);
+    } else {
+      x.fillStyle = 'rgba(182, 114, 255, 0.22)';
+      x.fillRect(0, 0, cv.width, cv.height);
+    }
+    c = cv;
+    derivedCache.set(key, c);
+  }
+  return c;
+}
+
+/**
+ * Tegner en 16:9 HD-baggrund på et canvas, så gulvlinjen (82,5 % nede i kunstværket)
+ * altid lander præcis på `floorY` uden forvrængning.
+ * Med `scrollPx > 0` (zoner i bevægelse) ruller baggrunden sømløst ved spejlet gentagelse.
+ */
+export function drawHdBg(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  w: number,
+  h: number,
+  floorY: number,
+  scrollPx = 0,
+): void {
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  const scaleW = w / iw;
+  const scaleTop = floorY / (ih * 0.825);
+  const scaleBot = (h - floorY) / (ih * 0.175);
+  const scale = Math.max(scaleW, scaleTop, scaleBot);
+  const dw = Math.ceil(iw * scale);
+  const dh = Math.ceil(ih * scale);
+  const dy = Math.round(floorY - dh * 0.825);
+
+  ctx.imageSmoothingEnabled = false;
+  if (scrollPx === 0) {
+    const dx = Math.round((w - dw) / 2);
+    ctx.drawImage(img, dx, dy, dw, dh);
+    return;
+  }
+
+  const period = dw * 2;
+  const off = ((Math.floor(scrollPx) % period) + period) % period;
+  for (let tile = -1; tile <= Math.ceil(w / dw) + 1; tile++) {
+    const x = tile * dw - off;
+    if (x + dw < 0 || x > w) continue;
+    const flipped = ((tile % 2) + 2) % 2 === 1;
+    if (flipped) {
+      ctx.save();
+      ctx.translate(x + dw, dy);
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, 0, 0, dw, dh);
+      ctx.restore();
+    } else {
+      ctx.drawImage(img, x, dy, dw, dh);
+    }
+  }
+}

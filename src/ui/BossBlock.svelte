@@ -31,7 +31,7 @@
 
 <div class="boss" class:compact>
   <div class="row">
-    <span class="name"><SpriteIcon id={boss.id} scale={compact ? 1 : 2} /> {boss.name}</span>
+    <span class="name"><SpriteIcon id={boss.id} scale={compact ? 1.5 : 2} /> {boss.name}</span>
     {#if status === 'defeated'}
       <span class="chip ok">Defeated</span>
     {:else}
