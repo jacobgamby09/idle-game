@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asset Pack Preview — Dungeons &amp; The Spire (Blend, baseline)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Martian+Mono:wght@400;600;700&display=swap">
+<style>
+  :root {
+    --bg: #12111d;
+    --surface: #1b192b;
+    --ink: #eef0f7;
+    --muted: #989cb4;
+    --rule: #322f4d;
+    --hero: #4fe0a8;
+    --accent: #8c99ff;
+    --gold: #ffd24a;
+    --f-ui: "Hanken Grotesk", system-ui, sans-serif;
+    --f-mono: "Martian Mono", ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f-ui); line-height: 1.45; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 24px 16px 64px; display: flex; flex-direction: column; gap: 28px; }
+  header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px; border-bottom: 1.5px solid var(--rule); padding-bottom: 14px; }
+  h1 { margin: 0; font: 700 20px var(--f-mono); }
+  .sub { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  h2 { margin: 0 0 10px; font: 700 12px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn { font: 600 12px var(--f-mono); padding: 7px 11px; border-radius: 8px; border: 1.5px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
+  .btn[aria-pressed="true"] { border-color: var(--accent); background: #262952; color: #fff; }
+  .lanes { display: flex; flex-direction: column; gap: 14px; }
+  .lane-card { background: var(--surface); border: 1.5px solid var(--rule); border-radius: 12px; overflow: hidden; }
+  .lane-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--rule); }
+  .lane-head b { font: 700 14px var(--f-mono); }
+  .lane-head span { font: 600 11px var(--f-mono); color: var(--muted); }
+  .lane-card canvas { display: block; width: 100%; height: 112px; image-rendering: pixelated; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+  .scard { background: var(--surface); border: 1.5px solid var(--rule); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+  .stage { width: 112px; height: 112px; border-radius: 10px; display: grid; place-items: center; border: 1px solid var(--rule); }
+  .stage canvas { image-rendering: pixelated; }
+  .sname { font: 700 13px var(--f-mono); }
+  .smeta { font: 600 10px var(--f-mono); color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+  .sdesc { font-size: 12px; color: var(--muted); }
+  .ok { color: var(--hero); font: 600 11px var(--f-mono); }
+  .err { color: #ff6b6b; font: 700 11px var(--f-mono); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>New Pixel-Art Assets · Blend, baseline</h1>
+      <p class="sub">4 nye parallakse-baggrunde (Dungeons &amp; The Spire), 6 nye 16×16 mobs og 3 nye 24×24 bosser — klar til <code>src/ui/art/</code>.</p>
+    </div>
+    <div class="controls">
+      <button type="button" class="btn" id="btn-walk" aria-pressed="true">Scroll: Walking</button>
+      <button type="button" class="btn" id="btn-mode" aria-pressed="false">Variant: Normal</button>
+      <span id="status" class="ok"></span>
+    </div>
+  </header>
+
+  <section>
+    <h2>1. Nye Baggrunde i aktion (56px intern højde, 2× pixel-skala)</h2>
+    <div class="lanes" id="lanes"></div>
+  </section>
+
+  <section>
+    <h2>2. Nye Dungeon Mobs (16 × 16 · 4× zoom)</h2>
+    <div class="grid" id="mobs"></div>
+  </section>
+
+  <section>
+    <h2>3. Nye Dungeon Bosser (24 × 24 spejlet · 4× zoom)</h2>
+    <div class="grid" id="bosses"></div>
+  </section>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- pixels.ts hjælpere (1:1 med spillets kode) ----------
+  function mk(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const x = c.getContext('2d');
+    x.imageSmoothingEnabled = false;
+    return { c, x };
+  }
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  function mix(a, b, k) {
+    const A = rgb(a), B = rgb(b);
+    return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join('');
+  }
+  function raster(rows, pal) {
+    const w = rows[0].length, s = mk(w, rows.length);
+    rows.forEach((r, y) => {
+      for (let i = 0; i < w; i++) {
+        const col = pal[r[i]];
+        if (!col) continue;
+        s.x.fillStyle = col;
+        s.x.fillRect(i, y, 1, 1);
+      }
+    });
+    return s.c;
+  }
+  const mirror = half => half.map(r => r + [...r].reverse().join(''));
+
+  // ---------- Hero (eksisterende 16×16 til skala-sammenligning i banen) ----------
+  const HERO_TOP = [
+    '......xxx.......',
+    '.....oooooo.....',
+    '....ommmmmmo.o..',
+    '....ommmmmmooco.',
+    '....onnooeoooco.',
+    '....onmmmmmooco.',
+    '.....onnnno.oco.',
+    '...oxxxxxxoooco.',
+    '..oxbbbbbbbonnno',
+    '..oxbbbbbbbbsao.',
+    '..oxabbbbbbooo..',
+    '..oxoaaaaaao....',
+    '...oonnonno.....',
+  ];
+  const HERO = [
+    [...HERO_TOP, '....onnonno.....', '....oaaoaao.....', '....oooooooo....'],
+    [...HERO_TOP, '...onnoo.onno...', '...oaao..oaao...', '...oooo..ooooo..'],
+  ];
+  const HERO_PAL = { m: '#d9dcea', n: '#8a8fb5', e: '#ffffff', x: '#4fe0a8', b: '#3f46a0', a: '#2b2c68', s: '#f2c4a0', c: '#fff0c8' };
+
+  // ---------- 6 NYE DUNGEON MOBS (16 × 16, vender mod venstre) ----------
+  const E = '................';
+
+  const SKELETON = [[
+    '.....oooooo.....',
+    '....occcccco....',
+    '....ocbccbco....',
+    '.o..oebcoeco....',
+    'oco.occcccco....',
+    'oco..oaooao.....',
+    'oco...oooo......',
+    'odoooobbbboo....',
+    '.oo.obcbcbbooo..',
+    '....obbbbbbddo..',
+    '....obcbcboddo..',
+    '....ooaaaaoooo..',
+    '.....obboobbo...',
+    '.....obboobbo...',
+    '....oaao.oaao...',
+    '....oooo.oooo...',
+  ]];
+
+  const GHOUL = [
+    [
+      E, E, E,
+      '.....ooooooo....',
+      '...oobbbbbboo...',
+      '..obbbccccbbbo..',
+      '.obbeobbbbbbboo.',
+      '.obbbbbaabbbbbo.',
+      'oddbbbbaabbbbbao',
+      'oddo.obbbbbbaao.',
+      '.oo..obbbbbbbao.',
+      '....obbooobbao..',
+      '...obbo..obbao..',
+      '..odbo....oabo..',
+      '..ooo.....oaao..',
+      '..........oooo..',
+    ],
+    [
+      E, E, E, E,
+      '....ooooooo.....',
+      '..oobbbbbboo....',
+      '.obbbccccbbboo..',
+      'obbeobbbbbbbbbo.',
+      'obbbbbaabbbbbbao',
+      'oddoobbaabbbbaao',
+      '.oo.oobbbbbbaao.',
+      '....obbooobbao..',
+      '...obbo...obbo..',
+      '..odbo....oabo..',
+      '..ooo.....oaao..',
+      '..........oooo..',
+    ],
+  ];
+
+  const SPRIGGAN = [[
+    '....oo....oo....',
+    '...oddo..oddo...',
+    '....oddooodo....',
+    '...ooddddddoo...',
+    '..odfdddddddo...',
+    '...oobbbbbboo...',
+    '..obbebbbebbo...',
+    '..obbbfffbbbo...',
+    '.oobbbfffbbboo..',
+    'obboabfffbaobbo.',
+    '.oo.oabbbao.oo..',
+    '.....oabao......',
+    '....oobaboo.....',
+    '....ob.o.bo.....',
+    '.....o...o......',
+    E,
+  ]];
+
+  const HORNET = [
+    [
+      '......oo..oo....',
+      '.....occoocco...',
+      '....occcoccco...',
+      '.....occccco....',
+      '......ooooo.....',
+      '..ooooobbbboo...',
+      '.obebbobabbbbo..',
+      'obbbbobbbabbbo..',
+      'obbbbobabbbbbao.',
+      '.ooboobbbabbbbao',
+      '..oo..oobabbbbo.',
+      '.......ooaaaaoo.',
+      '.........ooooo..',
+      E, E, E,
+    ],
+    [
+      E, E, E, E,
+      '..ooooobbbboo...',
+      '.obebbobabbbbo..',
+      'obbbbobbbabbbo..',
+      'obbbbobabbbbbao.',
+      '.ooboobcccbabbao',
+      '..oo.occcccbbbo.',
+      '....occcocccaoo.',
+      '.....oo..oooo...',
+      E, E, E, E,
+    ],
+  ];
+
+  const DRAKE = [
+    [
+      '......o..oo.....',
+      '.....odoodo.....',
+      '....oobbbbo..oo.',
+      '..oobbbbbbboobbo',
+      '.obebbbbbbbobbao',
+      'obbbbbbbbbbobao.',
+      'occcbbbbbbbbao..',
+      '.ooobbbccbbbo...',
+      '...obbccccbbo...',
+      '...obbbccbbbao..',
+      '...obbbbbbbbao.o',
+      '..oabboooabbao.o',
+      '..oabo...oabooo.',
+      '..oabo...oabbo..',
+      '.oaao....oaao...',
+      '.oooo....oooo...',
+    ],
+    [
+      E,
+      '......o..oo.....',
+      '.....odoodo.....',
+      '....oobbbbo.....',
+      '..oobbbbbbbbo...',
+      '.obebbbbbbbbboo.',
+      'obbbbbbbbbbbaabo',
+      'occcbbbbbbbaabbo',
+      '.ooobbbccbbbaoo.',
+      '...obbccccbbo...',
+      '...obbbccbbbao.o',
+      '..oabboooabbao.o',
+      '..oabo...oabooo.',
+      '..oabo...oabbo..',
+      '.oaao....oaao...',
+      '.oooo....oooo...',
+    ],
+  ];
+
+  const SENTINEL = [[
+    '.o....oooo......',
+    'odo..oddddo.....',
+    'oddo..oooo......',
+    'oddo.obbbbo.....',
+    'oddo.obeebo.....',
+    '.oo..oabbao.....',
+    '.o..oobbbboo....',
+    '.o.obdbbbbddo...',
+    '.ooobbbddbbbo...',
+    '.oo.obbddbbbo...',
+    '.o..oabbbbaao...',
+    '.o..ooooooooo...',
+    '.o...obboobbo...',
+    '.o...oaboobbo...',
+    '.o..oaao.oaao...',
+    '.o..oooo.oooo...',
+  ]];
+
+  // ---------- 3 NYE DUNGEON BOSSER (24 × 24 spejlet fra 12-tegns venstre halvdel) ----------
+  const BONE_BRUTE = [mirror([
+    '............',
+    '...oo.......',
+    '..oddo......',
+    '..odddo.oooo',
+    '...oddoocccc',
+    '....oooccccc',
+    '......ocbccc',
+    '......oceecc',
+    '......occcbc',
+    '.......oaoao',
+    '..oooo.ooooo',
+    '.oddddoobbbb',
+    'odddddbobcbc',
+    'odaaadobbbff',
+    '.oaaaaoobcff',
+    '..oooo.obbbb',
+    '..obbo.obcbc',
+    '..obbo.oaaao',
+    '..oddo.odddd',
+    '...oo..obbbb',
+    '......oabboo',
+    '......oabbo.',
+    '.....oaabbo.',
+    '.....oooooo.',
+  ])];
+
+  const BRAMBLE_LORD = [mirror([
+    '.o...o......',
+    'odo..oo.....',
+    '.odoodo.....',
+    '..odddo.oooo',
+    '...oodoobbbb',
+    '....ooobbbbb',
+    '...oodbbbbbb',
+    '..oddbbeebbb',
+    '..oodbbbbbbb',
+    '....oobbbbcc',
+    '.ooooaabbbcc',
+    'odddooabbbbb',
+    'odddbbobbbff',
+    'odabbbobffff',
+    '.oabbbobbbff',
+    '..oabbobbbbb',
+    '..oabboabbbb',
+    '..odddoabbbb',
+    '...ooo.oabbb',
+    '......ooabbb',
+    '.....oaabboo',
+    '....oaabbo..',
+    '...ooaabbo..',
+    '...ooooooo..',
+  ])];
+
+  const VAULT_WYRM = [mirror([
+    '.......o....',
+    '......odo...',
+    '.....oddo.oo',
+    '.....oodobbb',
+    '.oo...oobbbb',
+    'obbo..obbbbb',
+    'obbbo.obeebb',
+    'obbbboobbbbc',
+    'obabbbobbbcc',
+    'obaabboobccc',
+    'obaabbooobbb',
+    '.oaabbboobff',
+    '.ooaabboobff',
+    '..ooabboobff',
+    '...ooooobbbb',
+    '....oabbbbdd',
+    '....oabbbbdd',
+    '...oabbbbbdd',
+    '...oabbbbbdd',
+    '...oabbbbooo',
+    '...oabboobbo',
+    '..oaabboobbo',
+    '..odddo.oddo',
+    '..ooooo.oooo',
+  ])];
+
+  const MOBS = [
+    { id: 'skeleton', name: 'Crypt Skeleton', biome: 'crypt', role: 'Sunken Crypt · Armor', frames: SKELETON, pal: { c: '#f5e6c8', b: '#d4b494', a: '#8c6466', d: '#c95e3a', e: '#ffe26a' } },
+    { id: 'ghoul', name: 'Crypt Ghoul', biome: 'crypt', role: 'Sunken Crypt · Regen', frames: GHOUL, fps: 4, pal: { b: '#b86852', a: '#783a48', c: '#e6a682', d: '#f5dec0', e: '#ff6e5a' } },
+    { id: 'spriggan', name: 'Thorn Spriggan', biome: 'grove', role: 'Hollow Grove · Regen', frames: SPRIGGAN, lift: 2, bob: 1.2, pal: { b: '#9c5244', a: '#5e2c3c', d: '#d97834', f: '#ffe066', e: '#fff4b8' } },
+    { id: 'hornet', name: 'Grove Hornet', biome: 'grove', role: 'Hollow Grove · Swift', frames: HORNET, lift: 6, bob: 1.6, fps: 8, pal: { b: '#f2a830', a: '#6e2c3e', c: '#ffd9c4', e: '#ff4a4a' } },
+    { id: 'drake', name: 'Ember Drake', biome: 'vault', role: "Wyrm's Vault · Swift", frames: DRAKE, fps: 4, pal: { b: '#d64550', a: '#7c2444', c: '#ffca7a', d: '#fff0c0', e: '#ffe866' } },
+    { id: 'sentinel', name: 'Vault Sentinel', biome: 'vault', role: "Wyrm's Vault · Armor", frames: SENTINEL, pal: { b: '#c47a44', a: '#6e3840', d: '#ffd15c', e: '#ff5247' } },
+  ];
+
+  const BOSSES = [
+    { id: 'bone-brute', name: 'Bone Brute', biome: 'crypt', role: 'Sunken Crypt Boss', frames: BONE_BRUTE, pal: { c: '#f5e4c8', b: '#b89484', a: '#684452', d: '#b84e3e', f: '#ff9038', e: '#ffe65a' } },
+    { id: 'bramble-lord', name: 'Bramble Lord', biome: 'grove', role: 'Hollow Grove Boss', frames: BRAMBLE_LORD, pal: { b: '#8f4a3c', a: '#522638', c: '#c98862', d: '#d94c44', f: '#ffcf48', e: '#fff2a0' } },
+    { id: 'vault-wyrm', name: 'Vault Wyrm', biome: 'vault', role: "Wyrm's Vault Boss", frames: VAULT_WYRM, pal: { b: '#c9384e', a: '#6e1e48', c: '#ffa67a', d: '#ffd24a', f: '#fff098', e: '#ffe866' } },
+  ];
+
+  // Validér alle gitre automatisk (16×16 og 24×24)
+  const bad = [];
+  for (const d of [...MOBS, ...BOSSES]) {
+    d.frames.forEach((f, i) => {
+      const want = BOSSES.includes(d) ? 24 : 16;
+      if (f.length !== want || f.some(r => r.length !== want)) bad.push(`${d.id}[${i}]`);
+    });
+  }
+  const st = document.getElementById('status');
+  st.textContent = bad.length ? 'GRID ERROR: ' + bad.join(', ') : 'All 9 sprites verified (16×16 / 24×24)';
+  st.className = bad.length ? 'err' : 'ok';
+
+  // ---------- 4 NYE PARALLAKSE-BAGGRUNDE (biomes.ts-kompatibel) ----------
+  const LANE_H = 56, G = 44, TW = 240;
+  const SHADOW = { crypt: '#181330', grove: '#141736', vault: '#1e1026', spire: '#151434' };
+  const R = i => { const s = Math.sin(i * 127.1 + 3.3) * 43758.5453; return s - Math.floor(s); };
+  function wr(x, X, Y, w, h) {
+    X = Math.round(X);
+    x.fillRect(X, Y, w, h);
+    if (X < 0) x.fillRect(X + TW, Y, w, h);
+    if (X + w > TW) x.fillRect(X - TW, Y, w, h);
+  }
+  function bands(x, W, cols, ys) {
+    for (let i = 0; i < cols.length; i++) {
+      const y0 = ys[i], y1 = ys[i + 1] ?? G;
+      x.fillStyle = cols[i]; x.fillRect(0, y0, W, y1 - y0);
+      if (i > 0) {
+        for (let px = 0; px < W; px += 2) x.fillRect(px, y0 - 1, 1, 1);
+        x.fillStyle = cols[i - 1];
+        for (let px = 1; px < W; px += 2) x.fillRect(px, y0, 1, 1);
+      }
+    }
+  }
+  function layer(p, fn) { const L = mk(TW, LANE_H); fn(L.x); return { c: L.c, p }; }
+  function disc(x, col, cx, cy, r) {
+    x.fillStyle = col;
+    for (let dy = -r; dy <= r; dy++) { const hw = Math.round(Math.sqrt(r * r - dy * dy)); x.fillRect(cx - hw, cy + dy, hw * 2 + 1, 1); }
+  }
+  function ground(x, lit, top, dirt, speck, seed) {
+    x.fillStyle = lit; x.fillRect(0, G, TW, 1);
+    x.fillStyle = top; x.fillRect(0, G + 1, TW, 2);
+    x.fillStyle = dirt; x.fillRect(0, G + 3, TW, LANE_H - G - 3);
+    x.fillStyle = speck;
+    for (let i = 0; i < 40; i++) x.fillRect(Math.floor(R(i + seed) * (TW - 2)), G + 4 + Math.floor(R(i + seed + 50) * (LANE_H - G - 5)), 2, 1);
+  }
+  function cobble(x, lit, top, stone, mortar, accent, seed) {
+    x.fillStyle = lit; x.fillRect(0, G, TW, 1);
+    x.fillStyle = top; x.fillRect(0, G + 1, TW, 2);
+    x.fillStyle = stone; x.fillRect(0, G + 3, TW, LANE_H - G - 3);
+    x.fillStyle = mortar;
+    x.fillRect(0, G + 6, TW, 1);
+    x.fillRect(0, G + 10, TW, 1);
+    for (let bx = 0; bx < TW; bx += 12) {
+      x.fillRect(bx, G + 3, 1, 3);
+      x.fillRect((bx + 6) % TW, G + 7, 1, 3);
+      x.fillRect((bx + 3) % TW, G + 11, 1, 2);
+    }
+    if (accent) {
+      x.fillStyle = accent;
+      for (let i = 0; i < 12; i++) x.fillRect(Math.floor(R(i + seed) * (TW - 4)) + 2, G + 1, 2, 1);
+    }
+  }
+  function arches(x, col, sp, archTop, pillarW) {
+    x.fillStyle = col;
+    x.fillRect(0, 0, TW, archTop);
+    for (let i = 0; i < TW / sp; i++) {
+      const px = i * sp;
+      wr(x, px, archTop, pillarW, G - archTop);
+      // Buerne mellem søjlerne
+      const span = sp - pillarW, mid = px + pillarW + span / 2, r = span / 2;
+      for (let dx = 0; dx < span; dx++) {
+        const d = Math.abs(dx - r + 0.5);
+        const h = Math.max(0, Math.round(r - Math.sqrt(Math.max(0, r * r - d * d))));
+        if (h > 0) wr(x, px + pillarW + dx, archTop, 1, Math.min(10, h));
+      }
+    }
+  }
+  function torches(x, pillarCol, glowCol, flameCol, sp) {
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + 20;
+      x.fillStyle = pillarCol; wr(x, cx - 2, 0, 5, G);
+      // Varm glød omkring fakkel
+      x.fillStyle = glowCol;
+      wr(x, cx - 3, 17, 7, 7);
+      x.fillStyle = flameCol;
+      wr(x, cx - 1, 19, 3, 3);
+      x.fillStyle = '#fff5c0';
+      wr(x, cx, 20, 1, 1);
+      // Fakkelholder
+      x.fillStyle = '#181330';
+      wr(x, cx, 22, 1, 4);
+    }
+  }
+  function tombstones(x, col, hi, sp, seed) {
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + 10 + Math.round(R(i + seed) * sp * .45);
+      const h = 6 + Math.round(R(i + seed + 5) * 4), w = 5 + Math.round(R(i + seed + 9) * 2);
+      x.fillStyle = col;
+      wr(x, cx + 1, G - h, w - 2, 1);
+      wr(x, cx, G - h + 1, w, h - 1);
+      x.fillStyle = hi;
+      wr(x, cx + 1, G - h, w - 2, 1);
+      wr(x, cx, G - h + 1, 1, h - 2);
+    }
+  }
+  function pines(x, col, sp, hmin, hvar, seed) {
+    x.fillStyle = col;
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + (sp >> 1) + Math.round((R(i + seed + 40) - .5) * sp * .4), h = Math.round(hmin + R(i + seed) * hvar);
+      for (let r = 0; r < h; r++) { const hw = 1 + Math.floor(r / 4) + (r % 4 > 1 ? 1 : 0); wr(x, cx - hw, G - h + r, hw * 2 + 1, 1); }
+      wr(x, cx, G - h - 1, 1, 1);
+    }
+  }
+  function gnarled(x, col, sp, seed) {
+    x.fillStyle = col;
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + 14 + Math.round(R(i + seed) * sp * .35);
+      const w = 6 + Math.round(R(i + seed + 3) * 3);
+      wr(x, cx, 0, w, G);
+      // Krogede grene og rødder
+      wr(x, cx - 6, 8 + Math.round(R(i + seed + 11) * 8), 8, 2);
+      wr(x, cx + w - 1, 12 + Math.round(R(i + seed + 19) * 8), 9, 2);
+      wr(x, cx - 3, G - 4, w + 6, 4);
+      wr(x, cx - 5, G - 2, w + 10, 2);
+    }
+  }
+  function mushrooms(x, cap, stem, sp, seed) {
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + 8 + Math.round(R(i + seed) * sp * .6);
+      x.fillStyle = stem; wr(x, cx + 1, G - 2, 1, 2);
+      x.fillStyle = cap; wr(x, cx, G - 4, 3, 1); wr(x, cx - 1, G - 3, 5, 1);
+    }
+  }
+  function spikes(x, col, sp, hmin, hvar, seed, down, slope) {
+    x.fillStyle = col;
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + (sp >> 1) + Math.round((R(i + seed + 40) - .5) * sp * .5), h = Math.round(hmin + R(i + seed) * hvar);
+      for (let r = 0; r < h; r++) { const hw = Math.floor((h - r) / slope); wr(x, cx - hw, down ? r : G - 1 - r, hw * 2 + 1, 1); }
+    }
+  }
+  function vaultPillars(x, col, band, sp) {
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + 18;
+      x.fillStyle = col; wr(x, cx, 0, 8, G);
+      x.fillStyle = band; wr(x, cx - 1, 6, 10, 2); wr(x, cx - 1, G - 5, 10, 2);
+    }
+  }
+  function goldPiles(x, dark, gold, hi, sp, seed) {
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + 12 + Math.round(R(i + seed) * sp * .5);
+      const r = 5 + Math.round(R(i + seed + 3) * 4);
+      for (let dy = 0; dy <= r; dy++) {
+        const hw = Math.round(Math.sqrt(r * r - dy * dy) * 1.4);
+        x.fillStyle = dy < 2 ? dark : gold;
+        wr(x, cx - hw, G - 1 - dy, hw * 2 + 1, 1);
+      }
+      x.fillStyle = hi;
+      wr(x, cx - 2, G - r + 1, 3, 1);
+      wr(x, cx + 2, G - r + 3, 2, 1);
+    }
+  }
+  function clouds(x, col, sp, seed) {
+    x.fillStyle = col;
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + 8 + Math.round(R(i + seed) * sp * .4), cy = 5 + Math.round(R(i + seed + 9) * 8);
+      wr(x, cx + 3, cy, 7, 1); wr(x, cx + 1, cy + 1, 12, 1); wr(x, cx, cy + 2, 15, 1); wr(x, cx + 2, cy + 3, 10, 1);
+    }
+  }
+  function spires(x, col, sp, seed) {
+    x.fillStyle = col;
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + 12 + Math.round(R(i + seed) * sp * .5);
+      const h = 16 + Math.round(R(i + seed + 7) * 16), w = 6 + Math.round(R(i + seed + 2) * 4);
+      wr(x, cx, G - h, w, h);
+      // Spids tårntop
+      for (let r = 0; r < 5; r++) wr(x, cx + Math.floor(r / 2), G - h - r, Math.max(1, w - r), 1);
+    }
+  }
+  function ruinPillars(x, col, hi, sp, seed) {
+    for (let i = 0; i < TW / sp; i++) {
+      const cx = i * sp + 20 + Math.round(R(i + seed) * sp * .35);
+      const h = 14 + Math.round(R(i + seed + 4) * 18);
+      x.fillStyle = col; wr(x, cx, G - h, 6, h);
+      x.fillStyle = hi; wr(x, cx, G - h, 1, h);
+      // Knækket top
+      x.fillStyle = col; wr(x, cx, G - h - 2, 3, 2);
+    }
+  }
+
+  function buildScene(biome, W) {
+    const sky = mk(W, LANE_H), L = [];
+    let motes = null;
+    if (biome === 'crypt') {
+      bands(sky.x, W, ['#181330', '#231c42', '#312656', '#463368', '#5e4076'], [0, 9, 18, 27, 36]);
+      L.push(layer(.15, x => arches(x, '#2b214c', 48, 8, 8)));
+      L.push(layer(.45, x => torches(x, '#1e173a', '#6e3a52', '#ff9842', 60)));
+      L.push(layer(.75, x => tombstones(x, '#29204a', '#52447d', 40, 2)));
+      L.push(layer(1.0, x => cobble(x, '#8678b2', '#4a3e72', '#261f46', '#181330', '#b2a6dc', 1)));
+      motes = { col: '#ffcf7a', n: 6, seed: 2 };
+    } else if (biome === 'grove') {
+      bands(sky.x, W, ['#131b3a', '#1d2d52', '#2b476b', '#416982', '#648f96'], [0, 9, 18, 27, 35]);
+      disc(sky.x, '#e6f7eb', Math.round(W * .72), 14, 6);
+      disc(sky.x, '#1d2d52', Math.round(W * .72) + 3, 12, 5);
+      L.push(layer(.15, x => pines(x, '#264462', 22, 14, 14, 3)));
+      L.push(layer(.45, x => gnarled(x, '#1b2b4a', 60, 5)));
+      L.push(layer(.75, x => mushrooms(x, '#c77dff', '#e8d8ff', 36, 7)));
+      L.push(layer(1.0, x => { ground(x, '#62c9a0', '#2c6b64', '#1e1c42', '#141736', 4); mushrooms(x, '#7af0d0', '#dffef4', 52, 9); }));
+      motes = { col: '#9effd6', n: 8, seed: 5 };
+    } else if (biome === 'vault') {
+      bands(sky.x, W, ['#1d1129', '#2e1636', '#4a1f42', '#732e48', '#a84846'], [0, 9, 18, 27, 35]);
+      L.push(layer(.15, x => spikes(x, '#24122e', 24, 8, 12, 4, true, 3)));
+      L.push(layer(.40, x => vaultPillars(x, '#381938', '#d99838', 60)));
+      L.push(layer(.72, x => goldPiles(x, '#a86424', '#e8a832', '#fff098', 48, 6)));
+      L.push(layer(1.0, x => cobble(x, '#f0a668', '#6e3248', '#30162e', '#1e1026', '#ffd24a', 8)));
+      motes = { col: '#ffd25a', n: 8, seed: 4 };
+    } else {
+      bands(sky.x, W, ['#111538', '#1d2354', '#2f3576', '#4d4c9c', '#7c6ac2'], [0, 9, 18, 27, 35]);
+      // Stjerner på nattehimlen
+      sky.x.fillStyle = '#e8e6ff';
+      for (let i = 0; i < 18; i++) sky.x.fillRect(Math.floor(R(i + 12) * W), Math.floor(R(i + 33) * 20), 1, 1);
+      L.push(layer(.08, x => clouds(x, '#8d80cc', 80, 3)));
+      L.push(layer(.25, x => spires(x, '#2d2d6c', 48, 6)));
+      L.push(layer(.55, x => ruinPillars(x, '#222154', '#5c58a6', 60, 9)));
+      L.push(layer(1.0, x => cobble(x, '#bfb8f5', '#5a559a', '#28255a', '#151434', '#4fe0a8', 11)));
+      motes = { col: '#d6d0ff', n: 7, seed: 7 };
+    }
+    return { biome, sh: SHADOW[biome], sky: sky.c, layers: L, motes };
+  }
+
+  // ---------- Elite & Golden palette-skift (samme princip som spillet) ----------
+  let mode = 'normal'; // 'normal' | 'elite' | 'golden'
+  function applyVariant(pal, sh) {
+    if (mode === 'normal') return { o: sh, ...pal };
+    if (mode === 'elite') {
+      const out = { o: sh };
+      for (const [k, v] of Object.entries(pal)) out[k] = k === 'e' ? '#ff4a4a' : mix(v, '#a855f7', 0.55);
+      return out;
+    }
+    const out = { o: sh };
+    for (const [k, v] of Object.entries(pal)) out[k] = k === 'e' ? '#ffffff' : mix(v, '#ffd24a', 0.65);
+    return out;
+  }
+
+  // ---------- Byg de 4 live-baner ----------
+  const LANE_SPECS = [
+    { biome: 'crypt', title: 'Sunken Crypt', sub: 'Meadow Dungeon · Crypt Skeleton + Bone Brute', mob: MOBS[0], boss: BOSSES[0] },
+    { biome: 'grove', title: 'Hollow Grove', sub: 'Forest Dungeon · Grove Hornet + Bramble Lord', mob: MOBS[3], boss: BOSSES[1] },
+    { biome: 'vault', title: "Wyrm's Vault", sub: 'Caves Dungeon · Vault Sentinel + Vault Wyrm', mob: MOBS[5], boss: BOSSES[2] },
+    { biome: 'spire', title: 'The Spire', sub: '1-til-1 Boss Gauntlet · Hero vs. Bone Brute', mob: MOBS[2], boss: BOSSES[0], bossOnly: true },
+  ];
+
+  const lanesEl = document.getElementById('lanes');
+  const laneViews = LANE_SPECS.map(sp => {
+    const card = document.createElement('div');
+    card.className = 'lane-card';
+    card.innerHTML = `<div class="lane-head"><b>${sp.title}</b><span>${sp.sub}</span></div><canvas></canvas>`;
+    lanesEl.appendChild(card);
+    return { ...sp, cv: card.querySelector('canvas'), sc: null, w: 0 };
+  });
+
+  // ---------- Byg sprite-galleri (4× zoom) ----------
+  const spriteCanvases = [];
+  function addGallery(list, parentId, size) {
+    const parent = document.getElementById(parentId);
+    for (const d of list) {
+      const card = document.createElement('div');
+      card.className = 'scard';
+      card.innerHTML = `<div class="stage" style="background:${SHADOW[d.biome]}"><canvas width="${size * 4}" height="${size * 4}"></canvas></div><div class="sname">${d.name}</div><div class="smeta">${d.role}</div>`;
+      parent.appendChild(card);
+      spriteCanvases.push({ d, cv: card.querySelector('canvas'), size });
+    }
+  }
+  addGallery(MOBS, 'mobs', 16);
+  addGallery(BOSSES, 'bosses', 24);
+
+  // ---------- Kontroller ----------
+  let walking = true;
+  document.getElementById('btn-walk').addEventListener('click', e => {
+    walking = !walking;
+    e.currentTarget.setAttribute('aria-pressed', String(walking));
+    e.currentTarget.textContent = walking ? 'Scroll: Walking' : 'Scroll: Paused';
+  });
+  document.getElementById('btn-mode').addEventListener('click', e => {
+    mode = mode === 'normal' ? 'elite' : mode === 'elite' ? 'golden' : 'normal';
+    e.currentTarget.setAttribute('aria-pressed', String(mode !== 'normal'));
+    e.currentTarget.textContent = 'Variant: ' + mode[0].toUpperCase() + mode.slice(1);
+  });
+
+  // ---------- Render loop ----------
+  let t = 0, dist = 0, last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    t += dt;
+    if (walking) dist += dt * 36;
+
+    // Tegn live baner
+    for (const v of laneViews) {
+      const cssW = Math.max(240, v.cv.clientWidth), W = Math.round(cssW / 2);
+      if (v.w !== W) { v.w = W; v.cv.width = W; v.cv.height = LANE_H; v.sc = buildScene(v.biome, W); }
+      const x = v.cv.getContext('2d');
+      x.imageSmoothingEnabled = false;
+      x.drawImage(v.sc.sky, 0, 0);
+      for (const L of v.sc.layers) {
+        const off = ((dist * L.p) % TW + TW) % TW;
+        for (let px = -Math.floor(off); px < W; px += TW) x.drawImage(L.c, px, 0);
+      }
+      if (v.sc.motes) {
+        x.fillStyle = v.sc.motes.col;
+        for (let i = 0; i < v.sc.motes.n; i++) {
+          const mx = (R(i + v.sc.motes.seed) * W + Math.sin(t * 0.7 + i * 2) * 8 + W) % W;
+          const my = 10 + R(i + v.sc.motes.seed + 20) * (G - 16) + Math.cos(t * 1.1 + i) * 3;
+          x.globalAlpha = 0.4 + 0.5 * Math.sin(t * 2 + i * 1.7);
+          x.fillRect(Math.round(mx), Math.round(my), 1, 1);
+        }
+        x.globalAlpha = 1;
+      }
+      // Hero (venstre)
+      const hFrame = HERO[walking ? Math.floor(t * 6) % 2 : 0];
+      const hSpr = raster(hFrame, { o: v.sc.sh, ...HERO_PAL });
+      x.drawImage(hSpr, Math.round(W * 0.18), G - 16);
+
+      // Mob (midte) & Boss (højre)
+      if (!v.bossOnly) {
+        const mf = v.mob.frames[Math.floor(t * (v.mob.fps || 3)) % v.mob.frames.length];
+        const mSpr = raster(mf, applyVariant(v.mob.pal, v.sc.sh));
+        const bob = v.mob.bob ? Math.round(Math.sin(t * 4) * v.mob.bob) : 0;
+        x.drawImage(mSpr, Math.round(W * 0.50), G - 16 - (v.mob.lift || 0) + bob);
+      }
+      const bf = v.boss.frames[0];
+      const bSpr = raster(bf, { o: v.sc.sh, ...v.boss.pal });
+      x.drawImage(bSpr, Math.round(W * (v.bossOnly ? 0.62 : 0.74)), G - 24);
+    }
+
+    // Tegn sprite-galleriet (4× zoom)
+    for (const s of spriteCanvases) {
+      const x = s.cv.getContext('2d');
+      x.imageSmoothingEnabled = false;
+      x.clearRect(0, 0, s.cv.width, s.cv.height);
+      const fr = s.d.frames[Math.floor(t * (s.d.fps || 3)) % s.d.frames.length];
+      const pal = s.size === 16 ? applyVariant(s.d.pal, SHADOW[s.d.biome]) : { o: SHADOW[s.d.biome], ...s.d.pal };
+      const spr = raster(fr, pal);
+      const bob = s.d.bob ? Math.round(Math.sin(t * 4) * s.d.bob) * 2 : 0;
+      x.drawImage(spr, 0, bob, s.size * 4, s.size * 4);
+    }
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
