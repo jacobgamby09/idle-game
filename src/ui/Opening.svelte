@@ -4,7 +4,7 @@
   // og så lander helten på sin mob, og spillet åbner sig stille og roligt. Udfaldet ligger fast (se DUNGEON.floors.solo.open i data.ts).
   import { onMount } from 'svelte';
   import { DUNGEON_UNLOCKS, endOpening, floorRooms } from '../core/index';
-  import { drawLane } from './battle/lane';
+  import { drawLane, laneBusy } from './battle/lane';
   import { game, onEvent, onFrame, save } from './game.svelte';
 
   const hero = $derived(game.heroes[0]!);
@@ -30,8 +30,17 @@
     freeze = performance.now() + 900;
   }
   onMount(() => {
+    let settled = false;
     const offs = [
-      onFrame(() => { if (!fell || performance.now() < freeze) drawLane(canvas, game, hero, true); }),
+      onFrame(() => {
+        if (!fell || performance.now() < freeze || laneBusy(hero.id)) {
+          drawLane(canvas, game, hero, true);
+          settled = false;
+        } else if (!settled) {
+          drawLane(canvas, game, hero, true);
+          settled = true;
+        }
+      }),
       onEvent(e => { if (e.t === 'dungeonEnd') { if (e.boss !== undefined) bossHp = e.boss; down(); } }),
     ];
     return () => offs.forEach(off => off());

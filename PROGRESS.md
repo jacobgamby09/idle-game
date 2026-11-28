@@ -6,8 +6,8 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Status lige nu
 
 - **Senest tilføjet:** komplet World 1 High-Craft Pixel Art (Batch 1 til 4 — alle 68 assets inkl. 33 ikoner, dedikerede ridende Stag-sprites og playtest-rettelser; 28. nov. 2026, bygget ind af Gemini).
-- **Online:** version 68 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) med hele World 1-grafikken (Batch 1 til 4).
-- **Git:** seneste commit er "World 1 i High-Craft Pixel Art: Batch 1 til 4 bygget ind" (28. nov. 2026), pushet til GitHub.
+- **Online:** version 69 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) med hele World 1-grafikken (Batch 1 til 4), nye kister og banen, der spiller færdig ved sejr.
+- **Git:** seneste commit er "Kister forfra med åbent låg, og banen fryser ikke midt i sejren" (28. nov. 2026), pushet til GitHub.
 - **Tests:** 298 består. `npm run check` og `npm run build` er grønne.
 
 ## Det kan spilles i dag
@@ -23,6 +23,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 28. nov. 2026
+- **Version 69:** alle fem kister er tegnet om lige forfra, både lukket og åben, og låget skifter til det åbne, når kisten åbnes. Banen frøs før efter 0,9 s ved en sejr i The Spire, i Dungeons og i åbningen, midt i mønter, XP og LEVEL UP. Nu spiller animationerne færdig, før banen falder til ro (`laneBusy` i `lane.ts`). Bygget af Gemini efter Jacobs test på telefonen.
 - **Batch 4 og playtest-polering bygget ind (version 68):** Gemini har færdiggjort de sidste 31 ikoner (alle 5 kister, 4 valutaer, 6 Shards, 6 Relics, 3 Keystones, 5 Abilities og 4 Gear-slots) samt to dedikerede ridende sprites (`hero-aric-stag` og `hero-bryn-stag`), vendt `mob-slime` mod venstre og forstørret kompakt boss-ikon i `BossBlock`. Hele World 1 kører nu 100 % på High-Craft Pixel Art (68 assets indlejret i `dist/index.html`, 1.018 KB / 542 KB gzip).
 - **Ny grafik i spillet (version 67):** Gemini har bygget Batch 1 til 3 ind: syv baggrunde, Aric og Bryn, Stag, alle syv bosser og 15 mobs (med seks nye til Dungeons' rum) og to ikoner. Billederne ligger inde i `dist/index.html`. Batch 4 (31 ikoner) mangler.
 - **Ny retning for grafikken:** figurer, baggrunde og ikoner bliver billed-assets i højere opløsning efter `docs/ASSET_MANIFEST.md`, lagt i `public/assets/`. Gemini producerer dem og bygger dem ind. Spillet tegner stadig alt i koden, til det er sket.

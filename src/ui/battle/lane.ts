@@ -76,6 +76,13 @@ export function resetFx(): void {
   fxs.clear();
 }
 
+/** Om banen stadig har aktive loot-, partikel-, glow- eller tekst-animationer for en helt (så sejrsskærme ikke fryser midt i dem). */
+export function laneBusy(heroId: string): boolean {
+  const fx = fxs.get(heroId);
+  if (!fx) return false;
+  return fx.fly.length > 0 || fx.parts.length > 0 || fx.floats.length > 0 || fx.glow > 0 || fx.hit > 0 || fx.hurt > 0 || fx.ring > 0 || fx.flash > 0;
+}
+
 const MAX_FLOATS = 14, MAX_PARTS = 70, MAX_FLY = 26;
 const SCROLL = '#ffa45c';
 const WHITE = '#ffffff', MINT = '#4fe0a8', GOLD = '#ffe27a', HURT = '#ff9a8a', DULL = '#a9a4c4', ACCENT = '#b9bfff';
@@ -388,7 +395,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
       if (fx.hit > 0) hdx = Math.round(10 * fx.hit / .12);
       else if (f.phase === 'fight' && f.atk > .8) hdx = -Math.round((f.atk - .8) / .2 * 5);
       if (fx.hurt > 0) hdx -= Math.round(6 * fx.hurt / .12);
-      if (f.phase === 'walk') hdy = -Math.round(Math.abs(Math.sin(fx.t * 9)) * 4);
+      if (f.phase === 'walk' && !hold) hdy = -Math.round(Math.abs(Math.sin(fx.t * 9)) * 4);
     }
 
     if (fx.glow > 0) {
@@ -409,7 +416,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
 
     if (mountedImg) {
       if (!still && fx.rush > 0) hdx += Math.round(14 * fx.rush / .2);
-      const gallop = f.phase === 'walk' && !still ? -Math.round(Math.abs(Math.sin(fx.t * 11)) * 5) : 0;
+      const gallop = f.phase === 'walk' && !still && !hold ? -Math.round(Math.abs(Math.sin(fx.t * 11)) * 5) : 0;
       const mh = Math.round(Hc * 0.56);
       const mw = Math.round(mountedImg.naturalWidth * (mh / mountedImg.naturalHeight));
       const mx0 = Math.round(HX - mw * 0.52 + hdx);

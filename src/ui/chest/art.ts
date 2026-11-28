@@ -179,28 +179,23 @@ export function createStage(cv: HTMLCanvasElement, view: () => StageView, hooks:
     const ox = CX - bw / 2 + Math.round(anim.wob), oy = FLOOR - bh - lift0;
     x.globalAlpha = .45; R('#000000', CX - 24 + anim.wob * .3 + lift0, FLOOR, 48 - lift0 * 2, 2); x.globalAlpha = 1;
 
-    // Brug High-Craft Pixel Art kisten for den aktuelle rarity (med åbnings-pop, glød og hit-flash).
-    const img = hdChest(ri);
+    // Brug High-Craft Pixel Art kisten forfra (lukket -> åbent låg med glødende indre ved åbning!).
+    const isOpen = !gh && anim.lid > .18;
+    const img = hdChest(ri, isOpen);
     if (img) {
-      const chH = 42;
-      const chW = Math.round(img.naturalWidth * (chH / img.naturalHeight));
-      const popScale = 1 + anim.lid * 0.14;
+      const chW = isOpen && ri === 4 ? 58 : 48;
+      const chH = Math.round(img.naturalHeight * (chW / img.naturalWidth));
+      const popScale = 1 + (isOpen ? Math.max(0, (1 - anim.lid) * 0.1) : 0);
       const dw = Math.round(chW * popScale);
       const dh = Math.round(chH * popScale);
       const dx = Math.round(CX - dw / 2 + anim.wob);
-      const dy = Math.round(FLOOR - dh - lift0 - Math.round(anim.lid * 4) + 2);
-      if (anim.lid > .05) {
-        x.globalAlpha = Math.min(.9, .45 + fx.glow);
-        R(fx.glowCol, dx + 6, dy + 2, dw - 12, Math.max(4, Math.round(dh * .35)));
-        R('#ffffff', dx + 12, dy + 4, Math.max(4, dw - 24), 4);
-        x.globalAlpha = 1;
-      }
+      const dy = Math.round(FLOOR - dh - lift0 + 2);
       const src = gh ? hdSolid(img, '#261c4a') : anim.lock > 0 ? hdSolid(img, '#ffffff') : img;
       x.drawImage(src, dx, dy, dw, dh);
-      if (!gh && anim.charge > 0 && anim.cri >= 2 && anim.lid < .05) {
+      if (!gh && !isOpen && anim.charge > 0 && anim.cri >= 2) {
         const col = art(anim.cri).col;
-        x.globalAlpha = Math.min(.75, anim.charge * .7);
-        R(col, dx + 6, dy + Math.round(dh * .48), dw - 12, 2);
+        x.globalAlpha = Math.min(.85, anim.charge * .85);
+        R(col, dx + 5, dy + Math.round(dh * .46), dw - 10, 2);
         x.globalAlpha = 1;
       }
       return;

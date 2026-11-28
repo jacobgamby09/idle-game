@@ -5,7 +5,7 @@
   // Runs på Auto-Repeat kører ikke her, men på heltens kort på Battle.
   import { onMount } from 'svelte';
   import { KEYSTONES, RELICS, SHARDS, ZD, canEnterDelve, dungeonFoe, enterDelve, fmt, heroStats, leaveDelve, parseItem, zdDef, type GameEvent } from '../core/index';
-  import { drawLane } from './battle/lane';
+  import { drawLane, laneBusy } from './battle/lane';
   import { SPEEDS, emit, game, go, onEvent, onFrame, save, ui } from './game.svelte';
   import Icon from './Icon.svelte';
   import { hdIconUrl } from './art/hd';
@@ -36,8 +36,17 @@
     freeze = performance.now() + 900;
   }
   onMount(() => {
+    let settled = false;
     const offs = [
-      onFrame(() => { if (!over || performance.now() < freeze) drawLane(canvas, game, hero, true, inside ? null : d.id); }),
+      onFrame(() => {
+        if (!over || performance.now() < freeze || laneBusy(hero.id)) {
+          drawLane(canvas, game, hero, true, inside ? null : d.id);
+          settled = false;
+        } else if (!settled) {
+          drawLane(canvas, game, hero, true, inside ? null : d.id);
+          settled = true;
+        }
+      }),
       onEvent(e => { if (e.t === 'delve' && e.hero === run.hero) finish(e); }),
     ];
     return () => offs.forEach(off => off());

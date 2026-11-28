@@ -7,7 +7,7 @@
   // Udfaldet læses fra tilstanden og ikke kun fra hændelser, så det også passer, hvis fanen var skjult undervejs.
   import { onMount } from 'svelte';
   import { DUNGEON, DUNGEON_UNLOCKS, abilitiesUnlocked, canEnterDungeon, dungeonFoe, enterDungeon, floorRooms, fmt, heroStats, leaveDungeon, type GameEvent } from '../core/index';
-  import { drawLane } from './battle/lane';
+  import { drawLane, laneBusy } from './battle/lane';
   import { SPEEDS, emit, game, go, onEvent, onFrame, save, ui } from './game.svelte';
   import { floorRewardParts } from './labels';
 
@@ -48,8 +48,17 @@
     freeze = performance.now() + 900;
   }
   onMount(() => {
+    let settled = false;
     const offs = [
-      onFrame(() => { if (!over || performance.now() < freeze) drawLane(canvas, game, hero, true, inside ? null : 'spire'); }),
+      onFrame(() => {
+        if (!over || performance.now() < freeze || laneBusy(hero.id)) {
+          drawLane(canvas, game, hero, true, inside ? null : 'spire');
+          settled = false;
+        } else if (!settled) {
+          drawLane(canvas, game, hero, true, inside ? null : 'spire');
+          settled = true;
+        }
+      }),
       onEvent(e => {
         if (e.t === 'floor' && e.hero === run.hero && e.first) gold = e.gold;
         if (e.t === 'dungeonEnd' && e.hero === run.hero) end(e);

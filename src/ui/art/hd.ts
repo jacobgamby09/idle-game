@@ -49,10 +49,15 @@ import iconAbilityLust from './assets/icons/icon-ability-lust.webp';
 import iconAbilityPower from './assets/icons/icon-ability-power.webp';
 import iconAbilityWind from './assets/icons/icon-ability-wind.webp';
 import iconChestEpic from './assets/icons/icon-chest-epic.webp';
+import iconChestEpicOpen from './assets/icons/icon-chest-epic-open.webp';
 import iconChestLegendary from './assets/icons/icon-chest-legendary.webp';
+import iconChestLegendaryOpen from './assets/icons/icon-chest-legendary-open.webp';
 import iconChestMythic from './assets/icons/icon-chest-mythic.webp';
+import iconChestMythicOpen from './assets/icons/icon-chest-mythic-open.webp';
 import iconChestNormal from './assets/icons/icon-chest-normal.webp';
+import iconChestNormalOpen from './assets/icons/icon-chest-normal-open.webp';
 import iconChestRare from './assets/icons/icon-chest-rare.webp';
+import iconChestRareOpen from './assets/icons/icon-chest-rare-open.webp';
 import iconCurrencyGold from './assets/icons/icon-currency-gold.webp';
 import iconCurrencyKey from './assets/icons/icon-currency-key.webp';
 import iconCurrencyMark from './assets/icons/icon-currency-mark.webp';
@@ -101,6 +106,14 @@ const CHEST_RARITY_URLS: readonly string[] = [
   iconChestEpic,
   iconChestLegendary,
   iconChestMythic,
+];
+
+const CHEST_OPEN_URLS: readonly string[] = [
+  iconChestNormalOpen,
+  iconChestRareOpen,
+  iconChestEpicOpen,
+  iconChestLegendaryOpen,
+  iconChestMythicOpen,
 ];
 
 const SHARD_URLS: Record<ShardId, string> = {
@@ -228,7 +241,10 @@ export const hdMountedHeroUrl = (mountId: string, variant: number): string | nul
   const list = MOUNT_URLS[mountId]?.mounted;
   return list ? list[Math.max(0, variant) % list.length]! : null;
 };
-export const hdChestUrl = (rarity = 0): string => CHEST_RARITY_URLS[Math.max(0, Math.min(CHEST_RARITY_URLS.length - 1, rarity))]!;
+export const hdChestUrl = (rarity = 0, open = false): string => {
+  const list = open ? CHEST_OPEN_URLS : CHEST_RARITY_URLS;
+  return list[Math.max(0, Math.min(list.length - 1, rarity))]!;
+};
 export const hdShardUrl = (id: ShardId): string => SHARD_URLS[id];
 export const hdIconUrl = (key: string): string | null => ICON_URLS[key] ?? null;
 
@@ -251,7 +267,7 @@ export const hdHero = (variant: number): HTMLImageElement | null => loadImg(hdHe
 export const hdMount = (id: string, kind: 'ride' | 'wild'): HTMLImageElement | null => loadImg(hdMountUrl(id, kind));
 export const hdMountedHero = (mountId: string, variant: number): HTMLImageElement | null => loadImg(hdMountedHeroUrl(mountId, variant));
 export const hdEnemy = (id: string): HTMLImageElement | null => loadImg(hdEnemyUrl(id));
-export const hdChest = (rarity = 0): HTMLImageElement | null => loadImg(hdChestUrl(rarity));
+export const hdChest = (rarity = 0, open = false): HTMLImageElement | null => loadImg(hdChestUrl(rarity, open));
 export const hdShard = (id: ShardId): HTMLImageElement | null => loadImg(hdShardUrl(id));
 
 /** Forudindlæs alle HD-assets i baggrunden ved opstart, så første frame aldrig blinker. */
@@ -263,6 +279,7 @@ export function preloadHdAssets(): void {
     ...Object.values(MOUNT_URLS).flatMap(m => [m.ride, m.wild, ...m.mounted]),
     ...Object.values(ENEMY_URLS),
     ...CHEST_RARITY_URLS,
+    ...CHEST_OPEN_URLS,
     ...Object.values(SHARD_URLS),
     ...Object.values(ICON_URLS),
   ]) {
