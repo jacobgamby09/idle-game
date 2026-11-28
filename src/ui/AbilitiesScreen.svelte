@@ -2,9 +2,10 @@
   // Abilities (Permanent): Scrolls og level pr. ability er fælles for kontoen, og hver helt har sine egne slots.
   // Øverst vælges helt og slot. Derunder står alle abilities: Equip sætter en i det valgte slot, og Scrolls køber det næste level.
   // En ability virker kun, mens den sidder i et slot. De kan skiftes frit, bare ikke midt i et bossforsøg eller i dungeonen.
-  // Helten har to opsæt (26. nov. 2026): ét til zoner og bosser og ét til dungeonen, valgt i vælgeren over dens slots (ui.abilitySet).
+  // Helten har to opsæt (26. nov. 2026): ét til zoner og bosser og ét til The Spire og Dungeons, valgt i vælgeren over dens slots (ui.abilitySet).
+  // Dungeon-opsættet følger det til zonerne, til spilleren ændrer det for sig (28. nov. 2026): fanen viser "Follows zones" eller "Own setup".
   import {
-    ABILITIES, ABILITY, abilityCost, abilityEquipped, abilityLevel, abilitySlots, canUpgradeAbility, equipAbility, fmt, slotWaiting, slotsOf, upgradeAbility,
+    ABILITIES, ABILITY, abilityCost, abilityEquipped, abilityLevel, abilitySlots, canUpgradeAbility, equipAbility, fmt, linkSets, setsLinked, slotWaiting, slotsOf, upgradeAbility,
     type AbilityDef, type AbilityId,
   } from '../core/index';
   import { game, save, ui } from './game.svelte';
@@ -33,6 +34,11 @@
     picked = null;
     save();
   }
+  /** Om dungeon-opsættet følger det til zonerne (de to er ens), og knappen, der lader det følge igen. */
+  const linked = $derived(setsLinked(hero));
+  function relink() {
+    if (linkSets(game, hero)) { picked = null; save(); }
+  }
   function clear(id: AbilityId) {
     const at = slots.indexOf(id);
     if (at >= 0 && equipAbility(game, hero, at, null, set)) { picked = at; save(); }
@@ -49,11 +55,17 @@
   <HeroSwitch mark={h => slotWaiting(game, h)} />
 
   <section class="card slots" aria-label="{hero.name}'s ability slots">
-    <div class="shd"><b>{hero.name}</b><span>{busy ? (hero.fight.mode === 'boss' ? 'In a boss fight' : 'In the dungeon') : 'Slots'}</span></div>
+    <div class="shd"><b>{hero.name}</b><span>{busy ? (hero.fight.mode === 'boss' ? 'In a boss fight' : hero.fight.delve ? 'In a Dungeon' : 'In the Spire') : 'Slots'}</span></div>
     <div class="seg" role="group" aria-label="Which setup to change">
       <button type="button" aria-pressed={set === 'zones'} onclick={() => (ui.abilitySet = 'zones')}>Zones and bosses</button>
-      <button type="button" aria-pressed={set === 'dungeon'} onclick={() => (ui.abilitySet = 'dungeon')}>Dungeon</button>
+      <button type="button" aria-pressed={set === 'dungeon'} onclick={() => (ui.abilitySet = 'dungeon')}>Spire and Dungeons</button>
     </div>
+    {#if set === 'dungeon'}
+      <div class="link">
+        <span class:own={!linked}>{linked ? 'Follows zones' : 'Own setup'}</span>
+        {#if !linked}<button type="button" class="btn sm" disabled={busy} onclick={relink}>Follow zones again</button>{/if}
+      </div>
+    {/if}
     <div class="row">
       {#each ABILITY.slots as need, i (i)}
         {@const id = slots[i]}
@@ -136,6 +148,9 @@
 </div>
 
 <style>
+  .link { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 28px; }
+  .link span { font: 700 10px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--hero); }
+  .link span.own { color: var(--scroll); }
   .slots { padding: 10px 12px 12px; border: 1px solid var(--rule); display: flex; flex-direction: column; gap: 10px; }
   .shd { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
   .shd b { font: 700 14px var(--f-mono); }

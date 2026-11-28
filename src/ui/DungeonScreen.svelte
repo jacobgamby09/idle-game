@@ -1,17 +1,17 @@
 <script lang="ts">
-  // Endless Dungeon: rekorden, det næste Floor med alt, man skal vide for at gå ind, og stigen med worldens Floors.
-  // Et Floor er en mini-dungeon på ét liv: nogle rum og en Guardian til sidst, og et forsøg er ét Floor (Jacobs plan, bygget 26. nov. 2026).
-  // Kun det næste Floor viser alle detaljer: fjendernes egenskaber, antal rum og præcis hvad det giver eller åbner.
+  // The Spire (hed Endless Dungeon til 28. nov. 2026): rekorden, det næste Floor med alt, man skal vide for at gå ind, og stigen med worldens Floors.
+  // Et Floor er én kort, hård kamp mod en Guardian, og et forsøg er ét Floor (Jacobs plan 27. nov. 2026, bygget 28. nov.).
+  // Kun det næste Floor viser alle detaljer: Guardianens egenskaber, hvor tæt man har været, og præcis hvad det giver eller åbner.
   // Stigen røber resten: at et Floor åbner noget eller giver en belønning, men ikke hvad.
   // Skærmen har ingen forklarende tekst (Jacobs ønske 23. nov. 2026): reglerne står i wikien.
   import {
-    ABILITIES, DUNGEON_UNLOCKS, abilitiesUnlocked, abilitySlots, canEnterDungeon, dungeonStart, enterDungeon, floorInfo, isMountEnemy, nextUnlock, slotsOf,
+    DUNGEON_UNLOCKS, abilitiesUnlocked, canEnterDungeon, dungeonStart, enterDungeon, floorInfo, isMountEnemy, nextUnlock,
     type Hero,
   } from '../core/index';
   import EnemyTags from './EnemyTags.svelte';
-  import { game, go, save, ui } from './game.svelte';
+  import { game, save, ui } from './game.svelte';
   import Icon from './Icon.svelte';
-  import { ABILITY_ICON, floorRewardParts } from './labels';
+  import { floorRewardParts } from './labels';
   import SpriteIcon from './SpriteIcon.svelte';
 
   /** Worldens sidste Floor: det med det sidste mærke. */
@@ -27,8 +27,6 @@
   /** Scrolls nævnes først, når Abilities er åbne, så skærmen ikke røber dem. */
   const scrollsKnown = $derived(abilitiesUnlocked(game));
   const gives = $derived(floorRewardParts(info.reward, scrollsKnown));
-  /** Heltens opsæt til dungeonen, som det står i dens åbne slots. */
-  const kit = $derived(scrollsKnown ? slotsOf(hero, 'dungeon').slice(0, abilitySlots(hero)) : []);
 
   /** Hvorfor helten ikke kan gå ind lige nu, eller null. */
   function blocked(h: Hero): string | null {
@@ -47,10 +45,6 @@
     // Forsøget fylder skærmen, til det er slut (DungeonRun.svelte). Resten af UI'et er væk imens.
     ui.run = { hero: hero.id, from: hero.fight.floor, record: before };
   }
-  function kitScreen() {
-    ui.abilitySet = 'dungeon';
-    go('abilities');
-  }
 
   /** Stigen: worldens Floors, og derefter dem, der er klaret, og det næste. */
   const rows = $derived.by(() => {
@@ -63,7 +57,7 @@
 </script>
 
 <div class="view-in">
-  <div class="shead"><h1>Endless Dungeon</h1></div>
+  <div class="shead"><h1>The Spire</h1></div>
 
   <section class="card rec">
     <div class="big">
@@ -85,20 +79,23 @@
         <b>Floor {start}</b>
       </div>
       <span class="rooms">
-        {info.rooms - 1} rooms + Guardian
-        {#if game.dungeon.best > 0}<em>Best {game.dungeon.best}/{info.rooms}</em>{/if}
+        {#if info.rooms > 1}{info.rooms - 1} rooms + Guardian{/if}
+        {#if info.rooms > 1 && game.dungeon.best > 0}<em>Best {game.dungeon.best}/{info.rooms}</em>{/if}
+        {#if info.rooms === 1 && game.dungeon.bossLeft < 1}<em>Best · {Math.max(1, Math.round(game.dungeon.bossLeft * 100))}% left</em>{/if}
       </span>
     </div>
 
     <ul class="foes">
-      <li>
-        <span class="fig"><SpriteIcon id={info.theme.look} scale={2} /></span>
-        <span class="who"><small>Rooms</small><b>{info.theme.name}</b></span>
-        <EnemyTags enemy={info.theme} />
-      </li>
+      {#if info.rooms > 1}
+        <li>
+          <span class="fig"><SpriteIcon id={info.theme.look} scale={2} /></span>
+          <span class="who"><small>Rooms</small><b>{info.theme.name}</b></span>
+          <EnemyTags enemy={info.theme} />
+        </li>
+      {/if}
       <li>
         <span class="fig"><SpriteIcon id={info.guard.look} scale={2} /></span>
-        <span class="who"><small>Last room</small><b>{info.guard.name}</b></span>
+        <span class="who"><small>{info.rooms > 1 ? 'Last room' : 'One fight'}</small><b>{info.guard.name}</b></span>
         <EnemyTags enemy={info.guard} />
       </li>
     </ul>
@@ -119,19 +116,6 @@
           <button type="button" aria-pressed={ui.hero === i} onclick={() => (ui.hero = i)}>{h.name} · Lv {h.level}</button>
         {/each}
       </div>
-    {/if}
-
-    {#if kit.length}
-      <button type="button" class="kit" onclick={kitScreen} aria-label="{hero.name}'s dungeon abilities. Change them">
-        <small>Dungeon abilities</small>
-        <span class="kits">
-          {#each kit as id, i (i)}
-            {#if id}<span class="ab"><Icon name={ABILITY_ICON[id]} size={14} />{ABILITIES.find(a => a.id === id)!.name}</span>
-            {:else}<span class="ab none">Empty</span>{/if}
-          {/each}
-        </span>
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
-      </button>
     {/if}
 
     <button type="button" class="btn primary block" disabled={!canEnterDungeon(game, hero)} onclick={enter}>Enter Floor {start}</button>
@@ -193,13 +177,6 @@
   .list { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; font: 700 12px var(--f-mono); text-align: right; }
   .list .un { color: var(--accent); }
   .list em { font-style: normal; font-weight: 600; font-size: 11px; color: var(--muted); }
-  .kit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--bg); color: var(--ink); cursor: pointer; text-align: left; }
-  .kit small { grid-column: 1 / -1; }
-  .kits { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-  .ab { display: inline-flex; align-items: center; gap: 5px; font: 600 11px var(--f-mono); border: 1px solid var(--rule); border-radius: 999px; padding: 2px 8px; white-space: nowrap; }
-  .ab :global(svg) { color: var(--scroll); }
-  .ab.none { border-style: dashed; color: var(--muted); }
-  .kit > svg { color: var(--muted); }
   .btn:disabled { opacity: .45; cursor: default; }
   .seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
 

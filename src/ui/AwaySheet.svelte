@@ -2,7 +2,7 @@
   // "While you were away": oversigten over, hvad heltene nåede, mens spillet var lukket eller skjult.
   // Den vises efter mindst fem minutters fravær og ligger over skærmen, til den lukkes.
   // Linjerne med det nye er links: et tryk lukker oversigten og åbner skærmen, hvor det bor (i stedet for et unlock-kort pr. linje).
-  import { RARITIES, SHARDS, bossDef, fmt, masteryDef, mobDef, mountDef, offlineCap, zoneDef, type OfflineReport } from '../core/index';
+  import { KEYSTONES, RARITIES, RELICS, SHARDS, ZDUNGEONS, bossDef, fmt, masteryDef, mobDef, mountDef, offlineCap, zoneDef, type OfflineReport } from '../core/index';
   import { game, go } from './game.svelte';
   import Icon from './Icon.svelte';
   import { RARITY_COLOR, duration, itemName, masteryTierName, slotDef, tierClass } from './labels';
@@ -13,7 +13,10 @@
   const drops = $derived(report.drops.reduce((n, d) => n + d.n, 0));
   /** Nyt, der er værd at lægge mærke til: nye bedste tiers, trofæer, bosser og mekanikker. `to` er skærmen, linjen fører til. */
   const news = $derived<{ kind: string; label: string; text: string; to?: Screen }[]>([
-    ...(report.record.to > report.record.from ? [{ kind: 'new', label: 'Dungeon', text: `Floor ${report.record.from} → ${report.record.to}`, to: 'dungeon' as const }] : []),
+    ...(report.record.to > report.record.from ? [{ kind: 'new', label: 'The Spire', text: `Floor ${report.record.from} → ${report.record.to}`, to: 'dungeon' as const }] : []),
+    // Det sjældne fra Dungeons står først: en Keystone og Relics, der blev fundet på Auto-Repeat.
+    ...report.delves.keystones.map(id => ({ kind: 'trophy', label: 'Keystone', text: KEYSTONES.find(k => k.id === id)!.name, to: 'dungeons' as const })),
+    ...report.delves.relics.map(r => ({ kind: 'trophy', label: r.from ? 'Relic' : 'Relic found', text: `${RELICS.find(x => x.id === r.id)!.name} · Lv ${r.from ? `${r.from} → ` : ''}${r.to}`, to: 'dungeons' as const })),
     ...report.recruits.map(id => ({ kind: 'new', label: 'New hero', text: game.heroes.find(h => h.id === id)?.name ?? 'Hero', to: 'hero' as const })),
     ...(report.bounties ? [{ kind: 'new', label: 'Bounties', text: `${report.bounties} ready to claim`, to: 'bounties' as const }] : []),
     ...report.mounts.map(m => ({ kind: 'trophy', label: m.from ? 'Mount' : 'Mount found', text: m.from ? `${mountDef(m.id).name} · Lv ${m.from} → ${m.to}` : mountDef(m.id).name + (m.to > 1 ? ` · Lv ${m.to}` : ''), to: 'mounts' as const })),
@@ -37,12 +40,16 @@
     const stored = report.chestsBy.map((n, i) => ({ text: `${n} ${RARITIES[i]!.name}`, color: RARITY_COLOR[i] as string, n })).filter(x => x.n > 0);
     const shards = SHARDS.map(d => [report.shards[d.id], d.name] as [number, string]), shardsTotal = shards.reduce((n, x) => n + x[0], 0);
     const list: Find[] = [
-      ...(sc.total > 0 ? [{ kind: 'scroll', label: 'Scrolls', main: '+' + fmt(sc.total), sub: parts([[sc.elite, 'Elites'], [sc.chest, 'Chests'], [sc.guard, 'Dungeon'], [sc.boss, 'Bosses']]), to: 'abilities' as Screen }] : []),
+      ...(sc.total > 0 ? [{ kind: 'scroll', label: 'Scrolls', main: '+' + fmt(sc.total), sub: parts([[sc.elite, 'Elites'], [sc.chest, 'Chests'], [sc.dungeon, 'Dungeons'], [sc.guard, 'The Spire'], [sc.boss, 'Bosses']]), to: 'abilities' as Screen }] : []),
       ...(report.chests > 0 ? [{
         kind: 'chest', label: 'Chests', main: '+' + fmt(report.chests - report.chestsOver), sub: '',
         bits: [...stored, ...(report.chestsOver > 0 ? [{ text: `${report.chestsOver} over storage`, color: 'var(--enemy)' }] : [])], to: 'chests' as Screen,
       }] : []),
       ...(shardsTotal > 0 ? [{ kind: 'shard', label: 'Shards', main: '+' + fmt(shardsTotal), sub: parts(shards), to: 'chests' as Screen }] : []),
+      ...(report.delves.won > 0 || report.delves.keys > 0 || report.delves.lost > 0 ? [{
+        kind: 'delve', label: 'Dungeons', main: report.delves.won > 0 ? `${fmt(report.delves.won)} ${report.delves.won === 1 ? 'run' : 'runs'}` : `+${fmt(report.delves.keys)} ${report.delves.keys === 1 ? 'Key' : 'Keys'}`,
+        sub: [parts(ZDUNGEONS.map(d => [report.delves.by[d.id], d.name] as [number, string])), report.delves.won > 0 && report.delves.keys > 0 ? `+${fmt(report.delves.keys)} Keys` : '', report.delves.lost > 0 ? 'Auto-Repeat stopped' : ''].filter(Boolean).join(' · '), to: 'dungeons' as Screen,
+      }] : []),
       ...(report.elites.n > 0 ? [{ kind: 'elite', label: 'Elites', main: fmt(report.elites.n), sub: `+${fmt(report.elites.drops)} ${report.elites.drops === 1 ? 'drop' : 'drops'}` }] : []),
       ...(report.goldens.n > 0 ? [{ kind: 'golden', label: 'Golden Mobs', main: fmt(report.goldens.n), sub: `+${fmt(report.goldens.gold)} Gold` }] : []),
     ];

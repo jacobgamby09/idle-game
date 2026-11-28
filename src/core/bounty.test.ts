@@ -115,7 +115,7 @@ describe('bounties: kæden i starten', () => {
 
     s.bounties.chain = 6; s.bounties.slots[0] = null; fillBounties(s);
     // Trinnet følger det Floor, der åbner Ascension.
-    expect(bountyText(s.bounties.slots[0]!)).toBe(`Clear Floor ${unlockFloor('ascension')} of the dungeon`);
+    expect(bountyText(s.bounties.slots[0]!)).toBe(`Clear Floor ${unlockFloor('ascension')} of the Spire`);
     expect(bountyDone(s, s.bounties.slots[0]!)).toBe(s.dungeon.record >= unlockFloor('ascension'));
     s.dungeon.record = unlockFloor('ascension');
     expect(bountyDone(s, s.bounties.slots[0]!)).toBe(true);

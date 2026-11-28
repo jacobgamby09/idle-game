@@ -1,7 +1,7 @@
 <script lang="ts">
-  // Et forsøg i Endless Dungeon fylder hele skærmen, som åbningen (Jacobs ønske 23. nov. 2026):
+  // Et forsøg i The Spire fylder hele skærmen, som åbningen (Jacobs ønske 23. nov. 2026):
   // HUD, menu og bundbar er væk, til forsøget er slut, og spilleren har set, hvordan det gik.
-  // Et forsøg er ét Floor (26. nov. 2026): rummene og Guardianen står som ruder under banen, og når Guardianen falder,
+  // Et forsøg er ét Floor, og et Floor er én kamp mod en Guardian (28. nov. 2026): dens liv står som en bjælke under banen, og når den falder,
   // kommer sejrskortet med det, Floor'et gav og åbnede. Åbnede det ikke et nyt system, kan det næste Floor prøves med det samme.
   // Spillet kører videre imens, så de andre helte farmer. Unlock-kort venter, til man er ude igen.
   // Udfaldet læses fra tilstanden og ikke kun fra hændelser, så det også passer, hvis fanen var skjult undervejs.
@@ -31,6 +31,10 @@
   /** Rum, der blev klaret i forsøget, og det Gold, Floor'et gav (fra hændelsen, når den er set). */
   let cleared = $state(0);
   let gold = $state(0);
+  /** Enkelt-bosser: andelen af Guardianens liv lige nu, og hvad der var tilbage, da et tabt forsøg sluttede. */
+  const solo = rooms === 1;
+  let bossHp = $state(1);
+  $effect(() => { const e = hero.fight.enemy; if (inside && e) bossHp = Math.max(0, e.hp / e.maxHp); });
   /** Hvornår banen fryser, så de sidste gnister når at falde til ro. */
   let freeze = 0;
   let button: HTMLButtonElement | undefined = $state();
@@ -41,6 +45,8 @@
     won = e ? !!e.won : game.dungeon.record >= floor;
     left = !!e?.left;
     cleared = won ? rooms : e?.room ?? room - 1;
+    if (won) bossHp = 0;
+    else if (e?.boss !== undefined) bossHp = e.boss;
     freeze = performance.now() + 900;
   }
   onMount(() => {
@@ -93,32 +99,37 @@
   <button type="button" class="tag" title="Test speed (only for testing)" onclick={cycleSpeed}>Speed ×{ui.speed}</button>
 
   <header>
-    <span class="kick">Endless Dungeon</span>
+    <span class="kick">The Spire</span>
     {#if over && won}
       <b class="win">Floor {floor} cleared!</b>
     {:else}
       <b>Floor {floor}</b>
     {/if}
     <span class="who" class:good={over && won}>
-      {#if !over}{hero.name} · {foe?.guard ? 'Guardian' : `Room ${room}/${rooms}`}
+      {#if !over}{hero.name} · {foe?.guard ? foe.name : `Room ${room}/${rooms}`}
       {:else if won}New record
-      {:else if left}{hero.name} left the dungeon
+      {:else if left}{hero.name} left the Spire
       {:else if cleared >= rooms - 1}{hero.name} fell to the Guardian
       {:else}{hero.name} fell in room {cleared + 1}{/if}
     </span>
   </header>
 
-  <canvas bind:this={canvas} class:dim={over && !won && !left} aria-label="{hero.name} fighting in the dungeon"></canvas>
+  <canvas bind:this={canvas} class:dim={over && !won && !left} aria-label="{hero.name} fighting in the Spire"></canvas>
 
   {#if !over}
     <div class="life">
       <div class="row"><span>Health</span><b>{Math.round(hp * 100)}%</b></div>
       <div class="meter hp" role="img" aria-label="Health {Math.round(hp * 100)}%"><i style="width:{hp * 100}%"></i></div>
-      <ol class="stretch" style="grid-template-columns:repeat({rooms}, minmax(0, 1fr))" aria-label="Room {room} of {rooms}">
-        {#each { length: rooms } as _, i (i)}
-          <li class:done={i + 1 < room} class:now={i + 1 === room} class:guard={i + 1 === rooms} title={i + 1 === rooms ? 'Guardian' : `Room ${i + 1}`}></li>
-        {/each}
-      </ol>
+      {#if solo}
+        <div class="row"><span>Guardian</span><b>{Math.round(bossHp * 100)}%</b></div>
+        <div class="meter foe" role="img" aria-label="Guardian {Math.round(bossHp * 100)}%"><i style="width:{bossHp * 100}%"></i></div>
+      {:else}
+        <ol class="stretch" style="grid-template-columns:repeat({rooms}, minmax(0, 1fr))" aria-label="Room {room} of {rooms}">
+          {#each { length: rooms } as _, i (i)}
+            <li class:done={i + 1 < room} class:now={i + 1 === room} class:guard={i + 1 === rooms} title={i + 1 === rooms ? 'Guardian' : `Room ${i + 1}`}></li>
+          {/each}
+        </ol>
+      {/if}
       <button type="button" class="out" onclick={retreat}>Retreat</button>
     </div>
   {:else}
@@ -134,8 +145,13 @@
           {/each}
           <div><dt>Record</dt><dd class="good">{run.record ? `Floor ${run.record} → ${floor}` : `Floor ${floor}`}</dd></div>
         {:else}
-          <div><dt>Rooms cleared</dt><dd>{cleared}/{rooms}</dd></div>
-          {#if game.dungeon.best > 0 && floor === game.dungeon.record + 1}<div><dt>Best</dt><dd>{game.dungeon.best}/{rooms}</dd></div>{/if}
+          {#if solo}
+            <div><dt>Guardian</dt><dd class="foe">{Math.max(1, Math.round(bossHp * 100))}% left</dd></div>
+            {#if game.dungeon.bossLeft < 1 && floor === game.dungeon.record + 1}<div><dt>Best</dt><dd>{Math.max(1, Math.round(game.dungeon.bossLeft * 100))}% left</dd></div>{/if}
+          {:else}
+            <div><dt>Rooms cleared</dt><dd>{cleared}/{rooms}</dd></div>
+            {#if game.dungeon.best > 0 && floor === game.dungeon.record + 1}<div><dt>Best</dt><dd>{game.dungeon.best}/{rooms}</dd></div>{/if}
+          {/if}
           <div><dt>Record</dt><dd>{game.dungeon.record ? `Floor ${game.dungeon.record}` : 'None yet'}</dd></div>
         {/if}
       </dl>
@@ -165,6 +181,8 @@
   .row span { font: 600 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
   .row b { font: 700 13px var(--f-mono); font-variant-numeric: tabular-nums; }
   .meter.hp i { display: block; height: 100%; background: var(--hero); transition: width .12s linear; }
+  .meter.foe i { display: block; height: 100%; background: var(--enemy); transition: width .12s linear; }
+  dd.foe { color: var(--enemy); }
   /* Floor'ets rum på ét liv: klarede er mint, det nuværende er lyst, og Guardianen står sidst i fjendens farve. */
   .stretch { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
   .stretch li { height: 12px; border-radius: 3px; background: var(--rule); }

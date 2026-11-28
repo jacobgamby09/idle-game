@@ -1,5 +1,5 @@
 import Decimal from 'break_eternity.js';
-import { ABILITIES, CHEST, HERO_NAMES, MAX_TIER, MOBS, PERKS, RARITIES, RELICS, SHARDS, SHOP, SKILLS, SLOTS, ZDUNGEONS, type RelicId, type ZdId, type AbilityId, type BountyGoal, type PerkId, type RareKind, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
+import { ABILITIES, CHEST, HERO_NAMES, MAX_TIER, MOBS, PERKS, RARITIES, KEYSTONES, RELICS, SHARDS, SHOP, SKILLS, SLOTS, ZDUNGEONS, type KeystoneId, type RelicId, type ZdId, type AbilityId, type BountyGoal, type PerkId, type RareKind, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
 
 // Hele spillets tilstand. Kernen kender ikke til DOM'en, så den kan køre i både browser og Node.
 // Gold er Decimal, fordi den kan vokse sig stor. Kamptal er almindelige tal indtil videre.
@@ -50,8 +50,11 @@ export interface Fight {
   floor: number;
   /** Rummet på floor'et (1 og op), kun i Floor-modellen (DUNGEON.floors i data.ts). */
   room?: number;
-  /** Et run i en Zone Dungeon (mode er 'dungeon', og `room` er rummet): hvilken Dungeon og hvilket Tier. Se zonedungeon.ts. */
-  delve?: { id: ZdId; tier: number } | null;
+  /** Et run i en Zone Dungeon (mode er 'dungeon', og `room` er rummet): hvilken Dungeon. Se zonedungeon.ts. */
+  delve?: ZdId | null;
+  /** Keystones: Momentum Strike har givet et forspring til den næste kamp, og Overkill Echo har skade til gode mod den næste fjende. */
+  head?: boolean;
+  echo?: number;
   phase: 'walk' | 'fight' | 'dead';
   /** Nedtælling for 'walk' og 'dead'. */
   timer: number;
@@ -100,10 +103,14 @@ export interface Hero {
   abilities: (AbilityId | null)[];
   /** Heltens opsæt til Endless Dungeon: de samme slots med deres eget indhold, så helten ikke skal bygges om før hvert Floor. */
   dungeonAbilities: (AbilityId | null)[];
+  /** Om dungeon-opsættet er heltens eget. Ellers følger det opsættet til zonerne, hver gang det ændres (se equipAbility i ability.ts). */
+  ownDungeonSet: boolean;
   /** Mob-id, helten farmer. */
   target: string;
-  /** Auto-Repeat som en stående ordre: helten går ind i denne Zone Dungeon på dette Tier, hver gang der er en Key. Stopper, hvis helten dør derinde. */
-  auto: { id: ZdId; tier: number } | null;
+  /** Auto-Repeat som en stående ordre: helten går ind i denne Zone Dungeon, hver gang der er en Key. Stopper, hvis helten dør derinde. */
+  auto: ZdId | null;
+  /** Keystonen i heltens ene Keystone-slot, eller null. En Keystone har én helt ad gangen (se zonedungeon.ts). */
+  keystone: KeystoneId | null;
   fight: Fight;
 }
 
@@ -193,6 +200,8 @@ export interface DungeonState {
   last: number;
   /** Det bedste rum, der er klaret på det næste Floor ("best 7/10"). Nulstilles, når Floor'et falder. */
   best: number;
+  /** Enkelt-bosser: andelen af bossens liv, der var tilbage ved det bedste forsøg på det næste Floor (1, når det ikke er prøvet). */
+  bossLeft: number;
 }
 
 /** Abilities (se ability.ts): Scrolls og level pr. ability er fælles for kontoen og permanente. Level 0 er en ability, der ikke er låst op. */
@@ -200,13 +209,13 @@ export interface AbilityState {
   scrolls: number;
   /** Scrolls tjent i alt, og hvor de kom fra. */
   earned: number;
-  from: { chest: number; elite: number; guard: number; boss: number };
+  from: { chest: number; elite: number; guard: number; boss: number; dungeon: number };
   level: Record<AbilityId, number>;
   /** Hvor mange gange der er købt et level (eller en ability) for Scrolls. */
   bought: number;
 }
 export const newAbilities = (): AbilityState => ({
-  scrolls: 0, earned: 0, from: { chest: 0, elite: 0, guard: 0, boss: 0 },
+  scrolls: 0, earned: 0, from: { chest: 0, elite: 0, guard: 0, boss: 0, dungeon: 0 },
   level: Object.fromEntries(ABILITIES.map(a => [a.id, 0])) as Record<AbilityId, number>,
   bought: 0,
 });
@@ -245,18 +254,20 @@ export const newChests = (): ChestState => ({
   hero: 'hero-1',
 });
 
-/** Zone Dungeons (se zonedungeon.ts): Keys, sejre pr. Dungeon og Tier, og Relics' level (0 er ikke fundet). */
+/** Zone Dungeons (se zonedungeon.ts): Keys, sejre pr. Dungeon, Relics' level (0 er ikke fundet) og de Keystones, der er fundet. */
 export interface ZdState {
   keys: number;
   /** Keys fundet og brugt i alt, runs vundet og tabt, og de Scrolls, runs har givet. */
   found: number; used: number; won: number; lost: number; scrolls: number;
-  wins: Record<ZdId, number[]>;
+  wins: Record<ZdId, number>;
   relics: Record<RelicId, number>;
+  keystones: Record<KeystoneId, boolean>;
 }
 export const newZd = (): ZdState => ({
   keys: 0, found: 0, used: 0, won: 0, lost: 0, scrolls: 0,
-  wins: Object.fromEntries(ZDUNGEONS.map(d => [d.id, d.tiers.map(() => 0)])) as Record<ZdId, number[]>,
+  wins: Object.fromEntries(ZDUNGEONS.map(d => [d.id, 0])) as Record<ZdId, number>,
   relics: Object.fromEntries(RELICS.map(r => [r.id, 0])) as Record<RelicId, number>,
+  keystones: Object.fromEntries(KEYSTONES.map(k => [k.id, false])) as Record<KeystoneId, boolean>,
 });
 
 export interface GameState {
@@ -297,8 +308,10 @@ export function newHero(id: string, name: string, target = MOBS[0]!.id): Hero {
     mount: null,
     abilities: [null, null, null],
     dungeonAbilities: [null, null, null],
+    ownDungeonSet: false,
     target,
     auto: null,
+    keystone: null,
     // hp sættes til max-liv ved første tick.
     fight: { mode: 'farm', boss: null, floor: 0, phase: 'walk', timer: 0, hp: Infinity, atk: 0, enemy: null, next: null },
   };
@@ -335,7 +348,7 @@ export function newGame(seed = 1): GameState {
     abilities: newAbilities(),
     chests: newChests(),
     // Kernen starter et nyt spil på heltens mob. UI'et sender helten ind i dungeonen, når åbningen ikke er set (se dungeon.ts).
-    dungeon: { record: 0, seen: false, attempts: 0, last: 0, best: 0 },
+    dungeon: { record: 0, seen: false, attempts: 0, last: 0, best: 0, bossLeft: 1 },
     zd: newZd(),
     lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0, gold: 0, chests: 0, elites: 0, goldens: 0, eliteDrops: 0, goldenGold: 0, chestGold: 0, maxLevel: 1, levels: 0 },
   };

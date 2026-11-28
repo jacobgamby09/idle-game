@@ -1,13 +1,15 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, type GameEvent } from './core/index';
+  import { ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AwaySheet from './ui/AwaySheet.svelte';
   import BountiesScreen from './ui/BountiesScreen.svelte';
   import ChestsScreen from './ui/ChestsScreen.svelte';
   import ShardSheet from './ui/chest/ShardSheet.svelte';
+  import DelveRun from './ui/DelveRun.svelte';
   import DungeonRun from './ui/DungeonRun.svelte';
+  import DungeonsScreen from './ui/DungeonsScreen.svelte';
   import DungeonScreen from './ui/DungeonScreen.svelte';
   import Battle from './ui/battle/Battle.svelte';
   import { laneEvent, resetFx, stepFx } from './ui/battle/lane';
@@ -70,6 +72,8 @@
   /** Chests står som et låst felt, til den første kiste er fundet. Mærket viser, hvor mange kister der ligger på lageret. */
   const chestsOpen = $derived(chestsUnlocked(game));
   const stored = $derived(chestsOpen ? chestsStored(game) : 0);
+  /** Dungeons står som et låst felt, til Meadow Brute er faldet. Mærket viser Keys, der venter. */
+  const dungeonsOpen = $derived(zdAnyOpen(game));
   const locked = $derived<Partial<Record<Screen, string>>>({
     ...(abilitiesOpen ? {} : { abilities: `Floor ${unlockFloor('abilities')}` }),
     ...(bountiesOpen ? {} : { bounties: `Floor ${unlockFloor('bounties')}` }),
@@ -77,6 +81,7 @@
     ...(masteryOpen ? {} : { mastery: `Floor ${unlockFloor('mastery')}` }),
     ...(shopOpen ? {} : { shop: `Floor ${unlockFloor('shop')}` }),
     ...(chestsOpen ? {} : { chests: 'First chest' }),
+    ...(dungeonsOpen ? {} : { dungeons: bossDef(ZDUNGEONS[0]!.opens).name }),
     ...(mountsOpen ? {} : { mounts: 'Rare find' }),
   });
   const badges = $derived<Partial<Record<Screen, string>>>({
@@ -88,6 +93,7 @@
     abilities: ui.fresh.abilities ? 'NEW' : slotFree ? '!' : scrollBuys ? String(scrollBuys) : undefined,
     bounties: ready ? String(ready) : ui.fresh.bounties ? 'NEW' : perks ? String(perks) : undefined,
     chests: ui.fresh.chests ? 'NEW' : stored ? String(stored) : undefined,
+    dungeons: ui.fresh.dungeons ? 'NEW' : dungeonsOpen && game.zd.keys ? String(game.zd.keys) : undefined,
     shop: ui.fresh.shop ? 'NEW' : buys ? String(buys) : undefined,
     gear: merges ? String(merges) : undefined,
     zones: bossReady ? '!' : undefined,
@@ -157,6 +163,19 @@
       if (!carded) toast(`<b>${name} Lv ${e.level}</b>${gift} · faster, and a harder Charge`, 6000);
     }
     if (e.t === 'recruit' && ui.screen !== 'hero') ui.fresh.hero = true;
+    // Zone Dungeons: en ny Dungeon, en Key, og et run på Auto-Repeat, der fandt noget eller gik galt. Et run, spilleren selv ser, har sin egen oversigt.
+    if (e.t === 'zdOpen' && e.id !== ZDUNGEONS[0]!.id) {
+      if (ui.screen !== 'dungeons') ui.fresh.dungeons = true;
+      toast(`<b>${zdDef(e.id).name}</b> · new Dungeon`, 6000);
+    }
+    if (e.t === 'key' && ui.screen !== 'battle') toast('<b>Key found</b>', 3500);
+    if (e.t === 'delve' && !ui.delve) {
+      const name = game.heroes.find(x => x.id === e.hero)?.name ?? 'Your hero', d = zdDef(e.id);
+      for (const r of e.relics) toast(`<b>${RELICS.find(x => x.id === r.id)!.name} Lv ${r.level}</b> · ${d.name}`, 6000);
+      if (e.keystone) toast(`<b>Keystone found</b> · ${KEYSTONES.find(k => k.id === e.keystone)!.name}`, 8000);
+      if ((e.relics.length || e.keystone) && ui.screen !== 'dungeons') ui.fresh.dungeons = true;
+      if (!e.won) toast(`<b>${name}</b> fell in ${d.name} · Auto-Repeat stopped`, 6000);
+    }
     // Mens forsøget fylder skærmen, står floors, Marks og det nye i dets egen oversigt (DungeonRun.svelte).
     const watched = !!ui.run;
     if (e.t === 'floor' && e.first && !watched) toast(`<b>Floor ${e.floor} cleared</b>${e.scrolls > 0 ? ` · +${e.scrolls} Scrolls` : ''}`, 4500);
@@ -172,7 +191,7 @@
     }
     if (e.t === 'dungeonEnd' && !watched) {
       const name = game.heroes.find(x => x.id === e.hero)?.name ?? 'Your hero';
-      if (!e.won) toast(e.left ? `<b>${name}</b> left the dungeon on Floor ${e.from}` : `<b>${name}</b> fell on Floor ${e.from}`, 4500);
+      if (!e.won) toast(e.left ? `<b>${name}</b> left the Spire on Floor ${e.from}` : `<b>${name}</b> fell on Floor ${e.from}`, 4500);
     }
     if (e.t === 'mobOpen') {
       const m = mobDef(e.mob);
@@ -230,9 +249,9 @@
 <div class="app">
   {#if !game.dungeon.seen}
   <Opening />
-  {:else if ui.run}
-  <!-- Et forsøg i dungeonen låser alt andet, til det er slut. Beskeder kan stadig ses, og unlock-kort venter. -->
-  {#key ui.run}<DungeonRun />{/key}
+  {:else if ui.run || ui.delve}
+  <!-- Et forsøg i The Spire, eller et run i en Dungeon, som spilleren selv har startet, låser alt andet, til det er slut. Beskeder kan stadig ses, og unlock-kort venter. -->
+  {#if ui.run}{#key ui.run}<DungeonRun />{/key}{:else}{#key ui.delve}<DelveRun />{/key}{/if}
   <div class="toast-box low" aria-live="polite">
     {#each toasts as t (t.id)}
       <div class="toast">{@html t.html}</div>
@@ -244,13 +263,14 @@
       <span class="cur gold" title="Gold" bind:this={goldEl}><Icon name="coin" size={18} /><b>{fmt(shownGold)}</b></span>
       {#if abilitiesOpen}<span class="cur scroll" title="Scrolls"><Icon name="scroll" size={18} /><b>{fmt(game.abilities.scrolls - ui.hold.scrolls)}</b></span>{/if}
       {#if bountiesOpen}<span class="cur mark" id="hud-marks" title="Marks"><Icon name="mark" size={18} /><b>{fmt(game.bounties.marks)}</b></span>{/if}
+      {#if dungeonsOpen}<span class="cur key" title="Keys"><Icon name="key" size={18} /><b>{fmt(game.zd.keys)}</b></span>{/if}
       <button type="button" class="tag" title="Test speed (only for testing)" onclick={cycleSpeed}>Speed ×{ui.speed}</button>
     </div>
   </header>
 
   <main class="view" bind:this={view}>
     {#if ui.screen === 'menu'}
-      <Menu onopen={s => go(s)} {badges} {locked} />
+      <Menu onopen={s => { if (s === 'abilities') ui.abilitySet = 'zones'; go(s); }} {badges} {locked} />
     {:else if ui.screen === 'battle'}
       <Battle />
     {:else if ui.screen === 'dungeon'}
@@ -267,6 +287,8 @@
       <BountiesScreen />
     {:else if ui.screen === 'chests' && chestsOpen}
       <ChestsScreen />
+    {:else if ui.screen === 'dungeons' && dungeonsOpen}
+      <DungeonsScreen />
     {:else if ui.screen === 'mounts' && mountsOpen}
       <MountsScreen />
     {:else if ui.screen === 'shop' && shopOpen}
@@ -335,6 +357,8 @@
   .cur.gold b { color: var(--ink); }
   .cur.scroll { color: var(--scroll); }
   .cur.scroll b { color: var(--ink); }
+  .cur.key { color: var(--key); }
+  .cur.key b { color: var(--ink); }
   .cur.mark { color: var(--mark); }
   .cur.mark b { color: var(--ink); }
   .tag { margin-left: auto; font: 600 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); background: none; border: 1px dashed var(--rule); border-radius: 6px; padding: 3px 6px; cursor: pointer; }

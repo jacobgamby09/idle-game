@@ -5,10 +5,10 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** Endless Dungeon som 20 Floors à 10 kampe, med Next Floor, sejrskort og et dungeon-opsæt af abilities pr. helt (26. nov. 2026).
-- **Online:** version 59 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk), med Endless Dungeon som 20 Floors.
-- **Git:** seneste commit er "The Chest & Shards, Endless Dungeon som 20 Floors og planen for Zone Dungeons" (27. nov. 2026), ikke pushet. Runde 1 og 2 (enkelt-bosser og Zone Dungeons i kernen, simulatoren og tests) er ikke committet endnu.
-- **Tests:** 287 består. `npm run check` og `npm run build` er grønne.
+- **Senest tilføjet:** Sprint 1: The Spire med én Guardian pr. Floor, og de tre Dungeons med Keys, Auto-Repeat, Relics og Keystones (28. nov. 2026).
+- **Online:** version 62 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk), med The Spire og Dungeons.
+- **Git:** seneste commit er "Sprint 1: The Spire, Dungeons med Keys og Auto-Repeat, Relics og Keystones" (28. nov. 2026), pushet til GitHub.
+- **Tests:** 298 består. `npm run check` og `npm run build` er grønne.
 
 ## Det kan spilles i dag
 
@@ -23,7 +23,15 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 28. nov. 2026
+- **Fjernet (version 62):** rækken "Dungeon abilities" på The Spire og på Dungeons. Abilities vælges kun på deres egen skærm.
+- **Rettet (version 61):** et skift af ability på "Zones and bosses" gælder nu også i The Spire og i Dungeons. Dungeon-opsættet følger opsættet til zonerne, til man ændrer det på sin egen fane, og "Follow zones again" lader det følge igen.
+- **Sprint 1 er bygget ind i spillet (version 60):** Endless Dungeon hedder The Spire, og et Floor er én kamp mod en Guardian, med dens liv som bjælke og "Best · 34% left". Åbningen er Floor 1's Guardian og slutter med målet om at åbne Shop.
+- **Dungeons (Permanent):** Sunken Crypt, Hollow Grove og Wyrm's Vault, fem rum og en boss på ét liv. Et run koster en Key, som kun bruges ved sejr, og Keys dropper sjældent i zonerne. Skærmen viser loot-tabellen og Collection Log, og et run, man selv starter, fylder skærmen.
+- **Auto-Repeat** er en stående ordre: helten går ind, hver gang der er en Key, også offline, og runnet kører på dens kort på Battle.
+- **Seks Relics og tre Keystones:** Relics er fælles og stiger til Lv 5, og hver helt har ét Keystone-slot. Momentum Strike, Overkill Echo og Iron Thorns ændrer en regel i kampen.
+- **Gemmets version 14,** "While you were away" med Dungeons, og wikien med The Spire og en ny artikel om Dungeons.
 - **Zone Dungeons, Keys og Relics, kun i simulatoren:** Sunken Crypt, Hollow Grove og Wyrm's Vault med tre Tiers hver, Keys fra zonerne, Auto-Repeat som en stående ordre og seks Relics ligger i kernen bag en slukket kontakt (`--dungeons`). Spillet er uændret. De ni Tiers er lagt efter en måling, så intet Tier kan klares, når det åbner (0 af 108 åbninger på 12 seeds).
+- **Zone Dungeons uden Tiers, og Keystones:** tre hårde Dungeons med to Relics og en Keystone hver fra dag 1, stærkere basis-loot (gear T2, T3 og T4 og 4, 8 og 14 Scrolls), sjældne Keys (2 i timen i starten, 10 sent) og én gratis Key fra Meadow Brute. Momentum Strike, Overkill Echo og Iron Thorns ligger i kampen. Stadig kun i simulatoren.
 - **Endless Dungeon skal hedde The Spire** (Jacobs valg). Navnet skiftes, når skærmene bygges om.
 
 ### 27. nov. 2026
@@ -164,8 +172,8 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## På vej
 
-- **Zone Dungeons, og Endless Dungeon som enkelt-bosser** (Jacobs plan 27. nov. 2026): tre Dungeons med Keys, Tiers, Auto-Repeat, Relics og Keystones, og ED som én boss pr. Floor (med nyt navn: The Spire eller The Gauntlet). Runde 1 (ED som enkelt-bosser) og runde 2 (Zone Dungeons, Keys og Relics) er målt i simulatoren bag slukkede kontakter. Runde 3 (Keystones) måles, før skærmene bygges.
-- **Balance patch efter de 20 Floors:** rummene på Floor 1 er for lette (helten one-shotter dem på Lv 3), bosserne falder lidt tidligere end før, Floor 20 ligger halvanden time efter The Warden, og belønningerne giver flere Scrolls. Jacob spiller det først.
+- **Balance-runde efter Sprint 1:** bosserne falder ca. en halv time tidligere med Relics, Keys ligger over målet sent (12 til 15 i timen), fordi Overkill Echo fordobler farmingen, og Scrolls stiger med halvdelen efter The Warden. Jacob spiller det først.
+- **Sprint 2 og frem** (Jacobs plan, `docs/gemini-brainstorm.md`, afsnit 9): Zone Booster Packs, Companions, og Mining med Gear Slot Tiers.
 - **The Chest & Shards, Fase 2:** Shard Ranks (ofre Shards for at opgradere en Shard), nye Shards (Amplifier, Luck) og perken Keep Best Chests. Ikke designet færdigt.
 
 - **Efter Trin 2:** Jacob spiller starten. Åbent er de første Scrolls (de kommer først med vogteren på floor 10), Bloodlust (botten vælger den aldrig) og dungeonens kurve (floor 100 falder tidligere med abilities).

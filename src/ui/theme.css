@@ -24,6 +24,7 @@
   /* Scrolls (Abilities): varm orange, så den hverken er Gold eller Marks. */
   --scroll: #ffa45c;
   --scroll-soft: #4a2f1e;
+  --key: #e3c878;
   --mark: #ff8fc7;
   --mark-soft: #4a2748;
   /* Tiers i samme farver som drop-ikonerne i banen (TIER_COLORS i src/ui/art/sprites.ts). */

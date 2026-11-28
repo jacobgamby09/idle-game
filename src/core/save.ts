@@ -1,10 +1,10 @@
 import Decimal from 'break_eternity.js';
 import { bossScrolls, fillSlots, guardScrolls, syncAbilities } from './ability';
-import { ABILITIES, ABILITY, BOSSES, BOUNTY_CHAIN, CHEST, DUNGEON, MAX_TIER, MOBS, MOUNTS, OLD_UNLOCK_FLOORS, PERKS, RARITIES, SHARDS, SHOP, SKILLS, SLOTS, STAR_MAX, ZONES, levelCap, xpToNext, type AbilityId, type BountyKind, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
+import { ABILITIES, ABILITY, BOSSES, BOUNTY_CHAIN, CHEST, DUNGEON, KEYSTONES, MAX_TIER, RELICS, ZD, ZDUNGEONS, type KeystoneId, type ZdId, MOBS, MOUNTS, OLD_UNLOCK_FLOORS, PERKS, RARITIES, SHARDS, SHOP, SKILLS, SLOTS, STAR_MAX, ZONES, levelCap, xpToNext, type AbilityId, type BountyKind, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
 import { floorFromOld, rewardChests, syncRecruits } from './dungeon';
 import { seatMounts, wardenMount } from './mount';
 import { addPoint } from './skills';
-import { newBounties, newGame, newHero, type Bounty, type BountyState, type GameState, type GearTrack, type Hero } from './state';
+import { newBounties, newGame, newHero, newZd, type Bounty, type BountyState, type GameState, type GearTrack, type Hero } from './state';
 import { mobOpen } from './zones';
 
 // Gemning. Kernen laver tilstanden om til almindelig JSON og tilbage igen. Hvor den gemmes (fx localStorage), er UI'ets sag.
@@ -13,7 +13,7 @@ import { mobOpen } from './zones';
 // Kampen gemmes ikke. Helten starter på vej mod sin mob med fuldt liv, og et bossforsøg eller et forsøg i dungeonen i gang er afbrudt (det er gratis at prøve igen).
 
 /** Hæves, når formatet ændres på en måde, der kræver en omskrivning i `migrate`. */
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 
 export interface SavedHero {
   id: string;
@@ -32,6 +32,9 @@ export interface SavedHero {
   abilities?: (string | null)[];
   /** Heltens opsæt til dungeonen (fra version 13). */
   dungeonAbilities?: (string | null)[];
+  auto?: string | null;
+  keystone?: string | null;
+  ownDungeonSet?: boolean;
   /** Heltens skill points som rækkefølgen, de er sat i. Tallene pr. skill regnes ud fra den ved indlæsning. */
   build: { order: string[]; last: string[]; queue: string[]; repeat: boolean };
 }
@@ -61,7 +64,8 @@ export interface SaveFile {
       timer: number; level: number; xp: number; stock: number[]; shards: Record<string, number>; found: Record<string, number>;
       load: (string | null)[][]; gotBy: number[]; opened: number; over: number; hero: string;
     };
-    dungeon?: { record: number; seen: boolean; attempts: number; last: number; best?: number };
+    dungeon?: { record: number; seen: boolean; attempts: number; last: number; best?: number; bossLeft?: number };
+    zd?: { keys: number; found: number; used: number; won: number; lost: number; scrolls: number; wins: Record<string, number>; relics: Record<string, number>; keystones: Record<string, boolean> };
     lifetime: {
       kills: number; deaths: number; drops: number; bossAttempts: number; gold?: number; chests?: number; elites?: number; goldens?: number;
       eliteDrops?: number; goldenGold?: number; chestGold?: number; maxLevel: number; levels?: number;
@@ -82,7 +86,7 @@ export function toSave(s: GameState, at: number, fresh: string[] = []): SaveFile
       gold: s.gold.toString(),
       heroes: s.heroes.map(h => ({
         id: h.id, name: h.name, level: h.level, xp: h.xp, target: h.target,
-        ascensions: h.ascensions, ascXp: h.ascXp, mount: h.mount, stars: { ...h.stars }, abilities: [...h.abilities], dungeonAbilities: [...h.dungeonAbilities],
+        ascensions: h.ascensions, ascXp: h.ascXp, mount: h.mount, stars: { ...h.stars }, abilities: [...h.abilities], dungeonAbilities: [...h.dungeonAbilities], ownDungeonSet: h.ownDungeonSet, auto: h.auto, keystone: h.keystone,
         build: { order: [...h.build.order], last: [...h.build.last], queue: [...h.build.queue], repeat: h.build.repeat },
       })),
       gear: Object.fromEntries(SLOTS.map(sl => [sl.id, { best: s.gear[sl.id].best, stash: [...s.gear[sl.id].stash] }])),
@@ -102,6 +106,7 @@ export function toSave(s: GameState, at: number, fresh: string[] = []): SaveFile
         load: s.chests.load.map(l => [...l]), gotBy: [...s.chests.gotBy], opened: s.chests.opened, over: s.chests.over, hero: s.chests.hero,
       },
       dungeon: { ...s.dungeon },
+      zd: { ...s.zd, wins: { ...s.zd.wins }, relics: { ...s.zd.relics }, keystones: { ...s.zd.keystones } },
       lifetime: { ...s.lifetime },
     },
     fresh,
@@ -347,6 +352,19 @@ function migrate(file: Obj): Obj {
     }
     file.v = 13;
   }
+  if (file.v === 13) {
+    // The Spire: et Floor er én boss-kamp. Rekorden står, hvor den stod (Floors ligger på de samme ankerpunkter), men det bedste rum på det næste Floor
+    // giver ikke mening længere. Zone Dungeons kom med samme version: et gem, hvor Meadow Brute allerede er faldet, får den Key, bossen ellers giver.
+    const st = isObj(file.state) ? file.state : null;
+    if (st) {
+      const dn = isObj(st.dungeon) ? st.dungeon : (st.dungeon = {} as Obj);
+      dn.best = 0;
+      dn.bossLeft = 1;
+      const gift = Array.isArray(st.defeated) && st.defeated.includes(ZDUNGEONS[0]!.opens) ? ZD.keys.gift : 0;
+      st.zd = { keys: gift, found: gift };
+    }
+    file.v = 14;
+  }
   return file;
 }
 
@@ -360,7 +378,7 @@ function loadAbilities(raw: unknown, s: GameState): void {
   a.earned = Math.max(int(o.earned, 0), a.scrolls);
   a.bought = int(o.bought, 0);
   const from = isObj(o.from) ? o.from : {}, level = isObj(o.level) ? o.level : {};
-  a.from = { chest: int(from.chest, 0), elite: int(from.elite, 0), guard: int(from.guard, 0), boss: int(from.boss, 0) };
+  a.from = { chest: int(from.chest, 0), elite: int(from.elite, 0), guard: int(from.guard, 0), boss: int(from.boss, 0), dungeon: int(from.dungeon, 0) };
   for (const d of ABILITIES) a.level[d.id] = Math.min(ABILITY.maxLevel, int(level[d.id], 0));
   syncAbilities(s);
   for (const h of s.heroes) {
@@ -396,6 +414,23 @@ function loadChests(raw: unknown, s: GameState): void {
   c.hero = s.heroes.some(h => h.id === o.hero) ? (o.hero as string) : s.heroes[0]!.id;
 }
 
+/** Zone Dungeons: Keys, sejre, Relics og Keystones. En helts stående ordre kræver en Dungeon, der er klaret, og en Keystone har kun én helt. */
+function loadZd(raw: unknown, s: GameState): void {
+  const o = isObj(raw) ? raw : {}, z = newZd();
+  z.keys = int(o.keys, 0); z.found = Math.max(int(o.found, 0), z.keys); z.used = int(o.used, 0); z.won = int(o.won, 0); z.lost = int(o.lost, 0); z.scrolls = int(o.scrolls, 0);
+  const wins = isObj(o.wins) ? o.wins : {}, relics = isObj(o.relics) ? o.relics : {}, stones = isObj(o.keystones) ? o.keystones : {};
+  for (const d of ZDUNGEONS) z.wins[d.id] = s.defeated[d.opens] ? int(wins[d.id], 0) : 0;
+  for (const r of RELICS) z.relics[r.id] = Math.min(r.max, int(relics[r.id], 0));
+  for (const k of KEYSTONES) z.keystones[k.id] = stones[k.id] === true;
+  s.zd = z;
+  const worn = new Set<string>();
+  for (const h of s.heroes) {
+    if (h.auto && !(z.wins[h.auto] >= 1)) h.auto = null;
+    if (h.keystone && z.keystones[h.keystone] && !worn.has(h.keystone)) worn.add(h.keystone);
+    else h.keystone = null;
+  }
+}
+
 function loadHero(raw: unknown, i: number, s: GameState): Hero {
   const o = isObj(raw) ? raw : {};
   const want = str(o.target, MOBS[0]!.id);
@@ -407,6 +442,9 @@ function loadHero(raw: unknown, i: number, s: GameState): Hero {
   h.xp = h.level >= levelCap(h.ascensions) ? 0 : num(o.xp, 0);
   h.ascXp = num(o.ascXp, 0);
   h.mount = typeof o.mount === 'string' ? o.mount : null;
+  // Den stående ordre og Keystonen læses, som de er gemt, og ryddes i loadZd, hvis de ikke længere gælder.
+  h.auto = ZDUNGEONS.some(d => d.id === o.auto) ? (o.auto as ZdId) : null;
+  h.keystone = KEYSTONES.some(k => k.id === o.keystone) ? (o.keystone as KeystoneId) : null;
   // Heltens slots læses, som de er gemt. Det, der ikke er låst op, ryddes, når abilities er læst (loadAbilities).
   if (Array.isArray(o.abilities)) {
     h.abilities = h.abilities.map((_, k) => {
@@ -421,6 +459,10 @@ function loadHero(raw: unknown, i: number, s: GameState): Hero {
     const id = dun[k];
     return ABILITIES.some(a => a.id === id) && dun.indexOf(id) === k ? (id as AbilityId) : null;
   });
+  // Om dungeon-opsættet er heltens eget, gemmes fra 28. nov. 2026. I et ældre gem følger det opsættet til zonerne: før kunne de to
+  // komme fra hinanden, uden at spilleren havde bedt om det (et skift i det ene rørte ikke det andet), så her starter de ens igen.
+  if (typeof o.ownDungeonSet === 'boolean') h.ownDungeonSet = o.ownDungeonSet;
+  else { h.ownDungeonSet = false; h.dungeonAbilities = [...h.abilities]; }
   // Stjernerne læses før points, fordi de hæver skillenes lofter. Der kan ikke være flere, end helten har ascensions til.
   const stars = isObj(o.stars) ? o.stars : {};
   let left = h.ascensions;
@@ -533,7 +575,8 @@ export function fromSave(raw: unknown): { state: GameState; at: number; fresh: s
   s.mastery = { kills: counts(m.kills), bosses: counts(m.bosses), merges: int(m.merges, 0), ascensions: int(m.ascensions, 0), open: m.open === true };
   s.bounties = loadBounties(st.bounties);
   const dn = isObj(st.dungeon) ? st.dungeon : {};
-  s.dungeon = { record: int(dn.record, 0), seen: dn.seen === true, attempts: int(dn.attempts, 0), last: int(dn.last, 0), best: int(dn.best, 0) };
+  s.dungeon = { record: int(dn.record, 0), seen: dn.seen === true, attempts: int(dn.attempts, 0), last: int(dn.last, 0), best: int(dn.best, 0), bossLeft: Math.max(0, Math.min(1, num(dn.bossLeft, 1))) };
+  loadZd(st.zd, s);
   // Et gem med rekorden til Hero 2 får helten, og et mount uden rytter (fra før mounts fik en rytter) går til den første helt til fods.
   syncRecruits(s);
   seatMounts(s);

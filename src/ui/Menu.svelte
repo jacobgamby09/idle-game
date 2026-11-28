@@ -17,6 +17,7 @@
       { id: 'abilities', label: 'Abilities', icon: 'ability' },
       { id: 'bounties', label: 'Bounties', icon: 'board' },
       { id: 'chests', label: 'Chests', icon: 'crate' },
+      { id: 'dungeons', label: 'Dungeons', icon: 'key' },
       { id: 'gear', label: 'Gear', icon: 'sword' },
       { id: 'mastery', label: 'Mastery', icon: 'trophy' },
       { id: 'mounts', label: 'Mounts', icon: 'mount' },
@@ -38,14 +39,14 @@
 </script>
 
 <div class="view-in">
-  <!-- Endless Dungeon står øverst for sig selv: rekorden er målestokken for, hvor langt man er, og dens floors åbner felterne herunder. -->
+  <!-- The Spire står øverst for sig selv: rekorden er målestokken for, hvor langt man er, og dens Floors åbner felterne herunder. -->
   <button type="button" class="dng" onclick={() => onopen('dungeon')}>
     <span class="ic">
       <Icon name="stairs" size={26} />
       {#if badges.dungeon}<span class="badge">{badges.dungeon}</span>{/if}
     </span>
     <span class="dtxt">
-      <small>Endless Dungeon</small>
+      <small>The Spire</small>
       <b>{game.dungeon.record ? `Floor ${game.dungeon.record}` : 'No floor yet'}</b>
       {#if next}<span>Next unlock · Floor {next.floor}</span>{/if}
     </span>

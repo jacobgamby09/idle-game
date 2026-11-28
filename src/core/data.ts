@@ -458,7 +458,7 @@ export const DUNGEON = {
     /** READY kræver, at helten står til at have denne andel af sit liv tilbage, når Guardianen falder (10 % fejlede for tit i målingen). */
     margin: 0.2,
     /**
-     * Enkelt-bosser (Jacobs plan 27. nov. 2026, runde 1: kun i simulatoren, `on` er slukket i spillet, se setSoloModel i dungeon.ts):
+     * Enkelt-bosser (Jacobs plan 27. nov. 2026, bygget ind i spillet 28. nov. som The Spire. `on` er tændt: simulatoren kan slukke den med --rooms, se setSoloModel i dungeon.ts):
      * et Floor er én boss-kamp uden rum foran. Bossen står på Guardianens power (ankerpunkterne bliver, så systemerne åbner, hvor de gør)
      * og har temaets egenskaber (zonens mobs i rækkefølge). En mobs Regenerating ganges med `regen`, fordi en boss har meget mere liv at hele af.
      * Liv og skade står pr. Floor i `tune` og er kalibreret mod Floor-modellens rum (simulatorens --bshadow, 12 seeds): det liv, der giver
@@ -469,7 +469,7 @@ export const DUNGEON = {
      * `firstClear` er de kills, Floor'et giver Gold og XP for første gang. `margin` er READY's: én lang kamp mod Armor og Enrage svinger mere end ti korte.
      */
     solo: {
-      on: false,
+      on: true,
       hp: 8, dmg: 0.6, regen: 1 / 3,
       firstClear: 11,
       margin: 0.3,
@@ -611,103 +611,119 @@ export const guardDef = (floor: number): FloorDef => floorDef(DUNGEON.floors.on 
 export const resetFloors = (): void => FLOORS.clear();
 
 // ---------- Zone Dungeons ----------
-// Jacobs plan 27. nov. 2026 (runde 2: kun i simulatoren, `ZD.on` er slukket i spillet). Tre Dungeons i World 1, én pr. zone, som åbner, når zonens boss falder.
-// Et run er `rooms` svære rum og en Dungeon Boss på ét liv, uden heling imellem og med Second Wind én gang. Et run koster en Key, som kun bruges ved sejr,
-// og Keys dropper i zonerne, når den første Dungeon er åben. Hver Dungeon har tre Tiers: `runs` sejre på et Tier åbner det næste, og én sejr åbner Auto-Repeat.
-// En sejr giver basis-loot (Gold, Scrolls, ét gear-drop fra zonens slots og måske en Shard) og en chance for Dungeonens Relics. Reglerne ligger i zonedungeon.ts og combat.ts.
+// Jacobs plan 27. nov. 2026, lagt om 28. nov.: ingen Tiers. Tre hårde Dungeons i World 1, én pr. zone, som åbner, når zonens boss falder.
+// Bygget ind i spillet 28. nov. 2026 (`ZD.on` er tændt: simulatoren kan slukke den med --nodungeons).
+// Et run er `rooms` svære rum og en Dungeon Boss på ét liv, uden heling imellem og med Second Wind én gang. Et run koster en Key, som kun bruges ved sejr.
+// Keys er sjældne: de dropper i zonerne, når den første Dungeon er åben, og den første boss, der åbner en Dungeon, giver én. Én sejr åbner Auto-Repeat.
+// En sejr giver basis-loot (Gold, Scrolls, ét gear-drop fra zonens slots og måske en Shard) og en chance for hver af Dungeonens tre unikke drops:
+// to Relics og en Keystone. Alle tre står på loot-tabellen fra start, og det er ren RNG uden pity. Reglerne ligger i zonedungeon.ts og combat.ts.
 export type ZdId = 'crypt' | 'grove' | 'vault';
 export type RelicId = 'bone' | 'signet' | 'fang' | 'dew' | 'cloak' | 'keyring';
-export interface ZdTier {
-  /** Power for det første og det sidste rum (jævnt imellem), og for bossen. Samme skala som zonernes mobs. */
-  rooms: [number, number];
-  boss: number;
-  /** Egenskaberne i rummene og hos bossen (Enrage har kun bossen). */
-  props: EnemyProps;
-  bossProps: EnemyProps;
-  /** Tieren på det sikre gear-drop. */
-  gear: number;
-}
+export type KeystoneId = 'momentum' | 'echo' | 'thorns';
 export interface ZdDef {
   id: ZdId; name: string;
   /** Zonen, Dungeonen hører til: dens slots dropper, og dens figurer lånes. */
   zone: string;
   /** Bossen, der åbner Dungeonen. */
   opens: string;
+  /** Power for det første og det sidste rum (jævnt imellem), og for bossen. Samme skala som zonernes mobs. */
+  rooms: [number, number];
+  boss: number;
+  /** Egenskaberne i rummene og hos bossen. */
+  props: EnemyProps;
+  bossProps: EnemyProps;
+  /** Basis-loot pr. sejr: tieren på det sikre gear-drop, og Scrolls. */
+  gear: number;
+  scrolls: number;
   relics: RelicId[];
-  tiers: ZdTier[];
+  keystone: KeystoneId;
 }
 export const ZD = {
-  on: false,
+  on: true,
   /** Rum før bossen, og hvad rummenes liv og bossens liv og skade ganges med. Rummene skal selv være farlige (ca. 60 % af faren), ikke kun bossen. */
   rooms: 5, roomHp: 1.5, bossHp: 6, bossDmg: 1.5,
   /** Sekunder mellem to rum. */
   walk: 0.6,
-  /** Chancen for en Key pr. kill i en zone, og pr. Elite. */
-  keys: { mob: 0.004, elite: 0.08 },
-  /** Sejre på Tier 1, der åbner Tier 2, og på Tier 2, der åbner Tier 3. Én sejr på et Tier åbner Auto-Repeat for det. */
-  runs: [5, 10],
-  /** Basis-loot pr. sejr: Scrolls efter Tier, Gold som så mange kills på en mob med bossens power, og chancen for en Shard. */
-  scrolls: [1, 2, 3], gold: 12, shard: 0.5,
+  /** Chancen for en Key pr. kill i en zone, og pr. Elite. `gift` er de Keys, den første boss, der åbner en Dungeon, giver. */
+  keys: { mob: 0.0007, elite: 0.015, gift: 1 },
+  /** Collection Log: når en Dungeons tre unikke drops er fundet, dropper der så mange flere Keys i dens zone. */
+  collection: 0.1,
+  /** Basis-loot pr. sejr: Gold som så mange kills på en mob med bossens power, og chancen for en Shard. Gear og Scrolls står på Dungeonen. */
+  gold: 12, shard: 0.5,
   /** Scrolls for en Relic, der findes igen på sit højeste level. */
   relicScrolls: 3,
   /** Skønnet (zdClear) skal give mindst denne andel liv tilbage, før botten går ind. */
   margin: 0.3,
 };
-const zt = (r0: number, r1: number, boss: number, props: EnemyProps, gear: number, enrage = false, bossRegen = 0.01): ZdTier => ({
-  rooms: [r0, r1], boss, props, gear,
-  bossProps: { ...props, ...(props.regen ? { regen: bossRegen } : {}), ...(enrage ? { enrage: true } : {}) },
-});
-// Tallene for de ni Tiers er målt (28. nov. 2026, simulatorens --zprobe): bossens power er sat efter, hvornår den bedste helt lige kan klare et run,
-// så intet Tier kan klares, når det åbner. Claudes håndregnede bud lå 2 til 3,5 trin for lavt, og 4 til 6 af 6 seeds kunne klare et Tier ved ankomst.
+// Bossens power er målt (28. nov. 2026, simulatorens --zprobe): sat efter, hvornår den bedste helt lige kan klare et run, så ingen Dungeon kan klares,
+// når den åbner. Crypt kræver tidlig Forest-styrke, Grove tidlig Caves og Vault The Wardens niveau.
+// Egenskaberne (Jacobs valg 28. nov. 2026): alle rum har Regenerating (2 % pr. sekund, bossen 1 %), så Flurry har et job, og Groves og Vaults bosser
+// har Enrage, så Shield Bash har et.
 export const ZDUNGEONS: readonly ZdDef[] = [
   {
-    id: 'crypt', name: 'Sunken Crypt', zone: 'meadow', opens: 'meadow-boss', relics: ['bone', 'signet'],
-    tiers: [zt(5.5, 6.5, 7.0, { armor: 0.3 }, 1), zt(8.5, 9.5, 10.0, { armor: 0.3, regen: 0.02 }, 2), zt(12.5, 13.5, 14.0, { armor: 0.3, regen: 0.02 }, 3, true)],
+    id: 'crypt', name: 'Sunken Crypt', zone: 'meadow', opens: 'meadow-boss', rooms: [5.5, 6.5], boss: 7.0,
+    props: { armor: 0.3, regen: 0.02 }, bossProps: { armor: 0.3, regen: 0.01 }, gear: 2, scrolls: 4, relics: ['bone', 'signet'], keystone: 'momentum',
   },
   {
-    id: 'grove', name: 'Hollow Grove', zone: 'forest', opens: 'forest-boss', relics: ['fang', 'dew'],
-    tiers: [zt(8.0, 9.0, 9.5, { swift: true }, 2), zt(12.3, 13.3, 13.8, { swift: true, regen: 0.02 }, 3), zt(13.5, 14.5, 15.0, { swift: true, regen: 0.02 }, 4, true)],
+    id: 'grove', name: 'Hollow Grove', zone: 'forest', opens: 'forest-boss', rooms: [8.0, 9.0], boss: 9.5,
+    props: { swift: true, regen: 0.02 }, bossProps: { swift: true, regen: 0.01, enrage: true }, gear: 3, scrolls: 8, relics: ['fang', 'dew'], keystone: 'echo',
   },
   {
-    id: 'vault', name: "Wyrm's Vault", zone: 'caves', opens: 'caves-boss', relics: ['cloak', 'keyring'],
-    tiers: [zt(12.5, 13.5, 14.0, { armor: 0.5, swift: true }, 3), zt(13.4, 14.4, 14.9, { armor: 0.5, swift: true, regen: 0.02 }, 4), zt(14.4, 15.4, 15.9, { armor: 0.5, swift: true, regen: 0.02 }, 5, true)],
+    id: 'vault', name: "Wyrm's Vault", zone: 'caves', opens: 'caves-boss', rooms: [12.5, 13.5], boss: 14.0,
+    props: { armor: 0.5, swift: true, regen: 0.02 }, bossProps: { armor: 0.5, swift: true, regen: 0.01, enrage: true }, gear: 4, scrolls: 14, relics: ['cloak', 'keyring'], keystone: 'thorns',
   },
 ];
 export const zdDef = (id: ZdId): ZdDef => ZDUNGEONS.find(d => d.id === id)!;
-/** En Relic har level 1 til `max`: et genfund løfter den et level, og hvert level lægger `step` til `base`. `chance` er pr. Tier. */
-export interface RelicDef { id: RelicId; name: string; dungeon: ZdId; chance: [number, number, number]; base: number; step: number; max: number }
+/** En Relic har level 1 til `max`: et genfund løfter den et level, og hvert level lægger `step` til `base`. `chance` er pr. sejr i dens Dungeon. */
+export interface RelicDef { id: RelicId; name: string; dungeon: ZdId; chance: number; base: number; step: number; max: number }
 export const RELICS: readonly RelicDef[] = [
   // +Damage mod fjender med Armor.
-  { id: 'bone', name: 'Bone Charm', dungeon: 'crypt', chance: [0.10, 0.14, 0.18], base: 0.10, step: 0.04, max: 5 },
+  // Sat ned fra +10 % og +4 % pr. level (Jacobs valg 28. nov. 2026): den gjaldt mod alle fire bosser og gjorde The Warden knap en time hurtigere.
+  { id: 'bone', name: 'Bone Charm', dungeon: 'crypt', chance: 0.18, base: 0.04, step: 0.02, max: 5 },
   // +Key drop fra Elites.
-  { id: 'signet', name: 'Crypt Signet', dungeon: 'crypt', chance: [0.08, 0.12, 0.16], base: 0.15, step: 0.05, max: 5 },
+  { id: 'signet', name: 'Crypt Signet', dungeon: 'crypt', chance: 0.16, base: 0.15, step: 0.05, max: 5 },
   // Chance for, at et kill i en zone tæller dobbelt.
-  { id: 'fang', name: "Hunter's Fang", dungeon: 'grove', chance: [0.08, 0.12, 0.16], base: 0.12, step: 0.04, max: 5 },
+  { id: 'fang', name: "Hunter's Fang", dungeon: 'grove', chance: 0.16, base: 0.12, step: 0.04, max: 5 },
   // Kiste-timeren går hurtigere.
-  { id: 'dew', name: 'Grove Dew', dungeon: 'grove', chance: [0.08, 0.12, 0.16], base: 0.10, step: 0.04, max: 5 },
+  { id: 'dew', name: 'Grove Dew', dungeon: 'grove', chance: 0.16, base: 0.10, step: 0.04, max: 5 },
   // Abilities' cooldowns går hurtigere.
-  { id: 'cloak', name: 'Wyrmscale Cloak', dungeon: 'vault', chance: [0.08, 0.12, 0.16], base: 0.12, step: 0.04, max: 5 },
+  { id: 'cloak', name: 'Wyrmscale Cloak', dungeon: 'vault', chance: 0.16, base: 0.12, step: 0.04, max: 5 },
   // Chance for, at et run ikke bruger en Key.
-  { id: 'keyring', name: 'Vault Keyring', dungeon: 'vault', chance: [0.06, 0.10, 0.14], base: 0.08, step: 0.03, max: 5 },
+  { id: 'keyring', name: 'Vault Keyring', dungeon: 'vault', chance: 0.14, base: 0.08, step: 0.03, max: 5 },
 ];
 export const relicDef = (id: RelicId): RelicDef => RELICS.find(r => r.id === id)!;
+/**
+ * Keystones (runde 3): regelændrere, der findes én gang (1/1) og sidder i heltens ene Keystone-slot. En Keystone har én helt ad gangen, som et mount.
+ *  - Momentum Strike: et drab starter den næste kamp med `value` af angrebsbjælken fyldt.
+ *  - Overkill Echo: heltens slag gør `bonus` mere mod en fjende under `below` af sit liv, og `value` af den skade, der var til overs i et drab,
+ *    rammer den næste fjende, som kan falde af den alene.
+ *  - Iron Thorns: hvert slag, helten får, kaster `value` gange heltens Armor tilbage på fjenden. Fjendens egen Armor trækkes ikke fra.
+ * Echo og Thorns er gjort stærkere 28. nov. 2026 (Jacobs valg): målt gav de 0 til 8 % og 0 % i zonerne, mens Momentum gav 7 til 27 %.
+ */
+export interface KeystoneDef { id: KeystoneId; name: string; dungeon: ZdId; chance: number; value: number; bonus?: number; below?: number }
+export const KEYSTONES: readonly KeystoneDef[] = [
+  { id: 'momentum', name: 'Momentum Strike', dungeon: 'crypt', chance: 0.07, value: 0.4 },
+  { id: 'echo', name: 'Overkill Echo', dungeon: 'grove', chance: 0.07, value: 1, bonus: 0.35, below: 0.35 },
+  { id: 'thorns', name: 'Iron Thorns', dungeon: 'vault', chance: 0.07, value: 3.5 },
+];
+export const keystoneDef = (id: KeystoneId): KeystoneDef => KEYSTONES.find(k => k.id === id)!;
 
 export const ZD_PREFIX = 'zd:';
-/** Fjenden i et rum: 'zd:crypt:2:4' er Sunken Crypt, Tier 2, rum 4. Det sidste rum (`ZD.rooms` + 1) er bossen. */
-export const zdEnemyId = (id: ZdId, tier: number, room: number): string => `${ZD_PREFIX}${id}:${tier}:${room}`;
+/** Fjenden i et rum: 'zd:crypt:4' er Sunken Crypt, rum 4. Det sidste rum (`ZD.rooms` + 1) er bossen. */
+export const zdEnemyId = (id: ZdId, room: number): string => `${ZD_PREFIX}${id}:${room}`;
 export const isZdEnemy = (id: string): boolean => id.startsWith(ZD_PREFIX);
-export interface ZdEnemy extends EnemyStats { name: string; dungeon: ZdId; tier: number; room: number; guard: boolean; look: string; zone: string; power: number; gold: number }
+export interface ZdEnemy extends EnemyStats { name: string; dungeon: ZdId; room: number; guard: boolean; look: string; zone: string; power: number; gold: number }
 const ZD_ENEMIES = new Map<string, ZdEnemy>();
 export function zdEnemy(enemyId: string): ZdEnemy {
   let d = ZD_ENEMIES.get(enemyId);
   if (d) return d;
-  const [, id, t, r] = enemyId.split(':') as [string, ZdId, string, string];
-  const def = zdDef(id), tier = Number(t), room = Number(r), T = def.tiers[tier - 1]!, guard = room > ZD.rooms;
+  const [, id, r] = enemyId.split(':') as [string, ZdId, string];
+  const def = zdDef(id), room = Number(r), guard = room > ZD.rooms;
   const z = ZONES.find(x => x.id === def.zone)!;
-  const power = guard ? T.boss : T.rooms[0] + ((T.rooms[1] - T.rooms[0]) * (room - 1)) / Math.max(1, ZD.rooms - 1);
-  const e = enemy(power, guard ? T.bossProps : T.props, guard ? { hp: ZD.bossHp, dmg: ZD.bossDmg, speed: 1 } : { hp: ZD.roomHp, dmg: 1, speed: 1 });
+  const power = guard ? def.boss : def.rooms[0] + ((def.rooms[1] - def.rooms[0]) * (room - 1)) / Math.max(1, ZD.rooms - 1);
+  const e = enemy(power, guard ? def.bossProps : def.props, guard ? { hp: ZD.bossHp, dmg: ZD.bossDmg, speed: 1 } : { hp: ZD.roomHp, dmg: 1, speed: 1 });
   d = {
-    ...e, name: guard ? `${def.name} Boss` : z.mobs[(room - 1) % z.mobs.length]!.name, dungeon: id, tier, room, guard,
+    ...e, name: guard ? `${def.name} Boss` : z.mobs[(room - 1) % z.mobs.length]!.name, dungeon: id, room, guard,
     look: guard ? z.boss.id : z.mobs[(room - 1) % z.mobs.length]!.id, zone: z.id, power, gold: grow(CURVE.gold, CURVE.goldGrowth, power),
   };
   ZD_ENEMIES.set(enemyId, d);
@@ -916,7 +932,7 @@ export const BOUNTY_CHAIN: readonly ChainStep[] = [
   { text: 'Kill 25 Boars', kind: 'mob', ref: 'boar', need: 25, abs: true },
   { text: 'Buy 5 upgrades in the Shop', kind: 'buys', need: 5, abs: true },
   // Trinnet følger det Floor, der åbner Ascension.
-  { text: `Clear Floor ${DUNGEON.floors.unlocks.ascension} of the dungeon`, kind: 'floor', need: DUNGEON.floors.unlocks.ascension, abs: true },
+  { text: `Clear Floor ${DUNGEON.floors.unlocks.ascension} of the Spire`, kind: 'floor', need: DUNGEON.floors.unlocks.ascension, abs: true },
   // Trinnet fører til købet i shoppen, hvis Elites ikke er købt.
   { text: 'Defeat an Elite', kind: 'elites', need: 1, abs: true },
   { text: `Meet the ${FIRST_BOSS.name}'s kill requirement`, kind: 'bossreq', ref: FIRST_BOSS.id, need: FIRST_BOSS.req.reduce((n, r) => n + r.kills, 0), abs: true },

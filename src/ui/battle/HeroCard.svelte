@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ABILITIES, ABILITY, abilitySlots, loadout, type AbilityId, BOSSES, ascensionUnlocked, atCap, bossDef, canAscend, dungeonFoe, floorRooms, fmt, leaveDungeon, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem, type GameEvent } from '../../core/index';
+  import { ABILITIES, ABILITY, abilitySlots, activeSet, loadout, slotsOf, type AbilityId, BOSSES, ascensionUnlocked, atCap, bossDef, canAscend, dungeonFoe, floorRooms, fmt, leaveDelve, leaveDungeon, ZD, zdDef, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem, type GameEvent } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
   import { emit, game, go, onFrame, ui } from '../game.svelte';
   import Icon, { type IconName } from '../Icon.svelte';
@@ -17,7 +17,9 @@
   const hero = $derived(game.heroes[index]!);
   const inBoss = $derived(hero.fight.mode === 'boss' && !!hero.fight.boss);
   /** Det floor, helten står på i Endless Dungeon, eller null uden for den. */
-  const floor = $derived(hero.fight.mode === 'dungeon' && hero.fight.floor > 0 ? dungeonFoe(hero.fight) : null);
+  const floor = $derived(hero.fight.mode === 'dungeon' && (hero.fight.floor > 0 || hero.fight.delve) ? dungeonFoe(hero.fight) : null);
+  /** Zone Dungeonen, helten er i (et run på Auto-Repeat kører her på kortet), eller null. */
+  const delve = $derived(hero.fight.delve ? zdDef(hero.fight.delve) : null);
   const mob = $derived(mobDef(hero.target));
   /** Et særligt møde (et vildt mount eller en kiste), der er på vej ind i banen eller står foran helten. */
   const wild = $derived.by(() => {
@@ -47,7 +49,7 @@
     const lo = loadout(game, hero);
     if (!lo) return [];
     const f = hero.fight, r = f.ab;
-    return hero.abilities.slice(0, abilitySlots(hero)).filter((id): id is AbilityId => !!id && lo[id] > 0).map(id => {
+    return slotsOf(hero, activeSet(hero)).slice(0, abilitySlots(hero)).filter((id): id is AbilityId => !!id && lo[id] > 0).map(id => {
       let p: number;
       if (id === 'power') p = (r?.hits ?? 0) / ABILITY.power.every;
       else if (id === 'flurry') p = (r?.flurry ?? 0) / ABILITY.flurry.cd;
@@ -73,7 +75,7 @@
   /** Trækker helten ud af dungeonen, før den dør. */
   function retreat() {
     const ev: GameEvent[] = [];
-    if (leaveDungeon(game, hero, ev)) ev.forEach(emit);
+    if (hero.fight.delve ? leaveDelve(game, hero, ev) : leaveDungeon(game, hero, ev)) ev.forEach(emit);
   }
 
   let canvas: HTMLCanvasElement;
@@ -122,8 +124,10 @@
     </div>
     <!-- Feltet med zone og mob er en knap, der åbner mob-arket (MobSheet.svelte), så helten kan sendes videre uden om kortet. -->
     {#snippet where()}
-      <b>{floor ? 'Endless Dungeon' : zone.name}</b><br>
-      {#if floor}
+      <b>{delve ? delve.name : floor ? 'The Spire' : zone.name}</b><br>
+      {#if delve && floor}
+        <span class="floorname">{floor.guard ? 'Boss' : `Room ${hero.fight.room ?? 1}/${ZD.rooms}`}</span>
+      {:else if floor}
         <span class="floorname">Floor {floor.floor} · {floor.guard ? 'Guardian' : `Room ${hero.fight.room ?? 1}/${floorRooms(floor.floor)}`}</span>
       {:else if inBoss}
         <span class="bossname">{bossDef(hero.fight.boss!).name}</span>
@@ -145,7 +149,7 @@
     {/if}
   </div>
 
-  <canvas bind:this={canvas} aria-label="{hero.name} fighting in {floor ? `the dungeon, floor ${floor.floor}` : zone.name}"></canvas>
+  <canvas bind:this={canvas} aria-label="{hero.name} fighting in {delve ? delve.name : floor ? `the Spire, floor ${floor.floor}` : zone.name}"></canvas>
 
   <div class="xp" class:capped bind:this={xpBar} title={capped ? 'At the level cap' : `XP ${fmt(hero.xp)} / ${fmt(xpToNext(hero.level))}`}><i style="width:{xpPct}%"></i></div>
 

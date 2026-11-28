@@ -3,11 +3,13 @@ import {
   CHEST, DUNGEON, MOUNT_CHANCE, SAVE_VERSION, addPoint, advance, ascensionUnlocked, bountiesUnlocked, chestCap, chestTuning, chestsStored, chestsUnlocked, dungeonReach, dungeonRunner,
   dungeonStart, enterDungeon, equipAbility, floorAnchor, floorClear, floorDef, floorFromOld, floorInfo, floorRooms, fromSave, grantChest, heroRecruited, loadout, masteryUnlocked,
   mountTuning, newGame, roomKey, setFloorModel, shopUnlocked, slotsOf, startOpening, toSave, unlockFloor, type GameEvent, type GameState,
+  setSoloModel, linkSets, setsLinked,
 } from './index';
 
 // Floor-modellen (Jacobs plan 25. nov. 2026, bygget ind i spillet 26. nov.): et Floor er en mini-dungeon på 10 kampe, og et forsøg er ét Floor.
-beforeEach(() => { setFloorModel(true); mountTuning.chance = 0; chestTuning.on = false; });
-afterEach(() => { setFloorModel(true); mountTuning.chance = MOUNT_CHANCE; chestTuning.on = true; });
+// Floor-modellens ti kampe pr. Floor er ikke længere spillets (The Spire har enkelt-bosser siden 28. nov. 2026): testene her slukker enkelt-bosserne.
+beforeEach(() => { setFloorModel(true); setSoloModel(false); mountTuning.chance = 0; chestTuning.on = false; });
+afterEach(() => { setFloorModel(true); setSoloModel(true); mountTuning.chance = MOUNT_CHANCE; chestTuning.on = true; });
 
 /** Spiller, til helten er ude af dungeonen igen. */
 function play(s: GameState, ev: GameEvent[] = []): GameEvent[] {
@@ -214,10 +216,35 @@ describe('Floor-modellen: heltens opsæt til dungeonen', () => {
     expect(slotsOf(h, 'dungeon')[0]).toBe('power');
     expect(slotsOf(h, 'zones')[0]).toBe('power');
     expect(floorClear(s, h, 4).left).not.toBe(withWind);
-    // Zonernes opsæt flytter ikke regnestykket.
+    // Dungeon-opsættet er nu heltens eget: zonernes opsæt flytter ikke regnestykket.
     const now = floorClear(s, h, 4).left;
+    expect(h.ownDungeonSet).toBe(true);
     expect(equipAbility(s, h, 0, 'wind')).toBe(true);
     expect(floorClear(s, h, 4).left).toBe(now);
+  });
+
+  it('dungeon-opsættet følger opsættet til zonerne, til det ændres for sig, og kan sættes til at følge igen', () => {
+    const s = kitted(), h = s.heroes[0]!;
+    linkSets(s, h);
+    expect([setsLinked(h), slotsOf(h, 'dungeon')[0]]).toEqual([true, 'power']);
+    // Et skift i zonernes opsæt gælder også i dungeonen.
+    expect(equipAbility(s, h, 0, 'wind')).toBe(true);
+    expect([slotsOf(h, 'zones')[0], slotsOf(h, 'dungeon')[0]]).toEqual(['wind', 'wind']);
+    // Et skift i dungeon-opsættet gør det til heltens eget, og så står det, når zonernes ændres.
+    expect(equipAbility(s, h, 0, 'power', 'dungeon')).toBe(true);
+    expect(equipAbility(s, h, 0, null)).toBe(true);
+    expect([setsLinked(h), slotsOf(h, 'zones')[0], slotsOf(h, 'dungeon')[0]]).toEqual([false, null, 'power']);
+    expect(linkSets(s, h)).toBe(true);
+    expect([setsLinked(h), slotsOf(h, 'dungeon')[0]]).toEqual([true, null]);
+    // Det gemmes. I et gem uden feltet (fra før 28. nov. 2026) følger dungeon-opsættet zonernes igen, også hvis de to var kommet fra hinanden.
+    equipAbility(s, h, 0, 'power');
+    equipAbility(s, h, 0, 'wind', 'dungeon');
+    const file = JSON.parse(JSON.stringify(toSave(s, 0)));
+    const kept = fromSave(file)!.state.heroes[0]!;
+    expect([kept.ownDungeonSet, kept.abilities[0], kept.dungeonAbilities[0]]).toEqual([true, 'power', 'wind']);
+    delete file.state.heroes[0].ownDungeonSet;
+    const old = fromSave(file)!.state.heroes[0]!;
+    expect([old.ownDungeonSet, old.abilities[0], old.dungeonAbilities[0]]).toEqual([false, 'power', 'power']);
   });
 
   it('begge opsæt gemmes, og et gem fra før version 13 starter med en kopi af zonernes', () => {
@@ -244,7 +271,7 @@ describe('Floor-modellen: gemmets version 13', () => {
   };
 
   it('rekorden regnes om gennem ankerpunkterne, så intet lukker igen', () => {
-    expect(SAVE_VERSION).toBe(13);
+    expect(SAVE_VERSION).toBe(14);
     expect([0, 1, 2, 4, 5, 9, 10, 19, 20, 30, 59, 60, 70, 99, 100, 106].map(floorFromOld)).toEqual([0, 0, 1, 1, 2, 3, 4, 5, 6, 8, 11, 12, 14, 19, 20, 21]);
     const s = old(12, st => { st.dungeon.record = 63; st.dungeon.last = 58; });
     expect(s.dungeon).toMatchObject({ record: 12, last: 11, best: 0 });

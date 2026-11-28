@@ -3,13 +3,14 @@ import { abilitiesUnlocked } from './ability';
 import { ascensionUnlocked, atCap } from './ascension';
 import { bountiesReady, bountiesStarted } from './bounty';
 import { chestsUnlocked } from './chest';
-import { BOSSES, MAX_TIER, MOBS, MOUNTS, SHARDS, SLOTS, type ShardId, type SlotId } from './data';
+import { BOSSES, KEYSTONES, MAX_TIER, MOBS, MOUNTS, RELICS, SHARDS, SLOTS, ZDUNGEONS, type KeystoneId, type RelicId, type ShardId, type SlotId, type ZdId } from './data';
 import { MASTERY, masteryTier, masteryUnlocked } from './mastery';
 import { mountLevel, mountsUnlocked } from './mount';
 import { offlineCap } from './perks';
 import { shopUnlocked } from './shop';
 import type { GameState } from './state';
 import { advance, STEP } from './tick';
+import { zdAnyOpen } from './zonedungeon';
 import { mobOpen } from './zones';
 
 // Offline-tid. Når spilleren kommer tilbage, spiller kernen den tid, der er gået, med de samme regler som ellers,
@@ -45,13 +46,15 @@ export interface OfflineReport {
   /** Det, de sjældne møder gav imens: Elites med deres items, Golden Mobs med deres Gold, og Scrolls pr. kilde. */
   elites: { n: number; drops: number };
   goldens: { n: number; gold: number };
-  scrolls: { total: number; chest: number; elite: number; guard: number; boss: number };
+  scrolls: { total: number; chest: number; elite: number; guard: number; boss: number; dungeon: number };
+  /** Zone Dungeons imens: runs vundet pr. Dungeon (Auto-Repeat), Keys fundet, Relics, der steg i level, og Keystones, der blev fundet. */
+  delves: { won: number; lost: number; by: Record<ZdId, number>; keys: number; relics: { id: RelicId; from: number; to: number }[]; keystones: KeystoneId[] };
   /** Mounts, der blev fanget eller steg i level. `from` er 0, når mountet er nyt. */
   mounts: { id: string; from: number; to: number }[];
   /** Bounties, der er klar til at blive hentet. */
   bounties: number;
   /** Mekanikker, der blev låst op. */
-  unlocked: ('ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties' | 'abilities' | 'chests')[];
+  unlocked: ('ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties' | 'abilities' | 'chests' | 'dungeons')[];
   /** Rekorden i dungeonen før og efter (kun forskellige, hvis et forsøg var i gang, da spilleren gik). */
   record: { from: number; to: number };
   /** Helte, der sluttede sig til imens (id). */
@@ -76,6 +79,7 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
   const l0 = { ...s.lifetime }, a0 = { earned: s.abilities.earned, ...s.abilities.from };
   const c0 = { stock: [...s.chests.stock], over: s.chests.over, found: { ...s.chests.found }, open: chestsUnlocked(s) };
   const shut = MOBS.filter(m => !mobOpen(s, m.id)).map(m => m.id);
+  const z0 = { ...s.zd, wins: { ...s.zd.wins }, relics: { ...s.zd.relics }, keystones: { ...s.zd.keystones } }, hadZd = zdAnyOpen(s);
 
   // Ingen hændelser samles, så selv fire timer er regnet på et øjeblik.
   advance(s, seconds, STEP);
@@ -94,7 +98,13 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
     goldens: { n: s.lifetime.goldens - l0.goldens, gold: s.lifetime.goldenGold - l0.goldenGold },
     scrolls: {
       total: s.abilities.earned - a0.earned, chest: s.abilities.from.chest - a0.chest, elite: s.abilities.from.elite - a0.elite,
-      guard: s.abilities.from.guard - a0.guard, boss: s.abilities.from.boss - a0.boss,
+      guard: s.abilities.from.guard - a0.guard, boss: s.abilities.from.boss - a0.boss, dungeon: s.abilities.from.dungeon - a0.dungeon,
+    },
+    delves: {
+      won: s.zd.won - z0.won, lost: s.zd.lost - z0.lost, keys: s.zd.found - z0.found,
+      by: Object.fromEntries(ZDUNGEONS.map(d => [d.id, (s.zd.wins[d.id] ?? 0) - (z0.wins[d.id] ?? 0)])) as Record<ZdId, number>,
+      relics: RELICS.filter(r => s.zd.relics[r.id] > z0.relics[r.id]).map(r => ({ id: r.id, from: z0.relics[r.id], to: s.zd.relics[r.id] })),
+      keystones: KEYSTONES.filter(k => s.zd.keystones[k.id] && !z0.keystones[k.id]).map(k => k.id),
     },
     bounties: bountiesReady(s),
     heroes: [], drops: [], newBest: [], trophies: [], bosses: [], mounts: [], unlocked: [],
@@ -130,5 +140,6 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
   if (!hadAbilities && abilitiesUnlocked(s)) r.unlocked.push('abilities');
   if (!c0.open && chestsUnlocked(s)) r.unlocked.push('chests');
   if (!hadBounties && bountiesStarted(s)) r.unlocked.push('bounties');
+  if (!hadZd && zdAnyOpen(s)) r.unlocked.push('dungeons');
   return r;
 }

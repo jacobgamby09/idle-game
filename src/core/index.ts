@@ -11,8 +11,8 @@ export {
   addStar, canAddStar, skillDef, skillMax, skillOpen, skillRoom, starsFree, starsPlaced, starsTotal,
 } from './skills';
 export { tickHero, dungeonEnemyId, dungeonFoe, enemyStats, estimate, floorOf, soak, type GameEvent, type Estimate, type Difficulty } from './combat';
-export { autoOpen, canEnterDelve, enterDelve, leaveDelve, setAuto, setZoneDungeons, tierOpen, topTier, zdAnyOpen, zdClear, zdOpen, zdRooms, zdWins } from './zonedungeon';
-export { boneMult, chestSpeed, cooldownSpeed, relicValue } from './relics';
+export { autoOpen, canEnterDelve, enterDelve, equipKeystone, keystoneSlot, leaveDelve, setAuto, setZoneDungeons, zdAnyOpen, zdClear, zdOpen, zdRooms, zdWins } from './zonedungeon';
+export { boneMult, chestSpeed, cooldownSpeed, relicValue, zdCollected } from './relics';
 export {
   attemptFrom, canEnterDungeon, dungeonReach, dungeonReady, dungeonRunner, dungeonStart, dungeonUnlocked, endOpening, enterDungeon, heroRecruited,
   floorClear, runClear, floorFromOld, floorInfo, leaveDungeon, nextUnlock, rewardChests, setFloorModel, setSoloModel, startOpening, syncRecruits, type FloorInfo,
@@ -48,7 +48,7 @@ export {
 } from './perks';
 export {
   abilitiesAffordable, abilitiesUnlocked, abilityCost, abilityEquipped, abilityLevel, abilitySlots, abilityTuning, bashStun, canUpgradeAbility, slotWaiting, equipAbility, fillSlots, flurryDmg, gainScrolls,
-  grantAbility, guardScrolls, bossScrolls, abilityRun, loadout, lustDmg, powerMult, syncAbilities, upgradeAbility, windHeal, activeSet, slotsOf, type AbilitySet,
+  grantAbility, guardScrolls, bossScrolls, abilityRun, loadout, lustDmg, powerMult, syncAbilities, upgradeAbility, windHeal, activeSet, slotsOf, setsLinked, linkSets, type AbilitySet,
 } from './ability';
 export { tick, advance, STEP } from './tick';
 export { SAVE_VERSION, cloneState, fromSave, toSave, type SaveFile } from './save';

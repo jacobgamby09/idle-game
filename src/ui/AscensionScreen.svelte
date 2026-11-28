@@ -146,7 +146,7 @@
         <i style="width:{charge * 100}%"></i>
         <span>
           {#if inBoss}Finish the boss attempt first
-          {:else if hero.fight.mode === 'dungeon'}Finish the dungeon attempt first
+          {:else if hero.fight.mode === 'dungeon'}Finish the attempt first
           {:else if !ready}Reach Lv {cap} first
           {:else if holding}Keep holding…
           {:else if calm}Ascend {hero.name}

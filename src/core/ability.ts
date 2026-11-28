@@ -88,8 +88,22 @@ export function upgradeAbility(s: GameState, id: AbilityId): boolean {
 }
 
 /**
+ * Om heltens dungeon-opsæt følger det til zonerne. Så længe det gør, er det en kopi, der følger med, hver gang opsættet til zonerne ændres
+ * (Jacobs fund 28. nov. 2026: han skiftede ability og mødte stadig Power Strike i The Spire, fordi det andet opsæt stod urørt).
+ * Opsættet til dungeonen bliver først sit eget, når spilleren ændrer det for sig (Hero.ownDungeonSet).
+ */
+export const setsLinked = (h: Hero): boolean => !h.ownDungeonSet;
+/** Lader dungeon-opsættet følge det til zonerne igen (en kopi nu, og derfra følger det med). */
+export function linkSets(s: GameState, h: Hero): boolean {
+  if (!abilitiesUnlocked(s) || h.fight.mode !== 'farm') return false;
+  h.dungeonAbilities = [...h.abilities];
+  h.ownDungeonSet = false;
+  return true;
+}
+/**
  * Sætter en ability i et af heltens slots (null tømmer det). Sidder den allerede i et andet slot, bytter de plads.
- * Abilities skiftes frit, bare ikke midt i et bossforsøg eller i dungeonen.
+ * Abilities skiftes frit, bare ikke midt i et bossforsøg eller i dungeonen. Et skift i opsættet til zonerne gælder også dungeon-opsættet,
+ * så længe det følger med (setsLinked), og et skift i dungeon-opsættet gør det til heltens eget.
  */
 export function equipAbility(s: GameState, h: Hero, slot: number, id: AbilityId | null, set: AbilitySet = 'zones'): boolean {
   if (!abilitiesUnlocked(s) || h.fight.mode !== 'farm' || slot < 0 || slot >= abilitySlots(h)) return false;
@@ -97,6 +111,8 @@ export function equipAbility(s: GameState, h: Hero, slot: number, id: AbilityId 
   const slots = slotsOf(h, set), at = id ? slots.indexOf(id) : -1;
   if (at >= 0 && at !== slot) slots[at] = slots[slot] ?? null;
   slots[slot] = id;
+  if (set === 'dungeon') h.ownDungeonSet = true;
+  else if (setsLinked(h)) h.dungeonAbilities = [...h.abilities];
   return true;
 }
 

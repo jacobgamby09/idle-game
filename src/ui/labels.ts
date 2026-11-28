@@ -1,5 +1,5 @@
 // Små hjælpere til tekst i UI'et.
-import {
+import { keystoneDef, relicDef, type KeystoneId, type RelicId,
   ABILITIES, ABILITY, BOSSES, bashStun, flurryDmg, lustDmg, powerMult, windHeal, unlockFloor, zoneDef, zoneOpen, type AbilityId,
   BOUNTY, BOUNTY_CHAIN, CHEST, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RARE, RESPAWN_TIME, SLOTS, STAR, TIER_NAMES, WALK_HEAL, WALK_TIME, ZONES, bountyDone, chestHero, fmt, gearStat, mobDef, shardValue,
   lureChance, mountChance, parseItem, perkDef, perkEffect, rareUnlocked, shopEffect, skillDef,
@@ -242,3 +242,27 @@ export const clock = (seconds: number): string => {
   const t = Math.max(0, Math.ceil(seconds));
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 };
+
+// ---------- Zone Dungeons: Relics og Keystones ----------
+const pc = (v: number): string => `${Math.round(v * 100)}%`;
+const RELIC_TEXT: Record<RelicId, (v: number) => string> = {
+  bone: v => `+${pc(v)} Damage against Armor`,
+  signet: v => `+${pc(v)} Keys from Elites`,
+  fang: v => `${pc(v)} chance a kill counts twice`,
+  dew: v => `Chests arrive ${pc(v)} faster`,
+  cloak: v => `Abilities recharge ${pc(v)} faster`,
+  keyring: v => `${pc(v)} chance a run keeps its Key`,
+};
+/** Hvad en Relic giver på et level (mindst 1, så en Relic, der ikke er fundet, viser sit første level). */
+export function relicText(id: RelicId, level: number): string {
+  const d = relicDef(id);
+  return RELIC_TEXT[id](d.base + d.step * (Math.max(1, Math.min(level, d.max)) - 1));
+}
+/** Hvad en Keystone gør. Tallene læses fra kernen. */
+export function keystoneText(id: KeystoneId): string {
+  const k = keystoneDef(id);
+  if (id === 'momentum') return `A kill starts the next fight with ${pc(k.value)} of the attack bar filled.`;
+  if (id === 'echo') return `+${pc(k.bonus ?? 0)} Damage against enemies below ${pc(k.below ?? 0)} Health. Damage left over from a kill hits the next enemy.`;
+  return `Every hit your hero takes throws ${pc(k.value)} of its Armor back at the enemy.`;
+}
+export const RELIC_ICON = 'relic' as const;

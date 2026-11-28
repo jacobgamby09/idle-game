@@ -100,7 +100,7 @@ let newTier: string | null = null;
 /** Oversætter kernens hændelser til effekter på banen. */
 export function laneEvent(e: GameEvent): void {
   if (e.t === 'newTier') { newTier = `${e.slot}:${e.tier}`; return; }
-  if (e.t === 'unlock' || e.t === 'trophy' || e.t === 'floorUnlock' || e.t === 'recruit' || e.t === 'mobOpen' || e.t === 'ability') return;
+  if (e.t === 'unlock' || e.t === 'trophy' || e.t === 'floorUnlock' || e.t === 'recruit' || e.t === 'mobOpen' || e.t === 'ability' || e.t === 'zdOpen') return;
   const fx = laneFx(e.hero);
   switch (e.t) {
     case 'hit':
@@ -212,6 +212,16 @@ export function laneEvent(e: GameEvent): void {
     }
     case 'dungeonEnd':
       // Sejren står på forsøgets egen skærm (DungeonRun.svelte), så banen siger den ikke en gang til.
+      break;
+    case 'delve':
+      // Et run i en Zone Dungeon er vundet: bossen sprænger, Gold flyver hjem, og det sjældne står over banen.
+      if (!e.won) break;
+      burst(fx, fx.ex, G - 8, fx.foe ?? [ACCENT], 22, 85);
+      coins(fx, 6);
+      float(fx, e.keystone ? 'KEYSTONE' : e.relics.length ? 'RELIC' : 'DUNGEON CLEARED', GOLD, fx.ex, G - 27, true);
+      break;
+    case 'key':
+      float(fx, '+ KEY', GOLD, fx.ex, G - 30, true);
       break;
     case 'levelUp':
       fx.glow = 1;
@@ -339,7 +349,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
 
   const inBoss = f.mode === 'boss' && !!f.boss;
   // I dungeonen låner floor'et sin figur og sin baggrund fra zonerne.
-  const fl = f.mode === 'dungeon' && f.floor > 0 ? dungeonFoe(f) : null;
+  const fl = f.mode === 'dungeon' && (f.floor > 0 || f.delve) ? dungeonFoe(f) : null;
   const enemyId = fl ? fl.look : inBoss ? f.boss! : h.target;
   if (fl) fx.foe = enemyArt(fl.look).colors;
   const sc = getScene(hold ?? (fl ? fl.zone : inBoss ? bossDef(f.boss!).zone : mobDef(h.target).zone), Wi);

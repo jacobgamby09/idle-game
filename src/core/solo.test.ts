@@ -1,5 +1,5 @@
 // Endless Dungeon som enkelt-bosser (runde 1 af planen fra 27. nov. 2026): et Floor er én boss-kamp uden rum foran.
-// Modellen ligger bag en slukket kontakt (DUNGEON.floors.solo.on), som kun simulatoren tænder (--bosses). Spillet er uændret.
+// Det er spillets egen model siden 28. nov. 2026 (The Spire). Kontakten DUNGEON.floors.solo.on kan slukkes af simulatoren (--rooms).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   DUNGEON, addPoint, advance, chestTuning, dungeonReach, dungeonRunner, enterDungeon, floorAnchor, floorClear, floorDef, floorInfo, floorPower, floorRooms,
@@ -15,14 +15,17 @@ const play = (s: GameState, ev: GameEvent[] = []): number => {
 describe('enkelt-bosser i Endless Dungeon', () => {
   const mount = mountTuning.chance;
   beforeEach(() => { mountTuning.chance = 0; chestTuning.on = false; });
-  afterEach(() => { setSoloModel(false); mountTuning.chance = mount; chestTuning.on = true; });
+  afterEach(() => { setSoloModel(true); mountTuning.chance = mount; chestTuning.on = true; });
 
-  it('er slukket i spillet: et Floor har stadig sine rum', () => {
-    expect(DUNGEON.floors.solo.on).toBe(false);
+  it('er tændt i spillet, og med kontakten slukket har et Floor sine rum igen', () => {
+    expect(DUNGEON.floors.solo.on).toBe(true);
+    expect([floorRooms(1), floorRooms(3)]).toEqual([1, 1]);
+    setSoloModel(false);
     expect([floorRooms(1), floorRooms(3)]).toEqual([5, 10]);
   });
 
   it('et Floor er én kamp mod en boss på Guardianens power, med Floor\'ets liv og skade', () => {
+    setSoloModel(false);
     const before = floorDef(roomKey(7, 1));
     setSoloModel(true);
     expect([floorRooms(1), floorRooms(7), floorRooms(20)]).toEqual([1, 1, 1]);

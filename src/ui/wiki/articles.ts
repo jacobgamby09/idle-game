@@ -9,6 +9,7 @@
 //  - Teksten er engelsk som resten af spillet. **fed** skrives med to stjerner.
 import {
   ABILITIES, ABILITY, SCROLLS, abilitiesUnlocked, abilityLevel, shopShown, type AbilityId,
+  KEYSTONES, RELICS, ZD, ZDUNGEONS, bossDef, keystoneSlot, zdAnyOpen, zdOpen, zoneDef,
   ASCENSION, BASE_DROP_CHANCE, BOSSES, BOUNTY, BREAKPOINTS, CHEST, CRIT, CURVE, DAMAGE_SPREAD, DUNGEON, DUNGEON_UNLOCKS, ENRAGE, GEAR_CURVE, HERO_BASE, LEVEL_BONUS, MASTERY, MAX_TIER,
   MIN_HIT, MOBS, MOUNTS, PERKS, RARE, SHOP, SKILLS, STAR, STAR_MAX, SWIFT, TIER_NAMES, WALK_TIME, XP_RULE,
   ascensionPowerAt, ascensionUnlocked, levelCap, bountiesUnlocked, chestCap, chestEvery, chestXpNeed, chestsUnlocked, rarityOdds, RARITIES, SHARDS, dungeonStart, floorInfo, homeMob, masteryUnlocked, mobDef, nextUnlock, unlockFloor,
@@ -17,7 +18,7 @@ import {
   type EnemyStats, type GameState, type PerkDef, type ShardId, type ShopDef, type SkillDef,
 } from '../../core/index';
 import type { IconName } from '../Icon.svelte';
-import { ABILITY_DESC, abilitySource, abilityText, masteryBonusText, shardSource } from '../labels';
+import { ABILITY_DESC, abilitySource, abilityText, keystoneText, masteryBonusText, relicText, shardSource, slotDef } from '../labels';
 import type { Screen } from '../screens';
 
 /** En blok i en artikel: et afsnit, en lille tabel (med valgfri overskrift) eller en punktliste. */
@@ -122,8 +123,8 @@ export const ARTICLES: readonly Article[] = [
     ),
   },
   {
-    id: 'dungeon', title: 'Endless Dungeon', group: 'Basics', icon: 'stairs', screen: 'dungeon', see: ['fights', 'zones', 'numbers'],
-    blurb: 'One attempt at a time. Your record opens the rest of the game.',
+    id: 'dungeon', title: 'The Spire', group: 'Basics', icon: 'stairs', screen: 'dungeon', see: ['fights', 'zones', 'numbers', 'dungeons'],
+    blurb: 'One Guardian at a time. Your record opens the rest of the game.',
     body: g => {
       // Det næste Floor, som artiklen kan nævne ved navn.
       const start = dungeonStart(g), info = floorInfo(start);
@@ -132,28 +133,25 @@ export const ARTICLES: readonly Article[] = [
       const counts = kinds.length > 1 ? `${kinds.slice(0, -1).join(', ')} or ${kinds[kinds.length - 1]}` : kinds[0];
       const loot = only('Scrolls', when(chestsUnlocked(g), 'Shards'), when(chestsUnlocked(g), 'a chest of a set rarity'));
       return only<Block>(
-        { p: 'The dungeon is **an attempt, not a place to farm**. One hero goes in with full Health and takes on **one Floor**. Win or lose, it then goes back to its mob.' },
-        { p: `A Floor is a small dungeon of its own: **${DUNGEON.floors.rooms - 1} rooms and a Guardian**, cleared on one Health bar. Nothing heals on the way, and the walk between two rooms is short and always the same.` },
-        { p: 'Your **record** is the highest Floor you have cleared. All heroes share it, and certain Floors unlock new parts of the game. Only whole Floors count, but the Dungeon screen remembers the best room you reached on the next one.' },
+        { p: 'The Spire is **an attempt, not a place to farm**. One hero goes in with full Health and takes on **one Floor**. Win or lose, it then goes back to its mob.' },
+        { p: 'A Floor is **one fight against a Guardian**: short and hard, with a lot of Health to cut through. There is nothing before it and nothing after.' },
+        { p: 'Your **record** is the highest Floor you have cleared. All heroes share it, and certain Floors unlock new parts of the game. A lost attempt still shows how far the Guardian was brought down, and the Spire remembers your best.' },
         { head: 'A Floor', rows: only<[string, string]>(
-          ['Rooms', `${DUNGEON.floors.rooms - 1} fights against the same kind of enemy, each a little stronger than the last. Floor 1 and ${DUNGEON.floors.shortUntil} have ${DUNGEON.floors.short - 1}`],
-          ['Guardian', 'The last fight and a long one. When it falls the Floor is cleared and the attempt ends'],
+          ['Guardian', 'One fight. When it falls the Floor is cleared and the attempt ends'],
           ['Where an attempt starts', `Always on the Floor after your record. Right now: Floor ${start}`],
-          ['Gold and XP', `Only the first time a Floor is cleared, worth ${DUNGEON.firstClear} kills for every room`],
+          ['Gold and XP', 'Only the first time a Floor is cleared'],
           when(abilitiesUnlocked(g), ['Rewards', `Floors that do not unlock anything give something else the first time: ${loot.join(', ')}. A chest from a Floor is stored even when the storage is full`]),
         ) },
-        { p: `The Dungeon screen shows **everything about the next Floor**: the enemy in its rooms, the Guardian, their traits and exactly what the Floor gives. Further up the ladder you can see that a Floor holds something, but not what. Right now the next Floor has ${info.theme.name} in its rooms.` },
-        when(abilitiesUnlocked(g), { p: 'Each hero has **its own abilities for the dungeon**, set on the Abilities screen. They are separate from the ones it uses in the zones and against bosses, so a hero can be set up for the next Floor without touching the rest.' }),
-        { p: `A room is not a kill. It does not count toward ${counts}, and it drops no gear. The zones are still where you farm.` },
+        { p: `The screen shows **everything about the next Floor**: the Guardian, its traits and exactly what the Floor gives. Further up the ladder you can see that a Floor holds something, but not what. Right now the next Guardian ${info.guard.armor > 0 || info.guard.swift || info.guard.regen > 0 || info.guard.enrage ? 'has traits to prepare for' : 'has no traits'}.` },
+        when(abilitiesUnlocked(g), { p: `Each hero has **its own abilities for the Spire${zdAnyOpen(g) ? ' and the Dungeons' : ''}**, set on the Abilities screen. They are separate from the ones it uses in the zones and against bosses.` }),
+        { p: `A Guardian is not a kill. It does not count toward ${counts}, and it drops no gear. The zones are still where you farm.` },
         when(reached.length > 0, { head: 'Unlocked so far', rows: reached.map((u): [string, string] => [`Floor ${u.floor}`, u.name + (u.built ? '' : ' (coming later)')]) }),
         when(!!next, { p: `The next Floor that unlocks something is **Floor ${next?.floor}**.` }),
-        { p: `While a hero is in the dungeon it cannot be moved${ascensionUnlocked(g) ? ', challenge a boss or ascend' : ' or challenge a boss'}. Retreat pulls it out early, and the record stands.` },
+        { p: `While a hero is in the Spire it cannot be moved${ascensionUnlocked(g) ? ', challenge a boss or ascend' : ' or challenge a boss'}. Retreat pulls it out early, and the record stands.` },
         { p: 'An attempt **takes over the screen** until it is over. The menus are closed while you watch, and your other heroes keep fighting. After a win you can go straight on to the next Floor, unless the win unlocked something new.' },
       );
     },
   },
-
-  // ---------- Combat ----------
   {
     id: 'numbers', title: 'Your numbers', group: 'Combat', icon: 'stats', screen: 'hero', see: ['gear', 'xp', 'skills', 'ascension', 'armor'],
     blurb: 'How Damage, Health, attack speed and Armor are built.',
@@ -238,7 +236,7 @@ export const ARTICLES: readonly Article[] = [
       const e = RARE.elite, gm = RARE.golden, elite = rareUnlocked(g, 'elite'), golden = rareUnlocked(g, 'golden');
       const kinds = only('the next mob', 'boss requirements', when(masteryUnlocked(g), 'trophies'), when(bountiesUnlocked(g), 'bounties'));
       return only<Block>(
-        { p: 'Once it is unlocked in the Shop, the next enemy is now and then a **rare version of the mob your hero is farming**. It only happens in the zones: never in a boss attempt and never in the dungeon.' },
+        { p: 'Once it is unlocked in the Shop, the next enemy is now and then a **rare version of the mob your hero is farming**. It only happens in the zones: never in a boss attempt, the Spire or a Dungeon.' },
         when(elite, { head: 'Elite', rows: [
           ['Chance per encounter', pct(rareChance(g, 'elite'))],
           ['Health', times(e.hp)],
@@ -298,7 +296,7 @@ export const ARTICLES: readonly Article[] = [
     open: ascensionUnlocked,
     body: g => only<Block>(
       { p: 'A hero stops gaining levels at its **level cap**. There it can ascend: it starts over at level 1, stronger than before, with a higher cap.' },
-      { p: 'Ascension is each hero\'s own. Nothing is earned by waiting at the cap, so ascend when the hero has done what you wanted it for, like a boss or a run in the dungeon.' },
+      { p: 'Ascension is each hero\'s own. Nothing is earned by waiting at the cap, so ascend when the hero has done what you wanted it for, like a boss or a Floor of the Spire.' },
       { head: 'Each ascension gives', rows: [
         ['XP', `+${pct(ASCENSION.xp)}. Added together: after 4 it is ${times(xpBoostAt(4))}.`],
         [slotOpen(g, 'shield') && ASCENSION.armor ? 'Damage, Health, Armor' : 'Damage and Health', `${times(ASCENSION.power)}. Multiplied: after 9 it is ${times(ascensionPowerAt(9))}.`],
@@ -310,7 +308,7 @@ export const ARTICLES: readonly Article[] = [
         ['Skill points', 'Free to place again. Stars stay.'],
         ['Where the hero fights', `Back to ${mobDef(homeMob(g.heroes[0]!)).name}`],
       ] },
-      { p: 'Gear, zones, bosses, Gold, your dungeon record and your other heroes are untouched. A hero cannot ascend during a boss attempt or while it is in the dungeon.' },
+      { p: 'Gear, zones, bosses, Gold, your record in the Spire and your other heroes are untouched. A hero cannot ascend during a boss attempt or while it is in the Spire or a Dungeon.' },
       { head: 'Breakpoints', rows: BREAKPOINTS.map((b): [string, string] => [`Ascension ${b.at}`, `${b.name}. ${b.desc}.`]) },
       { p: 'Breakpoints are each hero\'s own. A new hero starts with the first three skills only.' },
     ),
@@ -325,7 +323,7 @@ export const ARTICLES: readonly Article[] = [
         ['Shared', `Gear, Gold, Marks, the Shop, perks, trophies, kills, bounties${abilitiesUnlocked(g) ? ', Scrolls, ability levels' : ''} and which mounts you have.`],
         ['Each hero\'s own', `Level and XP, skill points${ascensionUnlocked(g) ? ', ascension' : ''}${abilitiesUnlocked(g) ? ', its ability slots' : ''}, where it stands and which mount it rides.`],
       ] },
-      { p: `The second hero joined when Floor ${unlockFloor('hero')} of the Endless Dungeon fell. The dungeon record is shared, and either hero can be sent in.` },
+      { p: `The second hero joined when Floor ${unlockFloor('hero')} of the Spire fell. The record is shared, and either hero can be sent in.` },
       { p: 'A new hero starts at level 1, but with all the shared gear, so it can stand further in than a new game could.' },
     ),
   },
@@ -436,15 +434,16 @@ export const ARTICLES: readonly Article[] = [
           `**Flurry** and **Shield Bash** have cooldowns that only run while the hero is fighting.`,
           when(abilityLevel(g, 'flurry') > 0, `After a Flurry the enemy does not regenerate for ${ABILITY.flurry.pause} seconds.`),
           when(abilityLevel(g, 'bash') > 0, 'A stunned enemy does not attack, and its Enrage timer stands still.'),
-          when(abilityLevel(g, 'wind') > 0, `**Second Wind** works once per boss attempt and once per Floor in the dungeon. In the zones it has a cooldown of ${ABILITY.wind.cd} seconds.`),
+          when(abilityLevel(g, 'wind') > 0, `**Second Wind** works once per boss attempt, once per Floor in the Spire and once per run in a Dungeon. In the zones it has a cooldown of ${ABILITY.wind.cd} seconds.`),
           when(abilityLevel(g, 'lust') > 0, `**Bloodlust** builds up to ${ABILITY.lust.max} times and starts over in every fight.`),
         ) },
         { head: 'Slots', rows: ABILITY.slots.map((a, i): [string, string] => [`Slot ${i + 1}`, a === 0 ? 'From the start' : `Ascension ${a}`]) },
-        { p: 'Slots are each hero\'s own, and each hero has **two setups**: one for the zones and bosses and one for the dungeon. Abilities can be swapped freely, just not in the middle of a boss attempt or in the dungeon, and two heroes can use the same one.' },
+        { p: 'Slots are each hero\'s own, and each hero has **two setups**: one for the zones and bosses and one for the Spire and the Dungeons. The second one **follows the first** until you change it on its own tab, and it can be set to follow again. Abilities can be swapped freely, just not in the middle of a boss attempt, the Spire or a Dungeon, and two heroes can use the same one.' },
         { head: 'Scrolls', rows: only<[string, string]>(
           when(chestsUnlocked(g), ['A Scroll Shard in a chest', `${CHEST.scrolls} Scrolls, times the rarity of the chest`]),
-          ['Some Floors in the dungeon, the first time', `${Object.values(DUNGEON.floors.rewards).filter(r => r.scrolls).map(r => r.scrolls).slice(0, 3).join(', ')} and more further up`],
+          ['Some Floors in the Spire, the first time', `${Object.values(DUNGEON.floors.rewards).filter(r => r.scrolls).map(r => r.scrolls).slice(0, 3).join(', ')} and more further up`],
           ['A boss, the first time', SCROLLS.boss.slice(0, Math.max(1, openZones(g).length)).join(', ')],
+          when(zdAnyOpen(g), ['A run in a Dungeon', ZDUNGEONS.filter(d => zdOpen(g, d.id)).map(d => d.scrolls).join(', ')]),
         ) },
         { p: `Scrolls and ability levels are **permanent and shared** by all heroes. Level n to n + 1 costs ${ABILITY.cost} × n × n Scrolls, up to level ${ABILITY.maxLevel}.` },
       );
@@ -466,6 +465,39 @@ export const ARTICLES: readonly Article[] = [
         when(sets.length > 0, { head: 'Sets, per tier', rows: sets.map((d): [string, string] => [d.name, `${masteryBonusText(d.bonus, d.step)}. Follows the lowest ${d.unit}.`]) }),
         when(acts.length > 0, { head: 'Other trophies', rows: acts.map((d): [string, string] => [d.name, `${masteryBonusText(d.bonus, d.step)} per tier, at ${d.thresholds.map(whole).join(', ')} ${d.unit}`]) }),
         { p: 'Bonuses from trophies are added together.' },
+      );
+    },
+  },
+  {
+    id: 'dungeons', title: 'Dungeons', group: 'Systems', icon: 'key', screen: 'dungeons', see: ['dungeon', 'abilities', 'rare', 'traits', 'heroes'],
+    blurb: 'Five rooms and a boss on one life, for a Key. Relics and Keystones wait inside.',
+    open: g => zdAnyOpen(g),
+    body: g => {
+      const open = ZDUNGEONS.filter(d => zdOpen(g, d.id)), shut = ZDUNGEONS.filter(d => !zdOpen(g, d.id));
+      return only<Block>(
+        { p: `Every zone has a **Dungeon**, opened by the zone's boss. A run is **${ZD.rooms} rooms and a boss on one Health bar**: nothing heals on the way. Your hero uses its dungeon abilities, the same setup as in the Spire.` },
+        { p: 'A run costs a **Key**, but the Key is **only spent when the boss falls**. If the hero dies or retreats, you keep it.' },
+        { head: 'Keys', rows: only<[string, string]>(
+          ['A kill in a zone', `${(ZD.keys.mob * 100).toFixed(2)}%`],
+          when(rareUnlocked(g, 'elite'), ['An Elite', pct(ZD.keys.elite)]),
+          [`${bossDef(ZDUNGEONS[0]!.opens).name}, the first time`, `${ZD.keys.gift} Key`],
+        ) },
+        { p: 'Keys only drop once the first Dungeon is open, and the same Keys work in every Dungeon of this world. Each hero inside needs its own Key.' },
+        { head: 'Every run gives', rows: open.map((d): [string, string] => [d.name, `Gold, one T${d.gear} item (${[...new Set(zoneDef(d.zone).mobs.map(m => slotDef(m.drop.slot).name))].join(', ')})${abilitiesUnlocked(g) ? `, ${d.scrolls} Scrolls` : ''}${chestsUnlocked(g) ? ` and a Shard half the time` : ''}`]) },
+        { p: 'On top of that each Dungeon holds **three unique drops: two Relics and a Keystone**. Every run rolls for each of them, and it is pure luck: nothing makes the next roll better.' },
+        ...open.map((d): Block => ({ head: d.name, rows: [
+          ...d.relics.map((id): [string, string] => {
+            const r = RELICS.find(x => x.id === id)!, lv = g.zd.relics[id] ?? 0;
+            return [`${r.name} · ${pct(r.chance)}`, `${relicText(id, 1)}, up to ${relicText(id, r.max).match(/\d+%/)?.[0]} at Lv ${r.max}${lv > 0 ? `. Yours is Lv ${lv}` : ''}`];
+          }),
+          ...KEYSTONES.filter(k => k.id === d.keystone).map((k): [string, string] => [`${k.name} · ${pct(k.chance)}`, `Keystone. ${keystoneText(k.id)}${g.zd.keystones[k.id] ? ' Found.' : ''}`]),
+        ] })),
+        { p: `A **Relic** works for all heroes, all the time. Finding it again raises its level, up to Lv ${RELICS[0]!.max}. After that it gives ${ZD.relicScrolls} Scrolls instead.` },
+        { p: `A **Keystone** is found once and changes a rule of the fight. Each hero has **one Keystone slot**${keystoneSlot(g) ? '' : ', which appears when the first Keystone is found'}, and a Keystone sits with one hero at a time. Swap it on the Dungeons screen while the hero is farming.` },
+        { p: `The Dungeons screen keeps a **collection** for each Dungeon. With all three unique drops found, ${pct(ZD.collection)} more Keys drop in that Dungeon's zone.` },
+        { p: 'Win a Dungeon once and **Auto-Repeat** opens for it. It is a standing order: the hero goes in every time there is a Key, also while you are away, and goes back to its mob in between. If the hero dies inside, the order stops.' },
+        when(shut.length > 0, { p: `${shut.length === 1 ? 'One more Dungeon opens' : `${shut.length} more Dungeons open`} when ${join(shut.map(d => bossDef(d.opens).name))} ${shut.length === 1 ? 'falls' : 'fall'}.` }),
+        { p: 'A run you start yourself takes over the screen until it is over. A run on Auto-Repeat plays on the hero\'s card on Battle.' },
       );
     },
   },
@@ -518,7 +550,7 @@ export const ARTICLES: readonly Article[] = [
     blurb: 'What happens when the game is closed or hidden.',
     body: g => only<Block>(
       { p: 'When you come back, the game plays the time you were away with the same rules as always. Heroes only farm: nothing you decide yourself happens by itself.' },
-      { p: `That means no merges, no boss attempts${ascensionUnlocked(g) ? ', no dungeon attempts and no ascending' : ' and no dungeon attempts'} while you are gone. An attempt that was already running is played to its end.` },
+      { p: `That means no merges, no boss attempts${ascensionUnlocked(g) ? ', no attempts in the Spire and no ascending' : ' and no attempts in the Spire'} while you are gone. An attempt that was already running is played to its end.${zdAnyOpen(g) ? ' Auto-Repeat is the exception: a hero with that order keeps running its Dungeon for as long as there are Keys.' : ''}` },
       { rows: [['Time that counts', `Up to ${offlineCap(g) / 3600} hours`]] },
       { p: 'A hidden tab stands still and counts as being away, so a hidden tab and a closed page give the same.' },
       when(bountiesUnlocked(g), { p: 'Bounties keep counting, but each slot can only finish one bounty while you are gone, because it has to be claimed before the next one comes.' }),
