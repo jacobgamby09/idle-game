@@ -7,7 +7,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 - **Senest tilføjet:** Sprint 1: The Spire med én Guardian pr. Floor, og de tre Dungeons med Keys, Auto-Repeat, Relics og Keystones (28. nov. 2026).
 - **Online:** version 63 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk), med The Spire og Dungeons.
-- **Git:** seneste commit er "Dungeons-skærmen strammet op: knappen øverst, krypt-skær, boss-navne og Keystone på Heroes" (28. nov. 2026). Sprint 1 er pushet til GitHub, det seneste commit er ikke.
+- **Git:** seneste commit er "Abilities vises kun på deres egen skærm (Jacobs valg)" (28. nov. 2026), pushet til GitHub.
 - **Tests:** 298 består. `npm run check` og `npm run build` er grønne.
 
 ## Det kan spilles i dag
