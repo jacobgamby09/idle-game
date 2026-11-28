@@ -156,7 +156,7 @@ export const bountyShort = (b: Bounty, slot: number): string =>
 export const ABILITY_ICON: Record<AbilityId, IconName> = { power: 'apower', flurry: 'aflurry', wind: 'awind', bash: 'abash', lust: 'alust' };
 export const ABILITY_DESC: Record<AbilityId, string> = {
   power: 'A harder hit that goes through Armor',
-  flurry: 'Extra hits that stop the enemy regenerating',
+  flurry: 'Two quick extra hits on a timer',
   wind: 'A heal when Health runs low',
   bash: 'A hit that leaves the enemy stunned',
   lust: 'Damage that grows in a long fight',
@@ -167,7 +167,10 @@ export function abilityText(id: AbilityId, lv: number, short = false): string {
   const A = ABILITY;
   switch (id) {
     case 'power': return `Every ${A.power.every}th hit ×${powerMult(lv).toFixed(2)}`;
-    case 'flurry': return short ? `${A.flurry.hits} hits / ${A.flurry.cd} s at ${pct(flurryDmg(lv))}` : `${A.flurry.hits} hits at ${pct(flurryDmg(lv))} every ${A.flurry.cd} s`;
+    // Omformuleret 28. nov. 2026 (Jacob forstod ikke "2 hits at 55% every 8 s"): hvor tit, hvor mange ekstra slag, hvor hårdt hvert er, og pausen i Regenerating.
+    // De ekstra slag kommer oven i heltens egne, som fortsætter i deres egen takt. Tallet er, hvad hvert ekstra slag gør af et normalt slag
+    // (55 % Damage, altså ikke minus 55 %), så det vokser med level.
+    case 'flurry': return short ? `Every ${A.flurry.cd} s: ${A.flurry.hits} hits × ${pct(flurryDmg(lv))} Damage` : `Every ${A.flurry.cd} s the hero lands ${A.flurry.hits} extra hits on top of its normal ones. Each extra hit deals ${pct(flurryDmg(lv))} Damage. The enemy cannot regenerate for ${A.flurry.pause} s after`;
     case 'wind': return short ? `Below ${pct(A.wind.below)}: heals ${pct(windHeal(lv))}` : `Heals ${pct(windHeal(lv))} below ${pct(A.wind.below)} Health`;
     case 'bash': return short ? `Every ${A.bash.cd} s: stun ${bashStun(lv).toFixed(1)} s` : `Stuns ${bashStun(lv).toFixed(1)} s every ${A.bash.cd} s`;
     case 'lust': return short ? `Per ${A.lust.every} s: +${(lustDmg(lv) * 100).toFixed(1)}%` : `+${(lustDmg(lv) * 100).toFixed(1)}% Damage per ${A.lust.every} s`;

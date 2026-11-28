@@ -271,7 +271,7 @@ export const ARTICLES: readonly Article[] = [
         [`Up to ${XP_RULE.overGrace} levels above`, 'Full XP'],
         [`More than ${XP_RULE.overGrace} above`, `−${pct(XP_RULE.overStep)} XP per level, down to ${pct(XP_RULE.overFloor)}`],
       ] },
-      { p: 'Only XP changes. Gold and gear drops stay the same, so a mob the hero has outgrown can still be worth farming. The Battle card shows the effect, for example "+40% XP".' },
+      { p: 'Only XP changes. Gold and gear drops stay the same, so a mob the hero has outgrown can still be worth farming. On Battle the effect stands next to the mob on the card, for example "+40% XP".' },
     ],
   },
   {
@@ -432,7 +432,6 @@ export const ARTICLES: readonly Article[] = [
         { list: only(
           `**Power Strike** counts hits across fights, and the hard hit is multiplied before Armor is taken off.`,
           `**Flurry** and **Shield Bash** have cooldowns that only run while the hero is fighting.`,
-          when(abilityLevel(g, 'flurry') > 0, `After a Flurry the enemy does not regenerate for ${ABILITY.flurry.pause} seconds.`),
           when(abilityLevel(g, 'bash') > 0, 'A stunned enemy does not attack, and its Enrage timer stands still.'),
           when(abilityLevel(g, 'wind') > 0, `**Second Wind** works once per boss attempt, once per Floor in the Spire and once per run in a Dungeon. In the zones it has a cooldown of ${ABILITY.wind.cd} seconds.`),
           when(abilityLevel(g, 'lust') > 0, `**Bloodlust** builds up to ${ABILITY.lust.max} times and starts over in every fight.`),

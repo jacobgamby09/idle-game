@@ -1,16 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ABILITIES, ABILITY, abilitySlots, activeSet, loadout, slotsOf, type AbilityId, BOSSES, ascensionUnlocked, atCap, bossDef, canAscend, dungeonFoe, floorRooms, fmt, leaveDelve, leaveDungeon, ZD, zdDef, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, reqProgress, bossStatus, xpMult, xpToNext, zoneDef, parseItem, type GameEvent } from '../../core/index';
+  import { ABILITIES, ABILITY, abilitiesUnlocked, abilityLevel, abilitySlots, activeSet, cooldownSpeed, slotsOf, type AbilityId, ascensionUnlocked, atCap, bossDef, canAscend, dungeonFoe, floorRooms, fmt, leaveDelve, leaveDungeon, ZD, zdDef, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, xpMult, xpToNext, zoneDef, type GameEvent } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
   import { emit, game, go, onFrame, ui } from '../game.svelte';
-  import Icon, { type IconName } from '../Icon.svelte';
-  import { ABILITY_ICON, tierClass, slotDef, xpEffect } from '../labels';
+  import Icon from '../Icon.svelte';
+  import { ABILITY_DESC, ABILITY_ICON, abilityText, xpEffect } from '../labels';
   import { pulse } from '../pulse';
   import { drawLane } from './lane';
   import { signals } from './signals.svelte';
-  import { lastDrop, rates } from './stats.svelte';
-
-  const ICON: Record<string, IconName> = { weapon: 'sword', armor: 'chest', amulet: 'amulet', shield: 'shield' };
 
   let { index }: { index: number } = $props();
 
@@ -36,41 +33,49 @@
   /** Ved loftet for level stiger helten ikke mere: bjælken står fuld, til den ascender. */
   const capped = $derived(atCap(hero));
   const xpPct = $derived(capped ? 100 : Math.min(100, (hero.xp / xpToNext(hero.level)) * 100));
-  /** Hvad level-forskellen til mobben gør ved heltens XP. 1 er fuld XP. */
+  /** Hvad level-forskellen til mobben gør ved heltens XP ("+40% XP" eller "−40% XP"). Det står ved mobben og er signalet om, at helten er vokset fra den. */
   const xm = $derived(inBoss || floor ? 1 : xpMult(hero.level, mob.level));
-  const rate = $derived(rates[hero.id]);
+  const xpNote = $derived(xpEffect(xm));
   /** Beslutninger, der venter på helten: points at sætte, og om den kan ascende. Vises som små mærker under navnet. */
   const toPlace = $derived(pointsToPlace(hero));
   const canAsc = $derived(ascensionUnlocked(game) && canAscend(hero));
   /** Stjerner, der venter på at blive sat. */
   const stars = $derived(starsFree(hero));
-  /** Heltens abilities som små mærker under navnet. Stregen viser, hvor tæt hver er på at virke igen (Bloodlust: hvor højt den står). */
-  const chips = $derived.by(() => {
-    const lo = loadout(game, hero);
-    if (!lo) return [];
+  /**
+   * Heltens abilities står i en bjælke under XP-bjælken (Jacobs ønske 28. nov. 2026: den afløser tællerne Kills, XP/min, Gold/min og Last drop).
+   * Bjælken er skjult, til Abilities er låst op. Der er ét felt pr. åbent slot i det opsæt, helten bruger lige nu, og stregen i feltet viser,
+   * hvor tæt abilityen er på at virke igen (Bloodlust: hvor højt den står). Et tryk folder feltets info ud: abilities ændres kun på deres egen skærm.
+   */
+  const slots = $derived.by(() => {
+    if (!abilitiesUnlocked(game)) return [];
     const f = hero.fight, r = f.ab;
-    return slotsOf(hero, activeSet(hero)).slice(0, abilitySlots(hero)).filter((id): id is AbilityId => !!id && lo[id] > 0).map(id => {
+    return slotsOf(hero, activeSet(hero)).slice(0, abilitySlots(hero)).map((raw, i) => {
+      const id = raw && abilityLevel(game, raw) > 0 ? raw : null;
+      if (!id) return { i, id: null, name: 'Empty', p: 0 };
       let p: number;
       if (id === 'power') p = (r?.hits ?? 0) / ABILITY.power.every;
       else if (id === 'flurry') p = (r?.flurry ?? 0) / ABILITY.flurry.cd;
       else if (id === 'bash') p = (r?.bash ?? 0) / ABILITY.bash.cd;
       else if (id === 'lust') p = f.phase === 'fight' ? Math.min(ABILITY.lust.max, Math.floor((r?.lust ?? 0) / ABILITY.lust.every)) / ABILITY.lust.max : 0;
       else p = f.mode === 'farm' ? 1 - Math.max(0, r?.wind ?? 0) / ABILITY.wind.cd : r?.windUsed ? 0 : 1;
-      return { id, name: ABILITIES.find(a => a.id === id)!.name, p: Math.max(0, Math.min(1, p)) };
+      return { i, id, name: ABILITIES.find(a => a.id === id)!.name, p: Math.max(0, Math.min(1, p)) };
     });
   });
-  const drop = $derived(lastDrop[hero.id]);
-  const dropItem = $derived(drop ? parseItem(drop.key) : null);
-
-  /** Fremskridt mod den boss, der kræver kills på heltens mob (fx 63 af 100). */
-  const bossReq = $derived.by(() => {
-    for (const b of BOSSES) {
-      if (bossStatus(game, b.id) !== 'requirements') continue;
-      const r = reqProgress(game, b.id).find(x => x.mob === hero.target && !x.done);
-      if (r) return r;
-    }
-    return null;
-  });
+  /** Det slot, hvis info er foldet ud, eller null. */
+  let open: number | null = $state(null);
+  const shown = $derived(open !== null ? slots.find(x => x.i === open && x.id) ?? null : null);
+  /** Hvor abilityen står lige nu, i ord: det, stregen i feltet viser. */
+  function status(id: AbilityId): string {
+    const f = hero.fight, r = f.ab, cds = cooldownSpeed(game);
+    const left = (at: number, cd: number) => { const t = Math.max(0, cd - at) / cds; return t < 0.05 ? 'Ready' : `Ready in ${t.toFixed(1)} s`; };
+    if (id === 'power') { const n = ABILITY.power.every - (r?.hits ?? 0); return n <= 1 ? 'Next hit' : `In ${n} hits`; }
+    if (id === 'flurry') return left(r?.flurry ?? 0, ABILITY.flurry.cd);
+    if (id === 'bash') return left(r?.bash ?? 0, ABILITY.bash.cd);
+    if (id === 'lust') return `${f.phase === 'fight' ? Math.min(ABILITY.lust.max, Math.floor((r?.lust ?? 0) / ABILITY.lust.every)) : 0}/${ABILITY.lust.max} built up`;
+    if (f.mode !== 'farm') return r?.windUsed ? 'Used' : 'Ready';
+    const t = Math.max(0, r?.wind ?? 0) / cds;
+    return t < 0.05 ? 'Ready' : `Ready in ${t.toFixed(0)} s`;
+  }
 
   /** Trækker helten ud af dungeonen, før den dør. */
   function retreat() {
@@ -81,17 +86,12 @@
   let canvas: HTMLCanvasElement;
   let card: HTMLElement;
   let xpBar: HTMLElement;
-  let dropCell: HTMLElement;
   onMount(() => onFrame(() => drawLane(canvas, game, hero)));
 
   // Små blink, når en belønning lander (se signals.svelte.ts og pulse.ts).
   $effect(() => {
     if (!signals.xp[hero.id]) return;
     pulse(xpBar, 'xp', [{ filter: 'brightness(1.35)' }, { filter: 'brightness(1)' }], { duration: 180 });
-  });
-  $effect(() => {
-    if (!signals.drop[hero.id]) return;
-    pulse(dropCell, 'drop', [{ background: 'var(--accent-soft)' }, { background: 'transparent' }], { duration: 600 });
   });
   $effect(() => {
     if (!signals.level[hero.id]) return;
@@ -114,13 +114,6 @@
           {#if canAsc}<button type="button" class="flag ready" aria-label="At the level cap. Ready to ascend" onclick={() => go('ascension', index)}>Ascend</button>{/if}
         </div>
       {/if}
-      {#if chips.length}
-        <button type="button" class="abs" aria-label="Abilities: {chips.map(c => c.name).join(', ')}. Open Abilities" onclick={() => { ui.abilitySet = 'zones'; go('abilities', index); }}>
-          {#each chips as c (c.id)}
-            <span class="abchip" class:full={c.p >= 1} title={c.name}><Icon name={ABILITY_ICON[c.id]} size={13} /><i style="width:{c.p * 100}%"></i></span>
-          {/each}
-        </button>
-      {/if}
     </div>
     <!-- Feltet med zone og mob er en knap, der åbner mob-arket (MobSheet.svelte), så helten kan sendes videre uden om kortet. -->
     {#snippet where()}
@@ -137,6 +130,7 @@
         {#if rare}<span class="rare {rare}">{rare === 'elite' ? 'Elite' : 'Golden'}</span>{/if}
         {mob.name}
       {/if}
+      {#if xpNote && !inBoss && !floor}<span class="xpn" class:up={xm > 1} title="XP depends on the hero's level compared to the mob's">{xpNote}</span>{/if}
       {#if floor || !wild}<span class="props"><EnemyTags enemy={floor ?? (inBoss ? bossDef(hero.fight.boss!) : mob)} /></span>{/if}
     {/snippet}
     {#if !inBoss && !floor}
@@ -153,41 +147,27 @@
 
   <div class="xp" class:capped bind:this={xpBar} title={capped ? 'At the level cap' : `XP ${fmt(hero.xp)} / ${fmt(xpToNext(hero.level))}`}><i style="width:{xpPct}%"></i></div>
 
-  <div class="counters">
-    <div class="ctr">
-      <small>Kills</small>
-      <b>{fmt(game.kills[hero.target] ?? 0)}</b>
-      {#if bossReq}
-        <span class="note boss">BOSS {fmt(bossReq.kills)}/{fmt(bossReq.need)}</span>
-        <div class="mini"><i style="width:{Math.min(100, (bossReq.kills / bossReq.need) * 100)}%"></i></div>
-      {:else}
-        <span class="note"></span>
-      {/if}
+  {#if slots.length}
+    <div class="abil" style="grid-template-columns:repeat({slots.length}, minmax(0, 1fr))">
+      {#each slots as c (c.i)}
+        {#if c.id}
+          <button type="button" class="ab" class:full={c.p >= 1} class:sel={open === c.i} aria-expanded={open === c.i} aria-label="{c.name}. Show what it does" onclick={() => (open = open === c.i ? null : c.i)}>
+            <span class="ab-top"><Icon name={ABILITY_ICON[c.id]} size={16} /><b>{c.name}</b></span>
+            <span class="ab-bar"><i style="width:{c.p * 100}%"></i></span>
+          </button>
+        {:else}
+          <div class="ab none"><span class="ab-top"><b>Empty</b></span><span class="ab-bar"></span></div>
+        {/if}
+      {/each}
     </div>
-    <div class="ctr">
-      <small>XP/min</small>
-      <b>{fmt(rate?.xp ?? 0)}</b>
-      <span class="note xpm" class:up={xm > 1} title="XP depends on the hero's level compared to the mob's">{xpEffect(xm)}</span>
-    </div>
-    <div class="ctr">
-      <small>Gold/min</small>
-      <b>{fmt(rate?.gold ?? 0)}</b>
-      <span class="note"></span>
-    </div>
-    <div class="ctr" bind:this={dropCell}>
-      <small>Last drop</small>
-      {#if dropItem}
-        <b class="drop">
-          <span class={tierClass(dropItem.tier)}><Icon name={ICON[dropItem.slot]!} size={15} /></span>
-          <span class="tier {tierClass(dropItem.tier)}">T{dropItem.tier}</span>
-        </b>
-        <span class="note" class:new={drop?.newTier}>{drop?.newTier ? 'NEW TIER' : slotDef(dropItem.slot).item.toUpperCase()}</span>
-      {:else}
-        <b class="muted">—</b>
-        <span class="note"></span>
-      {/if}
-    </div>
-  </div>
+    {#if shown && shown.id}
+      {@const lv = abilityLevel(game, shown.id)}
+      <div class="ab-info">
+        <div class="ai-head"><b>{shown.name}</b><span>Lv {lv}/{ABILITY.maxLevel}</span><em>{status(shown.id)}</em></div>
+        <p>{ABILITY_DESC[shown.id]}. <span>{abilityText(shown.id, lv)}.</span></p>
+      </div>
+    {/if}
+  {/if}
 </article>
 
 <style>
@@ -202,10 +182,6 @@
   .flag.ready { color: var(--essence); border-color: var(--essence); }
   .flag.out { color: var(--muted); border-color: var(--rule); }
   .flag.star { color: var(--gold); border-color: var(--gold); }
-  .abs { display: flex; gap: 5px; background: none; border: 0; padding: 0; cursor: pointer; align-self: flex-start; }
-  .abchip { position: relative; width: 24px; height: 22px; border: 1.5px solid var(--rule); border-radius: 6px; display: grid; place-items: center; color: var(--muted); overflow: hidden; }
-  .abchip i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--scroll); }
-  .abchip.full { border-color: var(--scroll); color: var(--scroll); }
   .lv.capped { color: var(--essence); }
   .xp.capped i { background: var(--essence); }
   .hc-name { font: 700 14px var(--f-mono); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -221,22 +197,30 @@
   .rare { font-weight: 700; }
   .rare.elite { color: var(--t5); }
   .rare.golden { color: var(--gold); }
+  .xpn { display: block; font: 700 10px var(--f-mono); letter-spacing: .04em; color: var(--enemy); margin-top: 1px; }
+  .xpn.up { color: var(--hero); }
   .props { display: flex; justify-content: flex-end; margin-top: 3px; }
   .props:empty { display: none; }
   canvas { display: block; width: 100%; height: 112px; border-top: 1.5px solid var(--ink); }
   .xp { height: 8px; background: var(--rule); border-top: 1.5px solid var(--ink); box-sizing: content-box; }
   .xp i { display: block; height: 100%; background: var(--hero); transition: width .15s linear; }
-  .counters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--rule); }
-  .ctr { padding: 8px 10px; border-right: 1px solid var(--rule); min-width: 0; }
-  .ctr:last-child { border-right: 0; }
-  .ctr small { display: block; font: 600 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-  .ctr b { display: block; font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ctr b.drop { display: flex; align-items: center; gap: 5px; height: 20px; }
-  .note { font: 600 9px var(--f-mono); letter-spacing: .06em; display: block; min-height: 12px; white-space: nowrap; }
-  .note.boss { color: var(--enemy); }
-  .note.xpm { color: var(--enemy); }
-  .note.xpm.up { color: var(--hero); }
-  .note.new { color: var(--accent); }
-  .mini { height: 3px; background: var(--rule); border-radius: 2px; overflow: hidden; margin-top: 3px; }
-  .mini i { display: block; height: 100%; background: var(--enemy); }
+  /* Heltens abilities: ét felt pr. åbent slot, med en streg for, hvor tæt den er på at virke igen. Et tryk folder info ud. */
+  .abil { display: grid; border-top: 1px solid var(--rule); }
+  .ab { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 9px 10px 8px; background: none; border: 0; border-right: 1px solid var(--rule); color: var(--muted); text-align: left; cursor: pointer; }
+  .ab:last-child { border-right: 0; }
+  .ab-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .ab-top b { font: 700 12px var(--f-mono); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ab-bar { display: block; height: 4px; border-radius: 2px; background: var(--rule); overflow: hidden; }
+  .ab-bar i { display: block; height: 100%; background: var(--scroll); }
+  .ab.full { color: var(--scroll); }
+  .ab.sel { background: var(--bg); }
+  .ab.none { cursor: default; }
+  .ab.none .ab-top b { color: var(--muted); font-weight: 600; }
+  .ab-info { padding: 9px 12px 11px; border-top: 1px solid var(--rule); background: var(--bg); }
+  .ai-head { display: flex; align-items: baseline; gap: 8px; }
+  .ai-head b { font: 700 13px var(--f-mono); }
+  .ai-head span { font: 600 11px var(--f-mono); color: var(--scroll); }
+  .ai-head em { margin-left: auto; font: 600 11px var(--f-mono); font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ab-info p { margin: 4px 0 0; font-size: 12px; color: var(--muted); text-wrap: pretty; }
+  .ab-info p span { color: var(--ink); }
 </style>
