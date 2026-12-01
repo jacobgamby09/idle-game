@@ -46,6 +46,8 @@ export type GameEvent =
   | { t: 'kill'; hero: string; mob: string; xp: number; gold: number; drop: ItemKey | null; double?: true; rare?: RareKind; lv?: number; step?: number }
   /** 20-mobs runs: et run er klaret 20/20. Her står Clear Bonussen: Gold, det sikre gear-drop, og om den gav en Key og Scrolls. `first` er sat, første gang mobben klares. */
   | { t: 'clear'; hero: string; mob: string; first?: true; gold: number; drop: ItemKey; double?: true; key?: true; scrolls: number }
+  /** En mini-milestone (5/20, 10/20 eller 15/20) er nået for første gang på mobben: en bunke Gold og ét sikkert gear-drop. */
+  | { t: 'milestone'; hero: string; mob: string; step: number; gold: number; drop: ItemKey; double?: true }
   | { t: 'levelUp'; hero: string; level: number }
   /** Sendes af UI'et, når spilleren ascender en helt (se ascension.ts). `level` er heltens ascension bagefter. */
   | { t: 'ascend'; hero: string; level: number }
@@ -498,7 +500,12 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
 
   grantXp(s, h, xp, ev);
   if (runs) {
-    if (step > (s.runs.best[m.id] ?? 0)) s.runs.best[m.id] = Math.min(RUNS.len, step);
+    if (step > (s.runs.best[m.id] ?? 0)) {
+      s.runs.best[m.id] = Math.min(RUNS.len, step);
+      // Mini-milestones: første gang et run på mobben når 5/20, 10/20 og 15/20.
+      const i = RUNS.milestones.at.indexOf(step);
+      if (i >= 0) milestone(s, h, m, step, RUNS.milestones.gold[i] ?? 0, ev);
+    }
     if (step >= RUNS.len) zoneClear(s, h, m, ev);
     else f.run = step + 1;
   }
@@ -508,6 +515,20 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
     f.rush = Math.min(ABILITY.rush.most, rushWalk(ab.rush) * ap);
     f.timer *= 1 - f.rush;
   }
+}
+
+/** 20-mobs runs: en mini-milestone er nået for første gang på mobben. Den giver Gold som et antal kills på mobben på trinnets level og ét sikkert gear-drop. */
+function milestone(s: GameState, h: Hero, m: MobDef, step: number, kills: number, ev?: GameEvent[]): void {
+  const gold = m.gold * runReward(runLevel(step)) * kills * (1 + masteryBonus(s).gold) * goldMult(s);
+  s.gold = s.gold.add(gold);
+  s.lifetime.gold += gold;
+  const before = s.gear[m.drop.slot].best, twice = doubleDropChance(s), double = twice > 0 && rand(s) < twice;
+  addItems(s, m.drop.slot, m.drop.tier, double ? 2 : 1);
+  s.lifetime.drops += double ? 2 : 1;
+  if (s.gear[m.drop.slot].best > before) ev?.push({ t: 'newTier', slot: m.drop.slot, tier: m.drop.tier });
+  const e: GameEvent & { t: 'milestone' } = { t: 'milestone', hero: h.id, mob: m.id, step, gold, drop: itemKey(m.drop.slot, m.drop.tier) };
+  if (double) e.double = true;
+  ev?.push(e);
 }
 
 /**

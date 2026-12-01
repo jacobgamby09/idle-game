@@ -48,7 +48,7 @@ export interface OfflineReport {
   goldens: { n: number; gold: number };
   scrolls: { total: number; chest: number; elite: number; guard: number; boss: number; dungeon: number; zone: number };
   /** 20-mobs runs imens: runs klaret 20/20 i alt og pr. mob, og de mobs, der blev klaret for første gang. */
-  runs: { clears: number; by: { mob: string; n: number }[]; first: string[] };
+  runs: { clears: number; by: { mob: string; n: number }[]; first: string[]; milestones: number };
   /** Zone Dungeons imens: runs vundet pr. Dungeon (Auto-Repeat), Keys fundet, Relics, der steg i level, og Keystones, der blev fundet. */
   delves: { won: number; lost: number; by: Record<ZdId, number>; keys: number; relics: { id: RelicId; from: number; to: number }[]; keystones: KeystoneId[] };
   /** Core Loop 2.0: Relics og Keystones, der fik et bedre roll imens (kvaliteten før og efter, 0 til 1; `from` er -1 for et nyt fund). */
@@ -86,7 +86,7 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
   const c0 = { stock: [...s.chests.stock], over: s.chests.over, found: { ...s.chests.found }, open: chestsUnlocked(s) };
   const shut = MOBS.filter(m => !mobOpen(s, m.id)).map(m => m.id);
   const z0 = { ...s.zd, wins: { ...s.zd.wins }, relics: { ...s.zd.relics }, keystones: { ...s.zd.keystones }, roll: { ...s.zd.roll } }, hadZd = zdAnyOpen(s);
-  const r0 = { total: s.runs.total, clears: { ...s.runs.clears } };
+  const r0 = { total: s.runs.total, clears: { ...s.runs.clears }, best: { ...s.runs.best } };
   const m0 = { mined: [...s.mine.mined], veins: s.mine.veins.reduce((a, b) => a + b, 0), found: { ...s.mine.found }, open: s.mine.open, hadMastery: s.mastery.open };
 
   // Ingen hændelser samles, så selv fire timer er regnet på et øjeblik.
@@ -113,6 +113,8 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
       clears: RUNS.on ? s.runs.total - r0.total : 0,
       by: MOBS.map(m => ({ mob: m.id, n: (s.runs.clears[m.id] ?? 0) - (r0.clears[m.id] ?? 0) })).filter(x => x.n > 0),
       first: MOBS.filter(m => (s.runs.clears[m.id] ?? 0) > 0 && !((r0.clears[m.id] ?? 0) > 0)).map(m => m.id),
+      // Mini-milestones, der blev nået imens: de følger det bedste trin pr. mob.
+      milestones: RUNS.on ? MOBS.reduce((n, m) => n + RUNS.milestones.at.filter(at => (s.runs.best[m.id] ?? 0) >= at && (r0.best[m.id] ?? 0) < at).length, 0) : 0,
     },
     delves: {
       won: s.zd.won - z0.won, lost: s.zd.lost - z0.lost, keys: s.zd.found - z0.found,

@@ -53,6 +53,8 @@
       ...(report.runs.clears > 0 ? [{
         kind: 'clear', label: `${RUNS.len}/${RUNS.len} clears`, main: fmt(report.runs.clears), sub: parts(report.runs.by.map(x => [x.n, mobDef(x.mob).name] as [number, string])), to: 'zones' as Screen,
       }] : []),
+      // Mini-milestones (5/20, 10/20 og 15/20), der blev nået for første gang imens.
+      ...(report.runs.milestones > 0 ? [{ kind: 'clear', label: 'Milestones', main: fmt(report.runs.milestones), sub: 'Gold and a gear drop each', to: 'zones' as Screen }] : []),
       ...(report.chests > 0 ? [{
         kind: 'chest', label: 'Chests', main: '+' + fmt(report.chests - report.chestsOver), sub: '',
         bits: [...stored, ...(report.chestsOver > 0 ? [{ text: `${report.chestsOver} over storage`, color: 'var(--enemy)' }] : [])], to: 'chests' as Screen,

@@ -30,7 +30,8 @@ export interface HeroStats {
   ap: number;
 }
 
-const STEP = Object.fromEntries(SKILLS.map(k => [k.id, k.step])) as Record<SkillId, number>;
+/** Hvad ét point giver pr. skill, som tallene står lige nu (20-mobs runs lægger sine egne ind i SKILLS). */
+const steps = (): Record<SkillId, number> => Object.fromEntries(SKILLS.map(k => [k.id, k.step])) as Record<SkillId, number>;
 
 /**
  * Heltens afledte tal. Det fælles gear giver grundtallene, og heltens level ganger Damage og Health op.
@@ -38,7 +39,7 @@ const STEP = Object.fromEntries(SKILLS.map(k => [k.id, k.step])) as Record<Skill
  * og det mount, helten rider, ganges på.
  */
 export function heroStats(s: GameState, h: Hero): HeroStats {
-  const mult = levelMult(h.level), t = h.build.points, m = masteryBonus(s), mount = RUNS.on ? 1 : 1 + mountPower(s, h);
+  const STEP = steps(), mult = levelMult(h.level), t = h.build.points, m = masteryBonus(s), mount = RUNS.on ? 1 : 1 + mountPower(s, h);
   // En stjerne giver sit eget tillæg oven i skillens points.
   const st = h.stars;
   // Ascensionen er heltens egen: hvert level ganger dens Damage og Health.

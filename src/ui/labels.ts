@@ -2,7 +2,7 @@
 import { RUNS, keystoneDef, relicDef, type KeystoneId, type RelicId,
   ABILITIES, ABILITY, BOSSES, BURROW, LOOP2, MINE, bashStun, executeDmg, flurryDmg, lustDmg, plunderDrops, plunderGold, powerMult, rushWalk, skinArmor, windHeal, unlockFloor, zoneDef, zoneOpen, type AbilityId,
   gemDef, gemValue, rollGrade, rollValue, stoneValue, type Gem, type GemId, type MineUpDef,
-  BOUNTY, BOUNTY_CHAIN, CHEST, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RARE, RESPAWN_TIME, SLOTS, STAR, TIER_NAMES, WALK_HEAL, WALK_TIME, ZONES, bountyDone, chestHero, fmt, gearStat, mobDef, shardValue,
+  BOUNTY, BOUNTY_CHAIN, CHEST, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RARE, SLOTS, STAR, TEMPO, TIER_NAMES, WALK_HEAL, ZONES, bountyDone, chestHero, fmt, gearStat, mobDef, shardValue,
   lureChance, mountChance, parseItem, perkDef, perkEffect, rareUnlocked, shopEffect, skillDef,
   RARITIES, SHARDS, type FloorReward,
   type Bounty, type BonusKind, type EnemyStats, type GameState, type ItemKey, type MasteryDef, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId,
@@ -92,8 +92,8 @@ export function shopValue(id: ShopId, level: number): string {
   // Engangskøbene under Unlocks: hvad en Elite og en Golden Mob giver.
   if (id === 'elites') return `Sure drop · ${RARE.elite.kills} kills`;
   if (id === 'goldens') return `${RARE.golden.gold}× Gold`;
-  if (id === 'stride') return `${(WALK_TIME - e).toFixed(1)}s`;
-  if (id === 'recovery') return `${(RESPAWN_TIME - e).toFixed(0)}s`;
+  if (id === 'stride') return `${(TEMPO.walk - e).toFixed(1)}s`;
+  if (id === 'recovery') return `${(TEMPO.respawn - e).toFixed(TEMPO.respawn % 1 ? 1 : 0)}s`;
   if (id === 'rest') return `${Math.round((WALK_HEAL + e) * 100)}%`;
   // Core Loop 2.0: Scout er en chance pr. møde, og de nye upgrades har deres egne enheder.
   if (id === 'scout' && LOOP2.on) return `${((LOOP2.chest.chance + e) * 100).toFixed(2)}%`;

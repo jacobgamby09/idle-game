@@ -263,6 +263,15 @@ export function laneEvent(e: GameEvent): void {
       burst(fx, fx.hx, G - 8, HERO_COLORS, 10, 50);
       fx.fell = e.step ?? 0;
       break;
+    case 'milestone': {
+      // En mini-milestone (5/20, 10/20 eller 15/20) for første gang på mobben: en bunke mønter, det sikre gear-drop og et kort banner.
+      const p = parseItem(e.drop);
+      burst(fx, fx.ex, G - 10, [WHITE, GOLD], 14, 70);
+      coins(fx, 5);
+      if (fx.fly.length < MAX_FLY) fx.fly.push({ kind: 'item', t: 0, x0: fx.ex, y0: G - 10, x1: Math.round((fx.hx + fx.ex) / 2) + rnd(-8, 8), y1: G - 6, d1: .42, arc: 15, wait: .75, x2: fx.W - 18, y2: LANE_H + 5, d2: .3, icon: itemIcon(p.slot, p.tier) });
+      fx.banner = { text: `MILESTONE ${e.step}/${RUNS.len} · +${fmt(e.gold)} Gold · ${itemNameOf(e.drop)}${e.double ? ' ×2' : ''}`, t: 2.2 };
+      break;
+    }
     case 'clear': {
       // 20/20: helten heler helt (lysringen fra et level up), og Clear Bonussen står i et banner: Gold, det sikre gear-drop og det, den ellers gav.
       const p = parseItem(e.drop);

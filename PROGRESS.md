@@ -5,27 +5,34 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** 20-mobs runs og Gold Shop 2.0 er spillets model (1. dec. 2026): hver mob er et run på 20 mobs, 20/20 åbner den næste, og shoppen har fire sektioner.
-- **Online:** version 71 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) med 20-mobs runs og Gold Shop 2.0.
-- **Git:** seneste commit er "20-mobs runs og Gold Shop 2.0 er spillets model" (1. dec. 2026), pushet til GitHub.
-- **Tests:** 352 består (28 for Core Loop 2.0 og 26 for 20-mobs runs). `npm run check` er grøn.
-- **Gemmet:** version 16. Et gem fra version 15 regnes om.
+- **Senest tilføjet:** Early-Game Tempo & Punch (1. dec. 2026): hurtigere grundtempo, billige første køb i shoppen, +8 % pr. trin og mini-milestones ved 5/20, 10/20 og 15/20.
+- **Online:** version 72 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) med Early-Game Tempo & Punch.
+- **Git:** seneste commit er "Early-Game Tempo & Punch: hurtigere start, to-trins priskurve og mini-milestones" (1. dec. 2026), pushet til GitHub.
+- **Tests:** 358 består (28 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
+- **Gemmet:** version 17. Et gem fra version 16 regnes om.
 
 ## Det kan spilles i dag
 
-- **Battle:** spillet starter i Meadow. Hver mob er et run på 20 mobs på ét liv: mobben stiger fra Lv 1 til Lv 10 ("Lv 4 Slime" i banen), og kortet viser "7/20 · Best 12/20". 20/20 giver fuldt liv og en Clear Bonus.
-- **World 1:** Meadow, Forest og Caves med ni mobs, tre bosser og The Warden. En mob, der klares 20/20, åbner den næste, og zonens sidste gør bossen klar. Ca. 18 timer til The Warden i simulatoren.
+- **Battle:** spillet starter i Meadow. Hver mob er et run på 20 mobs på ét liv: mobben stiger fra Lv 1 til Lv 10 ("Lv 4 Slime" i banen), og kortet viser "7/20 · Best 12/20". 20/20 giver fuldt liv og en Clear Bonus, og første gang et run når 5/20, 10/20 og 15/20 på en mob, giver det Gold og et gear-drop.
+- **World 1:** Meadow, Forest og Caves med ni mobs, tre bosser og The Warden. En mob, der klares 20/20, åbner den næste, og zonens sidste gør bossen klar. Slime klares efter ca. 7 min, Meadow Brute falder efter ca. 40, og The Warden efter ca. 18 timer i simulatoren.
 - **Dungeons:** Mossy Burrow (gratis, med pause) åbner Abilities. Sunken Crypt, Hollow Grove og Wyrm's Vault koster Keys, som dropper fra kills og clears. Relics og Keystones har et roll, og kun det bedste gemmes.
 - **Mining og The Forge:** åbner med Meadow Brute. En helt hakker på årer med kontoens Mining-tal, Ore køber opgraderinger og Forge Levels, og tre Mine Bosser står bag barrikader. Copper Crusher giver Hero 2.
 - **Heroes:** to helte, level uden loft, seks skills fra start, og Total Hero Levels som bonus til hele kontoen.
 - **Gear:** fire slots som spor med merge, fælles for alle helte. Loftet er T5, til The Forge løfter det.
-- **Systemer:** Gold-shop med fire sektioner og 27 upgrades, ni abilities for Scrolls (loft 20, slot 2 og 3 fra Elder Treant og Cave Wyrm) og Mastery med trophy board.
+- **Systemer:** Gold-shop med fire sektioner og 27 upgrades (billige første trin, derefter stejle priser), ni abilities for Scrolls (loft 20, slot 2 og 3 fra Elder Treant og Cave Wyrm) og Mastery med trophy board.
 - **Rundt om:** gem og offline-tid, unlock-kort, Wiki, Stats og Options.
 - **Lagt på hylden:** The Spire og Bounties. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
 
 ## Log
 
 ### 1. dec. 2026
+- **Early-Game Tempo & Punch (efter Jacobs første gennemspil af version 71):** turen mellem to kampe er 1,8 s (før 3,0), ventetiden efter død 2,5 s (før 6,0), og helten slår 1,0 gang i sekundet (før 0,8). Stride og Recovery tager dem ned til 0,6 s og 0,5 s.
+- **To-trins priskurve i shoppen:** de centrale upgrades starter på 8 til 15 Gold og vokser blidt de første trin, og derefter er priserne stejle. Der falder 22 køb på de første 10 minutter i simulatoren.
+- **Køb, der kan mærkes:** Sharpen, Toughen, Might og Vigor giver +8 % (før +5 %), Haste +0,05 angreb pr. sekund, og Vanguard et skjold på 5 % pr. trin.
+- **Mini-milestones:** første gang et run når 5/20, 10/20 og 15/20 på en mob, giver det Gold og ét sikkert gear-drop, med et banner i banen og små ruder under bjælken med runnets trin.
+- **Kurven og økonomien er lagt om til det nye tempo:** stærkere mobs, bosser og Dungeons, fladere Gold og færre Keys pr. clear. The Warden falder efter ca. 18 timer, 33 % af shoppen er købt, og ingen boss eller Dungeon kan klares ved ankomst.
+- **Gemmets version 17,** "While you were away" med Milestones, og wikien om milestones.
+- **Version 72** er lagt online.
 - **20-mobs runs og Gold Shop 2.0 er bygget ind i spillet:** banen viser "Lv X Mob" over fjenden, Vanguards skjold og "FELL AT 7/20", og et 20/20 clear giver lysring, mønter og et banner med Clear Bonussen. Battle-kortet viser "7/20 · Best 12/20" og runnets 20 trin som en bjælke. Zones viser "Best X/20" eller "Cleared" og 20/20 som krav. Shoppen har fire sektioner, Heroes seks åbne skills og Total Hero Levels, og Abilities' slots åbnes af Elder Treant og Cave Wyrm. Ascension, Mounts og Chests er ude af menuen.
 - **Gemmets version 16,** "While you were away" med 20/20 clears, og wikien skrevet om til runs.
 - **Version 71** er lagt online.

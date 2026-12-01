@@ -13,7 +13,7 @@ import { mobOpen } from './zones';
 // Kampen gemmes ikke. Helten starter på vej mod sin mob med fuldt liv, og et bossforsøg eller et forsøg i dungeonen i gang er afbrudt (det er gratis at prøve igen).
 
 /** Hæves, når formatet ændres på en måde, der kræver en omskrivning i `migrate`. */
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 
 export interface SavedHero {
   id: string;
@@ -399,6 +399,13 @@ function migrate(file: Obj): Obj {
     if (RUNS.on && isObj(file.state)) runsMigrate(file.state);
     file.v = 16;
   }
+  if (file.v === 16) {
+    // Early-Game Tempo & Punch (version 72, 1. dec. 2026): hurtigere grundtempo, en to-trins priskurve i shoppen, større trin og mini-milestones.
+    // Formatet er det samme. Shoppens trin regnes om, hvor et trin har fået en ny størrelse, så et gem beholder det, det har købt (rundet op).
+    // Milestones følger det bedste trin pr. mob, så dem, et gem allerede er forbi, står som hentet.
+    if (RUNS.on && isObj(file.state)) punchMigrate(file.state);
+    file.v = 17;
+  }
   return file;
 }
 
@@ -430,9 +437,20 @@ function runsMigrate(st: Obj): void {
   st.mastery = { ...m, open: m.open === true || Object.keys(clears).length > 0 };
   // Shoppen: Sharpen, Toughen, Boss Slayer og Quick Study har fået større trin, så de købte trin regnes om til det, der giver det samme.
   const shop = isObj(st.shop) ? { ...st.shop } : {};
-  const OLD: Record<string, number> = { sharpen: 0.03, toughen: 0.03, slayer: 0.04, study: 0.02 };
-  for (const id of Object.keys(OLD)) shop[id] = Math.round((int(shop[id], 0) * OLD[id]!) / shopStep(id as ShopId));
+  // Trinene er dem, version 16 havde (version 17 regner dem videre i punchMigrate).
+  const OLD: Record<string, number> = { sharpen: 0.03, toughen: 0.03, slayer: 0.04, study: 0.02 }, V16 = 0.05;
+  for (const id of Object.keys(OLD)) shop[id] = Math.round((int(shop[id], 0) * OLD[id]!) / V16);
   shop.ddrop = int(shop.lucky, 0);
+  st.shop = shop;
+}
+
+/** Version 16 → 17: shoppens trin regnes om til det, der giver mindst det samme, hvor et trin har fået en ny størrelse. */
+function punchMigrate(st: Obj): void {
+  const shop = isObj(st.shop) ? { ...st.shop } : {};
+  // Hvad et trin gav i version 16. Stride gik fra 3,0 til 1,0 s på fem trin og går nu fra 1,8 til 0,6 s på fire: et gem beholder sin andel af vejen.
+  const V16: Record<string, number> = { sharpen: 0.05, toughen: 0.05, quickness: 0.02, vanguard: 0.02 };
+  for (const id of Object.keys(V16)) shop[id] = Math.ceil((int(shop[id], 0) * V16[id]!) / shopStep(id as ShopId) - 1e-9);
+  shop.stride = Math.ceil((int(shop.stride, 0) * 4) / 5);
   st.shop = shop;
 }
 

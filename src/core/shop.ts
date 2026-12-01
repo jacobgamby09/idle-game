@@ -2,7 +2,7 @@
 // Tempoet i Battle (tid mellem fjender, ventetid efter død, heling) starter langsomt og købes hurtigere her.
 // Shoppen nulstilles ved prestige. Tallene ligger i SHOP i data.ts.
 import { abilitiesUnlocked } from './ability';
-import { BOSSES, LOOP2, RARE, RESPAWN_TIME, RUNS, SHOP, WALK_HEAL, WALK_TIME, ZDUNGEONS, unlockFloor, type RareKind, type ShopDef, type ShopId } from './data';
+import { BOSSES, LOOP2, RARE, RUNS, SHOP, TEMPO, WALK_HEAL, ZDUNGEONS, unlockFloor, type RareKind, type ShopDef, type ShopId } from './data';
 import { gemBonus, mineOpen } from './forge';
 import { mountWalkMult } from './mount';
 import { bossSeen } from './perks';
@@ -25,6 +25,9 @@ const effect = (s: GameState, id: ShopId): number => shopEffect(id, s.shop[id]);
 export const shopCost = (s: GameState, id: ShopId): number => {
   const d = shopDef(id);
   const n = s.shop[id];
+  // To-trins priskurve (20-mobs runs, version 72): blid vækst de første trin, og derefter den stejle.
+  const soft = d.soft ?? (RUNS.on && d.max >= RUNS.soft.min ? RUNS.soft.steps : 0);
+  if (RUNS.on && soft > 0) return Math.round(d.cost * Math.pow(d.ease ?? RUNS.soft.ease, Math.min(n, soft)) * Math.pow(d.late ?? d.growth, Math.max(0, n - soft)));
   if (d.late === undefined) return Math.round(d.cost * Math.pow(d.growth, n));
   return Math.round(d.cost * Math.pow(d.growth, Math.min(n, 1)) * Math.pow(d.late, Math.max(0, n - 1)));
 };
@@ -92,9 +95,9 @@ export const rareUnlocked = (s: GameState, kind: RareKind): boolean => s.shop[RA
 /** Chancen for, at det næste møde i en zone er en Elite eller en Golden Mob. 0, til den er købt. */
 export const rareChance = (s: GameState, kind: RareKind): number => (!RUNS.on && rareUnlocked(s, kind) ? RARE[kind].chance : 0);
 /** Sekunder, helten går mellem to kampe. Stride trækker fra, og heltens mount ganger turen kortere. */
-export const walkTime = (s: GameState, h: Hero): number => (WALK_TIME - effect(s, 'stride')) * (RUNS.on ? 1 : mountWalkMult(s, h));
+export const walkTime = (s: GameState, h: Hero): number => (TEMPO.walk - effect(s, 'stride')) * (RUNS.on ? 1 : mountWalkMult(s, h));
 /** Ventetiden efter død uden upgrades. Simulatoren kan flytte den (--oldtempo). */
-export const tempoTuning = { respawn: RESPAWN_TIME };
+export const tempoTuning = TEMPO;
 /** Sekunder, før en død helt starter igen. */
 export const respawnTime = (s: GameState): number => tempoTuning.respawn - effect(s, 'recovery');
 /** Andel af max-liv, helten heler på én tur mellem to kampe, uanset hvor lang turen er. */

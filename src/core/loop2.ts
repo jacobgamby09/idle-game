@@ -11,7 +11,7 @@ type Foe = { power: number; hp: number; dmg: number; armor: number; xp?: number;
 /** Spillets egne tal, mens Core Loop 2.0's kurve ligger oven i dem. */
 let kept: {
   foes: [Foe, Foe][]; goldGrowth: number; golden: number; scrolls: number[];
-  shop: Pick<ShopDef, 'growth' | 'late' | 'step' | 'cost' | 'max' | 'desc'>[]; zd: [ZdDef, [number, number], number][];
+  shop: Pick<ShopDef, 'growth' | 'late' | 'step' | 'cost' | 'max' | 'desc' | 'ease' | 'soft'>[]; zd: [ZdDef, [number, number], number][];
   asc: { xp: number; cap: number; capNext: number }; chest: { gold: number; goldShard: number };
 } | null = null;
 
@@ -35,7 +35,7 @@ function applyCurve(): void {
   kept = {
     foes: [...mobs, ...bosses].map(x => [x.m, { ...x.m }]),
     goldGrowth: CURVE.goldGrowth, golden: RARE.golden.gold, scrolls: [...SCROLLS.boss],
-    shop: SHOP.map(d => ({ growth: d.growth, late: d.late, step: d.step, cost: d.cost, max: d.max, desc: d.desc })),
+    shop: SHOP.map(d => ({ growth: d.growth, late: d.late, step: d.step, cost: d.cost, max: d.max, desc: d.desc, ease: d.ease, soft: d.soft })),
     zd: ZDUNGEONS.map(d => [d, [...d.rooms] as [number, number], d.boss]),
     asc: { xp: ASCENSION.xp, cap: ASCENSION.cap, capNext: ASCENSION.capNext },
     chest: { gold: CHEST.gold, goldShard: CHEST.goldShard },

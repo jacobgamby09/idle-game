@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  BOSSES, BURROW, DEPTHS, LOOP2, MOBS, RELICS, RUNS, SHOP, SKILLS, ZDUNGEONS,
+  BOSSES, BURROW, DEPTHS, HERO_BASE, LOOP2, MOBS, RELICS, RUNS, SHOP, SKILLS, TEMPO, ZDUNGEONS,
   abilitiesUnlocked, abilitySlots, accountPower, advance, ascensionUnlocked, bossStatus, buyShop, canAscend, canBuyMineUp, canBuyShop, challenge,
   challengeMineBoss, cooldownSpeed, forgeCost, geodeChance, heroStats, levelCap, masteryUnlocked, mineOpen, mineWalkTime, mobGate, mobOpen, newGame,
-  openMobs, oreYield, rareChance, relicValue, richChance, runDmg, runEstimate, runHp, runLevel, runReward, runStart, setAuto, setRuns, setTarget,
-  shopSectionOpen, shopShown, shopSteps, shopUnlocked, skillMax, skillOpen, totalHeroLevels, walkHeal, xpMult, zdOpen,
+  openMobs, oreYield, rareChance, relicValue, respawnTime, richChance, runDmg, runEstimate, runHp, runLevel, runMilestones, runReward, runStart, setAuto, setRuns, setTarget,
+  shopCost, shopSectionOpen, shopShown, shopSteps, shopUnlocked, skillMax, walkTime, skillOpen, totalHeroLevels, walkHeal, xpMult, zdOpen,
   SAVE_VERSION, fromSave, heroMount, offlineProgress, toSave,
   type GameEvent, type GameState, type Hero,
 } from './index';
@@ -16,9 +16,9 @@ afterEach(() => setRuns(false));
 /** Et spil, hvor helten er stærk nok til at fælde alt i Meadow med ét slag. */
 function strong(seed = 1): { s: GameState; h: Hero } {
   const s = newGame(seed), h = s.heroes[0]!;
-  h.level = 40;
-  s.gear.weapon.best = 5;
-  s.gear.armor.best = 5;
+  h.level = 60;
+  s.gear.weapon.best = 6;
+  s.gear.armor.best = 6;
   return { s, h };
 }
 /** Lader tiden gå, til `done` er sandt (højst `max` sekunder), og samler hændelserne. */
@@ -32,7 +32,7 @@ const of = <T extends GameEvent['t']>(ev: GameEvent[], t: T) => ev.filter(e => e
 describe('kontakten', () => {
   it('tænder Core Loop 2.0 og lægger sin egen kurve, og alt står som før, når den slukkes', () => {
     setRuns(false);
-    const snap = () => JSON.stringify([MOBS, BOSSES, SHOP, ZDUNGEONS, BURROW, DEPTHS, RELICS, LOOP2]);
+    const snap = () => JSON.stringify([MOBS, BOSSES, SHOP, ZDUNGEONS, BURROW, DEPTHS, RELICS, LOOP2, TEMPO, HERO_BASE, SKILLS]);
     const before = snap();
     setRuns(true);
     expect(RUNS.on && LOOP2.on).toBe(true);
@@ -71,9 +71,8 @@ describe('åbningen', () => {
     const ev = until(s, e => e.some(x => x.t === 'unlock' && x.feature === 'shop'), 300);
     expect(of(ev, 'kill').length).toBe(RUNS.shopKills);
     expect(shopUnlocked(s)).toBe(true);
-    expect(s.time).toBeLessThan(150);
-    expect(SHOP.some(d => canBuyShop(s, d.id))).toBe(false);
-    until(s, () => SHOP.some(d => canBuyShop(s, d.id)), 60);
+    expect(s.time).toBeLessThan(90);
+    // De første køb er billige (version 72): der er råd til et, i det øjeblik shoppen åbner.
     expect(SHOP.some(d => canBuyShop(s, d.id))).toBe(true);
   });
 });
@@ -107,8 +106,10 @@ describe('et run', () => {
     const clear = of(ev, 'clear')[0]!, gold = of(ev, 'kill').reduce((n, k) => n + k.gold, 0), drops = of(ev, 'kill').filter(k => k.drop).length;
     expect(clear).toMatchObject({ mob: 'slime', first: true, drop: 'weapon:1' });
     expect(clear.gold).toBeCloseTo(MOBS[0]!.gold * runReward(10) * RUNS.clear.gold, 6);
-    expect(Number(s.gold)).toBeCloseTo(gold + clear.gold, 6);
-    expect(s.lifetime.drops).toBe(drops + 1);
+    const ms = of(ev, 'milestone');
+    expect(ms.map(x => x.step)).toEqual(RUNS.milestones.at);
+    expect(Number(s.gold)).toBeCloseTo(gold + clear.gold + ms.reduce((n, x) => n + x.gold, 0), 6);
+    expect(s.lifetime.drops).toBe(drops + 1 + ms.length);
     expect(s.runs).toMatchObject({ best: { slime: 20 }, clears: { slime: 1 }, total: 1 });
     expect(h.fight.hp).toBe(heroStats(s, h).maxHp);
     const next = of(until(s, e => e.some(x => x.t === 'kill'), 20), 'kill')[0]!;
@@ -297,7 +298,7 @@ describe('Gold Shop 2.0', () => {
     const s = newGame(), h = s.heroes[0]!, base = heroStats(s, h);
     s.shop.quickness = 5; s.shop.pierce = 10; s.shop.focus = 5;
     const hs = heroStats(s, h);
-    expect(hs.speed - base.speed).toBeCloseTo(0.1, 6);
+    expect(hs.speed - base.speed).toBeCloseTo(0.15, 6);
     expect(hs.pierce - base.pierce).toBeCloseTo(0.1, 6);
     expect(cooldownSpeed(s)).toBeCloseTo(1.1, 6);
   });
@@ -307,10 +308,10 @@ describe('Gold Shop 2.0', () => {
     until(s, e => e.some(x => x.t === 'death'), 60);
     until(s, () => h.fight.phase !== 'dead', 30);
     const max = heroStats(s, h).maxHp;
-    expect(h.fight.shield).toBeCloseTo(0.2 * max, 6);
+    expect(h.fight.shield).toBeCloseTo(0.5 * max, 6);
     const hurt = of(until(s, e => e.some(x => x.t === 'hurt'), 30), 'hurt')[0]!;
     expect(h.fight.hp).toBe(max);
-    expect(h.fight.shield).toBeCloseTo(0.2 * max - hurt.dmg, 6);
+    expect(h.fight.shield).toBeCloseTo(0.5 * max - hurt.dmg, 6);
   });
   it('Clear Spoils, Scroll Scavenger, Double Drop og Mastery Tempo virker ved et clear', () => {
     const { s } = strong();
@@ -372,7 +373,7 @@ describe('Relics, der har fået en ny virkning', () => {
   });
 });
 
-describe('gemmets version 16 og offline-tid', () => {
+describe('gemmets version 16 og 17 og offline-tid', () => {
   it('gemmer det bedste trin og antal clears pr. mob, og det, der er åbnet, er stadig åbent efter en genindlæsning', () => {
     const { s, h } = strong();
     until(s, e => e.some(x => x.t === 'clear'));
@@ -405,14 +406,32 @@ describe('gemmets version 16 og offline-tid', () => {
     expect(bossStatus(s, 'meadow-boss')).toBe('defeated');
     expect(bossStatus(s, 'forest-boss')).toBe('requirements');
     expect(masteryUnlocked(s)).toBe(true);
-    // Shoppens trin giver det samme som før, og Lucky Find er blevet til Double Drop.
-    expect(s.shop).toMatchObject({ sharpen: 6, toughen: 3, slayer: 4, study: 2, ddrop: 4, bounty: 6 });
+    // Shoppens trin giver det samme som før (10 × 3 % er 4 × 8 %, rundet op), og Lucky Find er blevet til Double Drop.
+    expect(s.shop).toMatchObject({ sharpen: 4, toughen: 2, slayer: 4, study: 2, ddrop: 4, bounty: 6 });
     // Level har intet loft, heltens ascensions tæller stadig i dens styrke, og mountet giver intet.
     expect(h.level).toBe(22);
     expect(h.ascensions).toBe(2);
     expect(heroMount(s, h)).toBeNull();
     expect(rareChance(s, 'elite')).toBe(0);
     expect(heroStats(s, h).charge).toBe(1);
+  });
+  it('et gem fra version 16 beholder det, det har købt, og milestones, det er forbi, står som hentet', () => {
+    const { s } = strong();
+    s.shop = { ...s.shop, sharpen: 8, toughen: 3, quickness: 6, vanguard: 5, stride: 5, recovery: 2 };
+    s.runs.best = { slime: 20, wolf: 11 };
+    s.runs.clears = { slime: 1 };
+    s.runs.total = 1;
+    s.mobsOpen.wolf = true;
+    const file = JSON.parse(JSON.stringify(toSave(s, 0)));
+    file.v = 16;
+    const back = fromSave(file)!.state;
+    // 8 × 5 % er 5 × 8 %, 3 × 5 % er 2 × 8 % (rundet op), 6 × 0,02 er 4 × 0,03, 5 × 2 % er 2 × 5 %, og Stride står på sit nye loft.
+    expect(back.shop).toMatchObject({ sharpen: 5, toughen: 2, quickness: 4, vanguard: 2, stride: 4, recovery: 2 });
+    expect(runMilestones(back, 'wolf').map(x => x.done)).toEqual([true, true, false]);
+    // Et run forbi 10/20 på Wolf giver derfor kun den milestone, gemmet mangler.
+    setTarget(back, back.heroes[0]!, 'wolf');
+    const ev = until(back, e => e.some(x => x.t === 'clear'));
+    expect(of(ev, 'milestone').map(x => x.step)).toEqual([15]);
   });
   it('offline-rapporten tæller runs klaret 20/20 og de mobs, der blev klaret første gang', () => {
     const { s } = strong(6);
@@ -421,8 +440,82 @@ describe('gemmets version 16 og offline-tid', () => {
     expect(r.runs.clears).toBeGreaterThan(3);
     expect(r.runs.by).toEqual([{ mob: 'slime', n: s.runs.total }]);
     expect(r.runs.first).toEqual(['slime']);
+    expect(r.runs.milestones).toBe(RUNS.milestones.at.length);
     expect(r.mobs).toEqual(['wolf']);
     expect(r.unlocked).toContain('mastery');
     expect(r.heroes[0]!.capped).toBe(false);
+  });
+});
+
+describe('Early-Game Tempo & Punch (version 72)', () => {
+  it('grundtempoet er hurtigere, og Stride og Recovery tager det ned til 0,6 s og 0,5 s', () => {
+    const s = newGame(), h = s.heroes[0]!;
+    expect(walkTime(s, h)).toBeCloseTo(1.8, 6);
+    expect(respawnTime(s)).toBeCloseTo(2.5, 6);
+    expect(heroStats(s, h).speed).toBeCloseTo(1, 6);
+    s.shop.stride = SHOP.find(d => d.id === 'stride')!.max;
+    s.shop.recovery = SHOP.find(d => d.id === 'recovery')!.max;
+    expect(walkTime(s, h)).toBeCloseTo(0.6, 6);
+    expect(respawnTime(s)).toBeCloseTo(0.5, 6);
+  });
+  it('et køb kan mærkes: Sharpen og Toughen giver 8 % pr. trin, og Might, Vigor og Haste 8 %, 8 % og 0,05 pr. point', () => {
+    const s = newGame(), h = s.heroes[0]!, base = heroStats(s, h);
+    s.shop.sharpen = 1; s.shop.toughen = 1;
+    let hs = heroStats(s, h);
+    expect(hs.damage / base.damage).toBeCloseTo(1.08, 6);
+    expect(hs.maxHp / base.maxHp).toBeCloseTo(1.08, 6);
+    s.shop.sharpen = 0; s.shop.toughen = 0;
+    h.build.points.might = 1; h.build.points.vigor = 1; h.build.points.haste = 1;
+    hs = heroStats(s, h);
+    expect(hs.damage / base.damage).toBeCloseTo(1.08, 6);
+    expect(hs.maxHp / base.maxHp).toBeCloseTo(1.08, 6);
+    expect(hs.speed - base.speed).toBeCloseTo(0.05, 6);
+    expect(skillMax(h, 'haste')).toBe(10);
+  });
+  it('shoppens priser vokser blidt de første trin og først derefter stejlt', () => {
+    const s = newGame();
+    const prices = (id: 'sharpen' | 'rest' | 'stride', n: number): number[] => Array.from({ length: n }, (_, i) => { s.shop[id] = i; return shopCost(s, id); });
+    const sharpen = prices('sharpen', 7), d = SHOP.find(x => x.id === 'sharpen')!;
+    // De centrale upgrades starter billigt, og de første fire trin ligger tæt.
+    for (const id of ['sharpen', 'toughen', 'bounty', 'rest', 'vanguard', 'quickness', 'stride', 'recovery'] as const) { s.shop[id] = 0; expect(shopCost(s, id), id).toBeLessThanOrEqual(15); }
+    for (let i = 1; i <= RUNS.soft.steps; i++) expect(sharpen[i]! / sharpen[i - 1]!).toBeLessThan(2);
+    expect(sharpen[RUNS.soft.steps]!).toBeLessThan(d.cost * 6);
+    // Derfra er hvert trin et mål at spare op til.
+    for (let i = RUNS.soft.steps + 1; i < sharpen.length; i++) expect(sharpen[i]! / sharpen[i - 1]!).toBeGreaterThan(2.3);
+    // Tempoet har få trin: de første er billige, og de sidste er dyre.
+    const rest = prices('rest', 5);
+    expect(rest[1]! / rest[0]!).toBeLessThan(2);
+    expect(rest[4]!).toBeGreaterThan(5000);
+  });
+  it('en mini-milestone giver Gold og ét sikkert gear-drop, første gang et run når 5/20, 10/20 og 15/20, og kun én gang pr. mob', () => {
+    const { s, h } = strong(2);
+    expect(runMilestones(s, 'slime').map(x => x.done)).toEqual([false, false, false]);
+    const ev = until(s, e => e.some(x => x.t === 'clear'));
+    const ms = of(ev, 'milestone');
+    expect(ms.map(x => x.step)).toEqual([5, 10, 15]);
+    ms.forEach((x, i) => {
+      expect(x).toMatchObject({ hero: h.id, mob: 'slime', drop: 'weapon:1' });
+      expect(x.gold).toBeCloseTo(MOBS[0]!.gold * runReward(runLevel(x.step)) * RUNS.milestones.gold[i]!, 6);
+    });
+    // Milestonen kommer med det kill, der når trinnet.
+    const at5 = ev.indexOf(ms[0]!);
+    expect(of(ev.slice(0, at5), 'kill').at(-1)!.step).toBe(5);
+    expect(runMilestones(s, 'slime').every(x => x.done)).toBe(true);
+    // Det næste run på samme mob giver ingen, men den næste mob har sine egne.
+    expect(of(until(s, e => e.some(x => x.t === 'clear')), 'milestone')).toEqual([]);
+    setTarget(s, h, 'wolf');
+    const wolf = of(until(s, e => e.some(x => x.t === 'clear')), 'milestone');
+    expect(wolf.map(x => `${x.mob}:${x.step}`)).toEqual(['wolf:5', 'wolf:10', 'wolf:15']);
+    expect(wolf[0]!.drop).toBe('armor:1');
+  });
+  it('et run, der dør før et trin, giver først milestonen, når et senere run når det', () => {
+    const s = newGame(5), ev: GameEvent[] = [];
+    for (let t = 0; t < 900 && !ev.some(e => e.t === 'milestone'); t += 0.05) advance(s, 0.05, undefined, ev);
+    const m = of(ev, 'milestone')[0]!;
+    expect(m.step).toBe(5);
+    // Helten faldt mindst én gang før 5/20, og milestonen kom kun én gang.
+    expect(of(ev, 'death').length).toBeGreaterThan(0);
+    expect(of(ev, 'milestone').length).toBe(1);
+    expect(s.runs.best.slime).toBe(5);
   });
 });

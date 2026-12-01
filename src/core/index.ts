@@ -14,7 +14,7 @@ export { tickHero, dungeonEnemyId, dungeonFoe, enemyStats, estimate, floorOf, so
 export { autoOpen, canEnterDelve, enterDelve, equipKeystone, keystoneSlot, leaveDelve, setAuto, setZoneDungeons, zdAnyOpen, zdClear, zdFree, zdGateName, zdOpen, zdRooms, zdWait, zdWins } from './zonedungeon';
 export { boneMult, chestSpeed, cooldownSpeed, keepRoll, relicValue, rollFloor, rollOf, rollQuality, stoneValue, zdCollected, zdOpenFor, zdUniques } from './relics';
 export { setLoop2 } from './loop2';
-export { runEstimate, setRuns, type RunEstimate } from './runs';
+export { runEstimate, runMilestones, setRuns, type RunEstimate } from './runs';
 export {
   accountPower, addGem, buyMineUp, canBuyMineUp, canForge, forge, forgeCost, forgeLevel, forgeMult, gemBonus, gemChance, gemValue, mergeCap, mineDamage, mineOpen, mineSpeed,
   accountOpen, doubleOre, gemFloor, geodeChance, mineCrit, mineHit, mineUpCost, mineWalkTime, totalHeroLevels, mineUpPrice, mineUpMaxed, oreYield, richChance, rollGem, socketGem, socketOpen, totalAscensions, wallMult,

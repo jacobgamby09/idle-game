@@ -453,3 +453,11 @@ Giver følelsen af klasser og specialiserede builds, men fungerer som **frit ski
 * **Dungeons & Loot (5 upgrades):** `Keysmith` (+Key drops), `Dungeon Greed` (+Scrolls fra Dungeons), `Scroll Scavenger` (Scroll-chance i zoner ved `20/20` Clear), `Double Drop` (+chance for 2 Gear drops — erstatter Lucky Find), `Relic Polish` (+minimums-roll `%` på Relics & Keystones).
 * **Mining (4 unikke upgrades — kopierer IKKE Ore-upgrades):** `Miner's Stride` (kortere pause mellem årer), `Forge Craft` (`−%` Ore-pris i The Forge), `Vein Radar` (Rich Veins & Crystal Geodes), `Ore Cart` (+Ore Yield).
 * **Account (4 upgrades):** `Offline Cap`, `Quick Study` (`+5 %` Hero XP), `Mastery Tempo` (chance for 2× Mastery kill-credit), `Fast Track` (starter `20/20`-klarede mobs ved `2/20`, `3/20`… op til `6/20`, få og meget dyre trin).
+
+### E. Early-Game Tempo & Punch Polish — v72 (1. dec. 2026)
+*Efter første gennemspil af v71 (Slime → Wolf): `20/20`-grundfølelsen er god, og `T1 → T2` gear føles stærkt, men starten er for langsom, og de første shop-/skill-upgrades føles for små/sjældne:*
+
+1. **Hurtigere grundtempo fra sekund 0:** `WALK_TIME` `3,0 s → 1,8–2,0 s` (`Stride` ned mod `0,6 s`), `RESPAWN_TIME` `6,0 s → 2,5 s` (`Recovery` ned mod `0,5 s`), `HERO_BASE.speed` `0,8 → 1,0` slag/sek.
+2. **To-trins priskurve i Gold Shop:** Billige startpriser (`5–15` Gold på tidlige kerne-upgrades inkl. `Sharpen`, `Toughen`, `Bounty`, `Rest`, `Vanguard`, `Quickness`, `Stride`, `Recovery`) med **blid vækst på trin 1–4** (`×1,5–×1,7`), og derefter den stejle `×2,5–×3,5` kurve mod mid/late game (giver 15–25 køb i de første 10–15 min, men stadig kun ~25–35 % købt over 24 t).
+3. **Mærkbare upgrades pr. klik:** Hæv tidlig slagkraft på `Sharpen`/`Toughen` (`+8 %`), `Might`/`Vigor` Skill Points (`+8 %`), `Haste` (`+5 %`), og gør `Vanguard` og `Rest` billige nok til at blive købt allerede på Slime.
+4. **Engangs Mini-Milestones ved `5/20`, `10/20` og `15/20` på hver mob:** Første gang spilleren rammer `5/20`, `10/20` og `15/20` på en mob, gives en sprød Gold-bunke + **1 garanteret Gear drop** fra den mob (vist med banner i banen og små markeringer på 20-trins bjælken).

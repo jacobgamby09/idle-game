@@ -271,7 +271,7 @@ describe('Floor-modellen: gemmets version 13', () => {
   };
 
   it('rekorden regnes om gennem ankerpunkterne, så intet lukker igen', () => {
-    expect(SAVE_VERSION).toBe(16);
+    expect(SAVE_VERSION).toBe(17);
     expect([0, 1, 2, 4, 5, 9, 10, 19, 20, 30, 59, 60, 70, 99, 100, 106].map(floorFromOld)).toEqual([0, 0, 1, 1, 2, 3, 4, 5, 6, 8, 11, 12, 14, 19, 20, 21]);
     const s = old(12, st => { st.dungeon.record = 63; st.dungeon.last = 58; });
     expect(s.dungeon).toMatchObject({ record: 12, last: 11, best: 0 });

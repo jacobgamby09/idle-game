@@ -777,9 +777,17 @@ if (runsOn) {
   { const z = numList('rzone'); if (z?.length === 2) RUNS.zone = { hp: z[0]!, dmg: z[1]! }; }
   { const c = numList('rclear'); if (c?.length === 2) RUNS.clear = { gold: c[0]!, key: c[1]! }; }
   { const x = numList('thl'); if (x?.length === 2) RUNS.thl = { power: x[0]!, mining: x[1]! }; }
+  // Version 72: --rtempo=1.8,2.5,1 (tur, ventetid efter død, angreb pr. sekund), --rskill=might:0.08,vigor:0.08, --rsoft=1.6,3 (blid vækst og antal trin) og --rms=5,8,12 (milestones' Gold i kills; 0,0,0 uden Gold).
+  { const x = numList('rtempo'); if (x?.length === 3) RUNS.tempo = { walk: x[0]!, respawn: x[1]!, speed: x[2]! }; }
+  { const x = numList('rsoft'); if (x?.length === 2) Object.assign(RUNS.soft, { ease: x[0]!, steps: x[1]! }); }
+  { const x = numList('rms'); if (x?.length === 3) RUNS.milestones.gold = x; }
+  for (const part of strArg('rskill')?.split(',') ?? []) { const [id, v] = part.split(':'); (RUNS.skillStep as Record<string, number>)[id!] = Number(v); }
   setRuns(true);
   const sd = (id: string): ShopDef => SHOP.find(d => d.id === id) as ShopDef;
   for (const part of strArg('rshop')?.split(',') ?? []) { const [id, c, g, l] = part.split(':'); Object.assign(sd(id!), { cost: Number(c), growth: Number(g), late: Number(l ?? g) }); }
+  // --rmax=quickness:20 flytter et loft, og --rease=stride:1.7:1 en upgrades egen blide vækst og antal trin.
+  for (const part of strArg('rmax')?.split(',') ?? []) { const [id, v] = part.split(':'); sd(id!).max = Number(v); }
+  for (const part of strArg('rease')?.split(',') ?? []) { const [id, e, n] = part.split(':'); Object.assign(sd(id!), { ease: Number(e), soft: Number(n) }); }
   for (const part of strArg('rstep')?.split(',') ?? []) { const [id, v] = part.split(':'); sd(id!).step = Number(v); }
   {
     const lp = flag('rshoplate', 1), gp = flag('rshopgrow', 1), cm = flag('rshopcost', 1);
@@ -1486,7 +1494,7 @@ console.log('T ' + Object.entries(T).map(([k, v]) => `${k}=${v}`).join(' '));
     console.log(`  Total Hero Levels ${totalHeroLevels(s)} (×${accountPower(s).toFixed(2)}) · Scrolls fra zoner ${s.abilities.from.zone} · Keys fra clears ${rLog.keys}`);
     console.log('HCLEAR ' + perHour(i => rLog.clears[i] ?? 0));
     console.log('HDEATH ' + perHour(i => rLog.deaths[i] ?? 0));
-    console.log(`RUNS clears=${r.total} thl=${totalHeroLevels(s)} szone=${s.abilities.from.zone} ckeys=${rLog.keys} best=${MOBS.map(m => ((r.clears[m.id] ?? 0) > 0 ? RUNS.len : r.best[m.id] ?? 0)).join('/')} nclear=${MOBS.map(m => r.clears[m.id] ?? 0).join('/')} points=${s.heroes.map(h => SKILLS.map(k => h.build.points[k.id]).join('.')).join('/')}`);
+    console.log(`RUNS buys10=${shopBuys.filter(x => x <= 600).length} buys15=${shopBuys.filter(x => x <= 900).length} buys20=${shopBuys.filter(x => x <= 1200).length} buys60=${shopBuys.filter(x => x <= 3600).length} clears=${r.total} thl=${totalHeroLevels(s)} szone=${s.abilities.from.zone} ckeys=${rLog.keys} best=${MOBS.map(m => ((r.clears[m.id] ?? 0) > 0 ? RUNS.len : r.best[m.id] ?? 0)).join('/')} nclear=${MOBS.map(m => r.clears[m.id] ?? 0).join('/')} points=${s.heroes.map(h => SKILLS.map(k => h.build.points[k.id]).join('.')).join('/')}`);
     for (const line of rLog.probe) console.log(line);
   }
 }

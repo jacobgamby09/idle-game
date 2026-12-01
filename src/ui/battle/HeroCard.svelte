@@ -193,11 +193,13 @@
   <canvas bind:this={canvas} aria-label="{hero.name} {mining ? 'in the mine' : `fighting in ${delve ? delve.name : floor ? `the Spire, floor ${floor.floor}` : zone.name}`}"></canvas>
 
   {#if run}
-    <!-- Runnets 20 trin: de klarede i mint, det nuværende lyst, og en guldstreg ved det bedste trin, mobben er nået til. -->
+    <!-- Runnets 20 trin: de klarede i mint, det nuværende lyst, og en guldstreg ved det bedste trin, mobben er nået til.
+         Mini-milestones (5, 10 og 15) har en lille rude under deres trin: tom, til den er hentet, og derefter guld. -->
     <div class="run" role="img" aria-label="{mob.name}: {run.step} of {RUNS.len}. {run.cleared ? 'Cleared' : `Best ${run.best} of ${RUNS.len}`}">
       <span class="pips">
         {#each { length: RUNS.len } as _, i (i)}
-          <i class:done={i + 1 < run.step} class:now={i + 1 === run.step} class:best={!run.cleared && run.best > 0 && i + 1 === run.best}></i>
+          <i class:done={i + 1 < run.step} class:now={i + 1 === run.step} class:best={!run.cleared && run.best > 0 && i + 1 === run.best}
+            class:mark={RUNS.milestones.at.includes(i + 1)} class:got={RUNS.milestones.at.includes(i + 1) && run.best >= i + 1}></i>
         {/each}
       </span>
       {#if run.shield > 0}<span class="shield" title="Vanguard shield">Shield {fmt(run.shield)}</span>{/if}
@@ -262,11 +264,14 @@
   .runline { display: block; font: 600 10px var(--f-mono); letter-spacing: .02em; color: var(--muted); margin-top: 2px; white-space: nowrap; }
   .runline b { color: var(--hero); font-variant-numeric: tabular-nums; }
   .run { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-top: 1.5px solid var(--ink); background: var(--bg); }
-  .pips { flex: 1; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 2px; }
+  .pips { flex: 1; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 2px; padding-bottom: 8px; }
   .pips i { height: 6px; border-radius: 1.5px; background: var(--rule); }
   .pips i.done { background: var(--hero); }
   .pips i.now { background: var(--ink); }
   .pips i.best { box-shadow: 0 -2px 0 var(--gold); }
+  .pips i.mark { position: relative; }
+  .pips i.mark::after { content: ''; position: absolute; left: 50%; top: 8px; width: 5px; height: 5px; margin-left: -2.5px; box-sizing: border-box; border: 1px solid var(--muted); transform: rotate(45deg); }
+  .pips i.mark.got::after { border-color: var(--gold); background: var(--gold); }
   .shield { flex: none; font: 700 9px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--essence); border: 1.5px solid var(--essence); border-radius: 5px; padding: 2px 5px; line-height: 1; font-variant-numeric: tabular-nums; }
   .xpn { display: block; font: 700 10px var(--f-mono); letter-spacing: .04em; color: var(--enemy); margin-top: 1px; }
   .xpn.up { color: var(--hero); }

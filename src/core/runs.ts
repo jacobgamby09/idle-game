@@ -4,7 +4,7 @@
 // Selve runnet ligger i kampen (combat.ts: onKill og zoneClear), det, der er åbent, i zones.ts, og Gold Shop 2.0 i shop.ts.
 import { loadout, plunderGold, rushWalk, windHeal } from './ability';
 import { estimate } from './combat';
-import { ABILITY, BOSSES, BURROW, CHARM, DEPTHS, LOOP2, RELICS, RUNS, ZONES, mobDef, resetMineBosses, runLevel, runReward, type RelicDef } from './data';
+import { ABILITY, BOSSES, BURROW, CHARM, DEPTHS, HERO_BASE, LOOP2, RELICS, RUNS, SKILLS, TEMPO, ZONES, mobDef, resetMineBosses, runLevel, runReward, type RelicDef, type SkillDef } from './data';
 import { heroStats, type HeroStats } from './hero';
 import { setLoop2 } from './loop2';
 import { masteryBonus } from './mastery';
@@ -16,6 +16,7 @@ import type { GameState, Hero } from './state';
 let kept: {
   loop2: boolean; mobs: number[]; boss: number[]; zd: typeof LOOP2.zd; shop: typeof LOOP2.shop; gold: number;
   burrow: { rooms: [number, number]; boss: number }; mine: number[]; relics: [RelicDef, [number, number]][];
+  tempo: { walk: number; respawn: number; speed: number }; skills: number[];
 } | null = null;
 
 /**
@@ -34,6 +35,9 @@ export function setRuns(on: boolean): void {
     BURROW.boss = k.burrow.boss;
     DEPTHS.forEach((d, i) => { d.boss.power = k.mine[i]!; });
     for (const [r, range] of k.relics) r.range = range;
+    Object.assign(TEMPO, { walk: k.tempo.walk, respawn: k.tempo.respawn });
+    HERO_BASE.speed = k.tempo.speed;
+    (SKILLS as SkillDef[]).forEach((d, i) => { d.step = k.skills[i]!; });
     resetMineBosses();
     if (k.loop2) setLoop2(true);
   }
@@ -45,6 +49,7 @@ export function setRuns(on: boolean): void {
   kept = {
     loop2: was, mobs: LOOP2.mobs, boss: LOOP2.boss, zd: LOOP2.zd, shop: LOOP2.shop, gold: LOOP2.gold.growth,
     burrow: { rooms: BURROW.rooms, boss: BURROW.boss }, mine: DEPTHS.map(d => d.boss.power), relics: relics.map(r => [r, r.range]),
+    tempo: { walk: TEMPO.walk, respawn: TEMPO.respawn, speed: HERO_BASE.speed }, skills: SKILLS.map(d => d.step),
   };
   // En boss står RUNS.boss over zonens sidste mob. Core Loop 2.0 lægger sit tillæg oven i den afstand, spillets egne tal har, så den trækkes fra her.
   const gap = (i: number): number => { const b = BOSSES[i]!; return b.power - ZONES.find(z => z.id === b.zone)!.mobs.at(-1)!.power; };
@@ -57,6 +62,10 @@ export function setRuns(on: boolean): void {
   if (b) { BURROW.rooms = [b[0], b[1]]; BURROW.boss = b[2]; }
   DEPTHS.forEach((d, i) => { d.boss.power = RUNS.mine[i] ?? d.boss.power; });
   for (const r of relics) { const range = RUNS.relics[r.id]!; r.range = [range[0], range[1]]; }
+  // Early-Game Tempo & Punch: hurtigere grundtempo og skill points, der kan mærkes.
+  Object.assign(TEMPO, { walk: RUNS.tempo.walk, respawn: RUNS.tempo.respawn });
+  HERO_BASE.speed = RUNS.tempo.speed;
+  for (const d of SKILLS as SkillDef[]) d.step = RUNS.skillStep[d.id] ?? d.step;
   resetMineBosses();
   RUNS.on = true;
   setLoop2(true);
@@ -110,3 +119,7 @@ export function runEstimate(s: GameState, h: Hero, mobId: string, hs: HeroStats 
   else t += respawnTime(s);
   return { kills, clears, fallsAt, time: t, gold, xp, left: clears ? hp / hs.maxHp : -(RUNS.len - start + 1 - kills) / RUNS.len };
 }
+
+/** Mini-milestones på en mob (RUNS.milestones): hvilke af dem der er hentet. De følger det bedste trin, et run på mobben har nået. */
+export const runMilestones = (s: GameState, mobId: string): { at: number; done: boolean }[] =>
+  RUNS.milestones.at.map(at => ({ at, done: (s.runs.best[mobId] ?? 0) >= at }));
