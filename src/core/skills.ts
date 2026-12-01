@@ -3,7 +3,7 @@
 // En ascension nulstiller både level og points, så helten kan bygges om, og "Repeat last build" sætter dem i samme rækkefølge
 // som sidst, efterhånden som levels kommer. Uden for en ascension koster det Gold at starte forfra.
 // Tallene ligger i SKILLS, STAR og ASCENSION i data.ts.
-import { ASCENSION, SKILLS, STAR, STAR_MAX, type SkillDef, type SkillId } from './data';
+import { ASCENSION, RUNS, SKILLS, STAR, STAR_MAX, type SkillDef, type SkillId } from './data';
 import { emptyPoints, type GameState, type Hero } from './state';
 
 const BY = new Map(SKILLS.map(k => [k.id, k]));
@@ -15,7 +15,8 @@ export function skillDef(id: SkillId): SkillDef {
 }
 
 /** Om helten kan sætte points i en skill endnu. Nogle åbner først ved en bestemt ascension. */
-export const skillOpen = (h: Hero, id: SkillId): boolean => h.ascensions >= skillDef(id).opens;
+// 20-mobs runs: alle seks skills er åbne fra start, for Ascension er sat på pause.
+export const skillOpen = (h: Hero, id: SkillId): boolean => RUNS.on || h.ascensions >= skillDef(id).opens;
 
 /** Points, helten har i alt: ét pr. level over 1. */
 export const pointsTotal = (h: Hero): number => h.level - 1;
@@ -24,7 +25,7 @@ export const pointsFree = (h: Hero): number => Math.max(0, pointsTotal(h) - poin
 
 /** Hvor mange points der er plads til i en skill endnu. 0 for en skill, der ikke er åben. */
 /** Loftet for points i en skill: skillens eget, plus det, heltens stjerner i den hæver det med. */
-export const skillMax = (h: Hero, id: SkillId): number => skillDef(id).max + STAR[id].max * h.stars[id];
+export const skillMax = (h: Hero, id: SkillId): number => (RUNS.on ? RUNS.skillMax[id] : skillDef(id).max) + STAR[id].max * h.stars[id];
 export const skillRoom = (h: Hero, id: SkillId): number => (skillOpen(h, id) ? skillMax(h, id) - h.build.points[id] : 0);
 
 // ---------- stjerner ----------

@@ -18,6 +18,7 @@ import {
   type EnemyStats, type GameState, type PerkDef, type ShardId, type ShopDef, type SkillDef, zdGateName,
   BURROW, DEPTHS, FORGE, GEMS, LOOP2, MINE, MINE_UPS, abilityList, abilityMaxLevel, chestChance, gemChance, mineBossStatus, mineDamage, mineOpen, mineSpeed, oreYield, richChance,
   rollOf, shopMiningOpen, totalAscensions, veinHp, zdRoomCount, depthOpen,
+  RUNS, accountOpen, keyMult, runLevel, totalHeroLevels,
 } from '../../core/index';
 import type { IconName } from '../Icon.svelte';
 import { ABILITY_DESC, MINE_UP_DESC, abilitySource, abilityText, gemRange, keystoneRange, keystoneRollText, keystoneText, masteryBonusText, relicRange, relicRollText, relicText, rollPct, shardSource, slotDef } from '../labels';
@@ -87,6 +88,19 @@ function shopStep(d: ShopDef): string {
   if (d.id === 'polish') return `+${pct(d.step)} on the lowest roll of Relics and Keystones`;
   if (d.id === 'keen') return `+${pct(d.step)} crit chance`;
   if (d.id === 'tracker') return 'A better chance to meet a mount';
+  // Gold Shop 2.0.
+  if (d.id === 'quickness') return `+${d.step.toFixed(2)} attacks/s`;
+  if (d.id === 'pierce') return `+${pct(d.step)} of enemy Armor ignored`;
+  if (d.id === 'focus') return `Abilities recharge ${pct(d.step)} faster`;
+  if (d.id === 'vanguard') return `A shield of +${pct(d.step)} of Health at the start of a run`;
+  if (d.id === 'spoils') return `+${pct(d.step)} Gold from a ${RUNS.len}/${RUNS.len} clear`;
+  if (d.id === 'scavenger') return `+${pct(d.step)} chance of a Scroll from a ${RUNS.len}/${RUNS.len} clear`;
+  if (d.id === 'ddrop') return `+${pct(d.step)} chance that a gear drop is two`;
+  if (d.id === 'mstride') return `−${d.step.toFixed(1)} s between veins`;
+  if (d.id === 'craft') return `−${pct(d.step)} Ore cost in The Forge`;
+  if (d.id === 'radar') return `+${pct(d.step)} chance of a Rich Vein, and more Crystal Geodes`;
+  if (d.id === 'tempo') return `+${pct(d.step)} chance that a kill counts twice for trophies`;
+  if (d.id === 'fasttrack') return 'A run on a cleared mob starts one step further in';
   return `+${pct(d.step)} ${d.desc}`;
 }
 /** Hvad ét level af en perk giver. */
@@ -102,28 +116,37 @@ function perkStep(p: PerkDef): string {
 export const ARTICLES: readonly Article[] = [
   // ---------- Basics ----------
   {
-    id: 'fights', title: 'How fights work', group: 'Basics', icon: 'battle', screen: 'battle', see: ['zones', 'numbers', 'xp', 'rare'],
-    blurb: 'Walking, attack bars, dying and what a kill gives.',
-    body: g => [
-      { p: 'Each hero walks to the right and fights **one mob over and over**, until you send it somewhere else. Hero and enemy both fill an attack bar and strike when it is full.' },
+    id: 'fights', title: 'How fights work', group: 'Basics', icon: 'battle', screen: 'battle', see: ['zones', 'numbers', 'xp'],
+    blurb: 'Runs of 20, attack bars, dying and what a clear gives.',
+    body: g => only<Block>(
+      { p: `Each hero walks to the right and takes on **one mob as a run of ${RUNS.len} fights on a single life**, again and again, until you send it somewhere else. Hero and enemy both fill an attack bar and strike when it is full.` },
       { p: 'XP, Gold and gear count the moment an enemy dies. There is nothing to collect.' },
+      { head: `A run of ${RUNS.len}`, rows: [
+        ['The mob gains a level', `Every ${RUNS.per} fights, from Lv 1 to Lv ${runLevel(RUNS.len)}`],
+        ['Each level', `+${pct(RUNS.hp - 1)} Health and Damage for the mob, and +${pct(RUNS.reward - 1)} Gold and XP from it`],
+        ['The hero falls', `It waits ${respawnTime(g)} s and starts again at 1/${RUNS.len} with full Health`],
+        [`${RUNS.len}/${RUNS.len}`, 'Full Health, a Clear Bonus and a new run'],
+      ] },
       { head: 'Between fights', rows: [
         ['Walk to the next enemy', `${(WALK_TIME - shopEffect('stride', g.shop.stride)).toFixed(1)} s`],
         ['Health restored on the way', pct(walkHeal(g))],
-        ['Wait after a death', `${respawnTime(g)} s`],
       ] },
-      { p: `A hero that dies waits and then goes back to the same mob. Nothing is lost: it just farms slower. Every hit lands within ${pct(DAMAGE_SPREAD)} above or below its number.` },
-      { p: 'Kills are counted per mob. Bosses and trophies ask for kills on a certain mob.' },
-    ],
+      { p: `**Clear Bonus.** Every ${RUNS.len}/${RUNS.len} gives Gold worth ${RUNS.clear.gold} kills on the mob at its highest level, and one sure gear drop from the mob.${ZDUNGEONS.some(d => !d.free && zdOpen(g, d.id)) ? ` While a Dungeon that costs a Key is open, it also has a ${pct(RUNS.clear.key * keyMult(g))} chance of a Key.` : ''}` },
+      { p: `The furthest a mob has been taken in one run is remembered, for example "Best 12/${RUNS.len}". A hero sent to another mob starts a new run there with the Health it has: only a clear and a death give full Health. Every hit lands within ${pct(DAMAGE_SPREAD)} above or below its number.` },
+      when(g.shop.vanguard > 0, { p: `**Vanguard** gives a shield of ${pct(shopEffect('vanguard', g.shop.vanguard))} of the hero's Health at the start of a run. It takes the hits first.` }),
+    ),
   },
   {
     id: 'zones', title: 'Zones and bosses', group: 'Basics', icon: 'map', screen: 'zones', see: ['fights', 'traits', 'gear'],
     blurb: 'Worlds, zones, mobs and the boss that opens the next zone.',
     body: g => only<Block>(
-      { p: 'A world has zones. A zone has three mobs and one boss. The first mob is open when the zone opens, and **kills on one mob open the next**. Any mob that is open can be farmed, and what is open stays open.' },
-      { head: 'What opens a mob', rows: openZones(g).flatMap(z => z.mobs.filter(m => m.unlock > 0).map((m): [string, string] => [m.name, `${fmt(m.unlock)} kills on ${mobBefore(m.id)!.name}`])) },
-      { p: 'A mob that has just opened can be too strong. A hero on a mob that is too strong for it dies often and farms slowly.' },
-      { p: 'A boss opens when its **kill requirement** is met: a number of kills on certain mobs in its zone. One hero fights it in a single attempt from full Health. If the hero dies the attempt is over, and trying again is free.' },
+      { p: `A world has zones. A zone has three mobs and one boss. The first mob is open when the zone opens, and **clearing a mob ${RUNS.len}/${RUNS.len} in one run opens the next**. Any mob that is open can be farmed, and what is open stays open.` },
+      { head: 'What opens it', rows: openZones(g).flatMap(z => [
+        ...z.mobs.slice(1).map((m): [string, string] => [m.name, `${mobBefore(m.id)!.name} ${RUNS.len}/${RUNS.len}`]),
+        [z.boss.name, `${z.mobs.at(-1)!.name} ${RUNS.len}/${RUNS.len}`] as [string, string],
+      ]) },
+      { p: 'A mob that has just opened is too strong to clear. The hero gets a little further every time it grows, and Zones shows the best step for every mob.' },
+      { p: 'A boss can be challenged when the last mob of its zone is cleared. One hero fights it in a single attempt from full Health. If the hero dies the attempt is over, and trying again is free.' },
       { p: 'A boss is beaten once and opens the next zone. **The Warden** waits after the last zone and guards the next world.' },
       when(g.heroes.length > 1, { p: 'Heroes can stand anywhere, also on the same mob.' }),
     ),
@@ -163,13 +186,13 @@ export const ARTICLES: readonly Article[] = [
     id: 'numbers', title: 'Your numbers', group: 'Combat', icon: 'stats', screen: 'hero', see: ['gear', 'xp', 'skills', 'ascension', 'armor'],
     blurb: 'How Damage, Health, attack speed and Armor are built.',
     body: g => {
-      const asc = ascensionUnlocked(g), tr = masteryUnlocked(g), shop = shopUnlocked(g), mount = mountsUnlocked(g), shield = slotOpen(g, 'shield');
+      const asc = ascensionUnlocked(g), tr = masteryUnlocked(g), shop = shopUnlocked(g), mount = !RUNS.on && mountsUnlocked(g), shield = slotOpen(g, 'shield'), thl = accountOpen(g);
       const build = (...parts: (string | false)[]) => only(...parts).join(' × ');
       return only<Block>(
         { p: 'Gear gives fixed numbers. Everything else multiplies them, so every source keeps mattering.' },
         { rows: only<[string, string]>(
-          ['Damage', build(`(${HERO_BASE.damage} + Weapon)`, 'level', 'Might', asc && 'ascension', tr && 'trophies', shop && 'Sharpen', mount && 'mount')],
-          ['Health', build(`(${HERO_BASE.health} + Chest)`, 'level', 'Vigor', asc && 'ascension', tr && 'trophies', shop && 'Toughen', mount && 'mount')],
+          ['Damage', build(`(${HERO_BASE.damage} + Weapon)`, 'level', 'Might', asc && 'ascension', tr && 'trophies', shop && 'Sharpen', mount && 'mount', thl && 'Total Hero Levels')],
+          ['Health', build(`(${HERO_BASE.health} + Chest)`, 'level', 'Vigor', asc && 'ascension', tr && 'trophies', shop && 'Toughen', mount && 'mount', thl && 'Total Hero Levels')],
           ['Attack speed', `${HERO_BASE.speed} + Amulet + Haste. Added, never multiplied.`],
           when(shield, ['Armor', build('Shield', 'level', asc && 'ascension', tr && 'trophies')]),
         ) },
@@ -238,7 +261,7 @@ export const ARTICLES: readonly Article[] = [
   {
     id: 'rare', title: 'Elites and Golden Mobs', group: 'Combat', icon: 'flame', screen: 'shop', see: ['fights', 'gear', 'chests', 'shop', 'abilities'],
     blurb: 'Rare versions of the mob you are farming.',
-    open: g => rareUnlocked(g, 'elite') || rareUnlocked(g, 'golden'),
+    open: g => !RUNS.on && (rareUnlocked(g, 'elite') || rareUnlocked(g, 'golden')),
     body: g => {
       const e = RARE.elite, gm = RARE.golden, elite = rareUnlocked(g, 'elite'), golden = rareUnlocked(g, 'golden');
       const kinds = only('the next mob', 'boss requirements', when(masteryUnlocked(g), 'trophies'), when(bountiesUnlocked(g), 'bounties'));
@@ -267,35 +290,22 @@ export const ARTICLES: readonly Article[] = [
 
   // ---------- Heroes ----------
   {
-    id: 'xp', title: 'XP and levels', group: 'Heroes', icon: 'hero', screen: 'hero', see: ['skills', 'ascension', 'fights'],
-    blurb: 'What a level gives, the level cap, and why XP changes with the mob.',
-    body: g => [
-      { p: `Each level adds +${pct(LEVEL_BONUS)} Damage and Health on top of what gear gives, and one skill point. Every level costs about 20% more XP than the one before.` },
-      { p: `A hero has a **level cap**, shown as "Lv 12/${levelCap(0)}". At the cap it stops gaining levels, and the XP it would have earned is lost. ${ascensionUnlocked(g) ? 'Ascending raises the cap.' : 'Gold, gear and kills keep counting.'}` },
-      { p: 'Every mob has a level of its own. You do not see it, and it only decides XP.' },
-      { rows: [
-        ['Hero below the mob', `+${pct(XP_RULE.underStep)} XP per level, up to ×${XP_RULE.underCap}`],
-        [`Up to ${XP_RULE.overGrace} levels above`, 'Full XP'],
-        [`More than ${XP_RULE.overGrace} above`, `−${pct(XP_RULE.overStep)} XP per level, down to ${pct(XP_RULE.overFloor)}`],
-      ] },
-      { p: 'Only XP changes. Gold and gear drops stay the same, so a mob the hero has outgrown can still be worth farming. On Battle the effect stands next to the mob on the card, for example "+40% XP".' },
-    ],
+    id: 'xp', title: 'XP and levels', group: 'Heroes', icon: 'hero', screen: 'hero', see: ['skills', 'heroes', 'fights'],
+    blurb: 'What a level gives, and where XP comes from.',
+    body: g => only<Block>(
+      { p: `Each level adds +${pct(LEVEL_BONUS)} Damage and Health on top of what gear gives, and one skill point. Every level costs about 20% more XP than the one before. **There is no level cap.**` },
+      { p: `A mob gives the same XP to every hero. Stronger mobs give more, and so does a higher level inside a run: +${pct(RUNS.reward - 1)} for each level of the mob.` },
+      when(accountOpen(g), { p: `**Total Hero Levels.** The levels of all your heroes added together strengthen the whole account: +${pct(RUNS.thl.power)} Damage and Health for every hero, and +${pct(RUNS.thl.mining)} mining damage, per level. It never goes down, so levelling every hero pays. Right now: ${totalHeroLevels(g)} levels.` }),
+    ),
   },
   {
-    id: 'skills', title: 'Skill points', group: 'Heroes', icon: 'plus', screen: 'hero', see: ['xp', 'ascension', 'crit'],
-    blurb: 'One point per level, and the stars that stay.',
-    body: g => {
-      const asc = ascensionUnlocked(g);
-      const shown = SKILLS.filter(k => asc || k.opens === 0);
-      return only<Block>(
-        { p: `One point per level, placed on the Heroes screen. Points are each hero's own and stay where you put them${asc ? ' until the hero ascends' : ''}.` },
-        { rows: shown.map((k): [string, string] => [k.name, `${skillStep(k)}, max ${k.max}${k.opens > 0 ? `. Opens at Ascension ${k.opens}.` : ''}`]) },
-        when(asc, { p: `**Stars.** Every ascension gives the hero one star to place in an open skill. A star never resets, it is worth more than a point, and it raises how many points the skill can hold. At most ${STAR_MAX} stars fit in one skill.` }),
-        when(asc, { head: 'One star gives', rows: shown.map((k): [string, string] => [k.name, starStep(k)]) }),
-        when(asc, { p: '**Repeat last build** places new points in the same order as in the hero\'s last ascension, also while you are away. It turns on by itself at a hero\'s first ascension.' }),
-        { p: `**Reset points** gives every point back for Gold: ${ASCENSION.respec} Gold per point placed${asc ? ', times the hero\'s ascensions + 1. It also turns Repeat last build off' : ''}. It cannot be done during a boss attempt.` },
-      );
-    },
+    id: 'skills', title: 'Skill points', group: 'Heroes', icon: 'plus', screen: 'hero', see: ['xp', 'crit'],
+    blurb: 'One point per level, yours to place.',
+    body: () => [
+      { p: 'One point per level, placed on the Heroes screen. Points are each hero\'s own and stay where you put them. All six skills are open from the start.' },
+      { rows: SKILLS.map((k): [string, string] => [k.name, `${skillStep(k)}, max ${RUNS.skillMax[k.id]}`]) },
+      { p: `**Reset points** gives every point back for Gold: ${ASCENSION.respec} Gold per point placed. It cannot be done during a boss attempt.` },
+    ],
   },
   {
     id: 'ascension', title: 'Ascension', group: 'Heroes', icon: 'star', screen: 'ascension', see: ['xp', 'skills', 'numbers'],
@@ -327,17 +337,18 @@ export const ARTICLES: readonly Article[] = [
     ),
   },
   {
-    id: 'heroes', title: 'More heroes', group: 'Heroes', icon: 'hero', screen: 'hero', see: ['mining', 'mounts', 'ascension'],
+    id: 'heroes', title: 'More heroes', group: 'Heroes', icon: 'hero', screen: 'hero', see: ['mining', 'xp'],
     blurb: 'What heroes share and what is each hero\'s own.',
     open: g => g.heroes.length > 1,
     body: g => only<Block>(
       { p: 'What you own is shared. What a hero is, is its own.' },
       { rows: [
-        ['Shared', `Gear, Gold, the Shop, trophies, kills${abilitiesUnlocked(g) ? ', Scrolls, ability levels' : ''}${mineOpen(g) ? ', Ore, mining upgrades, the Forge, Gems' : ''} and which mounts you have.`],
-        ['Each hero\'s own', `Level and XP, skill points${ascensionUnlocked(g) ? ', ascension' : ''}${abilitiesUnlocked(g) ? ', its ability slots' : ''}, where it stands and which mount it rides.`],
+        ['Shared', `Gear, Gold, the Shop, trophies, cleared mobs${abilitiesUnlocked(g) ? ', Scrolls, ability levels and slots' : ''}${mineOpen(g) ? ', Ore, mining upgrades, the Forge, Gems' : ''} and Total Hero Levels.`],
+        ['Each hero\'s own', `Level and XP, skill points${abilitiesUnlocked(g) ? ', what sits in its ability slots' : ''} and where it stands.`],
       ] },
       { p: `The second hero joined when ${DEPTHS[0]!.boss.name} fell in the mine. Either hero can be sent into the mine: mining uses the account's numbers, so it is your choice who farms and who digs.` },
       { p: 'A new hero starts at level 1, but with all the shared gear, so it can stand further in than a new game could.' },
+      { p: `**Total Hero Levels** is the sum of all your heroes' levels. Every level gives the whole account +${pct(RUNS.thl.power)} Damage and Health and +${pct(RUNS.thl.mining)} mining damage, so a hero that is levelled is worth more than one left at level 1.` },
     ),
   },
 
@@ -382,17 +393,17 @@ export const ARTICLES: readonly Article[] = [
       { p: 'Gold buys upgrades that apply to all heroes. The first two levels of an upgrade are cheap, and from the third each one is something to save for. There is far more here than you can afford, so buy what helps you most right now.' },
       when(SHOP.some(d => d.section === 'unlocks' && shopShown(g, d.id)), { head: 'Unlocks, bought once', rows: SHOP.filter(d => d.section === 'unlocks' && shopShown(g, d.id)).map((d): [string, string] => [d.name, `${d.desc}. ${fmt(d.cost)} Gold`]) }),
       // En sektion pr. system. En sektion (og en upgrade) står her først, når den kan købes.
-      ...([['battle', 'Battle'], ['dungeons', 'Dungeons & Loot'], ['treasure', 'Treasure'], ['account', 'Account']] as [ShopDef['section'], string][])
+      ...([['battle', 'Battle'], ['dungeons', 'Dungeons & Loot'], ['treasure', 'Treasure'], ['mining', 'Mining'], ['account', 'Account']] as [ShopDef['section'], string][])
         .filter(([id]) => shopSectionOpen(g, id) && SHOP.some(d => d.section === id && shopShown(g, d.id)))
         .map(([id, title]): Block => ({ head: `${title}, per level`, rows: SHOP.filter(d => d.section === id && shopShown(g, d.id)).map((d): [string, string] => [d.name, `${shopStep(d)}, max ${d.max}`]) })),
-      when(shopMiningOpen(g), { head: 'Mining, per level', rows: MINE_UPS.filter(u => u.pay === 'gold').map((u): [string, string] => [u.name, `${MINE_UP_DESC[u.stat]}, max ${u.max}`]) }),
-      { p: 'Stride, Recovery and Rest have a ceiling on purpose. Most other upgrades have many levels and reach far past this world.' },
+      when(!RUNS.on && shopMiningOpen(g), { head: 'Mining, per level', rows: MINE_UPS.filter(u => u.pay === 'gold').map((u): [string, string] => [u.name, `${MINE_UP_DESC[u.stat]}, max ${u.max}`]) }),
+      { p: 'Stride, Recovery, Rest and a few others have a ceiling on purpose, and their last levels are very expensive. Most other upgrades have many levels and reach far past this world.' },
     ),
   },
   {
     id: 'chests', title: 'Chests and Shards', group: 'Systems', icon: 'crate', screen: 'chests', see: ['shop', 'rare', 'abilities', 'dungeons'],
     blurb: 'Chests you open yourself, and the Shards that shape what they give.',
-    open: chestsUnlocked,
+    open: g => !RUNS.on && chestsUnlocked(g),
     body: g => {
       const c = g.chests, odds = rarityOdds(c.level);
       // En Shard forklares først, når den er fundet.
@@ -431,7 +442,7 @@ export const ARTICLES: readonly Article[] = [
     },
   },
   {
-    id: 'abilities', title: 'Abilities', group: 'Systems', icon: 'ability', screen: 'abilities', see: ['traits', 'dungeons', 'rare', 'chests', 'ascension'],
+    id: 'abilities', title: 'Abilities', group: 'Systems', icon: 'ability', screen: 'abilities', see: ['traits', 'dungeons', 'shop'],
     blurb: 'Skills that fire on their own in a fight, and the Scrolls that level them.',
     open: abilitiesUnlocked,
     body: g => {
@@ -453,10 +464,10 @@ export const ARTICLES: readonly Article[] = [
           `**Iron Skin** is ready from the first moment against a boss. **Execute** is multiplied before Armor is taken off.`,
           `**Rush** and **Plunder** only work in the zones: Rush after a kill, and Plunder on what a kill gives.`,
         ) },
-        { head: 'Slots', rows: ABILITY.slots.map((a, i): [string, string] => [`Slot ${i + 1}`, a === 0 ? 'From the start' : `Ascension ${a}`]) },
-        { p: 'Slots are each hero\'s own, and each hero has **two setups**: one for the zones and bosses and one for the Dungeons. The second one **follows the first** until you change it on its own tab, and it can be set to follow again. Abilities can be swapped freely while the hero is farming, and two heroes can use the same one.' },
+        { head: 'Slots', rows: ABILITY.slots.map((_, i): [string, string] => [`Slot ${i + 1}`, i === 0 ? 'From the start' : `${BOSSES[RUNS.slots[i - 1] ?? 0]!.name}, for all heroes`]) },
+        { p: 'What sits in the slots is each hero\'s own, and each hero has **two setups**: one for the zones and bosses and one for the Dungeons. The second one **follows the first** until you change it on its own tab, and it can be set to follow again. Abilities can be swapped freely while the hero is farming, and two heroes can use the same one.' },
         { head: 'Scrolls', rows: only<[string, string]>(
-          when(chestsUnlocked(g), ['A Scroll Shard in a chest', `${CHEST.scrolls} Scrolls, times the rarity of the chest`]),
+          when(g.shop.scavenger > 0, [`A ${RUNS.len}/${RUNS.len} clear in a zone`, `${pct(shopEffect('scavenger', g.shop.scavenger))} chance of 1 (Scroll Scavenger)`]),
           ['A boss, the first time', SCROLLS.boss.slice(0, Math.max(1, openZones(g).length)).join(', ')],
           when(mineOpen(g), ['A Mine Boss, the first time', LOOP2.scrolls.mine.slice(0, g.mine.depth).join(', ')]),
           when(zdAnyOpen(g), ['A run in a Dungeon', ZDUNGEONS.filter(d => zdOpen(g, d.id)).map(d => `${d.name} ${d.scrolls}`).join(', ')]),
@@ -495,15 +506,15 @@ export const ARTICLES: readonly Article[] = [
       const found = (id: string): boolean => ((g.zd.relics as Record<string, number>)[id] ?? 0) > 0 || !!(g.zd.keystones as Record<string, boolean>)[id];
       return only<Block>(
         { p: `**${BURROW.name}** is the first Dungeon and opens with ${zdGateName(BURROW.id)}. After that every zone has a Dungeon, opened by the zone's boss. A run is **hard rooms and a boss on one Health bar**: nothing heals on the way.${abilitiesUnlocked(g) ? ' Your hero uses its dungeon abilities.' : ''}` },
-        { p: `${BURROW.name} **never costs a Key**. After a win it rests for ${(BURROW.cooldown ?? 0) / 60} minutes before it can be run again. Its first win unlocks Abilities and Mining.` },
+        { p: `${BURROW.name} **never costs a Key**. After a win it rests for ${(BURROW.cooldown ?? 0) / 60} minutes before it can be run again. Its first win unlocks Abilities.` },
         when(keyed, { p: 'A run in every other Dungeon costs a **Key**, but the Key is **only spent when the boss falls**. If the hero dies or retreats, you keep it.' }),
         when(keyed, { head: 'Keys', rows: only<[string, string]>(
-          ['A kill in a zone', `${(ZD.keys.mob * 100).toFixed(2)}%`],
-          when(rareUnlocked(g, 'elite'), ['An Elite', pct(ZD.keys.elite)]),
+          ['A kill in a zone', `${(RUNS.keys * keyMult(g) * 100).toFixed(2)}%`],
+          [`A ${RUNS.len}/${RUNS.len} clear`, pct(RUNS.clear.key * keyMult(g))],
           [`${zdGateName(gate.id)}, the first time`, `${ZD.keys.gift} Key`],
         ) }),
         when(keyed, { p: 'Keys only drop once a Dungeon that costs one is open, and the same Keys work in every Dungeon of this world. Each hero inside needs its own Key.' }),
-        { head: 'Every run gives', rows: open.map((d): [string, string] => [`${d.name} · ${zdRoomCount(d.id)} rooms`, `Gold, one T${d.gear} item (${[...new Set(zoneDef(d.zone).mobs.map(m => slotDef(m.drop.slot).name))].join(', ')})${abilitiesUnlocked(g) && d.scrolls > 0 ? `, ${d.scrolls} Scrolls` : ''}${chestsUnlocked(g) ? ` and a Shard half the time` : ''}`]) },
+        { head: 'Every run gives', rows: open.map((d): [string, string] => [`${d.name} · ${zdRoomCount(d.id)} rooms`, `Gold, one T${d.gear} item (${[...new Set(zoneDef(d.zone).mobs.map(m => slotDef(m.drop.slot).name))].join(', ')})${abilitiesUnlocked(g) && d.scrolls > 0 ? `, ${d.scrolls} Scrolls` : ''}`]) },
         { p: 'On top of that a Dungeon holds **unique drops: Relics and a Keystone**. Every run rolls for each of them, and it is pure luck: nothing makes the next find more likely.' },
         ...open.map((d): Block => ({ head: d.name, rows: [
           ...d.relics.map((id): [string, string] => {
@@ -517,14 +528,14 @@ export const ARTICLES: readonly Article[] = [
         { p: 'A **Relic** works for all heroes, all the time.' },
         when(keyed, { p: `A **Keystone** changes a rule of the fight. Each hero has **one Keystone slot**${keystoneSlot(g) ? '' : ', which appears when the first Keystone is found'}, and a Keystone sits with one hero at a time. Swap it on the Dungeons screen while the hero is farming.` }),
         when(keyed, { p: `The Dungeons screen keeps a **collection** for each Dungeon. With every unique drop of a zone's Dungeon found, ${pct(ZD.collection)} more Keys drop in that zone.` }),
-        { p: `Win a Dungeon once and **Auto-Repeat** opens for it. It is a standing order: the hero goes in every time it can (a Key, or ${BURROW.name} being rested), also while you are away, and goes back to its mob in between. If the hero dies inside, the order stops.` },
+        { p: `Win a Dungeon once and **Auto-Repeat** opens for it. It is a standing order: the hero goes in between two runs whenever it can (a Key, or ${BURROW.name} being rested), also while you are away, and goes back to its mob in between. If the hero dies inside, the order stops.` },
         when(shut.length > 0, { p: `${shut.length === 1 ? 'One more Dungeon opens' : `${shut.length} more Dungeons open`} when ${join(shut.map(d => zdGateName(d.id)))} ${shut.length === 1 ? 'falls' : 'fall'}.` }),
         { p: 'A run you start yourself takes over the screen until it is over. A run on Auto-Repeat plays on the hero\'s card on Battle.' },
       );
     },
   },
   {
-    id: 'mining', title: 'Mining', group: 'Systems', icon: 'pick', screen: 'mining', see: ['forge', 'heroes', 'shop', 'ascension', 'dungeons'],
+    id: 'mining', title: 'Mining', group: 'Systems', icon: 'pick', screen: 'mining', see: ['forge', 'heroes', 'shop', 'dungeons'],
     blurb: 'A hero in the mine, Ore, upgrades and the Mine Bosses.',
     open: mineOpen,
     body: g => {
@@ -549,7 +560,7 @@ export const ARTICLES: readonly Article[] = [
         { p: `Every depth has a **Mine Boss**, which can be challenged when enough veins are mined there. The fight has **two parts on one Health bar**: first a barricade of ${MINE.wall.veins} veins, which only your mining numbers can break while the boss hits your hero, and then the boss itself, fought with the hero's own Damage and abilities.` },
         { head: 'Mine Bosses', rows: depths.map((d): [string, string] => [d.boss.name, `${whole(d.veins)} ${d.name} veins${mineBossStatus(g, d.depth) === 'defeated' ? ' · defeated' : ''}`]) },
         { p: `A Mine Boss opens the next depth and gives a Gem and Scrolls the first time.${g.heroes.length > 1 ? ` ${DEPTHS[0]!.boss.name} also brought your second hero.` : ''} Trying again is free.` },
-        when(ascensionUnlocked(g), { p: `Every ascension, on any hero, adds ${pct(LOOP2.ta.mining)} to the damage per swing.` }),
+        when(accountOpen(g), { p: `Every hero level, on any hero, adds ${pct(RUNS.thl.mining)} to the damage per swing (Total Hero Levels).` }),
       );
     },
   },
@@ -594,7 +605,7 @@ export const ARTICLES: readonly Article[] = [
   {
     id: 'mounts', title: 'Mounts', group: 'Systems', icon: 'mount', screen: 'mounts', see: ['fights', 'heroes', 'shop'],
     blurb: 'A rare catch that makes its rider faster and stronger.',
-    open: mountsUnlocked,
+    open: g => !RUNS.on && mountsUnlocked(g),
     body: g => {
       const owned = MOUNTS.filter(d => mountLevel(g, d.id) > 0), chance = mountChance(g);
       return only<Block>(

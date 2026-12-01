@@ -2,11 +2,11 @@
 // Tempoet i Battle (tid mellem fjender, ventetid efter død, heling) starter langsomt og købes hurtigere her.
 // Shoppen nulstilles ved prestige. Tallene ligger i SHOP i data.ts.
 import { abilitiesUnlocked } from './ability';
-import { BOSSES, LOOP2, RARE, RESPAWN_TIME, SHOP, WALK_HEAL, WALK_TIME, ZDUNGEONS, unlockFloor, type RareKind, type ShopDef, type ShopId } from './data';
+import { BOSSES, LOOP2, RARE, RESPAWN_TIME, RUNS, SHOP, WALK_HEAL, WALK_TIME, ZDUNGEONS, unlockFloor, type RareKind, type ShopDef, type ShopId } from './data';
 import { gemBonus, mineOpen } from './forge';
 import { mountWalkMult } from './mount';
 import { bossSeen } from './perks';
-import { zdOpenFor } from './relics';
+import { relicValue, zdOpenFor } from './relics';
 import type { GameState, Hero } from './state';
 
 const BY = new Map(SHOP.map(d => [d.id, d]));
@@ -34,8 +34,11 @@ export const shopMaxed = (s: GameState, id: ShopId): boolean => s.shop[id] >= sh
  * Dungeons & Loot, når den første Dungeon er åben, og Account sammen med shoppen (de to sidste kun i Core Loop 2.0).
  */
 export const shopSectionOpen = (s: GameState, section: ShopDef['section']): boolean =>
-  section === 'treasure' ? s.lifetime.chests > 0
+  // 20-mobs runs: Unlocks og Treasure er sat på pause sammen med Elites, Golden Mobs og kister, og Mining har sine egne fire upgrades.
+  section === 'treasure' ? !RUNS.on && s.lifetime.chests > 0
+  : section === 'unlocks' ? !RUNS.on
   : section === 'dungeons' ? LOOP2.on && ZDUNGEONS.some(d => zdOpenFor(s, d))
+  : section === 'mining' ? RUNS.on && mineOpen(s)
   : section === 'account' ? LOOP2.on
   : true;
 /** Mining-sektionen (Mining-opgraderingerne, der koster Gold) viser sig, når Mining er åben. */
@@ -45,8 +48,15 @@ export const shopMiningOpen = (s: GameState): boolean => mineOpen(s);
  * og Golden Mobs, når Elites er købt. Det, der er købt, står der altid.
  */
 export function shopShown(s: GameState, id: ShopId): boolean {
-  if (shopDef(id).loop2 && !LOOP2.on) return false;
+  const d = shopDef(id);
+  if (d.loop2 && !LOOP2.on) return false;
+  if (d.runs && !RUNS.on) return false;
+  if (RUNS.on && RUNS.hidden.includes(id)) return false;
   if (s.shop[id] > 0) return true;
+  // Gold Shop 2.0: en upgrade viser sig, når det, den handler om, er mødt: abilities, Mastery og det første 20/20 clear.
+  if (id === 'focus' || id === 'scavenger') return abilitiesUnlocked(s);
+  if (id === 'tempo') return s.mastery.open;
+  if (id === 'spoils' || id === 'fasttrack') return s.runs.total > 0;
   if (id === 'elites') return LOOP2.on || abilitiesUnlocked(s);
   if (id === 'goldens') return s.shop.elites > 0;
   // Boss Slayer viser sig, når den første boss kan udfordres, og Fortify, når Shield er i brug (Forest er åben).
@@ -68,27 +78,28 @@ export function buyShop(s: GameState, id: ShopId): boolean {
 export const shopAffordable = (s: GameState): number => SHOP.filter(d => canBuyShop(s, d.id)).length;
 /** Hvor mange trin shoppen har i alt lige nu (uden Mining-sektionen), og hvor mange der er købt. */
 export const shopSteps = (s: GameState): { bought: number; total: number } => {
-  const list = SHOP.filter(d => !d.loop2 || LOOP2.on);
+  const list = SHOP.filter(d => (!d.loop2 || LOOP2.on) && (!d.runs || RUNS.on) && !(RUNS.on && RUNS.hidden.includes(d.id)));
   return { bought: list.reduce((n, d) => n + s.shop[d.id], 0), total: list.reduce((n, d) => n + d.max, 0) };
 };
 
 /** Shoppen er skjult, til dens floor i dungeonen er klaret. Derefter bliver den ved med at være åben. */
 export const shopUnlocked = (s: GameState): boolean =>
-  (LOOP2.on ? s.lifetime.kills >= LOOP2.shopKills : s.dungeon.record >= unlockFloor('shop')) || SHOP.some(d => s.shop[d.id] > 0);
+  (LOOP2.on ? s.lifetime.kills >= (RUNS.on ? RUNS.shopKills : LOOP2.shopKills) : s.dungeon.record >= unlockFloor('shop')) || SHOP.some(d => s.shop[d.id] > 0);
 
 // ---------- effekterne ----------
 /** Om Elites eller Golden Mobs er købt (et engangskøb under Unlocks). */
 export const rareUnlocked = (s: GameState, kind: RareKind): boolean => s.shop[RARE[kind].unlock] > 0;
 /** Chancen for, at det næste møde i en zone er en Elite eller en Golden Mob. 0, til den er købt. */
-export const rareChance = (s: GameState, kind: RareKind): number => (rareUnlocked(s, kind) ? RARE[kind].chance : 0);
+export const rareChance = (s: GameState, kind: RareKind): number => (!RUNS.on && rareUnlocked(s, kind) ? RARE[kind].chance : 0);
 /** Sekunder, helten går mellem to kampe. Stride trækker fra, og heltens mount ganger turen kortere. */
-export const walkTime = (s: GameState, h: Hero): number => (WALK_TIME - effect(s, 'stride')) * mountWalkMult(s, h);
+export const walkTime = (s: GameState, h: Hero): number => (WALK_TIME - effect(s, 'stride')) * (RUNS.on ? 1 : mountWalkMult(s, h));
 /** Ventetiden efter død uden upgrades. Simulatoren kan flytte den (--oldtempo). */
 export const tempoTuning = { respawn: RESPAWN_TIME };
 /** Sekunder, før en død helt starter igen. */
 export const respawnTime = (s: GameState): number => tempoTuning.respawn - effect(s, 'recovery');
 /** Andel af max-liv, helten heler på én tur mellem to kampe, uanset hvor lang turen er. */
-export const walkHeal = (s: GameState): number => WALK_HEAL + effect(s, 'rest');
+// 20-mobs runs: Grove Dew ganger helingen op (den gjorde kisterne hyppigere, før de blev sat på pause).
+export const walkHeal = (s: GameState): number => (WALK_HEAL + effect(s, 'rest')) * (RUNS.on ? 1 + relicValue(s, 'dew') : 1);
 /** Hvad Gold fra kills ganges med. */
 export const goldMult = (s: GameState): number => (1 + effect(s, 'bounty')) * (1 + gemBonus(s, 'amethyst'));
 /** Hvad heltenes Damage og Health ganges med. */
@@ -109,3 +120,21 @@ export const shardMult = (s: GameState): number => 1 + effect(s, 'shardhunter');
 export const stashSlots = (s: GameState): number => effect(s, 'stash');
 /** Quick Study: hvad heltenes XP ganges med. */
 export const studyMult = (s: GameState): number => 1 + effect(s, 'study');
+// Gold Shop 2.0 (20-mobs runs). Uden køb er de alle 0.
+/** Quickness: tillæg til heltenes angreb pr. sekund. */
+export const quickness = (s: GameState): number => effect(s, 'quickness');
+/** Armor Piercing: andel af fjendens Armor, heltene ignorerer (oven i den fra mastery). */
+export const pierceBonus = (s: GameState): number => effect(s, 'pierce');
+/** Vanguard: skjoldet ved starten af et run, som en andel af heltens max-liv. */
+export const vanguardShield = (s: GameState): number => effect(s, 'vanguard');
+/** Clear Spoils: tillæg til Gold fra et 20/20 clear. */
+export const clearSpoils = (s: GameState): number => effect(s, 'spoils');
+/** Dungeon Greed: tillæg til Scrolls fra et run i en Dungeon. */
+export const dungeonGreed = (s: GameState): number => effect(s, 'greed');
+/** Scroll Scavenger: chancen for en Scroll fra et 20/20 clear. */
+export const scavengerChance = (s: GameState): number => Math.min(1, effect(s, 'scavenger'));
+/** Mastery Tempo: chancen for, at et kill tæller dobbelt mod trofæerne. */
+export const masteryTempo = (s: GameState): number => Math.min(1, effect(s, 'tempo'));
+/** Det trin, et run på en mob starter på: 1/20, eller længere inde med Fast Track på en mob, der er klaret 20/20. */
+export const runStart = (s: GameState, mobId: string): number =>
+  ((s.runs.clears[mobId] ?? 0) > 0 ? Math.min(RUNS.len, 1 + effect(s, 'fasttrack')) : 1);

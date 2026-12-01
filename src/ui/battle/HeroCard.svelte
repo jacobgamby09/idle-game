@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ABILITIES, ABILITY, abilitiesUnlocked, abilityLevel, abilitySlots, activeSet, cooldownSpeed, slotsOf, type AbilityId, ascensionUnlocked, atCap, bossDef, canAscend, dungeonFoe, floorRooms, fmt, leaveDelve, leaveDungeon, zdDef, zdRoomCount, abilityMaxLevel, DEPTHS, MINE, isVein, leaveMine, mineBossDef, parseVein, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, xpMult, xpToNext, zoneDef, type GameEvent } from '../../core/index';
+  import { ABILITIES, ABILITY, RUNS, runLevel, runStart, abilitiesUnlocked, abilityLevel, abilitySlots, activeSet, cooldownSpeed, slotsOf, type AbilityId, ascensionUnlocked, atCap, bossDef, canAscend, dungeonFoe, floorRooms, fmt, leaveDelve, leaveDungeon, zdDef, zdRoomCount, abilityMaxLevel, DEPTHS, MINE, isVein, leaveMine, mineBossDef, parseVein, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, xpMult, xpToNext, zoneDef, type GameEvent } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
   import { emit, game, go, onFrame, save, ui } from '../game.svelte';
   import Icon from '../Icon.svelte';
@@ -47,6 +47,17 @@
   /** Hvad level-forskellen til mobben gør ved heltens XP ("+40% XP" eller "−40% XP"). Det står ved mobben og er signalet om, at helten er vokset fra den. */
   const xm = $derived(inBoss || floor || mining ? 1 : xpMult(hero.level, mob.level));
   const xpNote = $derived(xpEffect(xm));
+  /**
+   * 20-mobs runs: trinnet i runnet (1 til 20), mobbens level på det trin, det bedste trin, helten er nået til på mobben, og Vanguards skjold.
+   * null, når helten ikke farmer en mob (boss, Dungeon eller mine).
+   */
+  const run = $derived.by(() => {
+    const f = hero.fight;
+    if (!RUNS.on || f.mode !== 'farm') return null;
+    const step = f.run || runStart(game, hero.target), cleared = (game.runs.clears[hero.target] ?? 0) > 0;
+    return { step, lv: runLevel(step), cleared, best: cleared ? RUNS.len : game.runs.best[hero.target] ?? 0, shield: f.phase === 'dead' ? 0 : f.shield ?? 0 };
+  });
+  const cap = $derived(levelCap(hero.ascensions));
   /** Beslutninger, der venter på helten: points at sætte, og om den kan ascende. Vises som små mærker under navnet. */
   const toPlace = $derived(pointsToPlace(hero));
   const canAsc = $derived(ascensionUnlocked(game) && canAscend(hero));
@@ -60,7 +71,7 @@
   const slots = $derived.by(() => {
     if (!abilitiesUnlocked(game)) return [];
     const f = hero.fight, r = f.ab;
-    return slotsOf(hero, activeSet(hero)).slice(0, abilitySlots(hero)).map((raw, i) => {
+    return slotsOf(hero, activeSet(hero)).slice(0, abilitySlots(hero, game)).map((raw, i) => {
       const id = raw && abilityLevel(game, raw) > 0 ? raw : null;
       if (!id) return { i, id: null, name: 'Empty', p: 0 };
       let p: number;
@@ -123,8 +134,8 @@
   <div class="hc-head">
     <div class="hc-left">
       <span class="hc-name">
-        {hero.name} <span class="lv" class:capped>Lv {hero.level}/{levelCap(hero.ascensions)}</span>
-        {#if hero.ascensions > 0}<span class="stars" title="Ascension level">★{hero.ascensions}</span>{/if}
+        {hero.name} <span class="lv" class:capped>Lv {hero.level}{Number.isFinite(cap) ? `/${cap}` : ''}</span>
+        {#if hero.ascensions > 0 && !RUNS.on}<span class="stars" title="Ascension level">★{hero.ascensions}</span>{/if}
       </span>
       {#if toPlace > 0 || stars > 0 || canAsc || floor || (mining && !mineBoss)}
         <div class="hc-flags">
@@ -155,7 +166,9 @@
         <span class="wild">{wild}</span>
       {:else}
         {#if rare}<span class="rare {rare}">{rare === 'elite' ? 'Elite' : 'Golden'}</span>{/if}
+        {#if run}<span class="mlv" class:top={run.lv >= runLevel(RUNS.len)}>Lv {run.lv}</span>{/if}
         {mob.name}
+        {#if run}<span class="runline"><b>{run.step}/{RUNS.len}</b> · {run.cleared ? 'Cleared' : `Best ${run.best}/${RUNS.len}`}</span>{/if}
       {/if}
       {#if xpNote && !inBoss && !floor && !mining}<span class="xpn" class:up={xm > 1} title="XP depends on the hero's level compared to the mob's">{xpNote}</span>{/if}
       {#if mineBoss}<span class="props"><EnemyTags enemy={mineBoss} /></span>
@@ -178,6 +191,18 @@
   </div>
 
   <canvas bind:this={canvas} aria-label="{hero.name} {mining ? 'in the mine' : `fighting in ${delve ? delve.name : floor ? `the Spire, floor ${floor.floor}` : zone.name}`}"></canvas>
+
+  {#if run}
+    <!-- Runnets 20 trin: de klarede i mint, det nuværende lyst, og en guldstreg ved det bedste trin, mobben er nået til. -->
+    <div class="run" role="img" aria-label="{mob.name}: {run.step} of {RUNS.len}. {run.cleared ? 'Cleared' : `Best ${run.best} of ${RUNS.len}`}">
+      <span class="pips">
+        {#each { length: RUNS.len } as _, i (i)}
+          <i class:done={i + 1 < run.step} class:now={i + 1 === run.step} class:best={!run.cleared && run.best > 0 && i + 1 === run.best}></i>
+        {/each}
+      </span>
+      {#if run.shield > 0}<span class="shield" title="Vanguard shield">Shield {fmt(run.shield)}</span>{/if}
+    </div>
+  {/if}
 
   <div class="xp" class:capped bind:this={xpBar} title={capped ? 'At the level cap' : `XP ${fmt(hero.xp)} / ${fmt(xpToNext(hero.level))}`}><i style="width:{xpPct}%"></i></div>
 
@@ -232,6 +257,17 @@
   .rare { font-weight: 700; }
   .rare.elite { color: var(--t5); }
   .rare.golden { color: var(--gold); }
+  .mlv { color: var(--ink); font-weight: 700; }
+  .mlv.top { color: var(--gold); }
+  .runline { display: block; font: 600 10px var(--f-mono); letter-spacing: .02em; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+  .runline b { color: var(--hero); font-variant-numeric: tabular-nums; }
+  .run { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-top: 1.5px solid var(--ink); background: var(--bg); }
+  .pips { flex: 1; display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 2px; }
+  .pips i { height: 6px; border-radius: 1.5px; background: var(--rule); }
+  .pips i.done { background: var(--hero); }
+  .pips i.now { background: var(--ink); }
+  .pips i.best { box-shadow: 0 -2px 0 var(--gold); }
+  .shield { flex: none; font: 700 9px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--essence); border: 1.5px solid var(--essence); border-radius: 5px; padding: 2px 5px; line-height: 1; font-variant-numeric: tabular-nums; }
   .xpn { display: block; font: 700 10px var(--f-mono); letter-spacing: .04em; color: var(--enemy); margin-top: 1px; }
   .xpn.up { color: var(--hero); }
   .props { display: flex; justify-content: flex-end; margin-top: 3px; }

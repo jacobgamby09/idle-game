@@ -4,7 +4,7 @@
   // En mob, der ikke er åben endnu (Jacobs valg 24. nov. 2026: kills på én mob åbner den næste), står som en silhuet med sit drop
   // og kravet som en bjælke. Dens egenskaber vises først, når den er åben, som hos en låst boss.
   // Bruges i Zones (den åbne zone) og i mob-arket på Battle, så en mob står ens begge steder.
-  import { fmt, heroStats, mobDef, mobGate, mobOpen, type Hero, type MobDef, type ZoneDef } from '../../core/index';
+  import { RUNS, fmt, heroStats, mobDef, mobGate, mobOpen, type Hero, type MobDef, type ZoneDef } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
   import { game } from '../game.svelte';
   import Icon, { type IconName } from '../Icon.svelte';
@@ -45,7 +45,7 @@
         <span class="m-drop">{@render drop(m)}</span>
         <span class="lk"><Icon name="lock" size={15} /></span>
         <span class="m-req">
-          <span class="rname">Kill {mobDef(gate.mob).name}</span>
+          <span class="rname">{RUNS.on ? `${mobDef(gate.mob).name} ${RUNS.len}/${RUNS.len}` : `Kill ${mobDef(gate.mob).name}`}</span>
           <span class="meter"><i style="width:{Math.min(100, (gate.kills / gate.need) * 100)}%"></i></span>
           <span class="rnum">{fmt(gate.kills)}/{fmt(gate.need)}</span>
         </span>
@@ -58,7 +58,14 @@
           <span class="m-name"><SpriteIcon id={m.id} /> {m.name}</span>
           <EnemyTags enemy={m} />
         </span>
-        <span class="m-drop">{@render drop(m)}</span>
+        <span class="m-drop">
+          {@render drop(m)}
+          <!-- 20-mobs runs: det bedste trin, mobben er nået til i ét run, eller at den er klaret 20/20. -->
+          {#if RUNS.on}
+            {@const cleared = (game.runs.clears[m.id] ?? 0) > 0}
+            <span class="chip best" class:ok={cleared}>{cleared ? 'Cleared' : `Best ${game.runs.best[m.id] ?? 0}/${RUNS.len}`}</span>
+          {/if}
+        </span>
         {#if others.length}<span class="m-info"><span class="muted">{others.map(h => h.name).join(', ')} here</span></span>{/if}
         <span class="go" class:on={here}>{here ? 'Here' : sendLabel}</span>
       </button>
@@ -75,7 +82,9 @@
   .mob.shut .m-name { color: var(--muted); }
   .m-main { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
   .m-name { font: 700 13px var(--f-mono); display: inline-flex; gap: 6px; align-items: center; }
-  .m-drop { grid-column: 1; display: flex; }
+  .m-drop { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+  .best { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .best.ok { color: var(--hero); border-color: var(--hero); }
   .m-info { grid-column: 1; display: flex; flex-wrap: wrap; gap: 4px 6px; font: 500 11px var(--f-mono); }
   .go { grid-column: 2; grid-row: 1 / span 2; font: 700 12px var(--f-mono); color: var(--on-accent); background: var(--accent); border-radius: 8px; padding: 7px 10px; white-space: nowrap; }
   .go.on { background: none; color: var(--hero); padding-inline: 4px; }

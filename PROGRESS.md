@@ -5,27 +5,31 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** Core Loop 2.0 er spillets model (1. dec. 2026): start i Meadow, Mossy Burrow, Mining, The Forge, en shop med seks sektioner og ni abilities.
-- **Online:** version 70 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) med Core Loop 2.0.
-- **Git:** seneste commit er "Core Loop 2.0 er spillets model" (1. dec. 2026), pushet til GitHub.
-- **Tests:** 326 består (28 for Core Loop 2.0). `npm run check` er grøn.
-- **Gemmet:** version 15. Et gem fra version 14 regnes om.
+- **Senest tilføjet:** 20-mobs runs og Gold Shop 2.0 er spillets model (1. dec. 2026): hver mob er et run på 20 mobs, 20/20 åbner den næste, og shoppen har fire sektioner.
+- **Online:** version 71 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) med 20-mobs runs og Gold Shop 2.0.
+- **Git:** seneste commit er "20-mobs runs og Gold Shop 2.0 er spillets model" (1. dec. 2026), pushet til GitHub.
+- **Tests:** 352 består (28 for Core Loop 2.0 og 26 for 20-mobs runs). `npm run check` er grøn.
+- **Gemmet:** version 16. Et gem fra version 15 regnes om.
 
 ## Det kan spilles i dag
 
-- **Battle:** spillet starter i Meadow. Ét kort pr. helt med banen, mob-ark og næste boss. Elites og Golden Mobs dukker op, når de er købt, og en helt i minen ses på sit kort.
-- **World 1:** Meadow, Forest og Caves med ni mobs, tre bosser og The Warden. Kills på én mob åbner den næste. Ca. 17 timer til The Warden i simulatoren.
-- **Dungeons:** Mossy Burrow (gratis, med pause) åbner Abilities og Mining. Sunken Crypt, Hollow Grove og Wyrm's Vault koster Keys. Relics og Keystones har et roll, og kun det bedste gemmes.
-- **Mining og The Forge:** en helt hakker på årer med kontoens Mining-tal. Ore køber opgraderinger og Forge Levels (stærkere gear, Gem Sockets og loftet for merge), og tre Mine Bosser står bag barrikader. Copper Crusher giver Hero 2.
-- **Heroes:** to helte, level med et loft, skill points, stjerner, ascension pr. helt og Total Ascensions for hele kontoen.
+- **Battle:** spillet starter i Meadow. Hver mob er et run på 20 mobs på ét liv: mobben stiger fra Lv 1 til Lv 10 ("Lv 4 Slime" i banen), og kortet viser "7/20 · Best 12/20". 20/20 giver fuldt liv og en Clear Bonus.
+- **World 1:** Meadow, Forest og Caves med ni mobs, tre bosser og The Warden. En mob, der klares 20/20, åbner den næste, og zonens sidste gør bossen klar. Ca. 18 timer til The Warden i simulatoren.
+- **Dungeons:** Mossy Burrow (gratis, med pause) åbner Abilities. Sunken Crypt, Hollow Grove og Wyrm's Vault koster Keys, som dropper fra kills og clears. Relics og Keystones har et roll, og kun det bedste gemmes.
+- **Mining og The Forge:** åbner med Meadow Brute. En helt hakker på årer med kontoens Mining-tal, Ore køber opgraderinger og Forge Levels, og tre Mine Bosser står bag barrikader. Copper Crusher giver Hero 2.
+- **Heroes:** to helte, level uden loft, seks skills fra start, og Total Hero Levels som bonus til hele kontoen.
 - **Gear:** fire slots som spor med merge, fælles for alle helte. Loftet er T5, til The Forge løfter det.
-- **Systemer:** Gold-shop med seks sektioner, ni abilities for Scrolls (loft 20), Chests med Shards, Mastery med trophy board og mounts (Stag).
+- **Systemer:** Gold-shop med fire sektioner og 27 upgrades, ni abilities for Scrolls (loft 20, slot 2 og 3 fra Elder Treant og Cave Wyrm) og Mastery med trophy board.
 - **Rundt om:** gem og offline-tid, unlock-kort, Wiki, Stats og Options.
-- **Lagt på hylden:** The Spire og Bounties.
+- **Lagt på hylden:** The Spire og Bounties. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
 
 ## Log
 
 ### 1. dec. 2026
+- **20-mobs runs og Gold Shop 2.0 er bygget ind i spillet:** banen viser "Lv X Mob" over fjenden, Vanguards skjold og "FELL AT 7/20", og et 20/20 clear giver lysring, mønter og et banner med Clear Bonussen. Battle-kortet viser "7/20 · Best 12/20" og runnets 20 trin som en bjælke. Zones viser "Best X/20" eller "Cleared" og 20/20 som krav. Shoppen har fire sektioner, Heroes seks åbne skills og Total Hero Levels, og Abilities' slots åbnes af Elder Treant og Cave Wyrm. Ascension, Mounts og Chests er ude af menuen.
+- **Gemmets version 16,** "While you were away" med 20/20 clears, og wikien skrevet om til runs.
+- **Version 71** er lagt online.
+- **20-mobs runs og Gold Shop 2.0 i kernen, bag en slukket kontakt (spillet er uændret):** hver mob er et run på 20 mobs på ét liv, hvor mobben stiger fra Lv 1 til Lv 10. 20/20 giver en Clear Bonus og åbner den næste mob, og Elites, Golden Mobs, Ascension, Mounts og Chests & Shards er sat på pause. Heltens level har intet loft, alle seks skills er åbne, og Total Hero Levels er kontoens bonus. Shoppen har fire sektioner med 27 upgrades og 685 trin (`runs.ts`, `RUNS` i `data.ts`). Simulatoren har fået `--runs`. Målt på 12 seeds à 24 timer: åbningen sidder (1/20, Weapon, død på 2/20), The Warden falder efter ca. 18 timer, 26 % af shoppen er købt, og en Hero 2, der levles, er ca. ti timer hurtigere end en, der parkeres i minen på Lv 1.
 - **Core Loop 2.0 er bygget ind i spillet:** et nyt spil starter i Meadow, The Spire og Bounties er ude af menuen, og Mining og The Forge er nye skærme. En helt i minen og en Mine Boss-kamp ses i banen på Battle. Dungeons har Mossy Burrow og viser rolls i perfektionens farve. Ascension viser Total Ascensions, og Gear viser loftet for merge. Geminis Batch 5A (minen, årer, Mine Bosser, Gems og fire ability-ikoner) er koblet på.
 - **Shop med seks sektioner og 402 trin:** Unlocks, Battle, Dungeons & Loot, Treasure, Mining og Account, med ti nye upgrades (Boss Slayer, Fortify, Keen Edge, Keysmith, Lucky Find, Relic Polish, Shard Hunter, Chest Stash, Offline Cap og Quick Study) og høje lofter. Ca. en tredjedel er købt, når The Warden falder.
 - **Ni abilities, alle for Scrolls, loft 20:** Execute, Rush, Iron Skin og Plunder er nye, og bosserne giver ikke længere abilities. Fra level 6 er hvert level stejlt dyrere.

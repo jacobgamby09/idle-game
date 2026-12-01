@@ -33,8 +33,9 @@ export const CRIT = { chance: 0, mult: 1.5 };
 // Sharpen og Toughen er små og dyre, så gear og ascension stadig er vejen forbi en mur.
 // Unlocks er engangskøb (max 1), der kan ses i banen: Elites og Golden Mobs (se RARE). De står øverst i shoppen.
 export type ShopId = 'elites' | 'goldens' | 'stride' | 'recovery' | 'rest' | 'bounty' | 'sharpen' | 'toughen' | 'slayer' | 'fortify' | 'keen'
-  | 'keysmith' | 'lucky' | 'polish' | 'scout' | 'haul' | 'tracker' | 'shardhunter' | 'stash' | 'offline' | 'study';
-export type ShopSection = 'unlocks' | 'battle' | 'dungeons' | 'treasure' | 'account';
+  | 'keysmith' | 'lucky' | 'polish' | 'scout' | 'haul' | 'tracker' | 'shardhunter' | 'stash' | 'offline' | 'study'
+  | 'quickness' | 'pierce' | 'focus' | 'vanguard' | 'spoils' | 'greed' | 'scavenger' | 'ddrop' | 'mstride' | 'craft' | 'radar' | 'cart' | 'tempo' | 'fasttrack';
+export type ShopSection = 'unlocks' | 'battle' | 'dungeons' | 'treasure' | 'mining' | 'account';
 export interface ShopDef {
   id: ShopId;
   name: string;
@@ -55,6 +56,8 @@ export interface ShopDef {
   late?: number;
   /** Findes kun i Core Loop 2.0 (LOOP2.on). */
   loop2?: boolean;
+  /** Findes kun med 20-mobs runs (RUNS.on): Gold Shop 2.0. */
+  runs?: boolean;
 }
 export const SHOP: readonly ShopDef[] = [
   // Priserne er sat lavt (Jacobs ønske 25. nov. 2026), så Elites mærkes hurtigt, efter shoppen er åbnet.
@@ -89,6 +92,23 @@ export const SHOP: readonly ShopDef[] = [
   // Account: loftet på offline-tid (sekunder pr. trin, fra 4 til 12 timer) og Hero XP (lille og dyr, så den konkurrerer med alt andet).
   { id: 'offline', name: 'Offline Cap', section: 'account', desc: 'Longest time away', step: 1800, max: 16, cost: 200, growth: 2.5, late: 2.2, loop2: true },
   { id: 'study', name: 'Quick Study', section: 'account', desc: 'Hero XP', step: 0.02, max: 20, cost: 500, growth: 3, late: 3.4, loop2: true },
+  // Gold Shop 2.0 (Jacobs plan 1. dec. 2026, se RUNS): de upgrades, der kun findes med 20-mobs runs. De skalerende har høje lofter (30 til 40 trin)
+  // og mærkbare trin, og dem med et naturligt loft (Miner's Stride, Forge Craft, Fast Track) har få trin, hvor de sidste er meget dyre.
+  // De upgrades, shoppen havde i forvejen, får deres nye trin, lofter og priser fra RUNS.shop, og de, der er sat på pause, står i RUNS.hidden.
+  { id: 'quickness', name: 'Quickness', section: 'battle', desc: 'Attack speed', step: 0.02, max: 30, cost: 60, growth: 2.5, late: 2.5, loop2: true, runs: true },
+  { id: 'pierce', name: 'Armor Piercing', section: 'battle', desc: 'Enemy Armor ignored', step: 0.01, max: 30, cost: 100, growth: 2.5, late: 2.5, loop2: true, runs: true },
+  { id: 'focus', name: 'Focus', section: 'battle', desc: 'Ability cooldown speed', step: 0.02, max: 30, cost: 150, growth: 2.5, late: 2.5, loop2: true, runs: true },
+  { id: 'vanguard', name: 'Vanguard', section: 'battle', desc: 'Shield at the start of a run', step: 0.02, max: 30, cost: 50, growth: 2.4, late: 2.4, loop2: true, runs: true },
+  { id: 'spoils', name: 'Clear Spoils', section: 'battle', desc: 'Gold from a 20/20 clear', step: 0.1, max: 30, cost: 40, growth: 2.4, late: 2.4, loop2: true, runs: true },
+  { id: 'greed', name: 'Dungeon Greed', section: 'dungeons', desc: 'Scrolls from Dungeons', step: 0.05, max: 30, cost: 250, growth: 2.5, late: 2.5, loop2: true, runs: true },
+  { id: 'scavenger', name: 'Scroll Scavenger', section: 'dungeons', desc: 'Chance of a Scroll from a 20/20 clear', step: 0.02, max: 30, cost: 200, growth: 2.5, late: 2.5, loop2: true, runs: true },
+  { id: 'ddrop', name: 'Double Drop', section: 'dungeons', desc: 'Chance of two gear drops', step: 0.02, max: 30, cost: 150, growth: 2.5, late: 2.5, loop2: true, runs: true },
+  { id: 'mstride', name: "Miner's Stride", section: 'mining', desc: 'Time between veins', step: 0.2, max: 5, cost: 150, growth: 6, late: 8, loop2: true, runs: true },
+  { id: 'craft', name: 'Forge Craft', section: 'mining', desc: 'Ore cost in The Forge', step: 0.06, max: 5, cost: 300, growth: 6, late: 8, loop2: true, runs: true },
+  { id: 'radar', name: 'Vein Radar', section: 'mining', desc: 'Rich Veins and Geodes', step: 0.005, max: 30, cost: 200, growth: 2.5, late: 2.5, loop2: true, runs: true },
+  { id: 'cart', name: 'Ore Cart', section: 'mining', desc: 'Ore from veins', step: 0.05, max: 40, cost: 100, growth: 2.3, late: 2.3, loop2: true, runs: true },
+  { id: 'tempo', name: 'Mastery Tempo', section: 'account', desc: 'Chance of double Mastery credit', step: 0.05, max: 20, cost: 150, growth: 2.5, late: 2.5, loop2: true, runs: true },
+  { id: 'fasttrack', name: 'Fast Track', section: 'account', desc: 'Cleared mobs start further in', step: 1, max: 5, cost: 2000, growth: 8, late: 10, loop2: true, runs: true },
 ];
 /** Et trin af en upgrade i shoppen, til de regler, der ikke kender shoppen (fx perks.ts og relics.ts). */
 export const shopStep = (id: ShopId): number => SHOP.find(d => d.id === id)!.step;
@@ -114,6 +134,8 @@ export const xpToNext = (level: number): number => Math.round(16 * Math.pow(1.2,
 export const XP_RULE = { underStep: 0.1, underCap: 2, overGrace: 3, overStep: 0.1, overFloor: 0.1 };
 /** Hvad en mobs XP ganges med for en helt på `heroLevel`. 1 er fuld XP. */
 export function xpMult(heroLevel: number, mobLevel: number): number {
+  // 20-mobs runs: en mobs XP følger mobben og dens level i runnet, ikke forskellen til heltens level (heltens level har intet loft og nulstilles ikke).
+  if (RUNS.on) return 1;
   const under = mobLevel - heroLevel;
   if (under >= 0) return Math.min(XP_RULE.underCap, 1 + XP_RULE.underStep * under);
   const over = Math.max(0, -under - XP_RULE.overGrace);
@@ -135,7 +157,8 @@ export function xpMult(heroLevel: number, mobLevel: number): number {
 // `armor`: ascension ganger også heltens Armor (fra Shield) op, ikke kun Damage og Health. Ellers falder den bagud, fordi zonerne er sat efter ascension.
 export const ASCENSION = { xp: 0.6, power: 1.15, respec: 10, armor: true, cap: 16, capNext: 20, capStep: 5 };
 /** Heltens loft for level efter et antal ascensions. */
-export const levelCap = (ascensions: number): number => (ascensions <= 0 ? ASCENSION.cap : ASCENSION.capNext + ASCENSION.capStep * (ascensions - 1));
+export const levelCap = (ascensions: number): number =>
+  (RUNS.on ? Infinity : ascensions <= 0 ? ASCENSION.cap : ASCENSION.capNext + ASCENSION.capStep * (ascensions - 1));
 
 export type SkillId = 'might' | 'vigor' | 'haste' | 'precision' | 'ferocity' | 'fortune';
 export interface SkillDef {
@@ -1152,6 +1175,80 @@ export const LOOP2 = {
   /** Perfektion: under 50 % er grå, 50 til 74 % blå, 75 til 89 % lilla og 90 % og op guld (Pristine). */
   grades: [0.5, 0.75, 0.9],
 };
+// ---------- 20-mobs runs ----------
+// Jacobs plan med Gemini 1. dec. 2026 (docs/gemini-brainstorm.md, afsnit 12): hver mob i zonerne er et run på 20 mobs på ét liv. Mobben stiger et level
+// for hvert andet møde (Lv 1 til 10) med mere liv og skade og tilsvarende mere Gold og XP. Helten heler kun lidt mellem møderne (Rest), dør den, starter
+// runnet forfra på 1/20 med fuldt liv, og klarer den 20/20, heler den helt, får en Clear Bonus og starter et nyt run. Første gang en mob klares 20/20,
+// åbner den næste mob (eller zonens boss): det afløser kill-kravene. Elites, Golden Mobs, Ascension, Mounts og Chests & Shards er sat på pause.
+// Modellen bygger oven på Core Loop 2.0 og har sin egen kontakt (`on`): spillet har den slukket, til tallene er målt og godkendt, og simulatoren
+// tænder den med --runs (setRuns i runs.ts). Reglerne ligger i combat.ts (zoneClear og onKill), zones.ts (hvad der er åbent) og runs.ts (skønnet over et run).
+export const RUNS = {
+  on: false,
+  /** Møder pr. run, og hvor mange af dem der er pr. level (Lv 1 til len / per). */
+  len: 20, per: 2,
+  /** Hvad mobbens liv og skade, og dens Gold og XP, ganges med for hvert level over 1. */
+  hp: 1.07, dmg: 1.07, reward: 1.07,
+  /**
+   * Hvad zonernes mobs har i liv og skade i forhold til fjendernes fælles kurve. Tallene er sat efter åbningen: en helt på Lv 1 uden gear fælder
+   * Lv 1 Slime (1/20), får sit første Weapon og falder til den næste (2/20). Med våbnet fra start når den længere i næste run.
+   */
+  zone: { hp: 1.6, dmg: 2 },
+  /** Hvad mobbernes XP ganges med. Sat, så Slime klares 20/20 efter 11 til 12 minutter. */
+  xp: 1.3,
+  /** Shoppen åbner efter så mange kills. */
+  shopKills: 5,
+  /**
+   * Kurven: de ni mobs' power i rækkefølge (Lv 1), bossernes afstand til zonens sidste mob (i BOSSES' rækkefølge), Dungeons' power (første rum,
+   * sidste rum, boss) og Mine Bossernes. Tallene lægges oven i Core Loop 2.0's, når kontakten tændes.
+   */
+  // Målt i simulatoren 1. dec. 2026 (--rprobe, --bprobe, --mprobe og --zprobe, 12 seeds à 24 timer med en Hero 2, der holdes på 60 % af den andens level):
+  // Slime klares 20/20 efter ca. 12 minutter, Meadow Brute falder efter knap en time, Elder Treant efter ca. 4, Cave Wyrm efter ca. 14 og The Warden efter ca. 17,5 (16,5 til 22).
+  // Ingen boss og ingen Dungeon kan klares, når den åbner.
+  mobs: [0, 1.3, 2.8, 4.3, 5.5, 7.5, 8.6, 10.6, 11.8],
+  boss: [2.45, 1.6, 1.9, 1.7],
+  zd: { burrow: [2.6, 3.6, 4.1], crypt: [4.2, 5.2, 5.7], grove: [8.1, 9.1, 9.6], vault: [12, 13, 13.5] } as Partial<Record<ZdId, [number, number, number]>>,
+  mine: [6.2, 11.6, 11.5],
+  /** Gold: hvad mobbernes Gold vokser med pr. trin i power. */
+  gold: 1.12,
+  /**
+   * Clear Bonus (hver gang et run klares 20/20): Gold som så mange kills på mobben på dens højeste level, ét sikkert gear-drop fra mobben,
+   * og en chance for en Key, når en Dungeon, der koster en Key, er åben. Chancen pr. kill er `keys`.
+   */
+  clear: { gold: 10, key: 0.045 },
+  keys: 0.0007,
+  /** Lofterne for points i heltens skills. Alle seks er åbne fra start, og heltens level har intet loft. */
+  skillMax: { might: 100, vigor: 100, haste: 15, precision: 25, ferocity: 40, fortune: 20 } as Record<SkillId, number>,
+  /**
+   * Total Hero Levels (afløser Total Ascensions, mens Ascension er på pause): summen af alle heltes levels giver hele kontoen `power` Damage og Health
+   * og `mining` Mining-skade pr. level. Bonussen åbner med Hero 2 (den første Mine Boss) og falder aldrig, fordi et level ikke nulstilles.
+   */
+  thl: { power: 0.01, mining: 0.01 },
+  /** De bosser (deres nummer i BOSSES), der åbner heltenes andet og tredje slot til abilities. */
+  slots: [1, 2],
+  /** Vein Radar: hvor meget af et trin der også lægges til chancen for en Crystal Geode. */
+  radarGeode: 0.04,
+  /** Relics, der får en ny virkning: Grove Dew giver mere heling mellem kampe (før kister), og Crypt Signet flere Keys fra 20/20 clears (før Elites). */
+  relics: { dew: [0.1, 0.3], signet: [0.1, 0.3] } as Partial<Record<RelicId, [number, number]>>,
+  /** Upgrades i shoppen, der er sat på pause sammen med deres systemer (Elites, Golden Mobs, kister og mounts), og Lucky Find, som Double Drop afløser. */
+  hidden: ['elites', 'goldens', 'lucky', 'scout', 'haul', 'tracker', 'shardhunter', 'stash'] as ShopId[],
+  /** Gold Shop 2.0: de upgrades, shoppen havde i forvejen, får disse tal. */
+  shop: {
+    stride: { cost: 40, growth: 6, late: 10 }, recovery: { cost: 20, growth: 6, late: 40 }, rest: { cost: 30, growth: 6, late: 10 },
+    bounty: { step: 0.05, max: 40, cost: 15, growth: 2, late: 2.3 },
+    sharpen: { step: 0.05, max: 40, cost: 12, growth: 2.2, late: 2.4 }, toughen: { step: 0.05, max: 40, cost: 12, growth: 2.2, late: 2.4 },
+    slayer: { step: 0.05, max: 30, cost: 100, growth: 2.5, late: 2.5 }, fortify: { step: 0.05, max: 30, cost: 120, growth: 2.5, late: 2.5 },
+    keen: { step: 0.01, max: 30, cost: 80, growth: 2.5, late: 2.5 },
+    keysmith: { step: 0.08, max: 30, cost: 200, growth: 2.5, late: 2.5 }, polish: { step: 0.02, max: 30, cost: 300, growth: 2.5, late: 2.5 },
+    offline: { step: 1800, max: 16, cost: 100, growth: 2.2, late: 2.2 }, study: { step: 0.05, max: 40, cost: 60, growth: 2.4, late: 2.4 },
+  } as Partial<Record<ShopId, Partial<Pick<ShopDef, 'step' | 'max' | 'cost' | 'growth' | 'late' | 'desc'>>>>,
+};
+/** Mobbens level på et trin i et run: 1–2/20 er Lv 1, 3–4/20 er Lv 2, og 19–20/20 er Lv 10. */
+export const runLevel = (step: number): number => Math.max(1, Math.min(Math.ceil(RUNS.len / RUNS.per), Math.ceil(step / RUNS.per)));
+/** Hvad en mobs liv (og Armor), skade og belønning ganges med på et level i et run. */
+export const runHp = (lv: number): number => RUNS.zone.hp * Math.pow(RUNS.hp, lv - 1);
+export const runDmg = (lv: number): number => RUNS.zone.dmg * Math.pow(RUNS.dmg, lv - 1);
+export const runReward = (lv: number): number => Math.pow(RUNS.reward, lv - 1);
+
 /** Tallet i en Roll Range ved en kvalitet (0 til 1). */
 export const rollValue = (range: readonly [number, number], q: number): number => range[0] + (range[1] - range[0]) * Math.max(0, Math.min(1, q));
 /** Perfektionens trin (0 grå til 3 guld) for en kvalitet. */

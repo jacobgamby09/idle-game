@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
+  import { RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AwaySheet from './ui/AwaySheet.svelte';
@@ -85,8 +85,17 @@
   /** Keys står i HUD'en, når en Dungeon, der koster en Key, er åben (Mossy Burrow koster ingen). */
   const keysShown = $derived(game.zd.keys > 0 || ZDUNGEONS.some(d => !d.free && zdOpen(game, d.id)));
   /** Felter, der ikke findes i modellen: The Spire og Bounties i Core Loop 2.0, og Mining og The Forge uden den. */
-  const hidden: Screen[] = LOOP2.on ? ['dungeon', 'bounties'] : ['mining', 'forge'];
-  const locked = $derived<Partial<Record<Screen, string>>>(LOOP2.on ? {
+  // 20-mobs runs: Ascension, Mounts og Chests er sat på pause og står ikke i menuen.
+  const hidden: Screen[] = RUNS.on ? ['dungeon', 'bounties', 'ascension', 'mounts', 'chests'] : LOOP2.on ? ['dungeon', 'bounties'] : ['mining', 'forge'];
+  /** Det, der åbner Mossy Burrow (og dermed skærmen Dungeons): mobben før dens egen er klaret 20/20. */
+  const burrowGate = `${mobBefore(BURROW.mob!)?.name ?? ''} ${RUNS.len}/${RUNS.len}`;
+  const locked = $derived<Partial<Record<Screen, string>>>(RUNS.on ? {
+    ...(abilitiesOpen ? {} : { abilities: BURROW.name }),
+    ...(miningOpen ? {} : { mining: BOSSES[0]!.name, forge: BOSSES[0]!.name }),
+    ...(masteryOpen ? {} : { mastery: `${ZONES[0]!.mobs[0]!.name} ${RUNS.len}/${RUNS.len}` }),
+    ...(shopOpen ? {} : { shop: `${RUNS.shopKills} kills` }),
+    ...(dungeonsOpen ? {} : { dungeons: burrowGate }),
+  } : LOOP2.on ? {
     ...(abilitiesOpen ? {} : { abilities: BURROW.name }),
     ...(miningOpen ? {} : { mining: BURROW.name, forge: BURROW.name }),
     ...(ascensionOpen ? {} : { ascension: BOSSES[0]!.name }),
@@ -235,6 +244,11 @@
       const name = game.heroes.find(x => x.id === e.hero)?.name ?? 'Your hero';
       if (!e.won) toast(e.left ? `<b>${name}</b> left the Spire on Floor ${e.from}` : `<b>${name}</b> fell on Floor ${e.from}`, 4500);
     }
+    // 20-mobs runs: zonens sidste mob er klaret 20/20 første gang, så bossen kan udfordres. (En mob, der åbner den næste, har sin egen besked.)
+    if (e.t === 'clear' && e.first) {
+      const m = mobDef(e.mob), z = zoneDef(m.zone);
+      if (z.mobs.at(-1)!.id === m.id && bossStatus(game, z.boss.id) === 'ready') toast(`<b>${m.name} ${RUNS.len}/${RUNS.len}</b> · ${z.boss.name} is ready`, 6000);
+    }
     if (e.t === 'mobOpen') {
       const m = mobDef(e.mob);
       toast(`<b>${m.name} unlocked</b> · ${zoneDef(m.zone).name}`, 4500);
@@ -245,6 +259,12 @@
       const z = ZONES.find(x => x.unlockedBy === b.id);
       // Den nye zone har sit eget kort, undtagen når spilleren allerede står i Zones, hvor kortet er overflødigt.
       toast(`<b>${b.name}</b> defeated${z && ui.screen === 'zones' ? ` · ${z.name} unlocked` : b.kind === 'warden' ? ' · World 2 is coming' : ''}`, 4500);
+      // 20-mobs runs: nogle bosser åbner heltenes næste slot til abilities.
+      const slot = RUNS.on ? RUNS.slots.indexOf(BOSSES.findIndex(x => x.id === b.id)) : -1;
+      if (slot >= 0 && abilitiesOpen) {
+        if (ui.screen !== 'abilities') ui.fresh.abilities = true;
+        toast(`<b>Ability slot ${slot + 2}</b> unlocked for all heroes`, 6000);
+      }
     }
     if (e.t === 'bossLose') {
       const h = game.heroes.find(x => x.id === e.hero);

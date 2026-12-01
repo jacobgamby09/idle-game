@@ -4,7 +4,7 @@
   // En ability virker kun, mens den sidder i et slot. De kan skiftes frit, bare ikke midt i et bossforsøg eller i dungeonen.
   // Helten har to opsæt (26. nov. 2026): ét til zoner og bosser og ét til The Spire og Dungeons, valgt i vælgeren over dens slots (ui.abilitySet).
   // Dungeon-opsættet følger det til zonerne, til spilleren ændrer det for sig (28. nov. 2026): fanen viser "Follows zones" eller "Own setup".
-  import {
+  import { RUNS, BOSSES,
     ABILITIES, ABILITY, LOOP2, abilityList, abilityMaxLevel, abilityCost, abilityEquipped, abilityLevel, abilitySlots, canUpgradeAbility, equipAbility, fmt, linkSets, setsLinked, slotWaiting, slotsOf, upgradeAbility,
     type AbilityDef, type AbilityId,
   } from '../core/index';
@@ -15,7 +15,7 @@
   import { pulse } from './pulse';
 
   const hero = $derived(game.heroes[ui.hero] ?? game.heroes[0]!);
-  const open = $derived(abilitySlots(hero));
+  const open = $derived(abilitySlots(hero, game));
   /** Midt i et bossforsøg eller i dungeonen kan helten ikke skifte. */
   const busy = $derived(hero.fight.mode !== 'farm');
 
@@ -82,10 +82,12 @@
             {/if}
           </button>
         {:else}
-          <div class="slot locked" role="img" aria-label="Slot {i + 1} opens at Ascension {need}">
+          <!-- 20-mobs runs: zonernes bosser åbner slot 2 og 3 for alle helte. Før var det heltens ascensions. -->
+          {@const gate = RUNS.on ? BOSSES[RUNS.slots[i - 1] ?? 0]!.name : `Ascension ${need}`}
+          <div class="slot locked" role="img" aria-label="Slot {i + 1} opens at {gate}">
             <span class="num">{i + 1}</span>
             <Icon name="lock" size={20} />
-            <span class="nm">Ascension {need}</span>
+            <span class="nm">{gate}</span>
           </div>
         {/if}
       {/each}
@@ -98,7 +100,7 @@
     {@const cost = abilityCost(game, a.id)}
     {@const can = canUpgradeAbility(game, a.id)}
     {#if lv > 0}
-      {@const on = abilityEquipped(hero, a.id, set)}
+      {@const on = abilityEquipped(game, hero, a.id, set)}
       {@const maxed = lv >= abilityMaxLevel()}
       <section class="card ab" class:on class:can>
         <span class="ic"><Icon name={ABILITY_ICON[a.id]} size={24} /></span>

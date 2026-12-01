@@ -2,7 +2,7 @@
 // og level n koster grundprisen gange n² (som traits).
 // En perk viser sig, når den kan bruges (PerkDef.opens). Perks og Marks er permanente.
 // Her ligger køb og effekter, så kampen kan bruge dem uden at kende tavlen (bounty.ts). Tallene ligger i PERKS og BOUNTY i data.ts.
-import { BOSSES, BOUNTY, BOUNTY_CHAIN, LOOP2, OFFLINE_CAP, PERKS, shopStep, unlockFloor, type PerkDef, type PerkId } from './data';
+import { BOSSES, BOUNTY, BOUNTY_CHAIN, LOOP2, OFFLINE_CAP, PERKS, RUNS, shopStep, unlockFloor, zoneDef, type PerkDef, type PerkId } from './data';
 import type { GameState } from './state';
 
 const BY = new Map(PERKS.map(p => [p.id, p]));
@@ -20,6 +20,8 @@ export const perkMaxed = (s: GameState, id: PerkId): boolean => perkLevel(s, id)
 export function bossSeen(s: GameState): boolean {
   if (s.lifetime.bossAttempts > 0 || Object.keys(s.defeated).length > 0) return true;
   const first = BOSSES[0];
+  // 20-mobs runs: bossen kan udfordres, når zonens sidste mob er klaret 20/20.
+  if (RUNS.on) return !!first && (s.runs.clears[zoneDef(first.zone).mobs.at(-1)!.id] ?? 0) > 0;
   return !!first && first.req.every(r => (s.kills[r.mob] ?? 0) >= r.kills);
 }
 
@@ -66,7 +68,7 @@ export const offlineCap = (s: GameState): number => OFFLINE_CAP + effect(s, 'off
 /** Chancen for, at en bounty giver dobbelt. */
 export const gildedChance = (s: GameState): number => effect(s, 'gilded');
 /** Chancen for, at et drop bliver til to. */
-export const doubleDropChance = (s: GameState): number => effect(s, 'double');
+export const doubleDropChance = (s: GameState): number => effect(s, 'double') + shopStep('ddrop') * (s.shop.ddrop ?? 0);
 /** Tillæg til chancen for at møde et mount. */
 export const lureChance = (s: GameState): number => effect(s, 'lure');
 /** Pladser på tavlen. */

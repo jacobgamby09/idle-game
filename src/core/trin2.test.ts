@@ -81,7 +81,7 @@ describe('Trin 2: gemmets version 11', () => {
   };
 
   it('et nyt trin er to gamle, og et halvt rundes op', () => {
-    expect(SAVE_VERSION).toBe(15);
+    expect(SAVE_VERSION).toBe(16);
     const s = old(st => { Object.assign(st.shop, { stride: 5, recovery: 4, rest: 10, bounty: 20, sharpen: 5, toughen: 1, scout: 0, haul: 9, tracker: 10 }); });
     expect(s.shop).toMatchObject({ stride: 5, recovery: 4, rest: 5, bounty: 10, sharpen: 3, toughen: 1, scout: 0, haul: 5, tracker: 5 });
   });

@@ -404,3 +404,52 @@ Giver følelsen af klasser og specialiserede builds, men fungerer som **frit ski
 3. **Mining (4 nye Ore-upgrades + Forge 7–10 strakt til World 2+):**
    * **Nye Ore-upgrades:** **Pickaxe Crit** (`2×–3×` kritisk hak), **Double Ore** (chance for dobbelt Ore), **Barricade Breaker** (`+Mining Damage` mod Mine Bosses' 3-åre barrikader), **Gem Polish** (`+minimums-roll %` gulv på Gems / højere Geode-chance).
    * **The Forge:** Forge 1–6 forbliver World 1's kerne (Socket ved Lv 3, `T5 → T7` ved Lv 6 før The Warden), mens **Forge 7–10** (`T7 → T10` ved Lv 10) skaleres markant stejlere ind i World 2+.
+
+## 12. 20-Mob Progressive Runs & Ultra-Rent Core Loop (1. dec. 2026)
+
+*Besluttet efter gennemspil af v70: Core Loop 2.0 er et kæmpe skridt frem, men Zonerne mangler stadig den klassiske, synlige "kom lidt længere end sidst"-incremental følelse. Vi omlægger hver mob i Zonerne til et 20-mobs progressivt auto-run og sætter Elites, Golden Mobs og Ascension på pause for at skære helt ind til det skarpeste core loop.*
+
+### A. 20-Mob Progressive Auto-Runs i Zonerne (erstatter flade kills)
+* **Én bane pr. mob (`1/20 → 20/20`):** Hver mob (Slime, Wolf, Boar, Spider osv.) er sit eget 20-mobs survival-run på **ét liv** (uden boss i selve runnet — målrettet Gear-slot farming bevares 100 %).
+* **Synlig stigning inden for de 20 (`Lv 1 → Lv 10`, Variant 1):** Hvert 2. mob stiger +1 level (`1–2/20 = Lv 1`, `3–4/20 = Lv 2` … `19–20/20 = Lv 10`), med blidt stigende HP/skade og tilsvarende højere Gold/XP. **`Lv X <Mob>` vises tydeligt over fjenden i banen** og på Battle-kortet sammen med `X/20 · Best Y/20`.
+* **Åbnings-øjeblikket (minut 0):** På første run mod `Lv 1 Slime` klarer Aric mob `1/20`, får et **garanteret første T1 Weapon drop**, og dør på `2/20` → automatisk nyt run fra `1/20`, hvor det nye Weapon straks bringer ham længere (klassisk incremental start-hook!).
+* **Død & Clear:**
+  * Helten har ingen fuld heling mellem mobs i runnet — kun `Rest` (shop), `Second Wind`, `Emerald Gem (Leech)` og `Iron Skin`.
+  * Ved død: kort respawn (`Recovery`), fuldt liv, og **automatisk nyt run fra `1/20`**.
+  * Ved **`20/20` i ét stræk:**
+    * **Første gang:** Låser **næste mob** op (`Slime 20/20` → `Wolf`, `Wolf 20/20` → `Boar`, `Boar 20/20` → **Meadow Brute** klar til Challenge! Samme mønster i Forest & Caves — erstatter de gamle kill-krav).
+    * **Hver gang (`20/20 Clear`):** Full heal + sprød **Clear Bonus** (ekstra Gold + garanteret Gear drop eller forhøjet Shard/Key-chance) + automatisk restart på `1/20`.
+* **Zone Bosser & Dungeons uændrede som roller:** Zone Bosser (`Meadow Brute`, `Elder Treant`, `Cave Wyrm`, `The Warden`) er stadig rene 1v1 Challenge-kampe efter zonens 3. mob (`20/20`). Dungeons (`Mossy Burrow`, `Sunken Crypt`, `Hollow Grove`, `Wyrm's Vault`) beholder deres plads til target-farming af ARPG Roll-Range Relics & Keystones.
+
+### B. Sat på pause (skjult fra UI, beholdes hvilende i kernen til senere)
+* **Elites & Golden Mobs:** Sat på pause (fjernet fra banen og Shop Unlocks), så 20-mob progression er 100 % ren og retfærdig.
+* **Ascension:** Sat på pause for nu, mens det nye 20-mob core loop testes og finpudses (kan vende tilbage senere som fx en sjældnere World/Account-reset, når core loopet sidder lige i skabet).
+  * **Følgetilpasninger uden Ascension:**
+    * Intet Hero Level-loft — helte stiger frit i level og får Skill Points.
+    * **Account Bonus fra Total Hero Levels** (erstatter Total Ascensions, mens Ascension er på pause — da Hero Level ikke længere nulstilles, falder den aldrig, og hurtige tidlige levels på Hero 2 giver stærkt incitament til at bygge Hero 2 op!).
+    * **Skills (`Precision`, `Ferocity`, `Fortune`)** og **Ability Slots 2 & 3** åbnes via Hero Level eller Zone Bosser i stedet for Ascension-trin.
+
+### C. Yderligere pauseret & Ny Unlock-stige (1. dec. 2026)
+* **Også sat på pause for nu:** **Mounts** og **Chests & Shards** (holdes hvilende i kernen; `Treasure`-sektionen skjules fra Gold Shop).
+  * *OBS-tilpasning:* Da Chests er på pause, skal *Grove Dew* (Hollow Grove Relic) have en midlertidig aktiv effekt (fx `+20/20 Clear Bonus` eller `+Rest healing` / `+Key drops`), så ingen Relic er død.
+* **Alle 6 Hero Skills åbne fra start** (`Might`, `Vigor`, `Haste`, `Precision`, `Ferocity`, `Fortune`) med markant højere/uendelige lofter, nu hvor Ascension ikke nulstiller dem.
+* **Scrolls-kilde uden Chests:** **Dungeons** er den primære kilde til Scrolls (plus engangs-Scrolls fra Mossy Burrow, Zone Bosser og Mine Bosser), suppleret af en Gold Shop-upgrade (`Scroll Scavenger`), der giver en mindre chance for Scrolls fra zoner (`20/20` Clears).
+* **Ny, ren Unlock-stige (ét tydeligt system pr. milepæl):**
+  1. **Start (`0 min`):** Battle (`Slime 1/20`), Heroes (alle 6 Skills) & Gear.
+  2. **Første Gold (`~1–2 min`):** **Gold Shop** (`Battle` + `Account`).
+  3. **`Slime 20/20`:** **Wolf (`1/20`) + Mastery**.
+  4. **`Wolf 20/20`:** **Boar (`1/20`) + `Mossy Burrow`** (+ `Dungeons & Loot` i Gold Shop).
+  5. **`Mossy Burrow` klaret:** **Abilities** (Slot 1 + gratis Power Strike + Scrolls; alle øvrige 8 abilities købes/opgraderes for Scrolls til Lv 20).
+  6. **`Boar 20/20`:** **`Meadow Brute`** (Zone 1 Boss).
+  7. **`Meadow Brute` besejret:** **Forest (`Spider 1/20`) + `Sunken Crypt` + Mining & The Forge** (+ `Mining` i Gold Shop — stadig 1 helt!).
+  8. **`Copper Crusher` besejret:** **Hero 2 (`Bryn`) + Iron Depth + Total Hero Levels-bonus**.
+  9. **`Elder Treant` besejret:** **Caves (`Bat 1/20`) + `Hollow Grove` + Ability Slot 2**.
+  10. **`Iron Colossus` besejret:** **Deepstone Depth** (Forge 6 `T5→T7` Merge Cap i spil før The Warden).
+  11. **`Cave Wyrm` besejret:** **`Wyrm's Vault` + `The Warden` + Ability Slot 3**.
+
+### D. Gold Shop 2.0 (4 rene sektioner, langsigtet runway til World 2+)
+* **Princip:** Skalerende stats får **høje lofter (30–50 trin)** og mærkbare trin (`+5 %` på Sharpen/Toughen/Quick Study), mens QoL med naturligt loft (`Stride`, `Recovery`, `Rest`, `Miner's Stride`, `Forge Craft`, `Fast Track`, `Offline Cap`) beholder **få, kraftfulde trin, hvor de sidste trin er meget dyre**. Mål ved The Warden: kun **~20–30 % af shoppen købt**!
+* **Battle (14 upgrades):** `Stride`, `Recovery`, `Rest`, `Bounty`, `Sharpen`, `Toughen`, `Quickness` (+Attack Speed), `Fortify` (+Armor), `Boss Slayer` (+Boss Damage), `Keen Edge` (+Crit Chance), `Armor Piercing` (+Pierce), `Focus` (+Ability Cooldown Speed), `Vanguard` (Start-skjold `%` af Max HP pr. `20/20`-run), `Clear Spoils` (`+20/20` Clear Bonus).
+* **Dungeons & Loot (5 upgrades):** `Keysmith` (+Key drops), `Dungeon Greed` (+Scrolls fra Dungeons), `Scroll Scavenger` (Scroll-chance i zoner ved `20/20` Clear), `Double Drop` (+chance for 2 Gear drops — erstatter Lucky Find), `Relic Polish` (+minimums-roll `%` på Relics & Keystones).
+* **Mining (4 unikke upgrades — kopierer IKKE Ore-upgrades):** `Miner's Stride` (kortere pause mellem årer), `Forge Craft` (`−%` Ore-pris i The Forge), `Vein Radar` (Rich Veins & Crystal Geodes), `Ore Cart` (+Ore Yield).
+* **Account (4 upgrades):** `Offline Cap`, `Quick Study` (`+5 %` Hero XP), `Mastery Tempo` (chance for 2× Mastery kill-credit), `Fast Track` (starter `20/20`-klarede mobs ved `2/20`, `3/20`… op til `6/20`, få og meget dyre trin).

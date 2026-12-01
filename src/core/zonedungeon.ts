@@ -68,6 +68,7 @@ export function leaveDelve(s: GameState, h: Hero, ev?: GameEvent[]): boolean {
   if (!f.delve) return false;
   endDelve(s, h, ev);
   f.mode = 'farm';
+  f.run = 0;
   f.enemy = null;
   f.next = null;
   f.atk = 0;

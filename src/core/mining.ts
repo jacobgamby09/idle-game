@@ -8,7 +8,7 @@ import { fillSlots, gainScrolls, loadout, windHeal } from './ability';
 import { isChestEnemy } from './chest';
 import { estimate, soak, type GameEvent } from './combat';
 import { DAMAGE_SPREAD, DEPTHS, LOOP2, MINE, depthDef, mineBossDef, parseVein, veinHp, veinId } from './data';
-import { addGem, doubleOre, gemChance, mineCrit, mineDamage, mineHit, mineOpen, mineSpeed, oreYield, richChance, rollGem, wallMult } from './forge';
+import { addGem, doubleOre, gemChance, geodeChance, mineCrit, mineDamage, mineHit, mineOpen, mineSpeed, mineWalkTime, oreYield, richChance, rollGem, wallMult } from './forge';
 import { addHero, heroStats, type HeroStats } from './hero';
 import { isMountEnemy } from './mount';
 import { rand, randRange } from './rng';
@@ -45,6 +45,8 @@ export function sendToMine(s: GameState, h: Hero, depth: number): boolean {
   f.boss = null;
   f.head = 0;
   f.echo = 0;
+  f.run = 0;
+  f.shield = 0;
   mineWalk(s, h);
   return true;
 }
@@ -54,6 +56,7 @@ export function leaveMine(s: GameState, h: Hero): boolean {
   if (f.mode !== 'mine' || f.boss) return false;
   h.mine = 0;
   f.mode = 'farm';
+  f.run = 0;
   f.enemy = null;
   f.next = null;
   f.atk = 0;
@@ -67,10 +70,10 @@ export function mineWalk(s: GameState, h: Hero): void {
   const f = h.fight;
   f.enemy = null;
   f.phase = 'walk';
-  f.timer = MINE.walk;
+  f.timer = mineWalkTime(s);
   f.atk = 0;
-  const depth = Math.max(1, Math.min(h.mine || 1, s.mine.depth)), r = rand(s), rich = richChance(s);
-  f.next = veinId(depth, r < MINE.geode.chance ? 'geode' : r < MINE.geode.chance + rich ? 'rich' : 'vein');
+  const depth = Math.max(1, Math.min(h.mine || 1, s.mine.depth)), r = rand(s), rich = richChance(s), geode = geodeChance(s);
+  f.next = veinId(depth, r < geode ? 'geode' : r < geode + rich ? 'rich' : 'vein');
 }
 /** Stiller en åre i banen. */
 export function mineSpawn(f: Fight, id: string): void {

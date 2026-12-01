@@ -7,7 +7,7 @@
   // Heltens abilities står ikke her: de vælges kun på skærmen Abilities (Jacobs ønske 28. nov. 2026).
   // Et run, spilleren selv starter, fylder skærmen (DelveRun.svelte). Auto-Repeat er en stående ordre og kører på heltens kort på Battle.
   // Skærmen har ingen forklarende tekst (Jacobs ønske 23. nov. 2026): reglerne står i wikien.
-  import {
+  import { RUNS,
     KEYSTONES, LOOP2, RELICS, ZD, ZDUNGEONS, zdGateName, abilitiesUnlocked, autoOpen, canEnterDelve, enterDelve, equipKeystone, isMountEnemy,
     keystoneSlot, rollOf, setAuto, zdCollected, zdEnemy, zdEnemyId, zdFree, zdOpen, zdRoomCount, zdUniques, zdWait, zdWins, zoneDef,
     type Hero, type KeystoneId,
@@ -141,7 +141,7 @@
       <span class={tierClass(d.gear)}><b class="tier">T{d.gear}</b> {slots.join(', ')}</span>
       {#if scrollsKnown && d.scrolls > 0}<span class="sc"><Icon name="scroll" size={13} /> +{d.scrolls} Scrolls</span>{/if}
       {#if scrollsKnown && wins === 0 && (d.bonus ?? 0) > 0}<span class="sc"><Icon name="scroll" size={13} /> First win +{d.bonus}</span>{/if}
-      <span class="sh">Shard {pct(ZD.shard)}</span>
+      {#if !RUNS.on}<span class="sh">Shard {pct(ZD.shard)}</span>{/if}
     </div>
 
     <div class="lh">

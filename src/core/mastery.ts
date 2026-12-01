@@ -3,7 +3,7 @@
 // Hvert trofæ har trin (Wood, Bronze, Silver, Gold), og hvert trin giver en lille, permanent bonus.
 // Tællerne ligger for sig (state.mastery), så de kan overleve en prestige, selv om kills til bossernes krav nulstilles.
 // Nye aktiviteter kan få deres egne trofæer ved at tilføje en definition her.
-import { BOSSES, LOOP2, MOBS, WORLDS, ZONES, unlockFloor } from './data';
+import { BOSSES, LOOP2, RUNS, MOBS, WORLDS, ZONES, unlockFloor } from './data';
 import type { GameEvent } from './combat';
 import type { GameState } from './state';
 
@@ -121,7 +121,8 @@ export function masteryTotals(s: GameState): { earned: number; total: number } {
 
 /** Mastery viser sig, når dens floor i dungeonen er klaret. Kills tælles fra start, så de første trofæer kan stå klar, når den åbner. */
 // I Core Loop 2.0 tæller trofæerne fra start, og skærmen viser sig ved det første trofæ (`open` sættes i addMastery).
-export const masteryUnlocked = (s: GameState): boolean => LOOP2.on || s.mastery.open || s.dungeon.record >= unlockFloor('mastery');
+// 20-mobs runs: Mastery åbner, første gang en mob er klaret 20/20 (zoneClear i combat.ts). Kills tælles fra start.
+export const masteryUnlocked = (s: GameState): boolean => (RUNS.on ? s.mastery.open : LOOP2.on || s.mastery.open || s.dungeon.record >= unlockFloor('mastery'));
 
 /** Om et trofæ skal vises endnu. Listen bliver længere, når zoner og aktiviteter låses op. */
 export function masteryVisible(s: GameState, d: MasteryDef): boolean {
@@ -147,7 +148,7 @@ export function addMastery(s: GameState, id: string, ev?: GameEvent[], n = 1): v
   if (!masteryUnlocked(s)) return;
   const after = masteryTier(s, d);
   // Core Loop 2.0: det første trofæ åbner skærmen.
-  if (LOOP2.on && after > before && !m.open) { m.open = true; ev?.push({ t: 'unlock', feature: 'mastery' }); }
+  if (LOOP2.on && !RUNS.on && after > before && !m.open) { m.open = true; ev?.push({ t: 'unlock', feature: 'mastery' }); }
   if (after > before) ev?.push({ t: 'trophy', id, tier: after });
   sets.forEach((x, i) => {
     const t = masteryTier(s, x);

@@ -78,18 +78,18 @@ describe('abilities: kontakten og oplåsning', () => {
   it('slots åbner ved bestemte ascensions, og en ability sidder kun ét sted', () => {
     const s = facing('wolf'), h = s.heroes[0]!;
     grantAbility(s, 'power'); grantAbility(s, 'flurry');
-    expect(abilitySlots(h)).toBe(1);
+    expect(abilitySlots(h, s)).toBe(1);
     expect(h.abilities).toEqual(['power', null, null]);
     expect(equipAbility(s, h, 1, 'flurry')).toBe(false);
     h.ascensions = ABILITY.slots[1]!;
-    expect(abilitySlots(h)).toBe(2);
+    expect(abilitySlots(h, s)).toBe(2);
     expect(equipAbility(s, h, 1, 'flurry')).toBe(true);
     // Flyttes Power Strike til slot 2, bytter de plads.
     expect(equipAbility(s, h, 1, 'power')).toBe(true);
     expect(h.abilities).toEqual(['flurry', 'power', null]);
     expect(equipAbility(s, h, 0, 'bash')).toBe(false);
     h.ascensions = ABILITY.slots[2]!;
-    expect(abilitySlots(h)).toBe(3);
+    expect(abilitySlots(h, s)).toBe(3);
   });
 
   it('level koster Scrolls: 3 × n², og Flurry købes', () => {

@@ -14,9 +14,10 @@ export { tickHero, dungeonEnemyId, dungeonFoe, enemyStats, estimate, floorOf, so
 export { autoOpen, canEnterDelve, enterDelve, equipKeystone, keystoneSlot, leaveDelve, setAuto, setZoneDungeons, zdAnyOpen, zdClear, zdFree, zdGateName, zdOpen, zdRooms, zdWait, zdWins } from './zonedungeon';
 export { boneMult, chestSpeed, cooldownSpeed, keepRoll, relicValue, rollFloor, rollOf, rollQuality, stoneValue, zdCollected, zdOpenFor, zdUniques } from './relics';
 export { setLoop2 } from './loop2';
+export { runEstimate, setRuns, type RunEstimate } from './runs';
 export {
   accountPower, addGem, buyMineUp, canBuyMineUp, canForge, forge, forgeCost, forgeLevel, forgeMult, gemBonus, gemChance, gemValue, mergeCap, mineDamage, mineOpen, mineSpeed,
-  doubleOre, gemFloor, mineCrit, mineHit, mineUpCost, mineUpPrice, mineUpMaxed, oreYield, richChance, rollGem, socketGem, socketOpen, totalAscensions, wallMult,
+  accountOpen, doubleOre, gemFloor, geodeChance, mineCrit, mineHit, mineUpCost, mineWalkTime, totalHeroLevels, mineUpPrice, mineUpMaxed, oreYield, richChance, rollGem, socketGem, socketOpen, totalAscensions, wallMult,
 } from './forge';
 export {
   canChallengeMineBoss, canMine, challengeMineBoss, depthOpen, gemLabel, leaveMine, mineBossClear, mineBossStatus, openMine, sendToMine, type MineBossStatus,
@@ -36,6 +37,7 @@ export {
 export {
   buyShop, canBuyShop, goldMult, rareChance, rareUnlocked, respawnTime, shopAffordable, shopCost, shopDef, shopEffect, shopMaxed, shopSectionOpen, shopShown, shopUnlocked,
   tempoTuning, walkHeal, walkTime, armorMult, critBonus, keyMult, lootBonus, shardMult, shopMiningOpen, shopSteps, stashSlots, studyMult,
+  clearSpoils, dungeonGreed, masteryTempo, pierceBonus, quickness, runStart, scavengerChance, vanguardShield,
 } from './shop';
 export {
   MOUNT_PREFIX, canRide, gainMount, heroMount, isMountEnemy, mountChance, mountDef, mountEffect, mountFor, mountLevel, mountTuning, mountsUnlocked, ride, rider,

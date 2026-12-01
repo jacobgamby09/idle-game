@@ -4,7 +4,7 @@
   // og dybdens Mine Boss med sit krav og Challenge. Nederst de ni opgraderinger, der koster Ore (dem for Gold står i shoppen).
   // Skærmen har ingen forklarende tekst (Jacobs ønske 23. nov. 2026): reglerne står i wikien.
   import {
-    DEPTHS, LOOP2, MINE, MINE_UPS, ORES, buyMineUp, canBuyMineUp, canChallengeMineBoss, canMine, challengeMineBoss, depthOpen, fmt, isChestEnemy, isMountEnemy, leaveMine,
+    DEPTHS, LOOP2, MINE, MINE_UPS, ORES, RUNS, accountOpen, totalHeroLevels, buyMineUp, canBuyMineUp, canChallengeMineBoss, canMine, challengeMineBoss, depthOpen, fmt, isChestEnemy, isMountEnemy, leaveMine,
     mineBossClear, mineBossDef, mineBossStatus, mineCrit, mineDamage, mineSpeed, mineUpCost, mineUpMaxed, mobDef, oreYield, richChance, sendToMine, totalAscensions, veinHp, zoneDef,
     type Hero, type MineUpDef,
   } from '../core/index';
@@ -97,7 +97,9 @@
   </div>
   {#if total > 0 || crit.chance > 0}
     <div class="more">
-      {#if total > 0}<span>Total Ascensions <b>{total}</b> · Damage <b>+{Math.round(total * LOOP2.ta.mining * 100)}%</b></span>{/if}
+      {#if RUNS.on}
+        {#if accountOpen(game)}<span>Total Hero Levels <b>{totalHeroLevels(game)}</b> · Damage <b>+{Math.round(totalHeroLevels(game) * RUNS.thl.mining * 100)}%</b></span>{/if}
+      {:else if total > 0}<span>Total Ascensions <b>{total}</b> · Damage <b>+{Math.round(total * LOOP2.ta.mining * 100)}%</b></span>{/if}
       {#if crit.chance > 0}<span>Crit <b>{Math.round(crit.chance * 100)}%</b> ×<b>{crit.mult.toFixed(1)}</b></span>{/if}
     </div>
   {/if}

@@ -4,7 +4,7 @@
   // Boksen har heltens skill points (ét pr. level, se SkillPoints.svelte), og nederst fører en linje til Ascension, når den er låst op.
   // Gear giver grundtallene, og hvert level ganger Damage og Health op (LEVEL_BONUS).
   import {
-    DEPTHS, KEYSTONES, LOOP2, mineBossDef, totalAscensions, ascensionUnlocked, atCap, bossDef, canAscend, fmt, heroMount, heroStats, keystoneSlot, levelCap, levelMult, mobDef, pointsToPlace, slotOpen, starsFree, zdDef,
+    DEPTHS, KEYSTONES, LOOP2, RUNS, accountOpen, accountPower, totalHeroLevels, mineBossDef, totalAscensions, ascensionUnlocked, atCap, bossDef, canAscend, fmt, heroMount, heroStats, keystoneSlot, levelCap, levelMult, mobDef, pointsToPlace, slotOpen, starsFree, zdDef,
     xpBoost, xpToNext, zoneDef, type Hero,
   } from '../core/index';
   import GearSlots from './GearSlots.svelte';
@@ -42,7 +42,7 @@
     <section class="card hero">
       <div class="row">
         <span class="name">{hero.name}</span>
-        <span class="chip" title="Level multiplies the Damage and Health from gear">Lv {hero.level}/{cap} · +{Math.round((levelMult(hero.level) - 1) * 100)}%</span>
+        <span class="chip" title="Level multiplies the Damage and Health from gear">Lv {hero.level}{Number.isFinite(cap) ? `/${cap}` : ''} · +{Math.round((levelMult(hero.level) - 1) * 100)}%</span>
       </div>
       <div class="meter xp"><i style="width:{capped ? 100 : Math.min(100, (hero.xp / need) * 100)}%"></i></div>
       <div class="row">
@@ -66,6 +66,14 @@
         </div>
       {/if}
       <SkillPoints {index} />
+      {#if RUNS.on && accountOpen(game)}
+        <!-- Total Hero Levels: summen af alle heltes levels løfter hele kontoen, så det betaler sig at levle alle helte. -->
+        <div class="thl">
+          <span class="a-stat">Total Hero Levels <b>{totalHeroLevels(game)}</b></span>
+          <span class="a-stat xp">+{Math.round((accountPower(game) - 1) * 100)}% Damage, Health</span>
+          <span class="a-stat ore">+{Math.round(RUNS.thl.mining * totalHeroLevels(game) * 100)}% Mining</span>
+        </div>
+      {/if}
       {#if ascensionUnlocked(game)}
       <button type="button" class="asc" onclick={() => go('ascension', index)}>
         <span class="a-stat ess"><PixelIcon src={essenceIcon()} /> Ascension {hero.ascensions}</span>
@@ -94,6 +102,11 @@
   .asc { display: flex; align-items: center; gap: 12px; margin: 0 -12px; padding: 10px 12px; border: 0; border-top: 1px solid var(--rule); background: var(--essence-soft); cursor: pointer; text-align: left; }
   .a-stat { display: inline-flex; align-items: center; gap: 5px; font: 700 12px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .a-stat.ess { color: var(--essence); }
+  .thl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 -12px; padding: 10px 12px; border-top: 1px solid var(--rule); background: var(--bg); }
+  .thl .a-stat { font-size: 11px; color: var(--muted); }
+  .thl .a-stat b { color: var(--ink); font-size: 13px; }
+  .thl .a-stat.xp { color: var(--hero); }
+  .thl .a-stat.ore { color: var(--key); }
   .a-stat.xp { color: var(--hero); }
   .a-go { margin-left: auto; font: 700 12px var(--f-mono); color: var(--essence); white-space: nowrap; }
   .st b { display: block; font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

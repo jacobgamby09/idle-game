@@ -1,6 +1,6 @@
 <script lang="ts">
   // En boss med kill-krav som bjælker og en knap til at udfordre den. Bruges på Battle (næste boss) og i Zones.
-  import { bossDef, bossStatus, canChallenge, challenge, estimate, fmt, mobDef, reqProgress } from '../core/index';
+  import { RUNS, bossDef, bossStatus, canChallenge, challenge, estimate, fmt, mobDef, reqProgress } from '../core/index';
   import EnemyTags from './EnemyTags.svelte';
   import SpriteIcon from './SpriteIcon.svelte';
   import { game } from './game.svelte';
@@ -47,7 +47,7 @@
     {/if}
     <div class="reqs">
       {#each reqs as r (r.mob)}
-        <span class="rname">Kill {mobDef(r.mob).name}</span>
+        <span class="rname">{RUNS.on ? `${mobDef(r.mob).name} ${RUNS.len}/${RUNS.len}` : `Kill ${mobDef(r.mob).name}`}</span>
         <div class="meter" class:done={r.done}><i style="width:{Math.min(100, (r.kills / r.need) * 100)}%"></i></div>
         <span class="rnum" class:ok={r.done}>{fmt(Math.min(r.kills, r.need))}/{fmt(r.need)}</span>
       {/each}

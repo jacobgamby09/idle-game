@@ -1,4 +1,4 @@
-import { bossDef, mobBefore, mobDef, SLOTS, WORLDS, ZONES, zoneDef, type MobDef, type SlotDef, type SlotId, type ZoneDef } from './data';
+import { bossDef, mobBefore, mobDef, RUNS, SLOTS, WORLDS, ZONES, zoneDef, type MobDef, type SlotDef, type SlotId, type ZoneDef } from './data';
 import { spawn } from './combat';
 import { heroStats } from './hero';
 import { isChestEnemy } from './chest';
@@ -23,6 +23,8 @@ export interface MobGate { mob: string; kills: number; need: number }
  */
 export function mobGate(s: GameState, mobId: string): MobGate | null {
   const m = mobDef(mobId), prev = mobBefore(mobId);
+  // 20-mobs runs: kravet er, at zonens forrige mob er klaret 20/20 i ét run. `kills` er det bedste trin, den er nået til.
+  if (RUNS.on) return prev ? { mob: prev.id, kills: (s.runs.clears[prev.id] ?? 0) > 0 ? RUNS.len : Math.min(RUNS.len - 1, s.runs.best[prev.id] ?? 0), need: RUNS.len } : null;
   return prev && m.unlock > 0 ? { mob: prev.id, kills: s.kills[prev.id] ?? 0, need: m.unlock } : null;
 }
 
@@ -57,6 +59,11 @@ export interface ReqProgress { mob: string; kills: number; need: number; done: b
 
 /** Bossens kill-krav med fremskridt, fx Wolf 63/100. */
 export function reqProgress(s: GameState, bossId: string): ReqProgress[] {
+  // 20-mobs runs: bossen er klar, når zonens sidste mob er klaret 20/20. Det afløser kill-kravene.
+  if (RUNS.on) {
+    const last = zoneDef(bossDef(bossId).zone).mobs.at(-1)!, done = (s.runs.clears[last.id] ?? 0) > 0;
+    return [{ mob: last.id, kills: done ? RUNS.len : Math.min(RUNS.len - 1, s.runs.best[last.id] ?? 0), need: RUNS.len, done }];
+  }
   return bossDef(bossId).req.map(r => {
     const kills = s.kills[r.mob] ?? 0;
     return { mob: r.mob, kills, need: r.kills, done: kills >= r.kills };
@@ -93,6 +100,8 @@ export function challenge(s: GameState, h: Hero, bossId: string): boolean {
   const f = h.fight;
   f.mode = 'boss';
   f.boss = bossId;
+  f.run = 0;
+  f.shield = 0;
   f.hp = heroStats(s, h).maxHp;
   spawn(f, bossId);
   s.lifetime.bossAttempts++;
@@ -102,9 +111,12 @@ export function challenge(s: GameState, h: Hero, bossId: string): boolean {
 /** Sender en helt til en mob, der er åben. */
 export function setTarget(s: GameState, h: Hero, mobId: string): boolean {
   if (!mobOpen(s, mobId) || h.fight.mode !== 'farm') return false;
+  const moved = h.target !== mobId;
   h.target = mobId;
   const f = h.fight;
-  if (f.phase === 'fight') {
+  // 20-mobs runs: på en ny mob starter et nyt run fra 1/20, med det liv helten har (kun et clear og en død giver fuldt liv).
+  if (RUNS.on && moved) { f.run = 0; f.shield = 0; }
+  if (f.phase === 'fight' && (moved || !RUNS.on)) {
     // Et mount eller en kiste, helten står over for, bliver stående som det næste møde, så det ikke kan mistes ved at skifte mob.
     f.next = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : null;
     f.enemy = null;

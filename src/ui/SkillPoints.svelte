@@ -3,7 +3,7 @@
   // Points står, hvor de er sat, til helten ascender. Reset points giver dem tilbage for Gold, og Repeat last build
   // sætter dem i samme rækkefølge som sidst. Stjerner (én pr. ascension) står ved skillens navn og nulstilles aldrig:
   // de sættes i StarPicker, som viser sig øverst, når en stjerne venter. Reglerne ligger i src/core/skills.ts.
-  import { SKILLS, addPoint, canRespec, fmt, pointsFree, pointsSpent, respec, respecCost, setRepeat, skillMax, skillOpen, skillRoom, type SkillId } from '../core/index';
+  import { RUNS, SKILLS, addPoint, canRespec, fmt, pointsFree, pointsSpent, respec, respecCost, setRepeat, skillMax, skillOpen, skillRoom, type SkillId } from '../core/index';
   import Icon from './Icon.svelte';
   import PixelIcon from './PixelIcon.svelte';
   import StarPicker from './StarPicker.svelte';
@@ -65,9 +65,14 @@
             {#if st}<span class="st" role="img" aria-label="{st} {st === 1 ? 'star' : 'stars'}">{'★'.repeat(st)}</span>{/if}
             <span>{skillValue(k.id, n, false, st)}{#if can}<em> → {skillValue(k.id, n + 1, true, st)}</em>{/if}</span>
           </div>
-          <div class="pips" role="img" aria-label="{n} of {max} points">
-            {#each { length: max } as _, i (i)}<i class:on={i < n}></i>{/each}
-          </div>
+          {#if max > 20}
+            <!-- Høje lofter (20-mobs runs): en bjælke og et tal i stedet for en prik pr. point. -->
+            <div class="long" role="img" aria-label="{n} of {max} points"><span class="meter"><i style="width:{Math.min(100, (n / max) * 100)}%"></i></span><small>{n}/{max}</small></div>
+          {:else}
+            <div class="pips" role="img" aria-label="{n} of {max} points">
+              {#each { length: max } as _, i (i)}<i class:on={i < n}></i>{/each}
+            </div>
+          {/if}
         </div>
         <div class="adds">
           {#if left >= 5 && five >= 2}
@@ -86,7 +91,7 @@
   {/each}
 
   <div class="foot">
-    {#if b.last.length > 0 || b.repeat}
+    {#if (b.last.length > 0 || b.repeat) && !RUNS.on}
       <button type="button" class="tog" aria-pressed={b.repeat} title="Places new points in the same order as before the last ascension" onclick={toggle}>
         <i></i>Repeat last build
       </button>
@@ -116,6 +121,9 @@
   /* Stjernerne står ved skillens navn, så rækken af prikker kun er points og står ens i alle skills. */
   .top .st { flex: none; overflow: visible; margin-left: -3px; font-size: 11px; line-height: 1; letter-spacing: 1px; color: var(--gold); }
   .pips { display: flex; gap: 3px; flex-wrap: wrap; align-items: center; }
+  .long { display: flex; align-items: center; gap: 8px; }
+  .long .meter { flex: 1; display: block; height: 6px; }
+  .long small { font: 600 10px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
   .pips i { width: 9px; height: 6px; border-radius: 2px; background: var(--rule); }
   .pips i.on { background: var(--hero); }
   .adds { display: flex; gap: 6px; }

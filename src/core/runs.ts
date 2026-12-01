@@ -1,0 +1,112 @@
+// 20-mobs runs (Jacobs plan med Gemini 1. dec. 2026, se RUNS i data.ts): kontakten og skønnet over et run.
+// Modellen bygger oven på Core Loop 2.0: hver mob i zonerne er et run på 20 mobs på ét liv, og Elites, Golden Mobs, Ascension, Mounts og
+// Chests & Shards er sat på pause. Spillet har kontakten slukket, til tallene er målt og godkendt: simulatoren tænder den med --runs.
+// Selve runnet ligger i kampen (combat.ts: onKill og zoneClear), det, der er åbent, i zones.ts, og Gold Shop 2.0 i shop.ts.
+import { loadout, plunderGold, rushWalk, windHeal } from './ability';
+import { estimate } from './combat';
+import { ABILITY, BOSSES, BURROW, CHARM, DEPTHS, LOOP2, RELICS, RUNS, ZONES, mobDef, resetMineBosses, runLevel, runReward, type RelicDef } from './data';
+import { heroStats, type HeroStats } from './hero';
+import { setLoop2 } from './loop2';
+import { masteryBonus } from './mastery';
+import { cooldownSpeed, relicValue } from './relics';
+import { clearSpoils, goldMult, respawnTime, runStart, studyMult, vanguardShield, walkHeal, walkTime } from './shop';
+import type { GameState, Hero } from './state';
+
+/** Core Loop 2.0's egne tal, mens 20-mobs runs ligger oven i dem. */
+let kept: {
+  loop2: boolean; mobs: number[]; boss: number[]; zd: typeof LOOP2.zd; shop: typeof LOOP2.shop; gold: number;
+  burrow: { rooms: [number, number]; boss: number }; mine: number[]; relics: [RelicDef, [number, number]][];
+} | null = null;
+
+/**
+ * Tænder eller slukker 20-mobs runs. Kontakten tænder også Core Loop 2.0, som modellen bygger på, og lægger sin egen kurve (RUNS.mobs, boss, zd og mine),
+ * sin Gold-kurve og Gold Shop 2.0's tal oven i. Slukkes den, står alt, som det gjorde før. Kaldes før et spil oprettes (og igen, når tallene i RUNS er flyttet).
+ */
+export function setRuns(on: boolean): void {
+  if (kept) {
+    const k = kept;
+    kept = null;
+    RUNS.on = false;
+    setLoop2(false);
+    Object.assign(LOOP2, { mobs: k.mobs, boss: k.boss, zd: k.zd, shop: k.shop });
+    LOOP2.gold.growth = k.gold;
+    BURROW.rooms = k.burrow.rooms;
+    BURROW.boss = k.burrow.boss;
+    DEPTHS.forEach((d, i) => { d.boss.power = k.mine[i]!; });
+    for (const [r, range] of k.relics) r.range = range;
+    resetMineBosses();
+    if (k.loop2) setLoop2(true);
+  }
+  if (!on) return;
+  const was = LOOP2.on;
+  // Afstandene regnes fra spillets egne tal, så Core Loop 2.0's kurve tages af først.
+  setLoop2(false);
+  const relics = [...RELICS, CHARM].filter(r => RUNS.relics[r.id]);
+  kept = {
+    loop2: was, mobs: LOOP2.mobs, boss: LOOP2.boss, zd: LOOP2.zd, shop: LOOP2.shop, gold: LOOP2.gold.growth,
+    burrow: { rooms: BURROW.rooms, boss: BURROW.boss }, mine: DEPTHS.map(d => d.boss.power), relics: relics.map(r => [r, r.range]),
+  };
+  // En boss står RUNS.boss over zonens sidste mob. Core Loop 2.0 lægger sit tillæg oven i den afstand, spillets egne tal har, så den trækkes fra her.
+  const gap = (i: number): number => { const b = BOSSES[i]!; return b.power - ZONES.find(z => z.id === b.zone)!.mobs.at(-1)!.power; };
+  LOOP2.mobs = [...RUNS.mobs];
+  LOOP2.boss = BOSSES.map((_, i) => (RUNS.boss[i] ?? 0) - gap(i));
+  LOOP2.zd = Object.fromEntries(Object.entries(RUNS.zd).filter(([id]) => id !== BURROW.id)) as typeof LOOP2.zd;
+  LOOP2.shop = { ...LOOP2.shop, ...RUNS.shop };
+  LOOP2.gold.growth = RUNS.gold;
+  const b = RUNS.zd.burrow;
+  if (b) { BURROW.rooms = [b[0], b[1]]; BURROW.boss = b[2]; }
+  DEPTHS.forEach((d, i) => { d.boss.power = RUNS.mine[i] ?? d.boss.power; });
+  for (const r of relics) { const range = RUNS.relics[r.id]!; r.range = [range[0], range[1]]; }
+  resetMineBosses();
+  RUNS.on = true;
+  setLoop2(true);
+}
+
+/** Skønnet over ét run på en mob, regnet uden tilfældighed. */
+export interface RunEstimate {
+  /** Kills i runnet, og om det klares 20/20. */
+  kills: number;
+  clears: boolean;
+  /** Det trin, helten falder på (0, når runnet klares). */
+  fallsAt: number;
+  /** Sekunder for hele runnet, med turen ind og ventetiden efter død. */
+  time: number;
+  /** Gold og XP fra runnet (Clear Bonussens Gold er med, når det klares). */
+  gold: number;
+  xp: number;
+  /** Andel af heltens liv, der er tilbage efter det sidste møde. Negativ, når den falder: andelen af runnet, den manglede. */
+  left: number;
+}
+
+/**
+ * Hvordan helten står til at klare et run på en mob: møde for møde fra runnets start, med mobbens level på hvert trin, helingen på turen imellem (Rest),
+ * Vanguards skjold fra start og Second Wind på sin cooldown. Bruges af simulatorens bot (og senere af skærmene) til at vælge mob.
+ */
+export function runEstimate(s: GameState, h: Hero, mobId: string, hs: HeroStats = heroStats(s, h)): RunEstimate {
+  const m = mobDef(mobId), start = runStart(s, mobId), mb = masteryBonus(s), ab = loadout(s, h, 'zones'), ap = 1 + hs.ap;
+  const walkT = walkTime(s, h), stepT = walkT * (ab?.rush ? 1 - Math.min(ABILITY.rush.most, rushWalk(ab.rush) * ap) : 1), heal = hs.maxHp * walkHeal(s);
+  const wind = ab?.wind ? hs.maxHp * windHeal(ab.wind) * ap : 0, windCd = ABILITY.wind.cd / cooldownSpeed(s);
+  const goldK = (1 + mb.gold) * goldMult(s), plunder = ab?.plunder ? 1 + plunderGold(ab.plunder) * ap : 1;
+  const xpK = RUNS.xp * (1 + mb.xp) * (1 + relicValue(s, 'charm')) * studyMult(s);
+  let hp = hs.maxHp, shield = hs.maxHp * vanguardShield(s), t = walkT, windAt = 0, kills = 0, gold = 0, xp = 0, fallsAt = 0;
+  for (let k = start; k <= RUNS.len; k++) {
+    const lv = runLevel(k), e = estimate(s, h, mobId, hs, lv);
+    // En mob, helten ikke kan fælde (den heler hurtigere, end helten slår), ender runnet.
+    if (!Number.isFinite(e.damageTaken)) { fallsAt = k; t += 20; hp = 0; break; }
+    const absorbed = Math.min(shield, e.damageTaken), dmg = e.damageTaken - absorbed, before = hp;
+    shield -= absorbed;
+    hp -= dmg;
+    // Second Wind slår til, når helten kommer under sin grænse, hvis den er klar.
+    if (wind > 0 && t >= windAt && hp < hs.maxHp * ABILITY.wind.below) { hp = Math.min(hs.maxHp, hp + wind); windAt = t + windCd; }
+    if (hp <= 0) { fallsAt = k; t += e.timeToKill * Math.min(1, before / Math.max(dmg, 1e-9)); break; }
+    t += e.timeToKill;
+    kills++;
+    gold += m.gold * runReward(lv) * goldK * plunder;
+    xp += m.xp * runReward(lv) * xpK;
+    if (k < RUNS.len) { t += stepT; hp = Math.min(hs.maxHp, hp + heal); }
+  }
+  const clears = !fallsAt;
+  if (clears) gold += m.gold * runReward(runLevel(RUNS.len)) * RUNS.clear.gold * (1 + clearSpoils(s)) * goldK;
+  else t += respawnTime(s);
+  return { kills, clears, fallsAt, time: t, gold, xp, left: clears ? hp / hs.maxHp : -(RUNS.len - start + 1 - kills) / RUNS.len };
+}

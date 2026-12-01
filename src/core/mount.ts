@@ -3,7 +3,7 @@
 // Bosserne skal kunne slås uden mount. The Warden giver worldens mount, første gang den falder.
 // Man ejer et mount i fællesskab, men kun én helt rider det ad gangen, og det kan flyttes frit mellem heltene.
 // Tallene ligger i MOUNTS i data.ts.
-import { MOUNTS, MOUNT_CHANCE, SHOP, WORLDS, mobDef, type MountCurve, type MountDef } from './data';
+import { RUNS, MOUNTS, MOUNT_CHANCE, SHOP, WORLDS, mobDef, type MountCurve, type MountDef } from './data';
 import { lureChance } from './perks';
 import type { GameState, Hero } from './state';
 
@@ -40,7 +40,8 @@ export function mountEffect(d: MountDef, level: number): { walk: number; charge:
 
 /** Det mount, helten rider, med dets level. null for en helt til fods. */
 export function heroMount(s: GameState, h: Hero): { def: MountDef; level: number } | null {
-  if (!h.mount) return null;
+  // 20-mobs runs: mounts er sat på pause. Et mount fra et ældre gem bliver liggende, men ingen rider det, og det giver intet.
+  if (RUNS.on || !h.mount) return null;
   const level = mountLevel(s, h.mount);
   return level > 0 ? { def: mountDef(h.mount), level } : null;
 }

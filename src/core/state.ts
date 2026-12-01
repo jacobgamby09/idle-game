@@ -26,6 +26,8 @@ export interface Enemy {
   hits: number;
   /** Sat, når mobben er en Elite eller en Golden Mob (se RARE i data.ts). */
   rare?: RareKind;
+  /** 20-mobs runs: mobbens level i runnet (1 til 10). Det ganger dens liv, Armor og skade (runHp og runDmg i data.ts). */
+  lv?: number;
   /** Sekunder, fjenden står stille efter Shield Bash, og sekunder uden Regenerating efter Flurry (se ability.ts). */
   stun?: number;
   calm?: number;
@@ -64,6 +66,10 @@ export interface Fight {
   echo?: number;
   /** Rush: andelen, den nuværende tur er forkortet med efter et drab (0 uden). */
   rush?: number;
+  /** 20-mobs runs: trinnet i runnet (1 til 20) for den mob, helten står over for eller er på vej mod. 0 mellem to runs. */
+  run?: number;
+  /** Vanguard: skjoldet fra runnets start, som tager fjendens slag, før heltens liv gør. */
+  shield?: number;
   phase: 'walk' | 'fight' | 'dead';
   /** Nedtælling for 'walk' og 'dead'. */
   timer: number;
@@ -220,13 +226,13 @@ export interface AbilityState {
   scrolls: number;
   /** Scrolls tjent i alt, og hvor de kom fra. */
   earned: number;
-  from: { chest: number; elite: number; guard: number; boss: number; dungeon: number };
+  from: { chest: number; elite: number; guard: number; boss: number; dungeon: number; zone: number };
   level: Record<AbilityId, number>;
   /** Hvor mange gange der er købt et level (eller en ability) for Scrolls. */
   bought: number;
 }
 export const newAbilities = (): AbilityState => ({
-  scrolls: 0, earned: 0, from: { chest: 0, elite: 0, guard: 0, boss: 0, dungeon: 0 },
+  scrolls: 0, earned: 0, from: { chest: 0, elite: 0, guard: 0, boss: 0, dungeon: 0, zone: 0 },
   level: Object.fromEntries(ABILITIES.map(a => [a.id, 0])) as Record<AbilityId, number>,
   bought: 0,
 });
@@ -320,6 +326,14 @@ export const newMine = (): MineState => ({
   attempts: 0,
 });
 
+/** 20-mobs runs (se RUNS i data.ts): det bedste trin, hver mob er nået til i ét run, og hvor mange gange den er klaret 20/20. */
+export interface RunState {
+  best: Record<string, number>;
+  clears: Record<string, number>;
+  /** Runs klaret 20/20 i alt. */
+  total: number;
+}
+
 export interface GameState {
   version: 1;
   /** Simuleret tid i sekunder. */
@@ -346,6 +360,7 @@ export interface GameState {
   dungeon: DungeonState;
   zd: ZdState;
   mine: MineState;
+  runs: RunState;
   lifetime: Lifetime;
 }
 
@@ -403,6 +418,7 @@ export function newGame(seed = 1): GameState {
     dungeon: { record: 0, seen: false, attempts: 0, last: 0, best: 0, bossLeft: 1 },
     zd: newZd(),
     mine: newMine(),
+    runs: { best: {}, clears: {}, total: 0 },
     lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0, gold: 0, chests: 0, elites: 0, goldens: 0, eliteDrops: 0, goldenGold: 0, chestGold: 0, maxLevel: 1, levels: 0 },
   };
 }

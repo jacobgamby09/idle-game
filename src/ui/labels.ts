@@ -1,5 +1,5 @@
 // Små hjælpere til tekst i UI'et.
-import { keystoneDef, relicDef, type KeystoneId, type RelicId,
+import { RUNS, keystoneDef, relicDef, type KeystoneId, type RelicId,
   ABILITIES, ABILITY, BOSSES, BURROW, LOOP2, MINE, bashStun, executeDmg, flurryDmg, lustDmg, plunderDrops, plunderGold, powerMult, rushWalk, skinArmor, windHeal, unlockFloor, zoneDef, zoneOpen, type AbilityId,
   gemDef, gemValue, rollGrade, rollValue, stoneValue, type Gem, type GemId, type MineUpDef,
   BOUNTY, BOUNTY_CHAIN, CHEST, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RARE, RESPAWN_TIME, SLOTS, STAR, TIER_NAMES, WALK_HEAL, WALK_TIME, ZONES, bountyDone, chestHero, fmt, gearStat, mobDef, shardValue,
@@ -102,6 +102,13 @@ export function shopValue(id: ShopId, level: number): string {
   if (id === 'stash') return `+${e} slots`;
   if (id === 'polish') return `${Math.round(e * 100)}%`;
   if (id === 'tracker') return `1 in ${Math.round(1 / (MOUNT_CHANCE + e)).toLocaleString('en-US')}`;
+  // Gold Shop 2.0: fart og tid i deres egne enheder, chancer og skjoldet uden plus, og Fast Track som det trin, et run starter på.
+  if (id === 'quickness') return `+${e.toFixed(2)}/s`;
+  if (id === 'mstride') return `${(MINE.walk - e).toFixed(1)}s`;
+  if (id === 'craft') return `−${Math.round(e * 100)}%`;
+  if (id === 'radar') return `+${(e * 100).toFixed(1)}%`;
+  if (id === 'fasttrack') return `${1 + e}/${RUNS.len}`;
+  if (id === 'vanguard' || id === 'scavenger' || id === 'ddrop' || id === 'tempo') return `${Math.round(e * 100)}%`;
   return `+${Math.round(e * 100)}%`;
 }
 
@@ -274,9 +281,9 @@ const pc = (v: number): string => `${Math.round(v * 100)}%`;
 const RELIC_TEXT: Record<RelicId, (v: number) => string> = {
   charm: v => `+${pc(v)} Hero XP`,
   bone: v => `+${pc(v)} Damage against Armor`,
-  signet: v => `+${pc(v)} Keys from Elites`,
-  fang: v => `${pc(v)} chance a kill counts twice`,
-  dew: v => `Chests arrive ${pc(v)} faster`,
+  signet: v => (RUNS.on ? `+${pc(v)} Keys from ${RUNS.len}/${RUNS.len} clears` : `+${pc(v)} Keys from Elites`),
+  fang: v => (RUNS.on ? `${pc(v)} chance a kill counts twice for trophies` : `${pc(v)} chance a kill counts twice`),
+  dew: v => (RUNS.on ? `+${pc(v)} healing between fights` : `Chests arrive ${pc(v)} faster`),
   cloak: v => `Abilities recharge ${pc(v)} faster`,
   keyring: v => `${pc(v)} chance a run keeps its Key`,
 };

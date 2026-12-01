@@ -2,7 +2,7 @@
   // "While you were away": oversigten over, hvad heltene nåede, mens spillet var lukket eller skjult.
   // Den vises efter mindst fem minutters fravær og ligger over skærmen, til den lukkes.
   // Linjerne med det nye er links: et tryk lukker oversigten og åbner skærmen, hvor det bor (i stedet for et unlock-kort pr. linje).
-  import { KEYSTONES, LOOP2, ORES, RARITIES, RELICS, SHARDS, ZDUNGEONS, bossDef, fmt, masteryDef, mobDef, mountDef, offlineCap, zoneDef, type OfflineReport } from '../core/index';
+  import { KEYSTONES, LOOP2, ORES, RUNS, RARITIES, RELICS, SHARDS, ZDUNGEONS, bossDef, fmt, masteryDef, mobDef, mountDef, offlineCap, zoneDef, type OfflineReport } from '../core/index';
   import { game, go } from './game.svelte';
   import Icon from './Icon.svelte';
   import { RARITY_COLOR, duration, itemName, masteryTierName, rollPct, slotDef, tierClass } from './labels';
@@ -29,6 +29,8 @@
     // Kisterne har deres eget felt herover. Den første åbner skærmen Chests (som står under Unlocked) og Treasure i shoppen.
     ...(report.firstChest ? [{ kind: 'trophy', label: 'First chest', text: 'Treasure unlocked in the Shop', to: 'shop' as const }] : []),
     ...report.bosses.map(id => ({ kind: 'boss', label: 'Defeated', text: bossDef(id).name, to: 'zones' as const })),
+    // 20-mobs runs: en mob, der blev klaret 20/20 for første gang (den næste mob, den åbnede, står på sin egen linje).
+    ...report.runs.first.map(id => ({ kind: 'best', label: 'Cleared', text: `${mobDef(id).name} ${RUNS.len}/${RUNS.len}`, to: 'zones' as const })),
     ...report.mobs.map(id => ({ kind: 'new', label: 'New mob', text: `${mobDef(id).name} · ${zoneDef(mobDef(id).zone).name}`, to: 'zones' as const })),
     // Mounts har sin egen linje herover.
     ...report.unlocked.filter(f => f !== 'mounts').map(f => ({ kind: 'new', label: 'Unlocked', text: TITLES[f], to: f })),
@@ -46,7 +48,11 @@
     const stored = report.chestsBy.map((n, i) => ({ text: `${n} ${RARITIES[i]!.name}`, color: RARITY_COLOR[i] as string, n })).filter(x => x.n > 0);
     const shards = SHARDS.map(d => [report.shards[d.id], d.name] as [number, string]), shardsTotal = shards.reduce((n, x) => n + x[0], 0);
     const list: Find[] = [
-      ...(sc.total > 0 ? [{ kind: 'scroll', label: 'Scrolls', main: '+' + fmt(sc.total), sub: parts([[sc.elite, 'Elites'], [sc.chest, 'Chests'], [sc.dungeon, 'Dungeons'], [sc.guard, 'The Spire'], [sc.boss, 'Bosses']]), to: 'abilities' as Screen }] : []),
+      ...(sc.total > 0 ? [{ kind: 'scroll', label: 'Scrolls', main: '+' + fmt(sc.total), sub: parts([[sc.elite, 'Elites'], [sc.chest, 'Chests'], [sc.dungeon, 'Dungeons'], [sc.guard, 'The Spire'], [sc.boss, 'Bosses'], [sc.zone, 'Zones']]), to: 'abilities' as Screen }] : []),
+      // 20-mobs runs: runs klaret 20/20 imens, pr. mob.
+      ...(report.runs.clears > 0 ? [{
+        kind: 'clear', label: `${RUNS.len}/${RUNS.len} clears`, main: fmt(report.runs.clears), sub: parts(report.runs.by.map(x => [x.n, mobDef(x.mob).name] as [number, string])), to: 'zones' as Screen,
+      }] : []),
       ...(report.chests > 0 ? [{
         kind: 'chest', label: 'Chests', main: '+' + fmt(report.chests - report.chestsOver), sub: '',
         bits: [...stored, ...(report.chestsOver > 0 ? [{ text: `${report.chestsOver} over storage`, color: 'var(--enemy)' }] : [])], to: 'chests' as Screen,

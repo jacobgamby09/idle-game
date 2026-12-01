@@ -3,7 +3,7 @@
 // Tekst (skadetal, LEVEL UP) tegnes bagefter i fuld opløsning, så den står skarpt.
 // Effekterne lever kun her: kernen sender hændelser, og banen gør dem synlige.
 import {
-  MINE, ORES, RARITIES, bossDef, dungeonFoe, gemDef, guardDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, isVein, mobDef, mountDef, parseItem, parseVein, walkTime, xpToNext,
+  MINE, ORES, RARITIES, RUNS, runLevel, runStart, vanguardShield, bossDef, dungeonFoe, gemDef, guardDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, isVein, mobDef, mountDef, parseItem, parseVein, walkTime, xpToNext,
   type GameEvent, type GameState, type Hero,
 } from '../../core/index';
 import { G, LANE_H, LAYER_W, R, getScene } from '../art/biomes';
@@ -16,6 +16,8 @@ import { RARITY_ART, SHARD_ART } from '../chest/art';
 import { ORE_COLOR, bonusText, itemName, itemNameOf } from '../labels';
 import { bump, signals } from './signals.svelte';
 
+/** Vanguards skjold: isblå, så det skiller sig fra heltens mint og fjendernes røde. */
+const SHIELD = '#8fd3ff';
 preloadHdAssets();
 
 interface Float { text: string; col: string; x: number; y: number; t: number; life: number; big: boolean }
@@ -50,6 +52,8 @@ export interface LaneFx {
   /** Fangsten af et mount: en gylden ring og et hvidt glimt over banen, begge 1 → 0. */
   ring: number;
   flash: number;
+  /** 20-mobs runs: det trin i runnet, helten sidst faldt på (0 uden for et run). */
+  fell: number;
   /** Støv bag mountet, når det løber. */
   dust: number;
   banner: { text: string; t: number } | null;
@@ -65,7 +69,7 @@ const fxs = new Map<string, LaneFx>();
 export function laneFx(heroId: string): LaneFx {
   let f = fxs.get(heroId);
   if (!f) {
-    f = { id: heroId, dist: 0, t: 0, hit: 0, hurt: 0, armor: 0, glow: 0, rush: 0, chargeCd: 0, ring: 0, flash: 0, dust: 0, banner: null, floats: [], parts: [], fly: [], W: 194, hx: 43, ex: 130, xp: 0, buf: null };
+    f = { id: heroId, dist: 0, t: 0, hit: 0, hurt: 0, armor: 0, glow: 0, rush: 0, chargeCd: 0, ring: 0, flash: 0, fell: 0, dust: 0, banner: null, floats: [], parts: [], fly: [], W: 194, hx: 43, ex: 130, xp: 0, buf: null };
     fxs.set(heroId, f);
   }
   return f;
@@ -257,7 +261,20 @@ export function laneEvent(e: GameEvent): void {
       break;
     case 'death':
       burst(fx, fx.hx, G - 8, HERO_COLORS, 10, 50);
+      fx.fell = e.step ?? 0;
       break;
+    case 'clear': {
+      // 20/20: helten heler helt (lysringen fra et level up), og Clear Bonussen står i et banner: Gold, det sikre gear-drop og det, den ellers gav.
+      const p = parseItem(e.drop);
+      fx.glow = 1;
+      fx.ring = 1;
+      burst(fx, fx.hx, G - 10, [WHITE, GOLD, MINT], 22, 85);
+      coins(fx, 8);
+      if (fx.fly.length < MAX_FLY) fx.fly.push({ kind: 'item', t: 0, x0: fx.ex, y0: G - 10, x1: Math.round((fx.hx + fx.ex) / 2) + rnd(-8, 8), y1: G - 6, d1: .42, arc: 15, wait: .75, x2: fx.W - 18, y2: LANE_H + 5, d2: .3, icon: itemIcon(p.slot, p.tier) });
+      float(fx, `${RUNS.len}/${RUNS.len} CLEAR`, GOLD, Math.round((fx.hx + fx.ex) / 2), G - 34, true);
+      fx.banner = { text: `CLEAR BONUS · +${fmt(e.gold)} Gold · ${itemNameOf(e.drop)}${e.double ? ' ×2' : ''}${e.key ? ' · Key' : ''}${e.scrolls ? ' · Scroll' : ''}`, t: 2.6 };
+      break;
+    }
     case 'bossWin':
       burst(fx, fx.ex, G - 12, [...enemyArt(e.boss).colors, WHITE], 26, 90);
       coins(fx, 6);
@@ -582,6 +599,12 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
     bar(c, HX - hBarW / 2 - 1, hBarY - 1, hBarW + 2, 6, 1, '#181330', '#181330');
     bar(c, HX - hBarW / 2, hBarY, hBarW, 4, dead ? 0 : Number.isFinite(f.hp) ? f.hp / hs.maxHp : 1, '#2a2248', MINT);
     bar(c, HX - hBarW / 2, floorY + 7, hBarW, 3, f.phase === 'fight' ? f.atk : 0, '#181330', WHITE);
+    // Vanguard: skjoldet fra runnets start står som en isblå bjælke over heltens liv, til det er slået væk.
+    if (!dead && (f.shield ?? 0) > 0) {
+      const full = hs.maxHp * vanguardShield(s);
+      bar(c, HX - hBarW / 2 - 1, hBarY - 5, hBarW + 2, 4, 1, '#181330', '#181330');
+      bar(c, HX - hBarW / 2, hBarY - 4, hBarW, 2, full > 0 ? Math.min(1, f.shield! / full) : 1, '#2a2248', SHIELD);
+    }
 
     if (f.phase === 'fight' && f.enemy && !special) {
       const eBarY = Math.max(6, enemyTop - 9);
@@ -603,6 +626,14 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
       const y = Math.max(12, enemyTop - 13);
       c.lineWidth = 3; c.strokeText('ELITE', tagX, y);
       c.fillStyle = RARE_COLORS.elite; c.fillText('ELITE', tagX, y);
+    }
+    // 20-mobs runs: mobbens level står over den ("Lv 4 Slime"), så man ser, at den bliver stærkere gennem runnet.
+    if (RUNS.on && f.mode === 'farm' && !special && tagX > -99 && !dead) {
+      const lv = f.enemy?.lv ?? runLevel(f.run || runStart(s, h.target)), text = `Lv ${lv} ${mobDef(h.target).name}`;
+      c.font = `700 10px ${MONO}`;
+      const half = c.measureText(text).width / 2 + 3, x = Math.max(half, Math.min(W - half, tagX)), y = Math.max(11, enemyTop - 14);
+      c.lineWidth = 3; c.strokeText(text, x, y);
+      c.fillStyle = lv >= runLevel(RUNS.len) ? GOLD : WHITE; c.fillText(text, x, y);
     }
     for (const flTxt of fx.floats) {
       const u = flTxt.t / flTxt.life;
@@ -626,8 +657,10 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
 
     if (dead && !plain) {
       c.fillStyle = WHITE; c.font = `700 13px ${MONO}`;
-      c.lineWidth = 3; c.strokeText('DEFEATED', W / 2, Hc / 2 - 6);
-      c.fillText('DEFEATED', W / 2, Hc / 2 - 6);
+      // I et run står der, hvor langt helten nåede, så det næste run har noget at slå.
+      const over = fx.fell > 0 && f.mode === 'farm' ? `FELL AT ${fx.fell}/${RUNS.len}` : 'DEFEATED';
+      c.lineWidth = 3; c.strokeText(over, W / 2, Hc / 2 - 6);
+      c.fillText(over, W / 2, Hc / 2 - 6);
       c.font = `600 10px ${MONO}`;
       const back = 'Back in ' + Math.max(0, f.timer).toFixed(1) + 's';
       c.strokeText(back, W / 2, Hc / 2 + 11);

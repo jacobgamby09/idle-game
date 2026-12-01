@@ -1,6 +1,6 @@
 import Decimal from 'break_eternity.js';
 import { bossScrolls, fillSlots, guardScrolls, syncAbilities } from './ability';
-import { ABILITIES, ABILITY, BOSSES, FORGE, BOUNTY_CHAIN, CHEST, DUNGEON, KEYSTONES, MAX_TIER, RELICS, ZD, ZDUNGEONS, type KeystoneId, type ZdId, MOBS, MOUNTS, OLD_UNLOCK_FLOORS, PERKS, RARITIES, SHARDS, SHOP, SKILLS, SLOTS, STAR_MAX, ZONES, DEPTHS, GEMS, LOOP2, MINE, MINE_UPS, ORES, abilityMaxLevel, levelCap, rollValue, shopStep, unlockFloor, xpToNext, type GemId, type MineUpId, type AbilityId, type BountyKind, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
+import { RUNS, ABILITIES, ABILITY, BOSSES, FORGE, BOUNTY_CHAIN, CHEST, DUNGEON, KEYSTONES, MAX_TIER, RELICS, ZD, ZDUNGEONS, type KeystoneId, type ZdId, MOBS, MOUNTS, OLD_UNLOCK_FLOORS, PERKS, RARITIES, SHARDS, SHOP, SKILLS, SLOTS, STAR_MAX, ZONES, DEPTHS, GEMS, LOOP2, MINE, MINE_UPS, ORES, abilityMaxLevel, levelCap, rollValue, shopStep, unlockFloor, xpToNext, type GemId, type MineUpId, type AbilityId, type BountyKind, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
 import { floorFromOld, rewardChests, syncRecruits } from './dungeon';
 import { seatMounts, wardenMount } from './mount';
 import { addPoint } from './skills';
@@ -13,7 +13,7 @@ import { mobOpen } from './zones';
 // Kampen gemmes ikke. Helten starter på vej mod sin mob med fuldt liv, og et bossforsøg eller et forsøg i dungeonen i gang er afbrudt (det er gratis at prøve igen).
 
 /** Hæves, når formatet ændres på en måde, der kræver en omskrivning i `migrate`. */
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 
 export interface SavedHero {
   id: string;
@@ -67,6 +67,8 @@ export interface SaveFile {
       load: (string | null)[][]; gotBy: number[]; opened: number; over: number; hero: string;
     };
     dungeon?: { record: number; seen: boolean; attempts: number; last: number; best?: number; bossLeft?: number };
+    /** 20-mobs runs: det bedste trin og antal clears pr. mob. */
+    runs?: { best: Record<string, number>; clears: Record<string, number>; total: number };
     zd?: {
       keys: number; found: number; used: number; won: number; lost: number; scrolls: number; wins: Record<string, number>; relics: Record<string, number>; keystones: Record<string, boolean>;
       /** Core Loop 2.0 (fra version 15): det bedste roll pr. Relic og Keystone, og hvornår intro-dungeonen kan køres igen. */
@@ -123,6 +125,7 @@ export function toSave(s: GameState, at: number, fresh: string[] = []): SaveFile
         up: { ...s.mine.up }, forge: { ...s.mine.forge }, gems: Object.fromEntries(Object.entries(s.mine.gems).map(([k, g]) => [k, { ...g! }])),
         sockets: { ...s.mine.sockets }, found: { ...s.mine.found }, attempts: s.mine.attempts,
       },
+      runs: { best: { ...s.runs.best }, clears: { ...s.runs.clears }, total: s.runs.total },
       lifetime: { ...s.lifetime },
     },
     fresh,
@@ -389,7 +392,48 @@ function migrate(file: Obj): Obj {
     if (LOOP2.on && isObj(file.state)) loop2Migrate(file.state);
     file.v = 15;
   }
+  if (file.v === 15) {
+    // 20-mobs runs og Gold Shop 2.0 (1. dec. 2026): hver mob er et run på 20 mobs, 20/20 afløser kill-kravene, og Elites, Golden Mobs, Ascension,
+    // Mounts og Chests & Shards er sat på pause. Gemmet har fået det bedste trin og antal clears pr. mob. Et gammelt gem regnes om, så intet,
+    // det har åbnet, lukker igen. Omregningen gælder kun spillets egen model (RUNS.on): uden den er feltet bare nyt.
+    if (RUNS.on && isObj(file.state)) runsMigrate(file.state);
+    file.v = 16;
+  }
   return file;
+}
+
+/**
+ * Version 15 → 16: et gem fra før 20-mobs runs. De mobs, kills havde åbnet, er stadig åbne (mobsOpen), og en mob regnes som klaret 20/20, når det,
+ * den åbner, allerede var åbent: zonens næste mob, eller zonens boss, hvis den var slået eller kunne udfordres. Mastery er åben, hvis den var det,
+ * eller hvis en mob regnes som klaret. Shoppens trin regnes om, hvor et trin har fået en ny størrelse, og Lucky Find bliver til Double Drop.
+ * Det, der er sat på pause, bliver liggende i gemmet: heltenes ascensions og stjerner tæller stadig i deres styrke, så intet, de har åbnet, bliver
+ * for svært, mens mount, kister, Shards, Elites og Golden Mobs hverken ses eller virker.
+ */
+function runsMigrate(st: Obj): void {
+  const kills = counts(st.kills), done = new Set(Array.isArray(st.defeated) ? st.defeated.filter((x): x is string => typeof x === 'string') : []);
+  const forced = new Set(Array.isArray(st.mobsOpen) ? st.mobsOpen : []);
+  const open: string[] = [], best: Record<string, number> = {}, clears: Record<string, number> = {};
+  for (const z of ZONES) {
+    if (z.unlockedBy && !done.has(z.unlockedBy)) continue;
+    const was = z.mobs.map((m, i) => i === 0 || forced.has(m.id) || (kills[z.mobs[i - 1]!.id] ?? 0) >= m.unlock);
+    // Zonens boss (og worldens warden, som står efter den) var slået, eller dens kill-krav var klaret.
+    const bossOpen = BOSSES.filter(b => b.zone === z.id).some(b => done.has(b.id) || b.req.every(r => (kills[r.mob] ?? 0) >= r.kills));
+    z.mobs.forEach((m, i) => {
+      if (!was[i]) return;
+      open.push(m.id);
+      if (i < z.mobs.length - 1 ? was[i + 1] : bossOpen) { best[m.id] = RUNS.len; clears[m.id] = 1; }
+    });
+  }
+  st.mobsOpen = open;
+  st.runs = { best, clears, total: Object.keys(clears).length };
+  const m = isObj(st.mastery) ? st.mastery : {};
+  st.mastery = { ...m, open: m.open === true || Object.keys(clears).length > 0 };
+  // Shoppen: Sharpen, Toughen, Boss Slayer og Quick Study har fået større trin, så de købte trin regnes om til det, der giver det samme.
+  const shop = isObj(st.shop) ? { ...st.shop } : {};
+  const OLD: Record<string, number> = { sharpen: 0.03, toughen: 0.03, slayer: 0.04, study: 0.02 };
+  for (const id of Object.keys(OLD)) shop[id] = Math.round((int(shop[id], 0) * OLD[id]!) / shopStep(id as ShopId));
+  shop.ddrop = int(shop.lucky, 0);
+  st.shop = shop;
 }
 
 /** Version 14 → 15: et gem fra før Core Loop 2.0 regnes om til den nye model. */
@@ -434,7 +478,7 @@ function loadAbilities(raw: unknown, s: GameState): void {
   a.earned = Math.max(int(o.earned, 0), a.scrolls);
   a.bought = int(o.bought, 0);
   const from = isObj(o.from) ? o.from : {}, level = isObj(o.level) ? o.level : {};
-  a.from = { chest: int(from.chest, 0), elite: int(from.elite, 0), guard: int(from.guard, 0), boss: int(from.boss, 0), dungeon: int(from.dungeon, 0) };
+  a.from = { chest: int(from.chest, 0), elite: int(from.elite, 0), guard: int(from.guard, 0), boss: int(from.boss, 0), dungeon: int(from.dungeon, 0), zone: int(from.zone, 0) };
   for (const d of ABILITIES) a.level[d.id] = Math.min(abilityMaxLevel(), int(level[d.id], 0));
   syncAbilities(s);
   for (const h of s.heroes) {
@@ -651,6 +695,14 @@ export function fromSave(raw: unknown): { state: GameState; at: number; fresh: s
   if (Array.isArray(st.defeated)) for (const id of st.defeated) if (typeof id === 'string') s.defeated[id] = true;
   s.kills = { ...s.kills, ...counts(st.kills) };
   if (Array.isArray(st.mobsOpen)) for (const id of st.mobsOpen) if (MOBS.some(m => m.id === id)) s.mobsOpen[id as string] = true;
+  // 20-mobs runs: det bedste trin og antal clears pr. mob. De læses før heltene, for de afgør, hvilke mobs der er åbne.
+  {
+    const rn = isObj(st.runs) ? st.runs : {}, known = (raw: unknown, top: number): Record<string, number> =>
+      Object.fromEntries(Object.entries(counts(raw)).filter(([id]) => MOBS.some(m => m.id === id)).map(([id, n]) => [id, Math.min(top, n)]));
+    const clears = known(rn.clears, Infinity), best = known(rn.best, RUNS.len);
+    for (const id of Object.keys(clears)) if (clears[id]! > 0) best[id] = RUNS.len; else delete clears[id];
+    s.runs = { best, clears, total: Math.max(int(rn.total, 0), Object.values(clears).reduce((a, b) => a + b, 0)) };
+  }
   s.gear = loadGear(st.gear);
   // Heltene læses efter de klarede bosser, kills og åbne mobs, så en helt kun kan stå på en mob, der er åben.
   if (Array.isArray(st.heroes) && st.heroes.length) s.heroes = st.heroes.map((h, i) => loadHero(h, i, s));

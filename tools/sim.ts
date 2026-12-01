@@ -69,6 +69,7 @@
 //             --shopstep=sharpen:0.04 (et trin), og --asteep=1.6 (abilities' prisvækst fra level 6).
 //             Hero 2 kommer fra Copper Crusher. Før det deler den ene helt sin tid: --solomine=0.4 er andelen i minen (og den miner, når den står på loftet uden Ascension).
 //             --miner=rotate lader helten med flest ascensions mine, mens den anden indhenter (flest Total Ascensions), og --burrowcd=1200 er Mossy Burrows pause.
+//             20-mobs runs og Gold Shop 2.0 (1. dec. 2026): spillets model siden version 71 og simulatorens standard (--noruns giver Core Loop 2.0 fra før). Flagene står ved blokken "20-mobs runs" længere nede.
 // Botten spiller åbningen i dungeonen og sender derefter en helt ind, når den står til at slå rekorden (dungeonReach).
 // Loggen viser, hvad hver mur krævede: heltens level, gear og ascensions, når en boss bliver klar, og når den falder,
 // og hvor svære mobs i den næste zone er, når zonen åbner.
@@ -88,6 +89,7 @@ import {
   buyMineUp, canBuyMineUp, canForge, forge, forgeCost, forgeLevel, gemBonus, gemValue, mergeCap, mineDamage, mineOpen, mineSpeed, mineUpCost, oreYield, socketGem, socketOpen,
   shopStep, mineUpPrice, type ShopDef, type ShopId, type SlotId,
   canChallengeMineBoss, challengeMineBoss, leaveMine, mineBossClear, mineBossStatus, sendToMine, chestChance, masteryUnlocked, relicValue, stoneValue, type GemId, totalAscensions, zdWait,
+  RUNS, accountPower, runEstimate, setRuns, shopSteps, totalHeroLevels, type RunEstimate,
 } from '../src/core/index';
 
 // ---------- argumenter ----------
@@ -291,7 +293,7 @@ function placeStars(s: GameState): void {
 
 /** Heltens tilstand til loggen: level, gear-tiers, heltens ascension og points sat. */
 function describe(s: GameState, h: Hero): string {
-  return `Lv ${h.level}/${levelCap(h.ascensions)} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · asc ${h.ascensions}${ascensionPending(h) ? ` (+${ascensionPending(h)} venter)` : ''}${h.mount ? ' · rider' : ''} · ${pointsSpent(h)} points · shop ${shopLevels(s)}${abilityNote(s)}${chestTuning.on ? ` · chest L${s.chests.level}` : ''}${loop2 && mineOpen(s) ? ` · mine D${s.mine.depth} forge ${SLOTS.map(sl => forgeLevel(s, sl.id)).join('/')}` : ''}`;
+  return `Lv ${h.level}${runsOn ? '' : '/' + levelCap(h.ascensions)} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · asc ${h.ascensions}${ascensionPending(h) ? ` (+${ascensionPending(h)} venter)` : ''}${h.mount ? ' · rider' : ''} · ${pointsSpent(h)} points · shop ${shopLevels(s)}${abilityNote(s)}${chestTuning.on ? ` · chest L${s.chests.level}` : ''}${loop2 && mineOpen(s) ? ` · mine D${s.mine.depth} forge ${SLOTS.map(sl => forgeLevel(s, sl.id)).join('/')}` : ''}`;
 }
 
 /** Hvor stor en del af et slag heltens Armor tager fra hver Swift-fjende i de åbne zoner (og fra bosser med Swift, der er nået), fx "Spider 12%". */
@@ -321,7 +323,7 @@ function pick<T>(list: T[], n: number): T[][] {
 function setLoadout(s: GameState, h: Hero, score: () => number, set: AbilitySet = 'zones'): void {
   if (!abilitiesUnlocked(s) || h.fight.mode !== 'farm') return;
   const owned = A_IDS.filter(id => s.abilities.level[id] > 0 && (!aOnly || aOnly.includes(id)));
-  const n = Math.min(abilitySlots(h), owned.length), slots = slotsOf(h, set);
+  const n = Math.min(abilitySlots(h, s), owned.length), slots = slotsOf(h, set);
   const put = (c: AbilityId[]) => { for (let i = 0; i < slots.length; i++) slots[i] = c[i] ?? null; };
   let best: AbilityId[] = [], top = -Infinity;
   for (const c of pick(owned, n)) {
@@ -332,7 +334,10 @@ function setLoadout(s: GameState, h: Hero, score: () => number, set: AbilitySet 
   put(best);
   for (const id of best) aUsed.add(id);
 }
-const farmScore = (s: GameState, h: Hero) => () => estimate(s, h, h.target).killsPerMinute;
+/** 20-mobs runs: hvor godt et run på heltens mob går. Et run, der klares, tæller mest, og derefter XP pr. sekund. */
+const runScore = (e: RunEstimate): number => (e.clears ? 1e6 : 0) + e.xp / Math.max(1, e.time);
+const farmRate = (s: GameState, h: Hero): number => (runsOn ? runScore(runEstimate(s, h, h.target)) : estimate(s, h, h.target).killsPerMinute);
+const farmScore = (s: GameState, h: Hero) => () => farmRate(s, h);
 const bossScore = (s: GameState, h: Hero, boss: string) => () => {
   const e = estimate(s, h, boss);
   return e.wins ? 1e6 - e.timeToKill : Number.isFinite(e.damageTaken) ? -e.damageTaken / heroStats(s, h).maxHp : -1e9;
@@ -353,6 +358,7 @@ function spendScrolls(s: GameState): void {
 
 /** Shoppens trin i alt og købt: alle sektioner, også Mining-sektionen (Mining-opgraderingerne for Gold) i Core Loop 2.0. */
 function shopCount(s: GameState): { bought: number; total: number } {
+  if (runsOn) return shopSteps(s);
   const list = SHOP.filter(d => !d.loop2 || loop2), gold = loop2 ? MINE_UPS.filter(u => u.pay === 'gold') : [];
   return {
     bought: list.reduce((n, d) => n + s.shop[d.id], 0) + gold.reduce((n, u) => n + (s.mine.up[u.id] ?? 0), 0),
@@ -445,10 +451,13 @@ const seenPerks = new Set<string>();
  * Efter den første ascension står Repeat last build for det meste, og botten sætter kun de points, der er til overs.
  */
 const PRIORITY = ['might', 'vigor', 'might', 'precision', 'haste', 'ferocity', 'vigor', 'fortune'] as const;
+/** 20-mobs runs: alle seks skills er åbne fra start, og et run handler lige så meget om at holde som om at slå. Rækkefølgen fortsætter, hvor helten slap. */
+const RUN_PRIORITY = ['might', 'vigor', 'might', 'vigor', 'haste', 'might', 'vigor', 'precision', 'ferocity', 'fortune'] as const;
 function placePoints(s: GameState): void {
   for (const h of s.heroes) {
-    for (let i = 0; pointsFree(h) > 0 && SKILLS.some(k => skillRoom(h, k.id) > 0) && i < 500; i++) {
-      addPoint(h, PRIORITY[i % PRIORITY.length]!);
+    const order = runsOn ? RUN_PRIORITY : PRIORITY;
+    for (let i = runsOn ? pointsSpent(h) : 0, n = 0; pointsFree(h) > 0 && SKILLS.some(k => skillRoom(h, k.id) > 0) && n < 500; i++, n++) {
+      addPoint(h, order[i % order.length]!);
     }
   }
 }
@@ -474,7 +483,38 @@ function currentGoal(s: GameState) {
 }
 
 let visits = 0;
+/**
+ * 20-mobs runs: hver helt i zonerne får en mob. Først den mob, der ikke er klaret 20/20 endnu, hvis helten står til at klare den (det åbner den næste).
+ * To ud af tre besøg grinder den ellers gear: den slot, der er længst bagud, på den mob, der dropper den højeste tier af den. Ellers mest XP pr. sekund.
+ */
+function chooseRunTargets(s: GameState): void {
+  visits++;
+  const mobs = openMobs(s), frontier = mobs.filter(m => !((s.runs.clears[m.id] ?? 0) > 0)).at(-1);
+  const taken = new Set<string>();
+  for (const h of s.heroes) {
+    if (h.fight.mode !== 'farm') continue;
+    const hs = heroStats(s, h);
+    const options = mobs.map(m => ({ m, e: runEstimate(s, h, m.id, hs) })).filter(o => o.e.kills > 0);
+    if (!options.length) continue;
+    const kps = (o: (typeof options)[number]): number => o.e.kills / Math.max(1, o.e.time);
+    const drops = (o: (typeof options)[number]): number => (o.e.kills * o.m.drop.chance * hs.lootMult + (o.e.clears ? 1 : 0)) / Math.max(1, o.e.time);
+    let pick = frontier && !taken.has(frontier.id) ? options.find(o => o.m.id === frontier.id && o.e.clears) : undefined;
+    if (!pick && visits % 3 !== 0) {
+      const maxK = Math.max(...options.map(kps));
+      const slots = SLOTS.filter(sl => s.gear[sl.id].best < mergeCap(s, sl.id)).sort((a, b) => s.gear[a.id].best - s.gear[b.id].best);
+      for (const sl of slots) {
+        if (s.heroes.some(x => x !== h && taken.has(x.target) && mobDef(x.target).drop.slot === sl.id)) continue;
+        const c = options.filter(o => o.m.drop.slot === sl.id && kps(o) >= maxK * 0.4).sort((a, b) => b.m.drop.tier - a.m.drop.tier || drops(b) - drops(a))[0];
+        if (c) { pick = c; break; }
+      }
+    }
+    if (!pick) pick = options.reduce((a, b) => (b.e.xp / b.e.time > a.e.xp / a.e.time ? b : a));
+    taken.add(pick.m.id);
+    if (h.target !== pick.m.id) setTarget(s, h, pick.m.id);
+  }
+}
 function chooseTargets(s: GameState) {
+  if (runsOn) { chooseRunTargets(s); return; }
   visits++;
   const mobs = openMobs(s);
   const goal = currentGoal(s);
@@ -650,7 +690,8 @@ if (zdOn) {
 const loop2 = !args.includes('--oldloop');
 const strArg = (name: string): string | undefined => args.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
 const numList = (name: string): number[] | undefined => strArg(name)?.split(',').map(Number);
-const minerPolicy = strArg('miner') ?? 'second';
+// 20-mobs runs: en Hero 2, der holdes på 60 % af den andens level, er den spiller, kurven er sat efter.
+const minerPolicy = strArg('miner') ?? (!args.includes('--noruns') && !args.includes('--oldloop') ? 'rel:0.6' : 'second');
 const noForge = args.includes('--noforge'), mProbe = args.includes('--mprobe');
 const soloShare = flag('solomine', 0.4);
 if (loop2) {
@@ -713,6 +754,61 @@ if (loop2) {
   MINE.rich.gem = flag('richgem', MINE.rich.gem);
   resetZd();
 }
+// ---------- 20-mobs runs ----------
+// --runs tænder modellen (Jacobs plan 1. dec. 2026, RUNS i data.ts): kernen har den slukket, til tallene er målt og godkendt. Den bygger på Core Loop 2.0.
+// Kurven: --rmobs=0,1,2,3.6,4.8,6,7.6,9,10.4 (de ni mobs' power), --rboss=1.7,1.7,0.8,2.2 (bossernes afstand til zonens sidste mob), --rzd=crypt:3.6:4.6:5.1
+// (en Dungeons power; burrow er Mossy Burrow) og --rmine=6,10.5,13.2 (Mine Bosserne). Runnet: --rhp=1.07, --rdmg=1.07 og --rreward=1.07 (pr. level),
+// --rzone=1.6,2 (zonernes mobs: liv og skade), --rxp=1, --rgold=1.12 (Gold pr. trin i power), --rclear=10,0.08 (Clear Bonus: Gold i kills og Key-chance),
+// --rkeys=0.0007 (Key pr. kill), --thl=0.01,0.01 (Total Hero Levels: styrke og Mining) og --rshopkills=5.
+// Shoppen: --rshop=sharpen:12:2.2:2.4 (pris og de to vækstfaktorer), --rstep=sharpen:0.05, --rshoplate=1.1 og --rshopgrow=1.1 (væksten i en potens), --rshopcost=2.
+// Hero 2: --miner=second (i minen fra start), lv:30 (når den har level 30), rel:0.6 (når den har 60 % af den andens level), half og none.
+// --rprobe regner hvert 10. minut ud, hvor stærk hver mob højst måtte være (dens power på Lv 1), for at helten, der fører an, lige kunne klare den 20/20.
+// Modellen er spillets egen siden version 71 (1. dec. 2026). --noruns giver Core Loop 2.0 fra før til sammenligning (--runs er ikke længere nødvendigt).
+const runsOn = !args.includes('--noruns') && !args.includes('--oldloop');
+if (runsOn) {
+  RUNS.mobs = numList('rmobs') ?? RUNS.mobs;
+  RUNS.boss = numList('rboss') ?? RUNS.boss;
+  RUNS.mine = numList('rmine') ?? RUNS.mine;
+  for (const part of strArg('rzd')?.split(',') ?? []) { const [name, r0, r1, boss] = part.split(':'); RUNS.zd[name as ZdId] = [Number(r0), Number(r1), Number(boss)]; }
+  Object.assign(RUNS, {
+    hp: flag('rhp', RUNS.hp), dmg: flag('rdmg', RUNS.dmg), reward: flag('rreward', RUNS.reward), xp: flag('rxp', RUNS.xp), gold: flag('rgold', RUNS.gold),
+    keys: flag('rkeys', RUNS.keys), shopKills: flag('rshopkills', RUNS.shopKills),
+  });
+  { const z = numList('rzone'); if (z?.length === 2) RUNS.zone = { hp: z[0]!, dmg: z[1]! }; }
+  { const c = numList('rclear'); if (c?.length === 2) RUNS.clear = { gold: c[0]!, key: c[1]! }; }
+  { const x = numList('thl'); if (x?.length === 2) RUNS.thl = { power: x[0]!, mining: x[1]! }; }
+  setRuns(true);
+  const sd = (id: string): ShopDef => SHOP.find(d => d.id === id) as ShopDef;
+  for (const part of strArg('rshop')?.split(',') ?? []) { const [id, c, g, l] = part.split(':'); Object.assign(sd(id!), { cost: Number(c), growth: Number(g), late: Number(l ?? g) }); }
+  for (const part of strArg('rstep')?.split(',') ?? []) { const [id, v] = part.split(':'); sd(id!).step = Number(v); }
+  {
+    const lp = flag('rshoplate', 1), gp = flag('rshopgrow', 1), cm = flag('rshopcost', 1);
+    for (const d of SHOP as ShopDef[]) if (d.max > 1) { d.growth = d.growth ** gp; if (d.late) d.late = d.late ** lp; d.cost = Math.round(d.cost * cm); }
+  }
+  resetZd();
+}
+/** 20-mobs runs: clears pr. time, og det første 20/20 clear pr. mob. */
+const rLog = { clears: [] as number[], keys: 0, probe: [] as string[], deaths: [] as number[] };
+const rProbe = args.includes('--rprobe');
+let rProbeAt = 0;
+function probeRuns(s: GameState): void {
+  if (!runsOn || !rProbe || s.time < rProbeAt) return;
+  rProbeAt = s.time + 600 - 1e-6;
+  const h = lead(s), hs = heroStats(s, h), parts: string[] = [];
+  for (const m of MOBS) {
+    let lo = -14, hi = 14;
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) / 2;
+      shift(m, mid);
+      const ok = runEstimate(s, h, m.id, hs).clears;
+      shift(m, -mid);
+      if (ok) lo = mid; else hi = mid;
+    }
+    parts.push(`${m.id}=${(m.power + lo).toFixed(2)}`);
+  }
+  rLog.probe.push(`RPROBE ${Math.round(s.time)} ${parts.join(' ')} lv=${s.heroes.map(x => x.level).join('/')}`);
+}
+
 /** Tidslinjen: første gang hver milepæl nås (sekunder), til sammenligning på tværs af seeds. */
 const T: Record<string, number> = {};
 const tset = (key: string, at?: number): void => { if (!(key in T)) T[key] = Math.round(at ?? s.time); };
@@ -754,6 +850,12 @@ function assignMiners(s: GameState): void {
     if (minerPolicy === 'rotate') {
       const other = s.heroes.find(x => x !== h)!;
       return h.ascensions > other.ascensions || (h.ascensions === other.ascensions && h !== s.heroes[0]);
+    }
+    // 20-mobs runs: lv:N lader Hero 2 farme, til den har level N, og rel:X, til den har andelen X af den andens level. Imens deler helten, der fører an, sin tid.
+    if (minerPolicy.startsWith('lv:') || minerPolicy.startsWith('rel:')) {
+      const other = s.heroes.find(x => x !== L)!;
+      const ready = minerPolicy.startsWith('lv:') ? other.level >= Number(minerPolicy.slice(3)) : other.level >= Number(minerPolicy.slice(4)) * L.level;
+      return h === L ? wanted && !ready && s.time % 1200 < 1200 * soloShare : ready;
     }
     // Mens den nye helt bygges op (asc:N), deler helten, der fører an, stadig sin tid med minen, som før den kom.
     if (minerPolicy.startsWith('asc:') && h === L) return wanted && s.heroes.some(x => x !== h && x.ascensions < Number(minerPolicy.slice(4))) && s.time % 1200 < 1200 * soloShare;
@@ -901,10 +1003,10 @@ function placeKeystones(s: GameState): void {
   for (const h of order) h.keystone = null;
   for (const h of s.heroes) if (h.keystone) free.delete(h.keystone);
   for (const h of order) {
-    let best: KeystoneId | null = null, top = estimate(s, h, h.target).killsPerMinute;
+    let best: KeystoneId | null = null, top = farmRate(s, h);
     for (const id of free) {
       h.keystone = id;
-      const k = estimate(s, h, h.target).killsPerMinute;
+      const k = farmRate(s, h);
       if (k > top || (best === null && k >= top)) { top = k; best = id; }
     }
     h.keystone = best;
@@ -1106,6 +1208,13 @@ function pass(seconds: number): GameEvent[] {
       if (e.t === 'floor' && e.first) tset('floor:' + e.floor);
       if (e.t === 'chest') tset('chest' + s.lifetime.chests);
       if (e.t === 'mineOpen') { tset('mining'); mark(s, '⛏ Mining åbner'); }
+      if (e.t === 'clear') {
+        const hr = Math.floor(s.time / 3600);
+        rLog.clears[hr] = (rLog.clears[hr] ?? 0) + 1;
+        if (e.key) rLog.keys++;
+        if (e.first) { tset('clear:' + e.mob); mark(s, `✔ ${mobDef(e.mob).name} 20/20 første gang (${describe(s, s.heroes.find(x => x.id === e.hero)!)})`); }
+      }
+      if (e.t === 'death') { const hr = Math.floor(s.time / 3600); rLog.deaths[hr] = (rLog.deaths[hr] ?? 0) + 1; }
       if (e.t === 'vein') {
         const hr = Math.floor(s.time / 3600);
         mLog.veins[hr] = (mLog.veins[hr] ?? 0) + 1;
@@ -1181,7 +1290,8 @@ function note(ev: GameEvent[]): string {
       if (next) mark(s, `  ${next.name} åbner: ${next.mobs.map(m => `${m.name} ${estimate(s, h, m.id).difficulty}`).join(' · ')}`);
       if (armorLog) mark(s, `  ${armorShare(s, h)}`);
     }
-    if (e.t === 'mobOpen') mark(s, `  ${mobDef(e.mob).name} åbner (${zoneDef(mobDef(e.mob).zone).name}): ${estimate(s, lead(s), e.mob).difficulty}`);
+    if (e.t === 'mobOpen' && runsOn) { const r = runEstimate(s, lead(s), e.mob); mark(s, `  ${mobDef(e.mob).name} åbner (${zoneDef(mobDef(e.mob).zone).name}): skøn ${r.kills}/${RUNS.len}`); }
+    else if (e.t === 'mobOpen') mark(s, `  ${mobDef(e.mob).name} åbner (${zoneDef(mobDef(e.mob).zone).name}): ${estimate(s, lead(s), e.mob).difficulty}`);
     if (e.t === 'bossLose') bossFails++;
     if (e.t === 'mount') mark(s, `♞ ${mountDef(e.mount).name} Lv ${e.level}${e.from === 'warden' ? ' (fra The Warden)' : ''}`);
     if (e.t === 'mount') why = `${mountDef(e.mount).name} Lv ${e.level}`;
@@ -1253,6 +1363,7 @@ while (s.time < end - 1e-6) {
   assignMiners(s);
   probeMine(s);
   probeBosses(s);
+  probeRuns(s);
 }
 const ms = performance.now() - t0;
 
@@ -1367,6 +1478,16 @@ console.log('T ' + Object.entries(T).map(([k, v]) => `${k}=${v}`).join(' '));
     console.log('ROLLS ' + [...RELICS.map(r => r.id), ...KEYSTONES.map(k => k.id)].map(id => `${id}=${((s.zd.relics as Record<string, number>)[id] ?? 0) > 0 || (s.zd.keystones as Record<string, boolean>)[id] ? Math.round(((s.zd.roll as Record<string, number>)[id] ?? 0) * 100) : -1}`).join(' '));
     for (const line of mLog.probe) console.log(line);
     for (const line of bProbeLog) console.log(line);
+  }
+  if (runsOn) {
+    const r = s.runs;
+    console.log(`\n20-mobs runs · miner: ${minerPolicy} · kurve ${RUNS.mobs.join('/')} · bosser +${RUNS.boss.join('/')} · Lv ×${RUNS.hp}/${RUNS.dmg}/${RUNS.reward} · zone ×${RUNS.zone.hp}/${RUNS.zone.dmg}`);
+    console.log(`  Runs klaret 20/20: ${r.total} · bedste trin: ${MOBS.map(m => `${m.name} ${(r.clears[m.id] ?? 0) > 0 ? '20 ×' + r.clears[m.id] : r.best[m.id] ?? 0}`).join(' · ')}`);
+    console.log(`  Total Hero Levels ${totalHeroLevels(s)} (×${accountPower(s).toFixed(2)}) · Scrolls fra zoner ${s.abilities.from.zone} · Keys fra clears ${rLog.keys}`);
+    console.log('HCLEAR ' + perHour(i => rLog.clears[i] ?? 0));
+    console.log('HDEATH ' + perHour(i => rLog.deaths[i] ?? 0));
+    console.log(`RUNS clears=${r.total} thl=${totalHeroLevels(s)} szone=${s.abilities.from.zone} ckeys=${rLog.keys} best=${MOBS.map(m => ((r.clears[m.id] ?? 0) > 0 ? RUNS.len : r.best[m.id] ?? 0)).join('/')} nclear=${MOBS.map(m => r.clears[m.id] ?? 0).join('/')} points=${s.heroes.map(h => SKILLS.map(k => h.build.points[k.id]).join('.')).join('/')}`);
+    for (const line of rLog.probe) console.log(line);
   }
 }
 console.log(`  Shopkøb (s): ${shopBuys.join(',')}`);

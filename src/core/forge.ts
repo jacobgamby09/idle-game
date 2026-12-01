@@ -1,7 +1,7 @@
 // Mining-tallene, The Forge og Gems (Core Loop 2.0, Jacobs plan 30. nov. 2026). Alt her er fælles for kontoen og regnes uden at kende kampen,
 // så gear, helte og shoppen kan spørge uden at kende minen. Selve minen (årer, dybder og Mine Bosser) ligger i mining.ts, og tallene i data.ts
 // (MINE, MINE_UPS, FORGE og GEMS). Intet af det virker, før LOOP2 er tændt og Mining er åben.
-import { FORGE, GEMS, LOOP2, MAX_TIER, MINE, MINE_UPS, forgeOre, gemDef, mineUpDef, rollValue, type GemId, type MineStat, type MineUpDef, type MineUpId, type SlotId } from './data';
+import { DEPTHS, FORGE, GEMS, LOOP2, MAX_TIER, MINE, MINE_UPS, RUNS, forgeOre, gemDef, mineUpDef, rollValue, shopStep, type GemId, type MineStat, type MineUpDef, type MineUpId, type SlotId } from './data';
 import { rand } from './rng';
 import type { Gem, GameState } from './state';
 
@@ -18,19 +18,31 @@ function added(s: GameState, stat: MineStat): number {
 /** Total Ascensions: summen af alle heltes ascensions. Den giver hele kontoen styrke og Mining-skade (LOOP2.ta) og falder aldrig. */
 export const totalAscensions = (s: GameState): number => s.heroes.reduce((n, h) => n + h.ascensions, 0);
 /** Hvad Total Ascensions ganger alle heltes Damage og Health med. 1 uden Core Loop 2.0. */
-export const accountPower = (s: GameState): number => (LOOP2.on ? 1 + LOOP2.ta.power * totalAscensions(s) : 1);
-/** Skade pr. hug: hvert level af Pickaxe Power ganger den, og Total Ascensions lægger til. */
+export const accountPower = (s: GameState): number =>
+  (RUNS.on ? 1 + RUNS.thl.power * accountLevels(s) : LOOP2.on ? 1 + LOOP2.ta.power * totalAscensions(s) : 1);
+/** Total Hero Levels (20-mobs runs): summen af alle heltes levels. Den afløser Total Ascensions, mens Ascension er på pause. */
+export const totalHeroLevels = (s: GameState): number => s.heroes.reduce((n, h) => n + h.level, 0);
+/** Om kontoens bonus fra Total Hero Levels er åben: den kommer med Hero 2 (den første Mine Boss). */
+export const accountOpen = (s: GameState): boolean => s.heroes.length > 1 || !!s.defeated[DEPTHS[0]!.boss.id];
+/** De levels, kontoens bonus regnes af: 0, til den er åben. */
+const accountLevels = (s: GameState): number => (accountOpen(s) ? totalHeroLevels(s) : 0);
+/** Skade pr. hug: hvert level af Pickaxe Power ganger den, og Total Ascensions (eller Total Hero Levels) lægger til. */
 export function mineDamage(s: GameState): number {
-  let m = MINE.base.damage * (1 + LOOP2.ta.mining * totalAscensions(s));
+  let m = MINE.base.damage * (RUNS.on ? 1 + RUNS.thl.mining * accountLevels(s) : 1 + LOOP2.ta.mining * totalAscensions(s));
   for (const d of MINE_UPS) if (d.stat === 'power') m *= Math.pow(1 + d.step, s.mine.up[d.id] ?? 0);
   return m;
 }
 /** Hug pr. sekund. */
 export const mineSpeed = (s: GameState): number => MINE.base.speed + added(s, 'speed');
 /** Hvad en åres Ore ganges med. */
-export const oreYield = (s: GameState): number => 1 + added(s, 'yield');
+// Gold Shop 2.0: Ore Cart lægger til Ore Yield, og Vein Radar til chancen for Rich Veins og Geodes. Uden køb er tillæggene 0.
+export const oreYield = (s: GameState): number => 1 + added(s, 'yield') + shopStep('cart') * (s.shop.cart ?? 0);
 /** Chancen for, at den næste åre er en Rich Vein. */
-export const richChance = (s: GameState): number => MINE.rich.chance + added(s, 'rich');
+export const richChance = (s: GameState): number => MINE.rich.chance + added(s, 'rich') + shopStep('radar') * (s.shop.radar ?? 0);
+/** Chancen for, at den næste åre er en Crystal Geode. */
+export const geodeChance = (s: GameState): number => MINE.geode.chance + shopStep('radar') * RUNS.radarGeode * (s.shop.radar ?? 0);
+/** Sekunder mellem to årer. Miner's Stride gør turen kortere. */
+export const mineWalkTime = (s: GameState): number => Math.max(0.1, MINE.walk - shopStep('mstride') * (s.shop.mstride ?? 0));
 /** Chancen for en Gem fra en almindelig åre. */
 export const gemChance = (s: GameState): number => MINE.gem * (1 + added(s, 'gem'));
 /** Pickaxe Crit: chancen for et kritisk hug, og hvad det ganger med (faktoren vokser med opgraderingens level). */
@@ -64,6 +76,8 @@ export const mineUpMaxed = (s: GameState, id: MineUpId): boolean => (s.mine.up[i
 /** Et level, der koster en Ore fra en dybde, der ikke er åben endnu, kan ikke købes. */
 export function canBuyMineUp(s: GameState, id: MineUpId): boolean {
   if (!mineOpen(s) || mineUpMaxed(s, id)) return false;
+  // 20-mobs runs: Mining-sektionen i shoppen har sine egne fire upgrades, så dem, der kopierede Ore-opgraderingerne for Gold, kan ikke købes.
+  if (RUNS.on && mineUpDef(id).pay === 'gold') return false;
   const c = mineUpCost(s, id);
   return c.ore < 0 ? s.gold.gte(c.amount) : c.ore < s.mine.depth && (s.mine.ores[c.ore] ?? 0) >= c.amount;
 }
@@ -92,7 +106,8 @@ export function mergeCap(s: GameState, slot: SlotId): number {
 export function forgeCost(s: GameState, slot: SlotId): { ore: number; amount: number; gold: number } | null {
   const lv = forgeLevel(s, slot);
   if (lv >= FORGE.max) return null;
-  return { ore: forgeOre(lv + 1), amount: FORGE.ore[lv]!, gold: FORGE.gold[lv]! };
+  // Forge Craft (Gold Shop 2.0) gør Ore-prisen lavere.
+  return { ore: forgeOre(lv + 1), amount: Math.ceil(FORGE.ore[lv]! * (1 - shopStep('craft') * (s.shop.craft ?? 0))), gold: FORGE.gold[lv]! };
 }
 export function canForge(s: GameState, slot: SlotId): boolean {
   const c = mineOpen(s) ? forgeCost(s, slot) : null;
