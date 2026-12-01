@@ -51,6 +51,24 @@
 //             --frooms=10 er rum pr. Floor, --ftheme=1 flytter, hvor i rækken af temaer en zone starter, og --fanchor=12:56,14:68 flytter ankerpunkter (Floor:gammelt floor).
 //   --blocks  den gamle dungeon til sammenligning: 100 enkeltkampe med en vogter på hvert 10. (--dbase, --dlin, --dquad, --dguard, --drest og --dheal hører til den).
 //   --nodungeon  botten går aldrig i dungeonen, og alle systemer er åbne fra start med de gamle krav slået fra (til sammenligning).
+//   Core Loop 2.0 er spillets og simulatorens model siden 1. dec. 2026 (--oldloop giver modellen fra før: The Spire, Bounties og kister på en timer).
+//   Core Loop 2.0 (Jacobs plan 30. nov. 2026): The Spire er væk, Bounties ligger på hylden, og systemerne åbnes af zonerne og
+//             intro-dungeonen Mossy Burrow (Shop efter --shopkills=10 kills, Abilities, Hero 2 og Mining ved den første sejr i Mossy Burrow, Ascension ved Meadow Brute).
+//             Kister er en chance pr. møde (--cchance=0.0035, --cscoutc=0.0007 pr. trin af Scout, den første efter --cfirstkill=25 kills), Relics og Keystones har
+//             Roll Ranges (--rollcurve=1.35), og Mining er kontoens: --miner=second|none|half|after:90|asc:2 vælger, hvornår helten, der ikke fører an, står i minen.
+//             --burrow=1,2,2.5 og --burrowhp=1.2,4,1.2 er Mossy Burrows power (første rum, sidste rum, boss) og faktorer (rum-liv, boss-liv, boss-skade).
+//             Minen: --veinhp=40, --veingrow=8, --minewalk=1.5, --minedmg=5, --minespeed=0.8, --rich=0.04, --geode=0.001, --gemchance=0.0015, --wallhp=3, --mwall=3,3,1.5,
+//             --mboss=7.5,13,13.7 (Mine Bossernes power), --mbosshp=6, --mbossdmg=1, --mveins=150,400,1000, --mmargin=0.3, --mupcost=1 og --bandgrow=2 (Ore-priserne).
+//             Forge: --forgestep=0.04, --forgeore=1 og --forgegold=1 ganger priserne, --nocap fjerner loftet på T5, og --noforge lader botten være.
+//             --mprobe regner hvert 10. minut ud, hvor stærk hver Mine Boss og Mossy Burrow højst måtte være, for at den bedste helt lige kunne klare dem,
+//             og --bprobe, hvor mange trin stærkere hver af zonernes bosser måtte være.
+//             Kurven (1. dec. 2026): --l2mobs=0,1,2,4.5,6.5,8.5,11,13.2,15.4 (de ni mobs' power), --l2boss=-0.3,-0.3,0,0.3 (trin oven i pr. boss), --l2zd=crypt:3.5:4.5:5 (en Dungeons power),
+//             --l2xp=0.25 og --l2cap=20,25 (ascensionens XP og de to første lofter), --l2gold=1.08 (Gold pr. trin i power), --l2golden=6, --l2chest=10,
+//             --l2chestshard=30, --ta=0.05 og --tam=0.05 (Total Ascensions: styrke og Mining).
+//             Shoppen (1. dec. 2026, seks sektioner): --l2unlocks=120,600 (Elites og Golden Mobs), --shoplate=1.1 og --shopgrow=1.1 (prisvæksten i en potens),
+//             --shopstep=sharpen:0.04 (et trin), og --asteep=1.6 (abilities' prisvækst fra level 6).
+//             Hero 2 kommer fra Copper Crusher. Før det deler den ene helt sin tid: --solomine=0.4 er andelen i minen (og den miner, når den står på loftet uden Ascension).
+//             --miner=rotate lader helten med flest ascensions mine, mens den anden indhenter (flest Total Ascensions), og --burrowcd=1200 er Mossy Burrows pause.
 // Botten spiller åbningen i dungeonen og sender derefter en helt ind, når den står til at slå rekorden (dungeonReach).
 // Loggen viser, hvad hver mur krævede: heltens level, gear og ascensions, når en boss bliver klar, og når den falder,
 // og hvor svære mobs i den næste zone er, når zonen åbner.
@@ -66,6 +84,10 @@ import {
   DUNGEON, DUNGEON_UNLOCKS, ascensionUnlocked, canEnterDungeon, dungeonReach, dungeonRunner, dungeonStart, endOpening, enterDungeon, floorAnchor, floorClear, floorDef, floorEnemyId, floorRooms, resetFloors, roomKey, setFloorModel, setSoloModel, shopUnlocked,
   KEYSTONES, RELICS, ZD, ZDUNGEONS, autoOpen, enterDelve, setAuto, setZoneDungeons, resetZd, zdClear, zdCollected, zdDef, zdOpen, zdWins, type KeystoneId, type ZdId, startOpening, unlockFloor,
   type DungeonUnlockId, type GameEvent, type GameState, type Hero,
+  BURROW, CHARM, DEPTHS, FORGE, GEMS, LOOP2, MINE, MINE_UPS, ORES, resetMineBosses, setLoop2, zdFree, zdUniques, depthDef, forgeOre,
+  buyMineUp, canBuyMineUp, canForge, forge, forgeCost, forgeLevel, gemBonus, gemValue, mergeCap, mineDamage, mineOpen, mineSpeed, mineUpCost, oreYield, socketGem, socketOpen,
+  shopStep, mineUpPrice, type ShopDef, type ShopId, type SlotId,
+  canChallengeMineBoss, challengeMineBoss, leaveMine, mineBossClear, mineBossStatus, sendToMine, chestChance, masteryUnlocked, relicValue, stoneValue, type GemId, totalAscensions, zdWait,
 } from '../src/core/index';
 
 // ---------- argumenter ----------
@@ -158,7 +180,7 @@ if (goldGrowth !== CURVE.goldGrowth) for (const m of MOBS) (m as { gold: number 
 // Abilities og Scrolls (slået fra i spillet).
 const aOn = !args.includes('--noabilities');
 abilityTuning.on = aOn;
-const aMax = flag('amax', ABILITY.maxLevel);
+const aMax = flag('amax', !args.includes('--oldloop') ? ABILITY.loop2.maxLevel : ABILITY.maxLevel);
 const aOnly = args.find(a => a.startsWith('--aonly='))?.split('=')[1]?.split(',') as AbilityId[] | undefined;
 ABILITY.cost = flag('acost', ABILITY.cost);
 ABILITY.buy = flag('abuy', ABILITY.buy);
@@ -236,10 +258,12 @@ const lastLevelUp = new Map<string, number>();
  */
 function tryAscend(s: GameState): void {
   for (const h of s.heroes) {
+    if (!neverAscend && h.fight.mode === 'mine' && !h.fight.boss && h.level >= levelCap(h.ascensions) && ascensionUnlocked(s)) leaveMine(s, h);
     if (neverAscend || !canAscend(h)) continue;
     if (BOSSES.some(b => bossStatus(s, b.id) === 'ready' && estimate(s, h, b.id).wins)) continue;
     const from = h.level, was = h.ascensions;
     if (!ascend(s, h)) continue;
+    tset('asc1');
     lastLevelUp.set(h.id, s.time);
     mark(s, `${h.name} ascender fra Lv ${from}: Ascension ${was} → ${h.ascensions}, loft ${levelCap(h.ascensions)}, XP ×${xpBoost(h).toFixed(2)}`);
   }
@@ -267,7 +291,7 @@ function placeStars(s: GameState): void {
 
 /** Heltens tilstand til loggen: level, gear-tiers, heltens ascension og points sat. */
 function describe(s: GameState, h: Hero): string {
-  return `Lv ${h.level}/${levelCap(h.ascensions)} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · asc ${h.ascensions}${ascensionPending(h) ? ` (+${ascensionPending(h)} venter)` : ''}${h.mount ? ' · rider' : ''} · ${pointsSpent(h)} points · shop ${shopLevels(s)}${abilityNote(s)}${chestTuning.on ? ` · chest L${s.chests.level}` : ''}`;
+  return `Lv ${h.level}/${levelCap(h.ascensions)} · W${s.gear.weapon.best} A${s.gear.armor.best} Am${s.gear.amulet.best} S${s.gear.shield.best} · asc ${h.ascensions}${ascensionPending(h) ? ` (+${ascensionPending(h)} venter)` : ''}${h.mount ? ' · rider' : ''} · ${pointsSpent(h)} points · shop ${shopLevels(s)}${abilityNote(s)}${chestTuning.on ? ` · chest L${s.chests.level}` : ''}${loop2 && mineOpen(s) ? ` · mine D${s.mine.depth} forge ${SLOTS.map(sl => forgeLevel(s, sl.id)).join('/')}` : ''}`;
 }
 
 /** Hvor stor en del af et slag heltens Armor tager fra hver Swift-fjende i de åbne zoner (og fra bosser med Swift, der er nået), fx "Spider 12%". */
@@ -280,7 +304,7 @@ function armorShare(s: GameState, h: Hero): string {
 
 // ---------- Abilities ----------
 const A_IDS = ABILITIES.map(a => a.id);
-const A_SHORT: Record<AbilityId, string> = { power: 'P', flurry: 'F', wind: 'W', bash: 'B', lust: 'L' };
+const A_SHORT: Record<AbilityId, string> = { power: 'P', flurry: 'F', wind: 'W', bash: 'B', lust: 'L', execute: 'X', rush: 'R', skin: 'S', plunder: 'G' };
 /** Abilities, botten har haft i et slot. Kun dem bruger den Scrolls på. */
 const aUsed = new Set<AbilityId>();
 const aLog = { series: [] as number[], bossWith: [] as string[] };
@@ -323,10 +347,18 @@ function spendScrolls(s: GameState): void {
     if (!options.length) break;
     const id = options[0]!, had = s.abilities.level[id];
     upgradeAbility(s, id);
-    if (!had) mark(s, `✦ ${ABILITIES.find(a => a.id === id)!.name} købt for ${ABILITY.buy} Scrolls`);
+    if (!had) { mark(s, `✦ ${ABILITIES.find(a => a.id === id)!.name} låst op for Scrolls`); tset('ab:' + id); }
   }
 }
 
+/** Shoppens trin i alt og købt: alle sektioner, også Mining-sektionen (Mining-opgraderingerne for Gold) i Core Loop 2.0. */
+function shopCount(s: GameState): { bought: number; total: number } {
+  const list = SHOP.filter(d => !d.loop2 || loop2), gold = loop2 ? MINE_UPS.filter(u => u.pay === 'gold') : [];
+  return {
+    bought: list.reduce((n, d) => n + s.shop[d.id], 0) + gold.reduce((n, u) => n + (s.mine.up[u.id] ?? 0), 0),
+    total: list.reduce((n, d) => n + d.max, 0) + gold.reduce((n, u) => n + u.max, 0),
+  };
+}
 /** Shoppens levels i rækkefølge, fx "4/2/1/6/3/3" (Stride, Recovery, Rest, Bounty, Sharpen, Toughen, og så Treasure). Engangskøbene er ikke med. */
 const shopLevels = (s: GameState): string => SHOP.filter(d => d.section !== 'unlocks').map(d => s.shop[d.id]).join('/');
 
@@ -363,12 +395,17 @@ function buyShopUpgrades(s: GameState): void {
   if (noShop) return;
   if (unlockSave && !buyUnlocks(s)) return;
   for (;;) {
-    const options = SHOP.filter(d => d.section !== 'unlocks' && canBuyShop(s, d.id)).sort((a, b) => shopCost(s, a.id) - shopCost(s, b.id));
+    const options = SHOP.filter(d => d.section !== 'unlocks' && canBuyShop(s, d.id)).map(d => ({ cost: shopCost(s, d.id), buy: () => { buyShop(s, d.id); } }));
+    // Core Loop 2.0: Mining-sektionen i shoppen koster Gold og konkurrerer med resten.
+    if (loop2) for (const u of MINE_UPS) if (u.pay === 'gold' && canBuyMineUp(s, u.id)) options.push({ cost: mineUpCost(s, u.id).amount, buy: () => { buyMineUp(s, u.id); } });
+    // The Forge koster både Ore og Gold. Den står i samme kø som shoppen efter sin pris i Gold, så shoppens små køb ikke æder alt Gold fra den.
+    if (loop2 && !noForge) for (const sl of SLOTS) if (canForge(s, sl.id)) options.push({ cost: forgeCost(s, sl.id)!.gold, buy: () => { forgeSlot(s, sl.id); } });
+    options.sort((a, b) => a.cost - b.cost);
     // Uden opsparing købes et engangskøb, når det er det billigste, der er råd til.
     const kind = unlockSave ? undefined : (['elite', 'golden'] as const).find(k => unlockShown(s, k) && canBuyShop(s, RARE[k].unlock));
-    if (kind && (!options.length || shopCost(s, RARE[kind].unlock) <= shopCost(s, options[0]!.id))) { buyUnlock(s, kind); continue; }
+    if (kind && (!options.length || shopCost(s, RARE[kind].unlock) <= options[0]!.cost)) { buyUnlock(s, kind); continue; }
     if (!options.length) break;
-    buyShop(s, options[0]!.id);
+    options[0]!.buy();
     shopBuys.push(Math.round(s.time));
   }
 }
@@ -448,7 +485,7 @@ function chooseTargets(s: GameState) {
   // Ellers står kæden stille for en bot, der aldrig kommer forbi Slime, og Hero 2 kommer aldrig.
   const step = noBounty ? undefined : s.bounties.slots.find(b => b && b.chain !== undefined && b.kind === 'mob' && !bountyDone(s, b));
   for (const h of s.heroes) {
-    if (h.fight.mode === 'boss') continue;
+    if (h.fight.mode === 'boss' || h.fight.mode === 'mine') continue;
     const hs = heroStats(s, h);
     const options = mobs
       .map(m => ({ m, e: estimate(s, h, m.id, hs) }))
@@ -502,6 +539,7 @@ function tryBosses(s: GameState) {
     const hero = s.heroes
       .filter(h => h.fight.mode !== 'boss' && h.fight.phase !== 'dead')
       .find(h => { setLoadout(s, h, bossScore(s, h, b.id)); return estimate(s, h, b.id).wins; });
+    if (hero?.fight.mode === 'mine' && !hero.fight.boss) leaveMine(s, hero);
     if (hero && challenge(s, hero, b.id) && aOn) aLog.bossWith.push(`${b.name}: ${hero.abilities.filter(Boolean).join(', ') || 'ingen'}`);
   }
 }
@@ -607,6 +645,232 @@ if (zdOn) {
   if (zNoRelic) for (const r of RELICS) { (r as { base: number }).base = 0; (r as { step: number }).step = 0; }
   setZoneDungeons(true);
 }
+// ---------- Core Loop 2.0 ----------
+// Core Loop 2.0 er spillets model (1. dec. 2026). --oldloop giver modellen fra før (The Spire, Bounties og kister på en timer) til sammenligning.
+const loop2 = !args.includes('--oldloop');
+const strArg = (name: string): string | undefined => args.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
+const numList = (name: string): number[] | undefined => strArg(name)?.split(',').map(Number);
+const minerPolicy = strArg('miner') ?? 'second';
+const noForge = args.includes('--noforge'), mProbe = args.includes('--mprobe');
+const soloShare = flag('solomine', 0.4);
+if (loop2) {
+  // Kurven sættes, før kontakten tændes: den lægges oven i spillets tal i samme øjeblik.
+  LOOP2.mobs = numList('l2mobs') ?? LOOP2.mobs;
+  LOOP2.boss = numList('l2boss') ?? LOOP2.boss;
+  Object.assign(LOOP2.gold, { growth: flag('l2gold', LOOP2.gold.growth), golden: flag('l2golden', LOOP2.gold.golden), chest: flag('l2chest', LOOP2.gold.chest), chestShard: flag('l2chestshard', LOOP2.gold.chestShard) });
+  { const c = numList('l2cap'); Object.assign(LOOP2.asc, { xp: flag('l2xp', LOOP2.asc.xp), cap: c?.[0] ?? LOOP2.asc.cap, capNext: c?.[1] ?? LOOP2.asc.capNext }); }
+  Object.assign(LOOP2.ta, { power: flag('ta', LOOP2.ta.power), mining: flag('tam', LOOP2.ta.mining) });
+  for (const t of strArg('l2zd')?.split(',') ?? []) {
+    const [name, r0, r1, boss] = t.split(':') as [string, string, string, string];
+    LOOP2.zd[name as ZdId] = [Number(r0), Number(r1), Number(boss)];
+  }
+  BURROW.cooldown = flag('burrowcd', BURROW.cooldown ?? 0);
+  // Shoppen: --l2unlocks=120,600 (Elites og Golden Mobs), --shoplate=1.1 opløfter væksten fra trin 3 i en potens (alle skalerende upgrades, også Mining-sektionen),
+  // --shopgrow=1.1 gør det samme ved væksten til trin 2, og --shopstep=sharpen:0.04,bounty:0.06 flytter et trin.
+  { const u = numList('l2unlocks'); if (u?.length === 2) { LOOP2.shop.elites = { cost: u[0]! }; LOOP2.shop.goldens = { cost: u[1]! }; } }
+  for (const t of strArg('shopstep')?.split(',') ?? []) { const [id, v] = t.split(':') as [ShopId, string]; LOOP2.shop[id] = { ...LOOP2.shop[id], step: Number(v) }; }
+  ABILITY.loop2.steep = flag('asteep', ABILITY.loop2.steep);
+  setLoop2(true);
+  {
+    const lp = flag('shoplate', 1), gp = flag('shopgrow', 1);
+    const bend = (d: { max: number; growth: number; late?: number }) => { if (d.max > 1) { d.growth = d.growth ** gp; if (d.late) d.late = d.late ** lp; } };
+    if (lp !== 1 || gp !== 1) { for (const d of SHOP as ShopDef[]) bend(d); for (const d of MINE_UPS) if (d.pay === 'gold') bend(d as { max: number; growth: number; late?: number }); }
+    for (const t of strArg('shopstep')?.split(',') ?? []) { const [id, v] = t.split(':') as [ShopId, string]; (SHOP.find(d => d.id === id) as ShopDef).step = Number(v); }
+  }
+  LOOP2.shopKills = flag('shopkills', LOOP2.shopKills);
+  Object.assign(LOOP2.chest, { chance: flag('cchance', LOOP2.chest.chance), first: flag('cfirstkill', LOOP2.chest.first) });
+  (SHOP.find(d => d.id === 'scout') as ShopDef).step = flag('cscoutc', shopStep('scout'));
+  LOOP2.curve = flag('rollcurve', LOOP2.curve);
+  const bp = numList('burrow'), bt = numList('burrowhp');
+  if (bp?.length === 3) { BURROW.rooms = [bp[0]!, bp[1]!]; BURROW.boss = bp[2]!; }
+  if (bt?.length === 3) BURROW.tune = { roomHp: bt[0]!, bossHp: bt[1]!, bossDmg: bt[2]! };
+  BURROW.scrolls = flag('burrowscrolls', BURROW.scrolls);
+  BURROW.bonus = flag('burrowbonus', BURROW.bonus ?? 0);
+  CHARM.chance = flag('charm', CHARM.chance);
+  Object.assign(MINE, { walk: flag('minewalk', MINE.walk), hp: flag('veinhp', MINE.hp), hpGrowth: flag('veingrow', MINE.hpGrowth), gem: flag('gemchance', MINE.gem), margin: flag('mmargin', MINE.margin) });
+  Object.assign(MINE.base, { damage: flag('minedmg', MINE.base.damage), speed: flag('minespeed', MINE.base.speed) });
+  MINE.rich.chance = flag('rich', MINE.rich.chance);
+  MINE.geode.chance = flag('geode', MINE.geode.chance);
+  MINE.wall.hp = flag('wallhp', MINE.wall.hp);
+  Object.assign(MINE.boss, { hp: flag('mbosshp', MINE.boss.hp), dmg: flag('mbossdmg', MINE.boss.dmg) });
+  const mb = numList('mboss'), mv = numList('mveins'), mw = numList('mwall');
+  DEPTHS.forEach((d, i) => {
+    if (mw?.[i] !== undefined) (d as { wall?: number }).wall = mw[i]!;
+    if (mb?.[i] !== undefined) d.boss.power = mb[i]!;
+    if (mv?.[i] !== undefined) (d as { veins: number }).veins = mv[i]!;
+  });
+  resetMineBosses();
+  FORGE.step = flag('forgestep', FORGE.step);
+  FORGE.ore = FORGE.ore.map(x => Math.round(x * flag('forgeore', 1)));
+  FORGE.gold = FORGE.gold.map(x => Math.round(x * flag('forgegold', 1)));
+  if (args.includes('--nocap')) FORGE.caps = [[0, MAX_TIER]];
+  for (const d of MINE_UPS) if (d.pay === 'ore') Object.assign(d, { cost: d.cost * flag('mupcost', 1) });
+  { const bc = numList('bandcost'); if (bc?.length === 3) MINE.bandCost = bc; }
+  // --forgeband=1,2,3 ganger Forge-prisen i Ore pr. bånd (Copper, Iron, Deepstone), --gemstep=0.1 er Gem Finds trin, og --richgem=3 er Rich Veins faktor på Gem-chancen.
+  const fb = numList('forgeband');
+  if (fb?.length === 3) FORGE.ore = FORGE.ore.map((x, i) => Math.round(x * fb[forgeOre(i + 1)]!));
+  for (const d of MINE_UPS) if (d.stat === 'gem') (d as { step: number }).step = flag('gemstep', d.step);
+  MINE.rich.gem = flag('richgem', MINE.rich.gem);
+  resetZd();
+}
+/** Tidslinjen: første gang hver milepæl nås (sekunder), til sammenligning på tværs af seeds. */
+const T: Record<string, number> = {};
+const tset = (key: string, at?: number): void => { if (!(key in T)) T[key] = Math.round(at ?? s.time); };
+/** Mining: tællere pr. time og Mine Bossernes forsøg. */
+const mLog = { veins: [] as number[], ore: [] as number[][], tries: [0, 0, 0], fails: [] as string[], est: [] as string[], capped: {} as Record<string, number>, probe: [] as string[] };
+
+/** Om der er noget at mine efter på en dybde: Ore til dybdens køb (opgraderinger og The Forge) eller årer til dens boss. */
+function mineNeed(s: GameState, d: number): boolean {
+  const i = d - 1;
+  let need = 0;
+  for (const u of MINE_UPS) {
+    if (u.pay !== 'ore') continue;
+    for (let n = Math.max(s.mine.up[u.id] ?? 0, u.band! * i); n < Math.min(u.max, u.band! * d); n++) need += mineUpPrice(u, n).amount;
+  }
+  if (!noForge) for (const sl of SLOTS) for (let lv = Math.max(forgeLevel(s, sl.id), i === 0 ? 0 : FORGE.bands[i - 1]!); lv < FORGE.bands[i]!; lv++) need += FORGE.ore[lv]!;
+  return (s.mine.ores[i] ?? 0) < need || (s.mine.veins[i] ?? 0) < depthDef(d).veins;
+}
+/** Den dybde, en helt i minen skal stå på: den laveste åbne dybde, hvor der stadig er noget at mine efter. Ellers den dybeste. */
+function mineTarget(s: GameState): number {
+  for (let d = 1; d <= s.mine.depth; d++) if (mineNeed(s, d)) return d;
+  return s.mine.depth;
+}
+/**
+ * Hvem står i minen. Med én helt (før Copper Crusher) deler den sin tid: en andel af hver tyvende minut (--solomine), og hele tiden, mens den står på loftet
+ * uden at kunne ascende, så længe der er noget at mine efter. Med to helte bestemmer --miner: second (helten, der ikke fører an, altid), rotate (helten med flest
+ * ascensions miner, mens den anden indhenter), half (hver anden halve time), after:N (efter N minutter) og asc:N (når den har N ascensions).
+ */
+function assignMiners(s: GameState): void {
+  if (!loop2 || !mineOpen(s)) return;
+  const L = lead(s), depth = mineTarget(s);
+  const wanted = Array.from({ length: s.mine.depth }, (_, i) => i + 1).some(d => mineNeed(s, d));
+  const want = (h: Hero): boolean => {
+    if (minerPolicy === 'none') return false;
+    if (s.heroes.length < 2) {
+      if (!wanted) return false;
+      if (h.level >= levelCap(h.ascensions) && !ascensionUnlocked(s)) return true;
+      return s.time % 1200 < 1200 * soloShare;
+    }
+    if (minerPolicy === 'rotate') {
+      const other = s.heroes.find(x => x !== h)!;
+      return h.ascensions > other.ascensions || (h.ascensions === other.ascensions && h !== s.heroes[0]);
+    }
+    // Mens den nye helt bygges op (asc:N), deler helten, der fører an, stadig sin tid med minen, som før den kom.
+    if (minerPolicy.startsWith('asc:') && h === L) return wanted && s.heroes.some(x => x !== h && x.ascensions < Number(minerPolicy.slice(4))) && s.time % 1200 < 1200 * soloShare;
+    if (h === L) return false;
+    if (minerPolicy === 'half') return Math.floor(s.time / 1800) % 2 === 1;
+    if (minerPolicy.startsWith('after:')) return s.time >= Number(minerPolicy.slice(6)) * 60;
+    if (minerPolicy.startsWith('asc:')) return h.ascensions >= Number(minerPolicy.slice(4));
+    return true;
+  };
+  for (const h of s.heroes) {
+    const f = h.fight;
+    if (want(h)) {
+      if (f.mode === 'farm' || (f.mode === 'mine' && !f.boss && h.mine !== depth)) { h.auto = null; sendToMine(s, h, depth); }
+    } else if (f.mode === 'mine' && !f.boss) leaveMine(s, h);
+  }
+}
+/** Løfter et slots Forge Level og fører tidslinjen. */
+function forgeSlot(s: GameState, id: SlotId): void {
+  if (!forge(s, id)) return;
+  const lv = forgeLevel(s, id);
+  tset(`forge${lv}first`);
+  if (SLOTS.every(x => forgeLevel(s, x.id) >= lv)) { tset(`forge${lv}all`); mark(s, `⚒ Forge Lv ${lv} i alle slots`); }
+}
+/** Bruger Ore: det billigste køb først, på tværs af Mining-opgraderinger og The Forge (som også koster Gold). Og sætter Gems i de åbne Sockets. */
+const GEM_ORDER: GemId[] = ['sapphire', 'topaz', 'ruby', 'amethyst', 'emerald'];
+function spendOre(s: GameState): void {
+  if (!loop2 || !mineOpen(s)) return;
+  for (let n = 0; n < 200; n++) {
+    const options: { ore: number; buy: () => void }[] = [];
+    for (const u of MINE_UPS) if (u.pay === 'ore' && canBuyMineUp(s, u.id)) options.push({ ore: mineUpCost(s, u.id).amount, buy: () => { buyMineUp(s, u.id); } });
+    if (!noForge) for (const sl of SLOTS) if (canForge(s, sl.id)) options.push({ ore: forgeCost(s, sl.id)!.amount, buy: () => { forgeSlot(s, sl.id); } });
+    if (!options.length) break;
+    options.sort((a, b) => a.ore - b.ore)[0]!.buy();
+  }
+  // Gems: en slags pr. Socket, efter en fast rækkefølge (crit kun, når helten kan critte).
+  const open = SLOTS.filter(sl => socketOpen(s, sl.id)), crit = heroStats(s, lead(s)).critChance > 0 || !!s.mine.gems.topaz;
+  const have = GEM_ORDER.filter(id => s.mine.gems[id] && (id !== 'ruby' || crit));
+  open.forEach((sl, i) => { const id = have[i] ?? null; if (s.mine.sockets[sl.id] !== id) socketGem(s, sl.id, id); });
+}
+/** Mine Bosserne: når der er minet nok årer, tager den helt, der står bedst, et forsøg, hvis skønnet giver margin nok. */
+function tryMineBosses(s: GameState): void {
+  if (!loop2 || !mineOpen(s)) return;
+  for (const d of DEPTHS) {
+    const st = mineBossStatus(s, d.depth);
+    if (st !== 'ready') continue;
+    let best: { h: Hero; left: number; wall: number } | null = null;
+    for (const h of s.heroes) {
+      if (h.fight.phase === 'dead' || h.fight.mode === 'boss' || h.fight.mode === 'dungeon') continue;
+      setLoadout(s, h, () => mineBossClear(s, h, d.depth).left);
+      const c = mineBossClear(s, h, d.depth);
+      if (!best || c.left > best.left) best = { h, ...c };
+    }
+    if (!(`mready${d.depth}` in T) && best) { tset(`mready${d.depth}`); mLog.est.push(`${d.depth}:${best.left.toFixed(2)}:${Math.round(best.wall)}s`); mark(s, `⛏ ${d.boss.name} kan udfordres: skøn ${(best.left * 100).toFixed(0)} % liv tilbage, barrikaden ${Math.round(best.wall)} s`); }
+    if (!best || best.left < MINE.margin || !canChallengeMineBoss(s, best.h, d.depth)) continue;
+    const who = best.h, wall = best.wall;
+    if (!challengeMineBoss(s, who, d.depth)) continue;
+    mLog.tries[d.depth - 1]!++;
+    const at = s.time;
+    watch(() => who.fight.mode === 'mine' && !!who.fight.boss);
+    if (s.defeated[d.boss.id]) mark(s, `⛏ ${d.boss.name} klaret på ${Math.round(s.time - at)} s (barrikaden ca. ${Math.round(wall)} s) · ${describe(s, who)}`);
+  }
+}
+/** --mprobe: hvor stærk hver Mine Boss (og Mossy Burrow) højst måtte være lige nu, for at den bedste helt lige kunne klare den med margin. */
+let mProbeAt = 0;
+function probeMine(s: GameState): void {
+  if (!loop2 || !mProbe || s.time < mProbeAt) return;
+  mProbeAt = s.time + 600 - 1e-6;
+  const parts: string[] = [];
+  if (mineOpen(s)) for (const d of DEPTHS) {
+    const p0 = d.boss.power;
+    let lo = -4, hi = 30;
+    for (let i = 0; i < 18; i++) {
+      const mid = (lo + hi) / 2;
+      d.boss.power = mid; resetMineBosses();
+      const best = Math.max(...s.heroes.map(h => mineBossClear(s, h, d.depth).left));
+      if (best >= MINE.margin) lo = mid; else hi = mid;
+    }
+    d.boss.power = p0; resetMineBosses();
+    parts.push(`m${d.depth}=${lo.toFixed(2)}`);
+  }
+  {
+    const r0 = BURROW.rooms, b0 = BURROW.boss;
+    let lo = -8, hi = 12;
+    for (let i = 0; i < 16; i++) {
+      const mid = (lo + hi) / 2;
+      BURROW.rooms = [r0[0] + mid, r0[1] + mid]; BURROW.boss = b0 + mid; resetZd();
+      if (Math.max(...s.heroes.map(h => zdClear(s, h, 'burrow').left)) >= ZD.margin) lo = mid; else hi = mid;
+    }
+    BURROW.rooms = r0; BURROW.boss = b0; resetZd();
+    parts.push(`burrow=${(b0 + lo).toFixed(2)}`);
+  }
+  mLog.probe.push(`MPROBE ${Math.round(s.time)} ${parts.join(' ')} dmg=${mineDamage(s).toFixed(1)} spd=${mineSpeed(s).toFixed(2)}`);
+}
+
+/** --bprobe: hvor mange trin stærkere hver af zonernes bosser, der ikke er faldet, måtte være lige nu, for at en helt lige kunne slå den. */
+const bProbe = args.includes('--bprobe');
+let bProbeAt = 0;
+const bProbeLog: string[] = [];
+function probeBosses(s: GameState): void {
+  if (!bProbe || s.time < bProbeAt) return;
+  bProbeAt = s.time + 600 - 1e-6;
+  const parts: string[] = [];
+  BOSSES.forEach((b, i) => {
+    if (s.defeated[b.id]) return;
+    let lo = -8, hi = 10;
+    for (let n = 0; n < 16; n++) {
+      const mid = (lo + hi) / 2;
+      shift(b, mid);
+      const ok = s.heroes.some(h => estimate(s, h, b.id).wins);
+      shift(b, -mid);
+      if (ok) lo = mid; else hi = mid;
+    }
+    parts.push(`b${i + 1}=${lo.toFixed(2)}`);
+  });
+  bProbeLog.push(`BPROBE ${Math.round(s.time)} ${parts.join(' ')} ta=${totalAscensions(s)}`);
+}
+
 /** Pr. Dungeon: hvornår den åbnede, skønnet for den bedste helt i det øjeblik, den første sejr, runs vundet og tabt, og hvornår samlingen var 3/3. */
 const zLog = {
   dungeons: new Map<string, { open: number; est: number; first: number; won: number; lost: number; full: number }>(),
@@ -618,10 +882,10 @@ const zOf = (id: ZdId) => {
   return t;
 };
 /** Den helt, der står bedst til et run i en Dungeon, med sit dungeon-opsæt valgt efter det, og hvor meget liv den står til at have tilbage. */
-function zBest(s: GameState, id: ZdId, only?: (h: Hero) => boolean): { h: Hero; left: number } | null {
+function zBest(s: GameState, id: ZdId, only?: (h: Hero) => boolean, miners = false): { h: Hero; left: number } | null {
   let best: { h: Hero; left: number } | null = null;
   for (const h of s.heroes) {
-    if (only && !only(h)) continue;
+    if ((only && !only(h)) || (h.mine > 0 && !miners)) continue;
     setLoadout(s, h, () => zdClear(s, h, id).left, 'dungeon');
     const left = zdClear(s, h, id).left;
     if (!best || left > best.left) best = { h, left };
@@ -661,11 +925,16 @@ function doDelves(s: GameState): void {
   }
   // Det første run i en Dungeon tager botten selv, når skønnet giver margin nok.
   for (const d of ZDUNGEONS) {
-    if (!zdOpen(s, d.id) || zdWins(s, d.id) > 0) continue;
-    const b = zBest(s, d.id, h => h.fight.mode === 'farm' && h.fight.phase !== 'dead');
+    if (!zdOpen(s, d.id)) continue;
+    // Mossy Burrow køres igen, når dens pause er gået, så længe Traveler's Charm kan blive bedre. De andre kører på Auto-Repeat efter den første sejr.
+    const replay = zdWins(s, d.id) > 0;
+    if (replay && !(zdFree(d.id) && zdWait(s, d.id) <= 0 && d.relics.some(r => !((s.zd.relics[r] ?? 0) > 0) || (s.zd.roll[r] ?? 0) < 0.9))) continue;
+    // Det første run må gerne hente en helt op fra minen.
+    const b = zBest(s, d.id, h => h.fight.phase !== 'dead' && (h.fight.mode === 'farm' || (!replay && h.fight.mode === 'mine' && !h.fight.boss)), !replay);
     if (!b || b.left < ZD.margin) continue;
+    if (b.h.fight.mode === 'mine') leaveMine(s, b.h);
     // Uden en Key venter botten: den stående ordre sættes på pause, så den næste Key går til den nye Dungeon.
-    if (!enterDelve(s, b.h, d.id)) { zHold = true; continue; }
+    if (!enterDelve(s, b.h, d.id)) { if (!zdFree(d.id)) zHold = true; continue; }
     zLog.manual.set(b.h.id, s.time);
     watch(() => !!b.h.fight.delve);
   }
@@ -703,8 +972,10 @@ function setAutos(s: GameState): void {
   if (!zdOn) return;
   if (zNoAuto || zHold) { for (const h of s.heroes) h.auto = null; return; }
   // Auto-Repeat: den Dungeon, hvis samling står lavest (Relics' levels og Keystonen), blandt dem, en helt klarer sikkert. Er alt hentet, den sidste for gearets skyld.
-  const need = (d: (typeof ZDUNGEONS)[number]) => d.relics.reduce((n, r) => n + (RELICS.find(x => x.id === r)!.max - (s.zd.relics[r] ?? 0)), 0) + (s.zd.keystones[d.keystone] ? 0 : 3);
-  const open = ZDUNGEONS.filter(d => autoOpen(s, d.id));
+  const need = (d: (typeof ZDUNGEONS)[number]): number => loop2
+    ? d.relics.reduce((n, r) => n + ((s.zd.relics[r] ?? 0) > 0 ? 1 - (s.zd.roll[r] ?? 0) : 3), 0) + (d.keystone ? (s.zd.keystones[d.keystone] ? 1 - (s.zd.roll[d.keystone] ?? 0) : 3) : 0)
+    : d.relics.reduce((n, r) => n + (RELICS.find(x => x.id === r)!.max - (s.zd.relics[r] ?? 0)), 0) + (d.keystone && !s.zd.keystones[d.keystone] ? 3 : 0);
+  const open = ZDUNGEONS.filter(d => autoOpen(s, d.id) && !zdFree(d.id));
   const farm = [...open].sort((x, y) => need(y) - need(x) || ZDUNGEONS.indexOf(y) - ZDUNGEONS.indexOf(x));
   let target: { id: ZdId; h: Hero } | null = null;
   for (const d of farm) {
@@ -738,7 +1009,7 @@ Object.assign(CHEST, {
   CHEST.oddsPer = CHEST.oddsPer.map(p => p * odds);
 }
 // Scouts trin i shoppen er sekunder mellem kister.
-SHOP.find(d => d.id === 'scout')!.step = CHEST.scout;
+if (!loop2) SHOP.find(d => d.id === 'scout')!.step = CHEST.scout;
 const SHARD_IDS: ShardId[] = SHARDS.map(d => d.id);
 const CH = {
   /** Sekunder mellem to åbninger (0: ved hvert besøg), og om botten altid bruger en Chest XP Shard først. */
@@ -809,6 +1080,7 @@ const seenReady = new Set<string>();
 const t0 = performance.now();
 // Spillet starter i dungeonen. Uden den (til sammenligning) er alle systemer åbne fra start.
 if (noDungeon) { s.dungeon.record = unlockFloor('ascension'); s.dungeon.seen = true; }
+else if (loop2) s.dungeon.seen = true;
 else if (startOpening(s)) run = { at: 0, was: 0, why: '' };
 
 /** Lader tiden gå, ét sekund ad gangen, så dungeonens hændelser får deres eget tidspunkt. Returnerer alt, der skete. */
@@ -819,11 +1091,32 @@ function pass(seconds: number): GameEvent[] {
     advance(s, Math.min(1, left), undefined, dv);
     for (const h of s.heroes) {
       if (h.level < levelCap(h.ascensions)) continue;
+      if (h.ascensions === 0) tset('cap1');
       capLog.seconds.set(h.id, (capLog.seconds.get(h.id) ?? 0) + Math.min(1, left));
       // XP fra kills i dette sekund er gået tabt (helten stod på loftet).
       for (const e of dv) if (e.t === 'kill' && e.hero === h.id) capLog.lost += e.xp;
     }
     for (const e of dv) {
+      if (e.t === 'unlock') { tset('u:' + e.feature); if (loop2) mark(s, `▼ ${e.feature} åbner (${describe(s, lead(s))})`); }
+      if (e.t === 'recruit') tset('hero2');
+      if (e.t === 'mobOpen') tset('mob:' + e.mob);
+      if (e.t === 'zdOpen') tset('zdopen:' + e.id);
+      if (e.t === 'bossWin') tset('boss:' + e.boss);
+      if (e.t === 'ability') tset('ab:' + e.id);
+      if (e.t === 'floor' && e.first) tset('floor:' + e.floor);
+      if (e.t === 'chest') tset('chest' + s.lifetime.chests);
+      if (e.t === 'mineOpen') { tset('mining'); mark(s, '⛏ Mining åbner'); }
+      if (e.t === 'vein') {
+        const hr = Math.floor(s.time / 3600);
+        mLog.veins[hr] = (mLog.veins[hr] ?? 0) + 1;
+        (mLog.ore[hr] ??= [0, 0, 0])[e.depth - 1]! += e.ore;
+        if (e.gem && e.kept) mark(s, `◆ Gem: ${e.gem.id} T${e.gem.tier} ${Math.round(e.gem.q * 100)} % (+${(gemValue(e.gem) * 100).toFixed(1)} %)${e.kind === 'geode' ? ' fra en Geode' : ''}`);
+      }
+      if (e.t === 'mineBoss') {
+        const b = DEPTHS.find(d => d.boss.id === e.boss)!;
+        if (e.won) { tset('mboss' + b.depth); if (s.mine.depth > b.depth) tset('depth' + (b.depth + 1)); }
+        else { mLog.fails.push(`${b.depth}:${e.wall ? `barrikade ${e.wall}` : `boss ${Math.round((e.left ?? 1) * 100)}%`}`); mark(s, `⛏ ${b.boss.name}: helten faldt (${e.wall ? `${e.wall} årer tilbage` : `bossen på ${Math.round((e.left ?? 1) * 100)} %`})`); }
+      }
       if (e.t === 'chest' && e.first) mark(s, '▣ Den første kiste');
       if (e.t === 'chest' && e.rarity >= 3) mark(s, `▣ ${RARITIES[e.rarity]!.name} kiste fundet${e.stored ? '' : ' (ingen plads)'}`);
       if (e.t === 'kill') capLog.xp += e.xp;
@@ -837,10 +1130,14 @@ function pass(seconds: number): GameEvent[] {
         const t = zOf(e.id), by = zLog.manual.get(e.hero), d = zdDef(e.id);
         if (e.won) {
           t.won++;
-          if (t.first < 0) { t.first = s.time; mark(s, `◆ ${d.name} klaret første gang · ${describe(s, s.heroes.find(h => h.id === e.hero)!)}`); }
-          for (const r of e.relics) { zLog.relics.push(`${r.id}:${r.level}:${Math.round(s.time)}`); mark(s, `◇ ${RELICS.find(x => x.id === r.id)!.name} Lv ${r.level}`); }
-          if (e.keystone) { zLog.stones.push(`${e.keystone}:${Math.round(s.time)}:${t.won}`); mark(s, `◈ Keystone: ${KEYSTONES.find(k => k.id === e.keystone)!.name} (efter ${t.won} runs)`); }
-          if (t.full < 0 && zdCollected(s, e.id) >= 3) { t.full = s.time; mark(s, `◈ ${d.name}: samlingen er 3/3`); }
+          if (t.first < 0) { t.first = s.time; tset('zd:' + e.id); mark(s, `◆ ${d.name} klaret første gang · ${describe(s, s.heroes.find(h => h.id === e.hero)!)}`); }
+          for (const r of e.relics) {
+            zLog.relics.push(`${r.id}:${r.q !== undefined ? Math.round(r.q * 100) + (r.best ? '*' : '') : r.level}:${Math.round(s.time)}`);
+            if (r.q === undefined) mark(s, `◇ ${RELICS.find(x => x.id === r.id)!.name} Lv ${r.level}`);
+            else if (r.best) mark(s, `◇ ${RELICS.find(x => x.id === r.id)!.name}: roll ${Math.round(r.q * 100)} % (+${(relicValue(s, r.id) * 100).toFixed(1)} %)`);
+          }
+          if (e.keystone && (!e.stone || e.stone.best)) { zLog.stones.push(`${e.keystone}:${Math.round(s.time)}:${t.won}${e.stone ? ':' + Math.round(e.stone.q * 100) : ''}`); mark(s, `◈ Keystone: ${KEYSTONES.find(k => k.id === e.keystone)!.name} (efter ${t.won} runs)${e.stone ? ` roll ${Math.round(e.stone.q * 100)} %` : ''}`); }
+          if (t.full < 0 && zdCollected(s, e.id) >= zdUniques(e.id)) { t.full = s.time; mark(s, `◈ ${d.name}: samlingen er fuld`); }
         } else {
           t.lost++;
           if (by === undefined) zLog.autoLost++;
@@ -909,6 +1206,8 @@ while (s.time < end - 1e-6) {
     seenReady.add(b.id);
     const h = lead(s);
     setLoadout(s, h, bossScore(s, h, b.id));
+    tset('ready:' + b.id);
+    if (estimate(s, h, b.id).wins) T['atopen:' + b.id] = 1;
     mark(s, `${b.name} er klar: ${estimate(s, h, b.id).wins ? 'kan slås med det samme' : 'for stærk endnu'} (${describe(s, h)})`);
   }
   const bestBefore = Object.fromEntries(SLOTS.map(sl => [sl.id, s.gear[sl.id].best]));
@@ -920,9 +1219,12 @@ while (s.time < end - 1e-6) {
   // Et besøg som en spiller ville gøre det: brug points og Gold, tag bossen, tag et forsøg i dungeonen på toppen, og ascend til sidst.
   placePoints(s);
   if (shopUnlocked(s)) buyShopUpgrades(s);
+  spendOre(s);
   spendScrolls(s);
   tryBosses(s);
   watch(() => s.heroes.some(h => h.fight.mode === 'boss'));
+  tryMineBosses(s);
+  if (loop2) for (const sl of SLOTS) if (!(sl.id in mLog.capped) && s.gear[sl.id].best >= mergeCap(s, sl.id) && mergeCap(s, sl.id) < MAX_TIER) { mLog.capped[sl.id] = Math.round(s.time); mark(s, `⚒ ${sl.id} står på loftet T${mergeCap(s, sl.id)} (Forge Lv ${forgeLevel(s, sl.id)})`); }
   tryDungeon(s, why);
   watch(() => !!dungeonRunner(s));
   // I Floor-modellen slutter et forsøg ved sejr. En spiller ville trykke "Try Floor N+1", så længe helten står til at klare det næste.
@@ -947,6 +1249,10 @@ while (s.time < end - 1e-6) {
   spendScrolls(s);
   probeDelves(s);
   setAutos(s);
+  spendOre(s);
+  assignMiners(s);
+  probeMine(s);
+  probeBosses(s);
 }
 const ms = performance.now() - t0;
 
@@ -1032,6 +1338,36 @@ if (chestTuning.on) {
   console.log(`  Shards fundet: ${list(c.found)}`);
   console.log(`  Shards brugt: ${list(chest.used)}`);
   console.log(`  Chest level/åbnet/Scrolls hvert 5. min: ${chest.series.join(',')}`);
+}
+// Tidslinjen til sammenligning på tværs af seeds (sekunder), og resten af det, der måles i Core Loop 2.0.
+if (rareLog.at.elite !== undefined) T.elites = Math.round(rareLog.at.elite);
+if (rareLog.at.golden !== undefined) T.goldens = Math.round(rareLog.at.golden);
+console.log('T ' + Object.entries(T).map(([k, v]) => `${k}=${v}`).join(' '));
+{
+  const hrs = Math.ceil(hours), perHour = (f: (i: number) => number | string) => Array.from({ length: hrs }, (_, i) => f(i)).join(' ');
+  const at = (sec: number, pick: (r: string[]) => number): number => { const row = rareSeries[Math.min(rareSeries.length, Math.round(sec / 300)) - 1]; return row ? pick(row.split('/')) : 0; };
+  console.log('HCHEST ' + perHour(i => at((i + 1) * 3600, r => Number(r[0])) - at(i * 3600, r => Number(r[0]))));
+  console.log('HKILLS ' + perHour(i => at((i + 1) * 3600, r => Number(r[3])) - at(i * 3600, r => Number(r[3]))));
+  console.log('HSCROLL ' + perHour(i => (aLog.series[(i + 1) * 12 - 1] ?? s.abilities.earned) - (i ? aLog.series[i * 12 - 1] ?? 0 : 0)));
+  console.log('HGOLD ' + perHour(i => (goldSeries[(i + 1) * 12 - 1] ?? Math.round(Number(s.lifetime.gold))) - (i ? goldSeries[i * 12 - 1] ?? 0 : 0)));
+  console.log(`END gold=${Math.round(Number(s.lifetime.gold))} scrolls=${s.abilities.earned} sboss=${s.abilities.from.boss} schest=${s.abilities.from.chest} sdungeon=${s.abilities.from.dungeon} sguard=${s.abilities.from.guard} chests=${s.lifetime.chests} kills=${s.lifetime.kills} drops=${s.lifetime.drops} deaths=${s.lifetime.deaths} keys=${s.zd.found} runs=${s.zd.won} chestlv=${s.chests.level} xplost=${Math.round((capLog.lost / Math.max(1, capLog.xp)) * 100)} ta=${totalAscensions(s)} chestgold=${Math.round(s.lifetime.chestGold)} goldengold=${Math.round(s.lifetime.goldenGold)} shoptotal=${Math.round(SHOP.reduce((n, d) => { let c = 0; for (let i = 0; i < d.max; i++) c += d.cost * Math.pow(d.growth, Math.min(i, 1)) * Math.pow(d.late ?? d.growth, Math.max(0, i - 1)); return n + c; }, 0))} mobgold=${MOBS.map(m => Math.round(m.gold * 10) / 10).join('/')} gear=${SLOTS.map(sl => s.gear[sl.id].best).join('/')} asc=${s.heroes.map(h => h.ascensions).join('/')} lv=${s.heroes.map(h => h.level).join('/')} ab=${A_IDS.map(id => s.abilities.level[id]).join('/')} shop=${shopCount(s).bought}/${shopCount(s).total} shoppct=${Math.round((shopCount(s).bought / shopCount(s).total) * 100)} shoplv=${shopLevels(s)} abtop=${[...A_IDS].map(id => s.abilities.level[id]).sort((a, b) => b - a).slice(0, 5).join('/')} abown=${A_IDS.filter(id => s.abilities.level[id] > 0).length} sleft=${s.abilities.scrolls}`);
+  if (loop2) {
+    const m = s.mine;
+    console.log(`\nCore Loop 2.0 · miner: ${minerPolicy} · kiste-chance ${(LOOP2.chest.chance * 100).toFixed(2)} % (+${(shopStep('scout') * 100).toFixed(2)} pr. Scout) · nu ${(chestChance(s) * 100).toFixed(2)} %`);
+    console.log(`  Mining: dybde ${m.depth} · skade ${mineDamage(s).toFixed(1)} · ${mineSpeed(s).toFixed(2)} hug/s · Ore ×${oreYield(s).toFixed(1)} · årer ${m.veins.join('/')} · Ore minet ${m.mined.join('/')} (på lager ${m.ores.join('/')}) · Rich ${m.found.rich} · Geodes ${m.found.geodes} · Gems ${m.found.gems} (${m.found.salvaged} omsat)`);
+    console.log(`  Opgraderinger: ${MINE_UPS.map(u => `${u.id} ${m.up[u.id]}/${u.max}`).join(' · ')}`);
+    console.log(`  Forge: ${SLOTS.map(sl => `${sl.name} ${forgeLevel(s, sl.id)} (loft T${mergeCap(s, sl.id)}, gear T${s.gear[sl.id].best})`).join(' · ')}`);
+    console.log(`  Gems: ${GEMS.map(g => { const x = m.gems[g.id]; return x ? `${g.name} T${x.tier} ${Math.round(x.q * 100)}% (+${(gemValue(x) * 100).toFixed(1)}%${gemBonus(s, g.id) > 0 ? ', i Socket' : ''})` : `${g.name} –`; }).join(' · ')}`);
+    console.log(`  Mine Bosser: ${DEPTHS.map((d, i) => `${d.boss.name} ${mineBossStatus(s, d.depth)} (${mLog.tries[i]} forsøg)`).join(' · ')} · skøn ved åbning ${mLog.est.join(' ') || '-'} · tabt: ${mLog.fails.join(' ') || 'ingen'}`);
+    console.log(`  Relic-rolls: ${RELICS.map(r => `${r.id} ${(s.zd.relics[r.id] ?? 0) > 0 ? Math.round((s.zd.roll[r.id] ?? 0) * 100) + '% (+' + (relicValue(s, r.id) * 100).toFixed(1) + '%)' : '–'}`).join(' · ')}`);
+    console.log(`  Keystone-rolls: ${KEYSTONES.map(k => `${k.id} ${s.zd.keystones[k.id] ? Math.round((s.zd.roll[k.id] ?? 0) * 100) + '% (' + stoneValue(s, k.id).toFixed(2) + ')' : '–'}`).join(' · ')}`);
+    console.log('HVEIN ' + perHour(i => mLog.veins[i] ?? 0));
+    console.log('HORE ' + perHour(i => (mLog.ore[i] ?? [0, 0, 0]).join('/')));
+    console.log(`MINE depth=${m.depth} veins=${m.veins.join('/')} mined=${m.mined.join('/')} forge=${SLOTS.map(sl => forgeLevel(s, sl.id)).join('/')} ups=${MINE_UPS.map(u => m.up[u.id]).join('/')} gems=${m.found.gems} kept=${GEMS.filter(g => m.gems[g.id]).length} tries=${mLog.tries.join('/')} fails=${mLog.fails.length} capped=${Object.entries(mLog.capped).map(([k, v]) => `${k}:${v}`).join(',') || '-'} mastery=${masteryUnlocked(s) && s.mastery.open ? 1 : 0}`);
+    console.log('ROLLS ' + [...RELICS.map(r => r.id), ...KEYSTONES.map(k => k.id)].map(id => `${id}=${((s.zd.relics as Record<string, number>)[id] ?? 0) > 0 || (s.zd.keystones as Record<string, boolean>)[id] ? Math.round(((s.zd.roll as Record<string, number>)[id] ?? 0) * 100) : -1}`).join(' '));
+    for (const line of mLog.probe) console.log(line);
+    for (const line of bProbeLog) console.log(line);
+  }
 }
 console.log(`  Shopkøb (s): ${shopBuys.join(',')}`);
 console.log(`  Gold tjent hvert 5. min: ${goldSeries.join(',')}`);

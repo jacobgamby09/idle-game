@@ -1,11 +1,12 @@
-// High-Craft Pixel Art asset registry — komplet World 1 (Batches 1-4: alle 68 assets).
+// High-Craft Pixel Art asset registry — komplet World 1 (Batches 1-4: alle 68 assets) og Batch 5A (Mining: minen, årerne, Mine Bosserne, Gems og de fire nye abilities).
 // Importeret statisk som optimerede Retina WebP, så Vite + vite-plugin-singlefile automatisk indlejrer dem i dist/index.html.
-import type { RareKind, ShardId, ZdId } from '../../core/index';
+import type { GemId, RareKind, ShardId, ZdId } from '../../core/index';
 
 import bgCaves from './assets/backgrounds/bg-caves.webp';
 import bgForest from './assets/backgrounds/bg-forest.webp';
 import bgHollowGrove from './assets/backgrounds/bg-hollow-grove.webp';
 import bgMeadow from './assets/backgrounds/bg-meadow.webp';
+import bgMine from './assets/backgrounds/bg-mine.webp';
 import bgSunkenCrypt from './assets/backgrounds/bg-sunken-crypt.webp';
 import bgTheSpire from './assets/backgrounds/bg-the-spire.webp';
 import bgWyrmsVault from './assets/backgrounds/bg-wyrms-vault.webp';
@@ -21,6 +22,9 @@ import mountStagWild from './assets/mounts/mount-stag-wild.webp';
 import bossBoneBrute from './assets/bosses/boss-bone-brute.webp';
 import bossBrambleLord from './assets/bosses/boss-bramble-lord.webp';
 import bossCaveWyrm from './assets/bosses/boss-cave-wyrm.webp';
+import bossCopperCrusher from './assets/bosses/boss-copper-crusher.webp';
+import bossDeepstoneTyrant from './assets/bosses/boss-deepstone-tyrant.webp';
+import bossIronColossus from './assets/bosses/boss-iron-colossus.webp';
 import bossElderTreant from './assets/bosses/boss-elder-treant.webp';
 import bossMeadowBrute from './assets/bosses/boss-meadow-brute.webp';
 import bossVaultWyrm from './assets/bosses/boss-vault-wyrm.webp';
@@ -44,6 +48,10 @@ import mobWraith from './assets/mobs/mob-wraith.webp';
 
 // Batch 4 — alle 33 ikoner (Chests, Currencies, Shards, Relics, Keystones, Abilities, Gear)
 import iconAbilityBash from './assets/icons/icon-ability-bash.webp';
+import iconAbilityExecute from './assets/icons/icon-ability-execute.webp';
+import iconAbilityIronSkin from './assets/icons/icon-ability-iron-skin.webp';
+import iconAbilityPlunder from './assets/icons/icon-ability-plunder.webp';
+import iconAbilityRush from './assets/icons/icon-ability-rush.webp';
 import iconAbilityFlurry from './assets/icons/icon-ability-flurry.webp';
 import iconAbilityLust from './assets/icons/icon-ability-lust.webp';
 import iconAbilityPower from './assets/icons/icon-ability-power.webp';
@@ -66,6 +74,13 @@ import iconGearAmulet from './assets/icons/icon-gear-amulet.webp';
 import iconGearArmor from './assets/icons/icon-gear-armor.webp';
 import iconGearShield from './assets/icons/icon-gear-shield.webp';
 import iconGearWeapon from './assets/icons/icon-gear-weapon.webp';
+import iconGemAmethyst from './assets/icons/icon-gem-amethyst.webp';
+import iconGemEmerald from './assets/icons/icon-gem-emerald.webp';
+import iconGemRuby from './assets/icons/icon-gem-ruby.webp';
+import iconGemSapphire from './assets/icons/icon-gem-sapphire.webp';
+import iconGemTopaz from './assets/icons/icon-gem-topaz.webp';
+import iconPickaxe from './assets/icons/icon-pickaxe.webp';
+import iconRelicTraveler from './assets/icons/icon-relic-traveler.webp';
 import iconKeystoneEcho from './assets/icons/icon-keystone-echo.webp';
 import iconKeystoneMomentum from './assets/icons/icon-keystone-momentum.webp';
 import iconKeystoneThorns from './assets/icons/icon-keystone-thorns.webp';
@@ -82,7 +97,14 @@ import iconShardGold from './assets/icons/icon-shard-gold.webp';
 import iconShardHero from './assets/icons/icon-shard-hero.webp';
 import iconShardScroll from './assets/icons/icon-shard-scroll.webp';
 
-export type HdBgId = 'meadow' | 'forest' | 'caves' | 'crypt' | 'grove' | 'vault' | 'spire';
+// Batch 5A — minens årer
+import veinCopper from './assets/mining/vein-copper.webp';
+import veinDeepstone from './assets/mining/vein-deepstone.webp';
+import veinGeode from './assets/mining/vein-geode.webp';
+import veinIron from './assets/mining/vein-iron.webp';
+import veinRich from './assets/mining/vein-rich.webp';
+
+export type HdBgId = 'meadow' | 'forest' | 'caves' | 'crypt' | 'grove' | 'vault' | 'spire' | 'mine';
 
 const BG_URLS: Record<HdBgId, string> = {
   meadow: bgMeadow,
@@ -92,6 +114,7 @@ const BG_URLS: Record<HdBgId, string> = {
   grove: bgHollowGrove,
   vault: bgWyrmsVault,
   spire: bgTheSpire,
+  mine: bgMine,
 };
 
 const HERO_URLS: readonly string[] = [heroAric, heroBryn];
@@ -154,11 +177,26 @@ const ENEMY_URLS: Record<string, string> = {
   'ember-drake': mobEmberDrake,
   'vault-sentinel': mobVaultSentinel,
   'vault-boss': bossVaultWyrm,
+  // Minen: Mine Bosserne og årerne (en åre er en fjende i banen, se veinLook)
+  'mine-boss-1': bossCopperCrusher,
+  'mine-boss-2': bossIronColossus,
+  'mine-boss-3': bossDeepstoneTyrant,
+  'vein-copper': veinCopper,
+  'vein-iron': veinIron,
+  'vein-deepstone': veinDeepstone,
+  'vein-rich': veinRich,
+  'vein-geode': veinGeode,
 };
+const VEIN_BY_DEPTH = ['vein-copper', 'vein-iron', 'vein-deepstone'] as const;
+/** Billedet for en åre: Rich Vein og Geode har deres egne, og resten følger dybdens Ore (barrikaden foran en Mine Boss er dybdens åre). */
+export const veinLook = (depth: number, kind: 'vein' | 'rich' | 'geode' | 'wall' = 'vein'): string =>
+  (kind === 'rich' ? 'vein-rich' : kind === 'geode' ? 'vein-geode' : VEIN_BY_DEPTH[Math.max(1, Math.min(3, depth)) - 1]!);
+const GEM_URLS: Record<GemId, string> = { ruby: iconGemRuby, topaz: iconGemTopaz, emerald: iconGemEmerald, sapphire: iconGemSapphire, amethyst: iconGemAmethyst };
+export const hdGemUrl = (id: GemId): string => GEM_URLS[id];
 
 const BOSS_IDS = new Set([
   'meadow-boss', 'forest-boss', 'caves-boss', 'warden-1',
-  'crypt-boss', 'grove-boss', 'vault-boss',
+  'crypt-boss', 'grove-boss', 'vault-boss', 'mine-boss-1', 'mine-boss-2', 'mine-boss-3',
 ]);
 
 export const ICON_URLS: Record<string, string> = {
@@ -181,6 +219,7 @@ export const ICON_URLS: Record<string, string> = {
   'relic-dew': iconRelicGroveDew,
   'relic-cloak': iconRelicWyrmscaleCloak,
   'relic-keyring': iconRelicVaultKeyring,
+  'relic-charm': iconRelicTraveler,
   // Keystones
   'keystone-momentum': iconKeystoneMomentum,
   'keystone-echo': iconKeystoneEcho,
@@ -196,6 +235,21 @@ export const ICON_URLS: Record<string, string> = {
   awind: iconAbilityWind,
   abash: iconAbilityBash,
   alust: iconAbilityLust,
+  'ability-execute': iconAbilityExecute,
+  'ability-rush': iconAbilityRush,
+  'ability-skin': iconAbilityIronSkin,
+  'ability-plunder': iconAbilityPlunder,
+  aexecute: iconAbilityExecute,
+  arush: iconAbilityRush,
+  askin: iconAbilityIronSkin,
+  aplunder: iconAbilityPlunder,
+  // Mining og Gems
+  pick: iconPickaxe,
+  'gem-ruby': iconGemRuby,
+  'gem-topaz': iconGemTopaz,
+  'gem-emerald': iconGemEmerald,
+  'gem-sapphire': iconGemSapphire,
+  'gem-amethyst': iconGemAmethyst,
   // Gear slots (både SlotId og IconName-nøgler)
   'gear-weapon': iconGearWeapon,
   'gear-armor': iconGearArmor,
@@ -221,6 +275,8 @@ export interface DelveVisual {
 }
 
 export const DELVE_VISUALS: Record<ZdId, DelveVisual> = {
+  // Mossy Burrow låner Meadows billeder, til den får sine egne.
+  burrow: { bg: 'meadow', boss: 'boar', mobs: ['wolf', 'boar'] },
   crypt: { bg: 'crypt', boss: 'crypt-boss', mobs: ['crypt-skeleton', 'crypt-ghoul'] },
   grove: { bg: 'grove', boss: 'grove-boss', mobs: ['thorn-spriggan', 'grove-hornet'] },
   vault: { bg: 'vault', boss: 'vault-boss', mobs: ['ember-drake', 'vault-sentinel'] },

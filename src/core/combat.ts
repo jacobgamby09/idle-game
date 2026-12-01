@@ -1,10 +1,14 @@
-import { abilitiesUnlocked, abilityRun, abilityTuning, bashStun, bossScrolls, fillSlots, flurryDmg, gainScrolls, guardScrolls, loadout, lustDmg, powerMult, syncAbilities, windHeal } from './ability';
-import { CHEST_ENEMY, chestDue, collectChest, grantChest, grantShards, isChestEnemy, shardDrops } from './chest';
+import {
+  abilitiesUnlocked, abilityRun, abilityTuning, bashStun, bossScrolls, executeDmg, fillSlots, flurryDmg, gainScrolls, guardScrolls, loadout, lustDmg,
+  plunderDrops, plunderGold, powerMult, rushWalk, skinArmor, syncAbilities, windHeal,
+} from './ability';
+import { CHEST_ENEMY, chestChance, chestDue, chestInLane, collectChest, firstChestDue, grantChest, grantShards, isChestEnemy, shardDrops } from './chest';
 import {
   ABILITY, CHEST, type AbilityId, type ShardId,
   BOSSES, DAMAGE_SPREAD, DUNGEON, DUNGEON_UNLOCKS, ENRAGE, MIN_HIT, RARE, RARE_KINDS, bossDef, enrageMult, floorDef, floorEnemyId, floorRooms, isFloorEnemy, isRareKind, mobAfter, mobDef, roomKey, xpMult,
   FLOOR_PREFIX, type DungeonUnlockId, type EnemyStats, type FloorDef, type RareKind,
   KEYSTONES, RELICS, SHARDS, ZD, ZDUNGEONS, ZONES, isZdEnemy, keystoneDef, zdDef, zdEnemy, zdEnemyId, type KeystoneId, type RelicId, type SlotId, type ZdId,
+  BURROW, LOOP2, isMineBoss, isVein, mineBossDef, zdRoomCount, type VeinKind,
 } from './data';
 import { addItems } from './gear';
 import { xpBoost } from './ascension';
@@ -14,9 +18,10 @@ import { autoFill } from './skills';
 import { bossDamageMult, doubleDropChance } from './perks';
 import { gainMount, isMountEnemy, mountChance, mountDef, mountEnemyId, mountFor, mountsUnlocked, wardenMount } from './mount';
 import { rand, randRange } from './rng';
-import { boneMult, cooldownSpeed, relicValue, zdCollected } from './relics';
-import { goldMult, rareChance, respawnTime, walkHeal, walkTime } from './shop';
-import { itemKey, type Fight, type GameState, type Hero, type ItemKey } from './state';
+import { mineBossLose, mineBossWin, mineSpawn, mineWalk, openMine, tickVein } from './mining';
+import { boneMult, cooldownSpeed, keepRoll, relicValue, rollQuality, stoneValue, zdCollected, zdOpenFor, zdUniques } from './relics';
+import { goldMult, keyMult, rareChance, respawnTime, studyMult, walkHeal, walkTime } from './shop';
+import { itemKey, type Fight, type Gem, type GameState, type Hero, type ItemKey } from './state';
 
 /** Hændelser fra kampen. UI'et bruger dem til flydende tal, toasts og lyd. */
 export type GameEvent =
@@ -42,6 +47,8 @@ export type GameEvent =
   | { t: 'ascend'; hero: string; level: number }
   /** En mekanik er blevet låst op: et floor i dungeonen er klaret (eller det første mount er fanget). */
   | { t: 'unlock'; feature: 'ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties' | 'abilities' | 'chests' | 'dungeons' }
+  /** Core Loop 2.0: Mining er åbnet (første sejr i intro-dungeonen). */
+  | { t: 'mineOpen' }
   /** En Zone Dungeon er åbnet, fordi zonens boss faldt. */
   | { t: 'zdOpen'; id: ZdId }
   /** Et floor i dungeonen er klaret. `first` er sat, første gang det sker: kun da giver det Gold, XP og (for en vogter) Scrolls. */
@@ -50,6 +57,8 @@ export type GameEvent =
   | { t: 'room'; hero: string; floor: number; room: number }
   /** Second Wind har helet helten. */
   | { t: 'wind'; hero: string; heal: number }
+  /** Iron Skin slår til: heltens Armor er højere et øjeblik. */
+  | { t: 'skin'; hero: string }
   /** En ability er låst op (fra et floor eller en boss). */
   | { t: 'ability'; id: AbilityId }
   /** Et floor har åbnet noget (se DUNGEON_UNLOCKS). Sendes for alle mærker, også dem, der ikke er bygget endnu. */
@@ -71,7 +80,12 @@ export type GameEvent =
   /** En Key til Zone Dungeons er fundet i en zone. */
   | { t: 'key'; hero: string }
   /** Et run i en Zone Dungeon er slut. `won` er sat ved sejr: så står lootet her (Relics, der blev fundet, med deres nye level, og en Keystone). */
-  | { t: 'delve'; hero: string; id: ZdId; room: number; won?: true; gold: number; scrolls: number; gear?: ItemKey; shard?: ShardId; relics: { id: RelicId; level: number }[]; keystone?: KeystoneId; free?: true }
+  /** Core Loop 2.0: en Relic og en Keystone har et roll (`q`, kvaliteten 0 til 1), og `best` er sat, når fundet er det første eller bedre end det, man havde. */
+  | { t: 'delve'; hero: string; id: ZdId; room: number; won?: true; gold: number; scrolls: number; gear?: ItemKey; shard?: ShardId; relics: { id: RelicId; level: number; q?: number; best?: boolean }[]; keystone?: KeystoneId; stone?: { q: number; best: boolean }; free?: true }
+  /** En åre i minen er flækket (se mining.ts). `kept` er, om en Gem var bedre end den, man havde (ellers blev den til Ore). */
+  | { t: 'vein'; hero: string; depth: number; kind: VeinKind; ore: number; gem?: Gem; kept?: boolean; double?: boolean }
+  /** Et forsøg mod en Mine Boss er slut. Ved et tab er `wall` de årer, der stod tilbage i barrikaden, og `left` andelen af bossens liv. */
+  | { t: 'mineBoss'; hero: string; boss: string; won: boolean; wall?: number; left?: number; gem?: Gem; kept?: boolean }
   | { t: 'bossWin'; hero: string; boss: string }
   | { t: 'bossLose'; hero: string; boss: string };
 
@@ -92,10 +106,11 @@ export const floorOf = (id: string): number => Number(id.slice(FLOOR_PREFIX.leng
 export function enemyStats(id: string): EnemyStats & { name: string } {
   if (isFloorEnemy(id)) return floorDef(floorOf(id));
   if (isZdEnemy(id)) return zdEnemy(id);
+  if (isMineBoss(id)) return mineBossDef(id);
   return BOSS_IDS.has(id) ? bossDef(id) : mobDef(id);
 }
 /** Om Boss damage fra Bounties gælder mod denne fjende: bosser, wardens og dungeonens vogtere. */
-const isBossLike = (id: string): boolean => BOSS_IDS.has(id) || (isFloorEnemy(id) && floorDef(floorOf(id)).guard) || (isZdEnemy(id) && zdEnemy(id).guard);
+const isBossLike = (id: string): boolean => BOSS_IDS.has(id) || isMineBoss(id) || (isFloorEnemy(id) && floorDef(floorOf(id)).guard) || (isZdEnemy(id) && zdEnemy(id).guard);
 
 /** Et slag efter et fast fradrag (fjendens Armor eller heltens egen, `block`). Det gør altid mindst MIN_HIT af sin skade. */
 export const soak = (dmg: number, flat: number): number => Math.max(dmg - flat, dmg * MIN_HIT);
@@ -109,20 +124,25 @@ export function spawn(f: Fight, id: string, rare?: RareKind): void {
   if (f.echo) { f.enemy.hp = hp - f.echo; f.echo = 0; }
   f.phase = 'fight';
   // Momentum Strike: efter et drab starter kampen med en del af angrebsbjælken fyldt.
-  f.atk = f.head ? keystoneDef('momentum').value : 0;
-  f.head = false;
+  f.atk = f.head || 0;
+  f.head = 0;
   if (f.ab) {
     // Bloodlust bygges op forfra i hver kamp, og Second Wind er klar igen i et nyt bossforsøg og i en ny blok i dungeonen.
     f.ab.lust = 0;
-    if (f.mode === 'boss' || (f.mode === 'dungeon' && blockStart(f))) f.ab.windUsed = false;
+    if (f.mode === 'boss' || f.mode === 'mine' || (f.mode === 'dungeon' && blockStart(f))) f.ab.windUsed = false;
+    // Iron Skin er klar fra første øjeblik mod en boss.
+    if (isBossLike(id)) { f.ab.skin = ABILITY.skin.cd; f.ab.skinOn = 0; }
   }
 }
 
 /** Starter turen mod det næste møde. Her afgøres det også, om mødet er worldens mount eller en kiste i stedet for heltens mob. */
 function walk(s: GameState, h: Hero, ev?: GameEvent[]): void {
   const f = h.fight;
+  // I minen går helten til den næste åre (mining.ts).
+  if (f.mode === 'mine') { mineWalk(s, h); return; }
   f.enemy = null;
   f.phase = 'walk';
+  f.rush = 0;
   // I Floor-modellen er turen mellem to rum kort og fast, uanset Stride og mount.
   f.timer = f.delve ? ZD.walk : f.mode === 'dungeon' && DUNGEON.floors.on ? DUNGEON.floors.walk : walkTime(s, h);
   f.atk = 0;
@@ -140,6 +160,13 @@ function walk(s: GameState, h: Hero, ev?: GameEvent[]): void {
     f.next = CHEST_ENEMY;
   } else {
     let at = mount;
+    if (LOOP2.on) {
+      // Core Loop 2.0: kisten er en chance pr. møde (og den allerførste kommer med sikkerhed efter de første kills). Der er højst én i banerne ad gangen.
+      const c = chestChance(s), due = firstChestDue(s) || r < at + c;
+      if (due && !chestInLane(s)) { f.next = CHEST_ENEMY; return; }
+      if (r < at + c) return;
+      at += c;
+    }
     for (const kind of RARE_KINDS) {
       at += rareChance(s, kind);
       if (r < at) { f.next = kind; break; }
@@ -172,9 +199,18 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   if (f.phase === 'walk') {
     // Helingen er en fast andel pr. tur, fordelt over turen. I dungeonen heler helten ikke mellem floors (DUNGEON.rest).
     const rest = f.mode === 'dungeon' ? DUNGEON.rest : 1;
-    if (rest > 0) f.hp = Math.min(hs.maxHp, f.hp + hs.maxHp * walkHeal(s) * rest * (dt / walkTime(s, h)));
+    // Helingen er fast pr. tur, også når Rush har gjort turen kortere.
+    if (rest > 0) f.hp = Math.min(hs.maxHp, f.hp + hs.maxHp * walkHeal(s) * rest * (dt / (walkTime(s, h) * (1 - (f.rush ?? 0)))));
     f.timer -= dt;
     if (f.timer <= 0) {
+      if (f.mode === 'mine') {
+        // Minen: åren, turen førte til, står nu i banen.
+        const vein = f.next;
+        f.next = null;
+        if (vein) mineSpawn(f, vein);
+        else mineWalk(s, h);
+        return;
+      }
       if (f.mode === 'farm' && isRareKind(f.next)) {
         // En Elite eller en Golden Mob er heltens egen mob i en sjælden udgave, og den kæmper som en mob.
         spawn(f, h.target, f.next);
@@ -210,6 +246,18 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
     }
     return;
   }
+  if (isVein(e.id)) {
+    // Minen: helten hakker på åren med kontoens Mining-tal. I et forsøg mod en Mine Boss er årerne barrikaden, og bossen slår imens.
+    const r = tickVein(s, h, hs, dt, ev);
+    if (r === 'dead') die(s, h, ev);
+    else if (r === 'broken') walk(s, h, ev);
+    else if (r === 'boss') {
+      // Barrikaden er væk: bossen træder frem, og helten kæmper videre med sine kamptal og det liv, den har tilbage.
+      spawn(f, f.boss!);
+      f.enemy!.atk = f.foeAtk ?? 0;
+    }
+    return;
+  }
   const def = enemyStats(e.id);
   // Heltens abilities, eller null, når den ingen har (eller systemet er slået fra): så er kampen præcis som uden dem.
   const ab = loadout(s, h), run = ab ? abilityRun(f) : null;
@@ -232,13 +280,27 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   const armor = def.armor * (1 - hs.pierce);
   // Boss damage fra Bounties gælder mod bosser og dungeonens vogtere, og Bone Charm mod alt med Armor. Wyrmscale Cloak gør cooldowns hurtigere.
   const bossMult = (isBossLike(e.id) ? bossDamageMult(s) : 1) * boneMult(s, def.armor), cds = cooldownSpeed(s);
+  // Ability power (Sapphire) ganger det, abilities gør.
+  const ap = 1 + hs.ap;
   // Bloodlust: skaden vokser, jo længere kampen har varet.
   let lust = 1;
   if (run && ab!.lust) {
     run.lust += dt * cds;
-    lust = 1 + lustDmg(ab!.lust) * Math.min(ABILITY.lust.max, Math.floor(run.lust / ABILITY.lust.every));
+    lust = 1 + lustDmg(ab!.lust) * ap * Math.min(ABILITY.lust.max, Math.floor(run.lust / ABILITY.lust.every));
   }
-  const ECHO = keystoneDef('echo'), finish = h.keystone === 'echo' ? ECHO.bonus ?? 0 : 0;
+  // Iron Skin: heltens Armor er højere et øjeblik, på en cooldown, der kun går i kamp.
+  let block = hs.block;
+  if (run && ab!.skin) {
+    if ((run.skin += dt * cds) >= ABILITY.skin.cd) {
+      run.skin = 0;
+      run.skinOn = ABILITY.skin.time;
+      ev?.push({ t: 'skin', hero: h.id });
+    }
+    if (run.skinOn > 0) { block *= 1 + skinArmor(ab!.skin) * ap; run.skinOn -= dt; }
+  }
+  // Execute: hårdere slag mod en fjende, der er næsten nede.
+  const exec = run && ab!.execute ? executeDmg(ab!.execute) * ap : 0;
+  const ECHO = keystoneDef('echo'), finish = h.keystone === 'echo' ? stoneValue(s, 'echo') : 0;
   /** Ét slag mod fjenden. `mult` ganges på før Armor, og `own` er heltens eget slag (ikke et ekstra fra en ability). */
   const strike = (mult: number, own: boolean, by?: AbilityId): void => {
     let raw = hs.damage * bossMult * randRange(s, 1 - DAMAGE_SPREAD, 1 + DAMAGE_SPREAD);
@@ -251,9 +313,12 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
     if (charge) raw *= hs.charge;
     // Overkill Echo: hårdere slag mod en fjende, der er næsten nede.
     if (finish > 0 && e.hp < e.maxHp * ECHO.below!) raw *= 1 + finish;
+    if (exec > 0 && e.hp < e.maxHp * ABILITY.execute.below) raw *= 1 + exec;
     if (own) e.hits++;
     const d = soak(raw, armor);
     e.hp -= d;
+    // Leech (Emerald): helten heler en andel af sin skade.
+    if (hs.leech > 0 && f.hp > 0) f.hp = Math.min(hs.maxHp, f.hp + d * hs.leech);
     const hit: GameEvent & { t: 'hit' } = { t: 'hit', hero: h.id, dmg: d };
     if (charge) hit.charge = true;
     if (d < raw * 0.5) hit.weak = true;
@@ -267,28 +332,35 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
     // Power Strike: hvert n'te slag er hårdere. Tælleren går videre fra kamp til kamp.
     if (run && ab!.power && ++run.hits >= ABILITY.power.every) {
       run.hits = 0;
-      strike(lust * powerMult(ab!.power), true, 'power');
+      strike(lust * powerMult(ab!.power) * ap, true, 'power');
     } else strike(lust, true);
   }
   if (run && e.hp > 0) {
     // Flurry: ekstra slag på en cooldown, og fjenden regenererer ikke lige bagefter.
     if (ab!.flurry && (run.flurry += dt * cds) >= ABILITY.flurry.cd) {
       run.flurry = 0;
-      for (let i = 0; i < ABILITY.flurry.hits && e.hp > 0; i++) strike(lust * flurryDmg(ab!.flurry), false, 'flurry');
+      for (let i = 0; i < ABILITY.flurry.hits && e.hp > 0; i++) strike(lust * flurryDmg(ab!.flurry) * ap, false, 'flurry');
       e.calm = ABILITY.flurry.pause;
     }
     // Shield Bash: et slag på en cooldown, og fjenden står stille bagefter.
     if (ab!.bash && e.hp > 0 && (run.bash += dt * cds) >= ABILITY.bash.cd) {
       run.bash = 0;
-      strike(lust * ABILITY.bash.dmg, false, 'bash');
+      strike(lust * ABILITY.bash.dmg * ap, false, 'bash');
       e.stun = bashStun(ab!.bash);
     }
   }
   /** Fjenden er faldet. Heltens Keystone tager sit med til den næste kamp, og så afgøres det, hvad drabet var. */
   const felled = (): void => {
-    if (h.keystone === 'momentum') f.head = true;
+    if (h.keystone === 'momentum') f.head = stoneValue(s, 'momentum');
     else if (h.keystone === 'echo') f.echo = Math.max(0, -e.hp) * keystoneDef('echo').value;
-    if (f.mode === 'boss') bossWin(s, h, ev);
+    if (f.mode === 'mine') {
+      // Mine Bossen er faldet: helten går tilbage til det, den lavede (minen eller sin mob).
+      mineBossWin(s, h, ev);
+      f.head = 0;
+      f.echo = 0;
+      f.mode = h.mine > 0 ? 'mine' : 'farm';
+      walk(s, h, ev);
+    } else if (f.mode === 'boss') bossWin(s, h, ev);
     else if (f.delve) delveWin(s, h, ev);
     else if (f.mode === 'dungeon') floorWin(s, h, ev);
     else onKill(s, h, hs, ev);
@@ -296,9 +368,9 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   if (e.hp <= 0) { felled(); return; }
 
   e.atk += def.speed * live;
-  const raw = def.dmg * (e.rare ? RARE[e.rare].dmg : 1) * (def.enrage ? enrageMult(e.t) : 1), taken = soak(raw, hs.block);
+  const raw = def.dmg * (e.rare ? RARE[e.rare].dmg : 1) * (def.enrage ? enrageMult(e.t) : 1), taken = soak(raw, block);
   // Iron Thorns: hvert slag, helten får, kaster en del af dens Armor tilbage på fjenden.
-  const thorns = h.keystone === 'thorns' ? thornsDamage(hs.block) : 0;
+  const thorns = h.keystone === 'thorns' ? thornsDamage(s, block) : 0;
   while (e.atk >= 1 && f.hp > 0) {
     e.atk -= 1;
     f.hp -= taken;
@@ -310,7 +382,7 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
     const once = f.mode !== 'farm';
     if (once ? !run.windUsed : run.wind <= 0) {
       const before = f.hp;
-      f.hp = Math.min(hs.maxHp, f.hp + hs.maxHp * windHeal(ab!.wind));
+      f.hp = Math.min(hs.maxHp, f.hp + hs.maxHp * windHeal(ab!.wind) * ap);
       ev?.push({ t: 'wind', hero: h.id, heal: f.hp - before });
       if (once) run.windUsed = true;
       else run.wind = ABILITY.wind.cd;
@@ -321,7 +393,7 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
   if (e.hp <= 0) felled();
 }
 /** Iron Thorns: skaden, hvert af fjendens slag kaster tilbage (et antal gange heltens Armor, uanset fjendens egen Armor). */
-const thornsDamage = (block: number): number => keystoneDef('thorns').value * Math.max(0, block);
+const thornsDamage = (s: GameState, block: number): number => stoneValue(s, 'thorns') * Math.max(0, block);
 
 /** XP, guld og loot tæller med det samme. */
 function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
@@ -331,23 +403,34 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   const kind = f.enemy!.rare, rare = kind ? RARE[kind] : null;
   // Hunter's Fang: en chance for, at killet tæller dobbelt. Der slås kun med terningen, når den er fundet.
   const fang = relicValue(s, 'fang'), n = (rare ? rare.kills : 1) * (fang > 0 && rand(s) < fang ? 2 : 1);
-  const had = s.kills[m.id] ?? 0;
+  const had = s.kills[m.id] ?? 0, total = s.lifetime.kills;
   s.kills[m.id] = had + n;
   s.lifetime.kills += n;
+  // Core Loop 2.0: shoppen åbner efter de første kills.
+  if (LOOP2.on && total < LOOP2.shopKills && total + n >= LOOP2.shopKills) ev?.push({ t: 'unlock', feature: 'shop' });
   if (kind === 'elite') s.lifetime.elites++;
   else if (kind === 'golden') s.lifetime.goldens++;
   // Det kill, der klarer kravet, åbner zonens næste mob. En Elite kan springe forbi tallet, så det er krydsningen, der tæller.
   const opens = mobAfter(m.id);
-  if (opens && opens.unlock > 0 && had < opens.unlock && had + n >= opens.unlock && !s.mobsOpen[opens.id]) ev?.push({ t: 'mobOpen', mob: opens.id });
+  if (opens && opens.unlock > 0 && had < opens.unlock && had + n >= opens.unlock && !s.mobsOpen[opens.id]) {
+    ev?.push({ t: 'mobOpen', mob: opens.id });
+    // Core Loop 2.0: intro-dungeonen åbner sammen med sin mob, og med den skærmen Dungeons.
+    if (LOOP2.on && ZD.on && opens.id === BURROW.mob) {
+      ev?.push({ t: 'zdOpen', id: BURROW.id });
+      ev?.push({ t: 'unlock', feature: 'dungeons' });
+    }
+  }
   const mb = masteryBonus(s);
-  const gold = m.gold * (rare ? rare.gold : 1) * (1 + mb.gold) * goldMult(s);
+  // Plunder: mere Gold og flere gear drops fra kills, mens den sidder i et slot.
+  const ab = loadout(s, h), ap = 1 + hs.ap;
+  const gold = m.gold * (rare ? rare.gold : 1) * (1 + mb.gold) * goldMult(s) * (ab?.plunder ? 1 + plunderGold(ab.plunder) * ap : 1);
   s.gold = s.gold.add(gold);
   s.lifetime.gold += gold;
   if (kind === 'golden') s.lifetime.goldenGold += gold;
 
   let drop: ItemKey | null = null, double = false;
   // En Elite giver altid mobbens drop. Ellers slås der med terningen.
-  if (rare?.sureDrop || rand(s) < m.drop.chance * hs.lootMult) {
+  if (rare?.sureDrop || rand(s) < m.drop.chance * hs.lootMult * (ab?.plunder ? 1 + plunderDrops(ab.plunder) * ap : 1)) {
     drop = itemKey(m.drop.slot, m.drop.tier);
     const before = s.gear[m.drop.slot].best;
     // Der slås kun med terningen, når Double drop er købt.
@@ -361,10 +444,10 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   // Shards til kisterne: alle mobs kan give dem, og Elites og Golden Mobs deres egne (chest.ts).
   shardDrops(s, h, m, kind, ev);
   // Keys til Zone Dungeons dropper i zonerne, når den første Dungeon er åben: en lille chance pr. kill og en høj pr. Elite (Crypt Signet hæver den).
-  if (ZD.on && ZDUNGEONS.some(d => s.defeated[d.opens])) {
+  if (ZD.on && ZDUNGEONS.some(d => !d.free && zdOpenFor(s, d))) {
     // Collection Log: er alle tre unikke drops fra zonens Dungeon fundet, dropper der flere Keys i zonen.
-    const own = ZDUNGEONS.find(d => d.zone === m.zone), full = own && zdCollected(s, own.id) >= 3 ? 1 + ZD.collection : 1;
-    const chance = (kind === 'elite' ? ZD.keys.elite * (1 + relicValue(s, 'signet')) : ZD.keys.mob) * full;
+    const own = ZDUNGEONS.find(d => d.zone === m.zone && d.keystone), full = own && zdCollected(s, own.id) >= zdUniques(own.id) ? 1 + ZD.collection : 1;
+    const chance = (kind === 'elite' ? ZD.keys.elite * (1 + relicValue(s, 'signet')) : ZD.keys.mob) * full * keyMult(s);
     if (rand(s) < chance) {
       s.zd.keys++;
       s.zd.found++;
@@ -372,7 +455,8 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
     }
   }
   // Kun XP afhænger af level-forskellen og heltens ascension. Gold og drops er de samme for alle.
-  const xp = m.xp * (rare ? rare.xp : 1) * xpMult(h.level, m.level) * xpBoost(h) * (1 + mb.xp);
+  // Traveler's Charm (Core Loop 2.0) giver mere Hero XP. Uden den er tillægget 0.
+  const xp = m.xp * (rare ? rare.xp : 1) * xpMult(h.level, m.level) * xpBoost(h) * (1 + mb.xp) * (1 + relicValue(s, 'charm')) * studyMult(s);
   const kill: GameEvent & { t: 'kill' } = { t: 'kill', hero: h.id, mob: m.id, xp, gold, drop };
   if (double) kill.double = true;
   if (kind) kill.rare = kind;
@@ -381,6 +465,11 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
 
   grantXp(s, h, xp, ev);
   walk(s, h, ev);
+  // Rush: efter et drab er turen til den næste fjende kortere.
+  if (ab?.rush && f.mode === 'farm' && f.phase === 'walk') {
+    f.rush = Math.min(ABILITY.rush.most, rushWalk(ab.rush) * ap);
+    f.timer *= 1 - f.rush;
+  }
 }
 
 /** Giver helten XP og melder de levels, det giver. */
@@ -513,7 +602,9 @@ function bossWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
       if (opened === ZDUNGEONS[0]) ev?.push({ t: 'unlock', feature: 'dungeons' });
     }
   }
-  if (ZD.on && first && ZDUNGEONS[0]!.opens === id && ZD.keys.gift > 0) {
+  // Core Loop 2.0: den første boss åbner Ascension.
+  if (LOOP2.on && first && id === BOSSES[0]!.id) ev?.push({ t: 'unlock', feature: 'ascension' });
+  if (ZD.on && first && ZDUNGEONS.find(d => d.opens)?.opens === id && ZD.keys.gift > 0) {
     s.zd.keys += ZD.keys.gift;
     s.zd.found += ZD.keys.gift;
     ev?.push({ t: 'key', hero: h.id });
@@ -538,13 +629,16 @@ function die(s: GameState, h: Hero, ev?: GameEvent[]): void {
   if (f.mode === 'boss' && f.boss) ev?.push({ t: 'bossLose', hero: h.id, boss: f.boss });
   if (f.delve) endDelve(s, h, ev);
   else if (f.mode === 'dungeon') endAttempt(s, h, ev);
-  f.mode = 'farm';
+  // Et forsøg mod en Mine Boss er slut. En helt, der er sendt i minen, bliver der og miner videre, når den er på benene igen.
+  const mining = f.mode === 'mine';
+  if (mining) mineBossLose(s, h, ev);
+  f.mode = mining && h.mine > 0 ? 'mine' : 'farm';
   f.boss = null;
   f.hp = 0;
   f.enemy = null;
   f.next = null;
   f.atk = 0;
-  f.head = false;
+  f.head = 0;
   f.echo = 0;
   f.phase = 'dead';
   f.timer = respawnTime(s);
@@ -576,11 +670,14 @@ export const attemptStart = new Map<string, number>();
 // Reglerne for, hvad der er åbent, og skønnet over et run ligger i zonedungeon.ts. Her ligger det, kampen selv gør: at gå ind, rum for rum, lootet og døden.
 
 /** Helte, der er i en Zone Dungeon lige nu. Hver af dem skal have sin egen Key. */
-const delvers = (s: GameState): number => s.heroes.filter(h => h.fight.delve).length;
+const delvers = (s: GameState): number => s.heroes.filter(h => h.fight.delve && !zdDef(h.fight.delve).free).length;
 /** Om heltens stående ordre kan udføres nu: Dungeonen er åben og klaret én gang, og der er en Key, som ingen anden helt er på vej til at bruge. */
 function autoReady(s: GameState, h: Hero): boolean {
   const id = h.auto!;
-  return ZD.on && !!s.defeated[zdDef(id).opens] && (s.zd.wins[id] ?? 0) >= 1 && s.zd.keys > delvers(s);
+  const d = zdDef(id);
+  if (!zdOpenFor(s, d) || !((s.zd.wins[id] ?? 0) >= 1)) return false;
+  // En Dungeon uden Key (intro-dungeonen) kører, når dens pause er gået.
+  return d.free ? (s.zd.cool[id] ?? 0) <= s.time : s.zd.keys > delvers(s);
 }
 /** Sender helten ind i en Zone Dungeon med fuldt liv, i det første rum. Den, der kalder, har tjekket, at det er tilladt (canEnterDelve). */
 export function startDelve(s: GameState, h: Hero, id: ZdId): boolean {
@@ -606,22 +703,27 @@ export function startDelve(s: GameState, h: Hero, id: ZdId): boolean {
  */
 function delveWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
   const f = h.fight, id = f.delve!, room = f.room ?? 1;
-  if (room <= ZD.rooms) {
+  if (room <= zdRoomCount(id)) {
     f.room = room + 1;
     walk(s, h, ev);
     return;
   }
-  const z = s.zd, def = zdDef(id), boss = zdEnemy(zdEnemyId(id, room));
+  const z = s.zd, def = zdDef(id), boss = zdEnemy(zdEnemyId(id, room)), firstWin = (z.wins[id] ?? 0) === 0;
   const done: GameEvent & { t: 'delve' } = { t: 'delve', hero: h.id, id, room, won: true, gold: 0, scrolls: 0, relics: [] };
   const spare = relicValue(s, 'keyring');
-  if (spare > 0 && rand(s) < spare) done.free = true;
+  // Intro-dungeonen koster aldrig en Key. Efter en sejr har den i stedet en pause.
+  if (def.free) done.free = true;
+  else if (spare > 0 && rand(s) < spare) done.free = true;
   else { z.keys = Math.max(0, z.keys - 1); z.used++; }
   z.wins[id] = (z.wins[id] ?? 0) + 1;
   z.won++;
+  if (def.cooldown) z.cool[id] = s.time + def.cooldown;
+  // Core Loop 2.0: den første sejr i intro-dungeonen åbner Abilities (med Power Strike) og Mining.
+  if (LOOP2.on && firstWin && id === BURROW.id) burrowUnlocks(s, ev);
   done.gold = boss.gold * ZD.gold * (1 + masteryBonus(s).gold) * goldMult(s);
   s.gold = s.gold.add(done.gold);
   s.lifetime.gold += done.gold;
-  done.scrolls = gainScrolls(s, def.scrolls, 'dungeon');
+  done.scrolls = gainScrolls(s, def.scrolls + (firstWin ? def.bonus ?? 0 : 0), 'dungeon');
   // Gear: ét item fra en af zonens slots, på Dungeonens tier.
   const slots = [...new Set(ZONES.find(x => x.id === def.zone)!.mobs.map(m => m.drop.slot))] as SlotId[];
   const slot = slots[Math.floor(rand(s) * slots.length)]!, before = s.gear[slot].best;
@@ -636,15 +738,31 @@ function delveWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
   }
   for (const r of RELICS) {
     if (r.dungeon !== id || !(rand(s) < r.chance)) continue;
+    if (LOOP2.on) {
+      // Roll Range med Auto-Keep Best: et fund, der ikke er bedre end det, man har, bliver til Scrolls.
+      const had = (z.relics[r.id] ?? 0) > 0, q = rollQuality(s), best = keepRoll(s, r.id, q, had);
+      z.relics[r.id] = 1;
+      if (!best) done.scrolls += gainScrolls(s, LOOP2.salvage.relic, 'dungeon');
+      done.relics.push({ id: r.id, level: 1, q, best });
+      continue;
+    }
     if ((z.relics[r.id] ?? 0) < r.max) z.relics[r.id] = (z.relics[r.id] ?? 0) + 1;
     else done.scrolls += gainScrolls(s, ZD.relicScrolls, 'dungeon');
     done.relics.push({ id: r.id, level: z.relics[r.id] });
   }
   // Keystonen findes kun én gang. Den går i slottet hos helten, der fandt den, hvis det er tomt, og ellers hos den første helt med et tomt slot.
+  // I Core Loop 2.0 har den en Roll Range og kan findes igen: et bedre roll afløser det gamle, og et lavere bliver til Scrolls.
   for (const k of KEYSTONES) {
-    if (k.dungeon !== id || z.keystones[k.id] || !(rand(s) < k.chance)) continue;
+    const had = z.keystones[k.id];
+    if (k.dungeon !== id || (had && !LOOP2.on) || !(rand(s) < k.chance)) continue;
+    if (LOOP2.on) {
+      const q = rollQuality(s), best = keepRoll(s, k.id, q, had);
+      done.stone = { q, best };
+      if (!best) done.scrolls += gainScrolls(s, LOOP2.salvage.keystone, 'dungeon');
+    }
     z.keystones[k.id] = true;
     done.keystone = k.id;
+    if (had) continue;
     const to = h.keystone ? s.heroes.find(x => !x.keystone) : h;
     if (to) to.keystone = k.id;
   }
@@ -654,6 +772,14 @@ function delveWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
   f.room = 0;
   f.mode = 'farm';
   walk(s, h, ev);
+}
+/** Core Loop 2.0: det, den første sejr i intro-dungeonen åbner. Abilities er åbne i samme øjeblik (abilitiesUnlocked ser på sejren). */
+function burrowUnlocks(s: GameState, ev?: GameEvent[]): void {
+  if (abilityTuning.on) {
+    ev?.push({ t: 'unlock', feature: 'abilities' });
+    syncAbilities(s, ev);
+  }
+  openMine(s, ev);
 }
 /** Helten døde i en Zone Dungeon (eller trak sig): ingen Key er brugt, og dens stående ordre stopper. */
 export function endDelve(s: GameState, h: Hero, ev?: GameEvent[]): void {
@@ -699,13 +825,17 @@ export function estimate(s: GameState, h: Hero, enemyId: string, hs: HeroStats =
   // Keystones: Momentum Strike giver et forspring på det første slag, og Iron Thorns kaster Armor tilbage for hvert af fjendens slag.
   // Overkill Echo sender hele overskuddet af et drab videre, så ingen skade går tabt: kampen regnes uden at runde op til et helt slag,
   // og den sidste del af fjendens liv falder hurtigere (slagene er hårdere dér).
-  const head = h.keystone === 'momentum' ? keystoneDef('momentum').value : 0;
+  const head = h.keystone === 'momentum' ? stoneValue(s, 'momentum') : 0;
   const echo = h.keystone === 'echo' ? keystoneDef('echo') : null;
-  const pre = echo ? e.hp * echo.below! * (1 - 1 / (1 + echo.bonus!)) : 0;
-  const whole = (hits: number): number => (echo ? Math.max(hits, 1e-3) : Math.max(1, Math.ceil(hits - 1e-9)));
-  const thorns = h.keystone === 'thorns' ? thornsDamage(hs.block) * e.speed : 0;
+  // Ability power (Sapphire) ganger det, abilities gør.
+  const ap = 1 + hs.ap;
   // Mod et rum i dungeonen gælder heltens dungeon-opsæt, ellers det til zoner og bosser.
   const ab = loadout(s, h, isFloorEnemy(enemyId) || isZdEnemy(enemyId) ? 'dungeon' : 'zones');
+  // Execute gør det samme som Overkill Echos tillæg: den sidste del af fjendens liv falder hurtigere. De ganges med hinanden.
+  const finish = (1 + (echo ? stoneValue(s, 'echo') : 0)) * (1 + (ab?.execute ? executeDmg(ab.execute) * ap : 0));
+  const pre = finish > 1 ? e.hp * (echo?.below ?? ABILITY.execute.below) * (1 - 1 / finish) : 0;
+  const whole = (hits: number): number => (echo ? Math.max(hits, 1e-3) : Math.max(1, Math.ceil(hits - 1e-9)));
+  const thorns = h.keystone === 'thorns' ? thornsDamage(s, hs.block) * e.speed : 0;
   let timeToKill: number, idle = 0;
   if (!ab) {
     // Skade pr. sekund, når det, fjenden heler imens, er trukket fra.
@@ -718,17 +848,17 @@ export function estimate(s: GameState, h: Hero, enemyId: string, hs: HeroStats =
     const hitAt = (m: number) => (1 - hs.critChance) * soak(dmg * m, armor) + hs.critChance * soak(dmg * hs.critMult * m, armor);
     const dpsAt = (L: number): number => {
       let per = hitAt(L);
-      if (ab.power) per += (hitAt(L * powerMult(ab.power)) - per) / ABILITY.power.every;
+      if (ab.power) per += (hitAt(L * powerMult(ab.power) * ap) - per) / ABILITY.power.every;
       let d = per * hs.speed, regen = e.regen * e.hp;
       if (ab.flurry) {
-        d += (ABILITY.flurry.hits * hitAt(L * flurryDmg(ab.flurry))) / CD.flurry;
+        d += (ABILITY.flurry.hits * hitAt(L * flurryDmg(ab.flurry) * ap)) / CD.flurry;
         regen *= 1 - Math.min(1, ABILITY.flurry.pause / CD.flurry);
       }
-      if (ab.bash) d += hitAt(L * ABILITY.bash.dmg) / CD.bash;
+      if (ab.bash) d += hitAt(L * ABILITY.bash.dmg * ap) / CD.bash;
       return d + thorns - regen;
     };
     // Bloodlust deler kampen i stykker med hver sin skade. Uden den er der ét stykke.
-    const top = ab.lust ? ABILITY.lust.max : 0, step = ab.lust ? lustDmg(ab.lust) : 0;
+    const top = ab.lust ? ABILITY.lust.max : 0, step = ab.lust ? lustDmg(ab.lust) * ap : 0;
     let left = e.hp - pre - (first - hit), t = 0;
     for (let k = 0; ; k++) {
       const dps = dpsAt(1 + step * k), seg = k < top ? CD.lust : Infinity;
@@ -742,18 +872,31 @@ export function estimate(s: GameState, h: Hero, enemyId: string, hs: HeroStats =
     if (ab.bash) idle = Math.min(timeToKill, bashStun(ab.bash) * Math.floor(timeToKill / CD.bash));
   }
   const blows = Math.floor((timeToKill - idle) * e.speed);
-  let damageTaken = blows * soak(e.dmg, hs.block);
+  // Iron Skin: en del af fjendens slag rammer, mens heltens Armor er højere. Mod en boss starter den klar, og i zonerne går dens cooldown fra kamp til kamp.
+  let skinUp = 0, skinBlock = hs.block;
+  if (ab?.skin && Number.isFinite(timeToKill)) {
+    const cd = ABILITY.skin.cd / cds, on = ABILITY.skin.time;
+    skinUp = isBossLike(enemyId)
+      ? Math.min(1, (Math.floor(timeToKill / cd) * on + Math.min(on, timeToKill % cd)) / Math.max(timeToKill, 1e-9))
+      : Math.min(1, on / cd);
+    skinBlock = hs.block * (1 + skinArmor(ab.skin) * ap);
+  }
+  const took = (d: number): number => (skinUp > 0 ? (1 - skinUp) * soak(d, hs.block) + skinUp * soak(d, skinBlock) : soak(d, hs.block));
+  let damageTaken = blows * took(e.dmg);
   if (e.enrage) {
     // Med Enrage bliver hvert slag hårdere, jo længere kampen har varet.
     damageTaken = 0;
-    for (let i = 1; i <= blows; i++) damageTaken += soak(e.dmg * enrageMult(i / e.speed), hs.block);
+    for (let i = 1; i <= blows; i++) damageTaken += took(e.dmg * enrageMult(i / e.speed));
   }
+  // Leech (Emerald): helten heler en andel af den skade, der skal til for at fælde fjenden.
+  if (hs.leech > 0 && Number.isFinite(damageTaken)) damageTaken = Math.max(0, damageTaken - hs.leech * e.hp);
   // Second Wind giver liv midt i et bossforsøg. I dungeonen regner dungeonReach med den, én gang pr. blok.
-  const wind = ab?.wind ? hs.maxHp * windHeal(ab.wind) : 0;
+  const wind = ab?.wind ? hs.maxHp * windHeal(ab.wind) * ap : 0;
   const wins = damageTaken < hs.maxHp + (BOSS_IDS.has(enemyId) ? wind : 0);
   if (!wins) return { timeToKill, damageTaken, wins, killsPerMinute: 0, difficulty: 'deadly' };
 
-  const walkT = walkTime(s, h);
+  // Rush: efter et drab er turen til den næste fjende kortere.
+  const walkT = walkTime(s, h) * (ab?.rush ? 1 - Math.min(ABILITY.rush.most, rushWalk(ab.rush) * ap) : 1);
   const cycle = timeToKill + walkT;
   const net = damageTaken - hs.maxHp * walkHeal(s) - (wind * cycle) / CD.wind;
   if (net <= 0) {

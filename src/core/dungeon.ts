@@ -9,7 +9,7 @@
 // Den gamle model (100 enkeltkampe med en vogter på hvert 10.) ligger bag kontakten DUNGEON.floors.on, som simulatoren kan slukke (--blocks).
 import { loadout, windHeal } from './ability';
 import { attemptStart, endAttempt, enemyStats, estimate, soak } from './combat';
-import { ABILITY, DUNGEON, DUNGEON_UNLOCKS, OLD_UNLOCK_FLOORS, enrageMult, floorAnchor, floorDef, floorEnemyId, floorRooms, resetFloors, roomKey, unlockFloor, type DungeonUnlock, type DungeonUnlockId, type FloorDef, type FloorReward } from './data';
+import { ABILITY, DEPTHS, LOOP2, DUNGEON, DUNGEON_UNLOCKS, OLD_UNLOCK_FLOORS, enrageMult, floorAnchor, floorDef, floorEnemyId, floorRooms, resetFloors, roomKey, unlockFloor, type DungeonUnlock, type DungeonUnlockId, type FloorDef, type FloorReward } from './data';
 import { addHero, heroStats } from './hero';
 import { isMountEnemy } from './mount';
 import { walkHeal, walkTime } from './shop';
@@ -66,7 +66,8 @@ export const dungeonUnlocked = (s: GameState, id: DungeonUnlockId): boolean => s
 export const nextUnlock = (s: GameState): DungeonUnlock | undefined => DUNGEON_UNLOCKS.find(u => u.floor > s.dungeon.record);
 
 /** Om Hero 2 har sluttet sig til: dens floor er klaret. */
-export const heroRecruited = (s: GameState): boolean => dungeonUnlocked(s, 'hero');
+// I Core Loop 2.0 kommer Hero 2, når den første Mine Boss er faldet.
+export const heroRecruited = (s: GameState): boolean => (LOOP2.on ? !!s.defeated[DEPTHS[0]!.boss.id] : dungeonUnlocked(s, 'hero'));
 /**
  * Hero 2 slutter sig til, når dens floor er klaret: på level 1 på worldens første mob, med det fælles gear.
  * Det sker i kampen, når floor'et falder. Her er det til indlæsning, så et gem med rekorden får helten. Returnerer helten, hvis den kom nu.
@@ -78,7 +79,8 @@ export function syncRecruits(s: GameState): Hero | null {
 /** Om en helt kan gå ind nu: den farmer, er i live, har ikke et mount i banen, og ingen anden helt er derinde. */
 export function canEnterDungeon(s: GameState, h: Hero): boolean {
   const f = h.fight;
-  if (f.mode !== 'farm' || f.phase === 'dead' || dungeonRunner(s)) return false;
+  // I Core Loop 2.0 er The Spire væk som mode.
+  if (LOOP2.on || f.mode !== 'farm' || f.phase === 'dead' || dungeonRunner(s)) return false;
   // Et mount i banen skal fanges først, så det ikke går tabt.
   return !((f.next && isMountEnemy(f.next)) || (f.enemy && isMountEnemy(f.enemy.id)));
 }
@@ -125,7 +127,7 @@ export function dungeonReach(s: GameState, h: Hero, from = dungeonStart(s), max 
   if (DUNGEON.floors.on) return floorClear(s, h, from).left >= (DUNGEON.floors.solo.on ? DUNGEON.floors.solo.margin : DUNGEON.floors.margin) ? from : from - 1;
   const hs = heroStats(s, h), heal = hs.maxHp * walkHeal(s) * DUNGEON.rest;
   // Second Wind giver liv én gang pr. blok: når helten kommer under grænsen, eller midt i den kamp, der ellers ville fælde den.
-  const ab = loadout(s, h, 'dungeon'), windAmt = ab?.wind ? hs.maxHp * windHeal(ab.wind) : 0;
+  const ab = loadout(s, h, 'dungeon'), windAmt = ab?.wind ? hs.maxHp * windHeal(ab.wind) * (1 + hs.ap) : 0;
   let hp = hs.maxHp, f = from, wind = windAmt > 0;
   for (; f < from + max; f++) {
     const e = estimate(s, h, floorEnemyId(f), hs), d = floorDef(f);
@@ -164,7 +166,7 @@ export function runClear(s: GameState, h: Hero, ids: string[]): { rooms: number;
   // tror for tit, at det gør (især mod Armor), og helt uden crit er skønnet for mørkt. Midt imellem ramte udfaldet i en prøve på Floor 20
   // (26. nov. 2026), så et rum regnes begge veje, og skaden er gennemsnittet. Guardianen er en lang kamp, hvor crit jævner sig ud.
   const plain = hs.critChance > 0 ? { ...hs, critChance: 0 } : null;
-  const ab = loadout(s, h, 'dungeon'), windAmt = ab?.wind ? hs.maxHp * windHeal(ab.wind) : 0;
+  const ab = loadout(s, h, 'dungeon'), windAmt = ab?.wind ? hs.maxHp * windHeal(ab.wind) * (1 + hs.ap) : 0;
   /** Skaden i én kamp, når fjendens sidste slag ikke falder, fordi helten slår først, hvis de to angrebsbjælker fyldes samtidig. */
   const takenBy = (id: string, d: { speed: number; dmg: number; enrage: boolean }, as: typeof hs): number => {
     const e = estimate(s, h, id, as), blows = e.timeToKill * d.speed;

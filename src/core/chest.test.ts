@@ -377,7 +377,7 @@ describe('kister: Shards i slots', () => {
 });
 
 describe('kister: Treasure i shoppen', () => {
-  const treasure = SHOP.filter(d => d.section === 'treasure');
+  const treasure = SHOP.filter(d => d.section === 'treasure' && !d.loop2);
 
   it('har Scout, Haul og Tracker', () => {
     expect(treasure.map(d => d.id)).toEqual(['scout', 'haul', 'tracker']);
@@ -389,7 +389,7 @@ describe('kister: Treasure i shoppen', () => {
     expect(shopSectionOpen(s, 'treasure')).toBe(false);
     for (const d of treasure) { expect(canBuyShop(s, d.id)).toBe(false); expect(buyShop(s, d.id)).toBe(false); }
     // Kun Battle tæller som noget, der er råd til: engangskøbene viser sig først, når Abilities er åbne.
-    expect(shopAffordable(s)).toBe(SHOP.filter(d => d.section === 'battle').length);
+    expect(shopAffordable(s)).toBe(SHOP.filter(d => d.section === 'battle' && !d.loop2).length);
     findOne(s);
     expect(shopSectionOpen(s, 'treasure')).toBe(true);
     for (const d of treasure) expect(buyShop(s, d.id)).toBe(true);
@@ -438,7 +438,7 @@ describe('kister: gem og offline', () => {
     file.state.bounties.slots[1] = { kind: 'chests', need: 40, base: 400, marks: 6 };
     file.state.bounties.slots[2] = { kind: 'kills', need: 500, base: 0, marks: 40 };
     const back = fromSave(file)!.state;
-    expect(SAVE_VERSION).toBe(14);
+    expect(SAVE_VERSION).toBe(15);
     expect(back.chests.timer).toBe(0);
     // Version 13 regner rekorden om til Floors (det gamle floor 34 er Floor 8) og giver de Floors' belønninger: en Rare og en Epic kiste
     // og to Scroll Shards. Det er gemmets første kister, så startpakken (3 Chest XP og 3 Gold Shards) er med.

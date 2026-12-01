@@ -227,7 +227,7 @@ describe('Trin 1: tempo, Mastery og gemmets version 10', () => {
       edit(file.state);
       return fromSave(file)!.state;
     };
-    expect(SAVE_VERSION).toBe(14);
+    expect(SAVE_VERSION).toBe(15);
     // Mastery lå på det gamle floor 10: en rekord fra 10 til 29 har åbnet den, og den lukker ikke igen (heller ikke nu, hvor rekorden regnes om til Floors).
     expect(masteryUnlocked(old(st => { st.dungeon.record = 9; }))).toBe(false);
     expect(masteryUnlocked(old(st => { st.dungeon.record = 10; }))).toBe(true);

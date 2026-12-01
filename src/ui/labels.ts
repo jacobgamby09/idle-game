@@ -1,6 +1,7 @@
 // Små hjælpere til tekst i UI'et.
 import { keystoneDef, relicDef, type KeystoneId, type RelicId,
-  ABILITIES, ABILITY, BOSSES, bashStun, flurryDmg, lustDmg, powerMult, windHeal, unlockFloor, zoneDef, zoneOpen, type AbilityId,
+  ABILITIES, ABILITY, BOSSES, BURROW, LOOP2, MINE, bashStun, executeDmg, flurryDmg, lustDmg, plunderDrops, plunderGold, powerMult, rushWalk, skinArmor, windHeal, unlockFloor, zoneDef, zoneOpen, type AbilityId,
+  gemDef, gemValue, rollGrade, rollValue, stoneValue, type Gem, type GemId, type MineUpDef,
   BOUNTY, BOUNTY_CHAIN, CHEST, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RARE, RESPAWN_TIME, SLOTS, STAR, TIER_NAMES, WALK_HEAL, WALK_TIME, ZONES, bountyDone, chestHero, fmt, gearStat, mobDef, shardValue,
   lureChance, mountChance, parseItem, perkDef, perkEffect, rareUnlocked, shopEffect, skillDef,
   RARITIES, SHARDS, type FloorReward,
@@ -94,7 +95,12 @@ export function shopValue(id: ShopId, level: number): string {
   if (id === 'stride') return `${(WALK_TIME - e).toFixed(1)}s`;
   if (id === 'recovery') return `${(RESPAWN_TIME - e).toFixed(0)}s`;
   if (id === 'rest') return `${Math.round((WALK_HEAL + e) * 100)}%`;
+  // Core Loop 2.0: Scout er en chance pr. møde, og de nye upgrades har deres egne enheder.
+  if (id === 'scout' && LOOP2.on) return `${((LOOP2.chest.chance + e) * 100).toFixed(2)}%`;
   if (id === 'scout') return `${+((CHEST.every - e) / 60).toFixed(1)} min`;
+  if (id === 'offline') return `${+((OFFLINE_CAP + e) / 3600).toFixed(1)} h`;
+  if (id === 'stash') return `+${e} slots`;
+  if (id === 'polish') return `${Math.round(e * 100)}%`;
   if (id === 'tracker') return `1 in ${Math.round(1 / (MOUNT_CHANCE + e)).toLocaleString('en-US')}`;
   return `+${Math.round(e * 100)}%`;
 }
@@ -153,13 +159,19 @@ export const bountyShort = (b: Bounty, slot: number): string =>
   (b.chain !== undefined ? `${b.chain + 1}/${BOUNTY_CHAIN.length}` : BOUNTY.labels[slot] ?? '');
 
 // ---------- Abilities ----------
-export const ABILITY_ICON: Record<AbilityId, IconName> = { power: 'apower', flurry: 'aflurry', wind: 'awind', bash: 'abash', lust: 'alust' };
+export const ABILITY_ICON: Record<AbilityId, IconName> = {
+  power: 'apower', flurry: 'aflurry', wind: 'awind', bash: 'abash', lust: 'alust', execute: 'aexecute', rush: 'arush', skin: 'askin', plunder: 'aplunder',
+};
 export const ABILITY_DESC: Record<AbilityId, string> = {
   power: 'A harder hit that goes through Armor',
   flurry: 'Two quick extra hits on a timer',
   wind: 'A heal when Health runs low',
   bash: 'A hit that leaves the enemy stunned',
   lust: 'Damage that grows in a long fight',
+  execute: 'Harder hits on enemies that are nearly down',
+  rush: 'A shorter walk after every kill',
+  skin: 'Far more Armor for a few seconds',
+  plunder: 'More Gold and gear from kills',
 };
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 /** Hvad en ability gør på et level, fx "Every 5th hit ×1.60". `short` er den korte form til skærmen Abilities, hvor pladsen er smal. */
@@ -174,6 +186,10 @@ export function abilityText(id: AbilityId, lv: number, short = false): string {
     case 'wind': return short ? `Below ${pct(A.wind.below)}: heals ${pct(windHeal(lv))}` : `Heals ${pct(windHeal(lv))} below ${pct(A.wind.below)} Health`;
     case 'bash': return short ? `Every ${A.bash.cd} s: stun ${bashStun(lv).toFixed(1)} s` : `Stuns ${bashStun(lv).toFixed(1)} s every ${A.bash.cd} s`;
     case 'lust': return short ? `Per ${A.lust.every} s: +${(lustDmg(lv) * 100).toFixed(1)}%` : `+${(lustDmg(lv) * 100).toFixed(1)}% Damage per ${A.lust.every} s`;
+    case 'execute': return short ? `Below ${pct(A.execute.below)}: +${pct(executeDmg(lv))}` : `+${pct(executeDmg(lv))} Damage against enemies below ${pct(A.execute.below)} Health`;
+    case 'rush': return short ? `After a kill: walk −${pct(rushWalk(lv))}` : `After a kill in a zone, the walk to the next enemy is ${pct(rushWalk(lv))} shorter`;
+    case 'skin': return short ? `Every ${A.skin.cd} s: +${pct(skinArmor(lv))} Armor` : `Every ${A.skin.cd} s the hero has +${pct(skinArmor(lv))} Armor for ${A.skin.time} s`;
+    case 'plunder': return short ? `+${pct(plunderGold(lv))} Gold · +${pct(plunderDrops(lv))} drops` : `Kills in zones give +${pct(plunderGold(lv))} Gold and +${pct(plunderDrops(lv))} gear drops`;
   }
 }
 /** Kun tallet, der vokser med level, fx "×1.67". Står efter pilen ved det næste level. */
@@ -184,11 +200,17 @@ export function abilityShort(id: AbilityId, lv: number): string {
     case 'wind': return pct(windHeal(lv));
     case 'bash': return `${bashStun(lv).toFixed(1)} s`;
     case 'lust': return `+${(lustDmg(lv) * 100).toFixed(1)}%`;
+    case 'execute': return `+${pct(executeDmg(lv))}`;
+    case 'rush': return `−${pct(rushWalk(lv))}`;
+    case 'skin': return `+${pct(skinArmor(lv))}`;
+    case 'plunder': return `+${pct(plunderGold(lv))}`;
   }
 }
 /** Hvor en ability, der ikke er låst op, kommer fra. Bossens navn står der først, når dens zone er åben. */
 export function abilitySource(s: GameState, id: AbilityId): string {
   const a = ABILITIES.find(x => x.id === id)!;
+  // Core Loop 2.0: Power Strike kommer med Abilities (Mossy Burrow), og resten låses op for Scrolls.
+  if (LOOP2.on) return a.price > 0 ? `${a.price} Scrolls` : BURROW.name;
   if (a.from === 'scrolls') return `${ABILITY.buy} Scrolls`;
   if (a.from === 'floor') return `Floor ${unlockFloor('abilities')}`;
   const b = BOSSES[a.boss!]!;
@@ -223,10 +245,11 @@ export const SHARD_DESC: Record<ShardId, string> = {
 export const shardSource = (id: ShardId): string => ({
   cxp: 'All mobs',
   gold: 'All mobs · Golden Mobs',
-  scroll: 'Elites · Dungeon Floors',
+  // Core Loop 2.0 har ingen Floors: der kommer Shards fra et run i en Dungeon i stedet.
+  scroll: LOOP2.on ? 'Elites · Dungeons' : 'Elites · Dungeon Floors',
   gear: 'Elites · Bosses',
-  hero: `Mobs beyond ${ZONES[0]!.name} · Dungeon Floors`,
-  echo: 'Elites · Dungeon Floors',
+  hero: `Mobs beyond ${ZONES[0]!.name} · ${LOOP2.on ? 'Dungeons' : 'Dungeon Floors'}`,
+  echo: LOOP2.on ? 'Elites · Dungeons' : 'Elites · Dungeon Floors',
 })[id];
 /** Det, en Shard lægger til i en kiste af en rarity lige nu: "+33 Scrolls", "+15 Sword T1" eller "25% to reopen". */
 export function shardText(s: GameState, id: ShardId, rarity: number): string {
@@ -249,6 +272,7 @@ export const clock = (seconds: number): string => {
 // ---------- Zone Dungeons: Relics og Keystones ----------
 const pc = (v: number): string => `${Math.round(v * 100)}%`;
 const RELIC_TEXT: Record<RelicId, (v: number) => string> = {
+  charm: v => `+${pc(v)} Hero XP`,
   bone: v => `+${pc(v)} Damage against Armor`,
   signet: v => `+${pc(v)} Keys from Elites`,
   fang: v => `${pc(v)} chance a kill counts twice`,
@@ -269,3 +293,53 @@ export function keystoneText(id: KeystoneId): string {
   return `Every hit your hero takes throws ${pc(k.value)} of its Armor back at the enemy.`;
 }
 export const RELIC_ICON = 'relic' as const;
+
+// ---------- Core Loop 2.0: Roll Ranges, Gems og Mining ----------
+/** Perfektionens farve for en kvalitet (0 til 1): grå, blå, lilla og guld (LOOP2.grades). */
+export const GRADE_COLOR = ['var(--t1)', 'var(--t2)', 'var(--t5)', 'var(--gold)'] as const;
+export const gradeColor = (q: number): string => GRADE_COLOR[rollGrade(q)]!;
+/** En kvalitet som procent: "78%". */
+export const rollPct = (q: number): string => `${Math.round(Math.max(0, Math.min(1, q)) * 100)}%`;
+/** Hvad en Relic giver ved en kvalitet i sin Roll Range, og hele rangen ("3% to 10%"). */
+export const relicRollText = (id: RelicId, q: number): string => RELIC_TEXT[id](rollValue(relicDef(id).range, q));
+export const relicRange = (id: RelicId): string => { const r = relicDef(id).range; return `${pc(r[0])} to ${pc(r[1])}`; };
+/** En Relic, der ikke er fundet: hvad den kan give, med hele sin range ("+3% to 10% Damage against Armor"). */
+export const relicRangeText = (id: RelicId): string => { const r = relicDef(id).range; return RELIC_TEXT[id](r[0]).replace(pc(r[0]), relicRange(id)); };
+/** Hvad en Keystone gør med sit nuværende roll (eller toppen af sin range, når den ikke er fundet). */
+export function keystoneRollText(s: GameState, id: KeystoneId, found: boolean): string {
+  // En Keystone, der ikke er fundet, står med hele sin range.
+  const k = keystoneDef(id), v = found ? pc(stoneValue(s, id)) : `${pc(k.range[0])} to ${pc(k.range[1])}`;
+  if (id === 'momentum') return `A kill starts the next fight with ${v} of the attack bar filled.`;
+  if (id === 'echo') return `+${v} Damage against enemies below ${pc(k.below ?? 0)} Health. Damage left over from a kill hits the next enemy.`;
+  return `Every hit your hero takes throws ${v} of its Armor back at the enemy.`;
+}
+export const keystoneRange = (id: KeystoneId): string => { const r = keystoneDef(id).range; return `${pc(r[0])} to ${pc(r[1])}`; };
+const one = (v: number): string => `${+(v * 100).toFixed(1)}%`;
+const GEM_TEXT: Record<GemId, (v: number) => string> = {
+  ruby: v => `+${one(v)} Crit damage`,
+  topaz: v => `+${one(v)} Crit chance`,
+  emerald: v => `${one(v)} Leech`,
+  sapphire: v => `+${one(v)} Ability power`,
+  amethyst: v => `+${one(v)} Gold`,
+};
+/** Hvad en Gem giver, fx "+7.2% Crit damage". `floor` er gulvet fra Gem Polish. */
+export const gemText = (g: Gem, floor = 0): string => GEM_TEXT[g.id](gemValue(g, floor));
+/** Hvad en slags Gem kan give på en tier, som en range. */
+export const gemRange = (id: GemId, tier: number): string => { const r = gemDef(id).tiers[tier - 1]!; return `${one(r[0])} to ${one(r[1])}`; };
+export const ORE_COLOR = ['#d08a52', '#aab7c8', '#8f7bea'] as const;
+/** Hvad en Mining-opgradering gør, og hvad den giver på et level. */
+export const MINE_UP_DESC: Record<MineUpDef['stat'], string> = {
+  power: 'Damage per swing', speed: 'Swings per second', yield: 'Ore from every vein', rich: 'Chance of a Rich Vein', gem: 'Chance of a Gem',
+  crit: 'Critical swings', double: 'Chance of double Ore', breaker: 'Damage to a boss barricade', polish: 'Lowest roll on Gems',
+};
+export function mineUpValue(d: MineUpDef, level: number): string {
+  const v = d.step * level;
+  switch (d.stat) {
+    case 'power': return `×${Math.pow(1 + d.step, level).toFixed(2)}`;
+    case 'speed': return `+${v.toFixed(2)}/s`;
+    case 'rich': return `${Math.round((MINE.rich.chance + v) * 100)}%`;
+    case 'crit': return `${Math.round(v * 100)}% · ×${(MINE.crit.mult + MINE.crit.step * level).toFixed(1)}`;
+    case 'double': case 'polish': return `${Math.round(v * 100)}%`;
+    default: return `+${Math.round(v * 100)}%`;
+  }
+}

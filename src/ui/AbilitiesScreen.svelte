@@ -5,7 +5,7 @@
   // Helten har to opsæt (26. nov. 2026): ét til zoner og bosser og ét til The Spire og Dungeons, valgt i vælgeren over dens slots (ui.abilitySet).
   // Dungeon-opsættet følger det til zonerne, til spilleren ændrer det for sig (28. nov. 2026): fanen viser "Follows zones" eller "Own setup".
   import {
-    ABILITIES, ABILITY, abilityCost, abilityEquipped, abilityLevel, abilitySlots, canUpgradeAbility, equipAbility, fmt, linkSets, setsLinked, slotWaiting, slotsOf, upgradeAbility,
+    ABILITIES, ABILITY, LOOP2, abilityList, abilityMaxLevel, abilityCost, abilityEquipped, abilityLevel, abilitySlots, canUpgradeAbility, equipAbility, fmt, linkSets, setsLinked, slotWaiting, slotsOf, upgradeAbility,
     type AbilityDef, type AbilityId,
   } from '../core/index';
   import { game, save, ui } from './game.svelte';
@@ -55,10 +55,10 @@
   <HeroSwitch mark={h => slotWaiting(game, h)} />
 
   <section class="card slots" aria-label="{hero.name}'s ability slots">
-    <div class="shd"><b>{hero.name}</b><span>{busy ? (hero.fight.mode === 'boss' ? 'In a boss fight' : hero.fight.delve ? 'In a Dungeon' : 'In the Spire') : 'Slots'}</span></div>
+    <div class="shd"><b>{hero.name}</b><span>{busy ? (hero.fight.mode === 'boss' ? 'In a boss fight' : hero.fight.mode === 'mine' ? 'In the mine' : hero.fight.delve ? 'In a Dungeon' : 'In the Spire') : 'Slots'}</span></div>
     <div class="seg" role="group" aria-label="Which setup to change">
       <button type="button" aria-pressed={set === 'zones'} onclick={() => (ui.abilitySet = 'zones')}>Zones and bosses</button>
-      <button type="button" aria-pressed={set === 'dungeon'} onclick={() => (ui.abilitySet = 'dungeon')}>Spire and Dungeons</button>
+      <button type="button" aria-pressed={set === 'dungeon'} onclick={() => (ui.abilitySet = 'dungeon')}>{LOOP2.on ? 'Dungeons' : 'Spire and Dungeons'}</button>
     </div>
     {#if set === 'dungeon'}
       <div class="link">
@@ -93,17 +93,17 @@
   </section>
 
   <div class="sec"><h2>Abilities</h2><span class="bal"><Icon name="scroll" size={14} />{fmt(game.abilities.scrolls)}</span></div>
-  {#each ABILITIES as a (a.id)}
+  {#each abilityList() as a (a.id)}
     {@const lv = abilityLevel(game, a.id)}
     {@const cost = abilityCost(game, a.id)}
     {@const can = canUpgradeAbility(game, a.id)}
     {#if lv > 0}
       {@const on = abilityEquipped(hero, a.id, set)}
-      {@const maxed = lv >= ABILITY.maxLevel}
+      {@const maxed = lv >= abilityMaxLevel()}
       <section class="card ab" class:on class:can>
         <span class="ic"><Icon name={ABILITY_ICON[a.id]} size={24} /></span>
         <div class="body">
-          <div class="top"><b>{a.name}</b><span class="lv">Lv {lv}/{ABILITY.maxLevel}</span></div>
+          <div class="top"><b>{a.name}</b><span class="lv">Lv {lv}/{abilityMaxLevel()}</span></div>
           <span class="desc">{ABILITY_DESC[a.id]}</span>
           <span class="val">
             {abilityText(a.id, lv, true)}

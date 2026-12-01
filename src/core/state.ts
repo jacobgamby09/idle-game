@@ -1,5 +1,5 @@
 import Decimal from 'break_eternity.js';
-import { ABILITIES, CHEST, HERO_NAMES, MAX_TIER, MOBS, PERKS, RARITIES, KEYSTONES, RELICS, SHARDS, SHOP, SKILLS, SLOTS, ZDUNGEONS, type KeystoneId, type RelicId, type ZdId, type AbilityId, type BountyGoal, type PerkId, type RareKind, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
+import { ABILITIES, CHEST, DEPTHS, HERO_NAMES, MAX_TIER, MINE_UPS, MOBS, ORES, PERKS, RARITIES, KEYSTONES, RELICS, SHARDS, SHOP, SKILLS, SLOTS, ZDUNGEONS, type GemId, type KeystoneId, type MineUpId, type RelicId, type ZdId, type AbilityId, type BountyGoal, type PerkId, type RareKind, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
 
 // Hele spillets tilstand. Kernen kender ikke til DOM'en, så den kan køre i både browser og Node.
 // Gold er Decimal, fordi den kan vokse sig stor. Kamptal er almindelige tal indtil videre.
@@ -40,21 +40,30 @@ export interface AbilityRun {
   wind: number;
   windUsed: boolean;
   lust: number;
+  /** Iron Skin: tid siden den sidst virkede, og sekunder, den virker endnu. */
+  skin: number;
+  skinOn: number;
 }
 
 export interface Fight {
-  /** 'farm' kæmper mod heltens valgte mob, 'boss' er et bossforsøg, og 'dungeon' er et forsøg i Endless Dungeon. */
-  mode: 'farm' | 'boss' | 'dungeon';
+  /** 'farm' kæmper mod heltens valgte mob, 'boss' er et bossforsøg, 'dungeon' er et forsøg i Endless Dungeon, og 'mine' er minen (Core Loop 2.0, se mining.ts). */
+  mode: 'farm' | 'boss' | 'dungeon' | 'mine';
+  /** Bossen i et bossforsøg. I minen: Mine Bossen, når helten er i gang med et forsøg mod den. */
   boss: string | null;
+  /** Et forsøg mod en Mine Boss: årer tilbage i barrikaden, og bossens angrebsbjælke, mens helten hakker på dem. */
+  wall?: number;
+  foeAtk?: number;
   /** Det floor, helten står på i dungeonen. 0 uden for den. */
   floor: number;
   /** Rummet på floor'et (1 og op), kun i Floor-modellen (DUNGEON.floors i data.ts). */
   room?: number;
   /** Et run i en Zone Dungeon (mode er 'dungeon', og `room` er rummet): hvilken Dungeon. Se zonedungeon.ts. */
   delve?: ZdId | null;
-  /** Keystones: Momentum Strike har givet et forspring til den næste kamp, og Overkill Echo har skade til gode mod den næste fjende. */
-  head?: boolean;
+  /** Keystones: Momentum Strike har givet et forspring til den næste kamp (andelen af angrebsbjælken), og Overkill Echo har skade til gode mod den næste fjende. */
+  head?: number;
   echo?: number;
+  /** Rush: andelen, den nuværende tur er forkortet med efter et drab (0 uden). */
+  rush?: number;
   phase: 'walk' | 'fight' | 'dead';
   /** Nedtælling for 'walk' og 'dead'. */
   timer: number;
@@ -111,6 +120,8 @@ export interface Hero {
   auto: ZdId | null;
   /** Keystonen i heltens ene Keystone-slot, eller null. En Keystone har én helt ad gangen (se zonedungeon.ts). */
   keystone: KeystoneId | null;
+  /** Dybden, helten er sendt i minen på (Core Loop 2.0, se mining.ts), eller 0, når den står i zonerne. */
+  mine: number;
   fight: Fight;
 }
 
@@ -262,12 +273,51 @@ export interface ZdState {
   wins: Record<ZdId, number>;
   relics: Record<RelicId, number>;
   keystones: Record<KeystoneId, boolean>;
+  /** Core Loop 2.0: det bedste roll (kvalitet 0 til 1) for hver Relic og Keystone, der er fundet. Et lavere roll bliver til Scrolls. */
+  roll: Partial<Record<RelicId | KeystoneId, number>>;
+  /** Core Loop 2.0: spillets tid (sekunder), hvor en Dungeon med en pause kan køres igen (intro-dungeonen efter en sejr). */
+  cool: Partial<Record<ZdId, number>>;
 }
 export const newZd = (): ZdState => ({
-  keys: 0, found: 0, used: 0, won: 0, lost: 0, scrolls: 0,
+  keys: 0, found: 0, used: 0, won: 0, lost: 0, scrolls: 0, roll: {}, cool: {},
   wins: Object.fromEntries(ZDUNGEONS.map(d => [d.id, 0])) as Record<ZdId, number>,
   relics: Object.fromEntries(RELICS.map(r => [r.id, 0])) as Record<RelicId, number>,
   keystones: Object.fromEntries(KEYSTONES.map(k => [k.id, false])) as Record<KeystoneId, boolean>,
+});
+
+/** En Gem fra minen: slags, tier (1 Copper, 2 Iron, 3 Deepstone) og kvaliteten af dens roll (0 til 1). */
+export interface Gem { id: GemId; tier: number; q: number }
+/** Mining (Core Loop 2.0, se mining.ts og forge.ts). Alt er fælles for kontoen: ingen helt har sin egen Mining XP. */
+export interface MineState {
+  /** Mining er åben (første sejr i intro-dungeonen), og den dybeste dybde, der er åben. */
+  open: boolean;
+  depth: number;
+  /** Ore på lager og minet i alt, pr. slags (Copper, Iron, Deepstone), og decimalerne, der ikke er udbetalt endnu. */
+  ores: number[];
+  mined: number[];
+  carry: number[];
+  /** Årer minet pr. dybde. Driver Mine Bossernes krav. */
+  veins: number[];
+  /** Level pr. opgradering (Ore og Gold) og Forge Level pr. gear-slot. */
+  up: Record<MineUpId, number>;
+  forge: Record<SlotId, number>;
+  /** Den bedste Gem af hver slags, og hvilken slags der sidder i hvert slots Socket. */
+  gems: Partial<Record<GemId, Gem>>;
+  sockets: Record<SlotId, GemId | null>;
+  /** Tællere: Gems fundet og omsat til Ore, Rich Veins og Geodes, og forsøg mod Mine Bosser. */
+  found: { gems: number; salvaged: number; rich: number; geodes: number };
+  attempts: number;
+}
+export const newMine = (): MineState => ({
+  open: false, depth: 1,
+  ores: ORES.map(() => 0), mined: ORES.map(() => 0), carry: ORES.map(() => 0),
+  veins: DEPTHS.map(() => 0),
+  up: Object.fromEntries(MINE_UPS.map(d => [d.id, 0])) as Record<MineUpId, number>,
+  forge: Object.fromEntries(SLOTS.map(d => [d.id, 0])) as Record<SlotId, number>,
+  gems: {},
+  sockets: Object.fromEntries(SLOTS.map(d => [d.id, null])) as Record<SlotId, GemId | null>,
+  found: { gems: 0, salvaged: 0, rich: 0, geodes: 0 },
+  attempts: 0,
 });
 
 export interface GameState {
@@ -295,6 +345,7 @@ export interface GameState {
   chests: ChestState;
   dungeon: DungeonState;
   zd: ZdState;
+  mine: MineState;
   lifetime: Lifetime;
 }
 
@@ -312,6 +363,7 @@ export function newHero(id: string, name: string, target = MOBS[0]!.id): Hero {
     target,
     auto: null,
     keystone: null,
+    mine: 0,
     // hp sættes til max-liv ved første tick.
     fight: { mode: 'farm', boss: null, floor: 0, phase: 'walk', timer: 0, hp: Infinity, atk: 0, enemy: null, next: null },
   };
@@ -350,6 +402,7 @@ export function newGame(seed = 1): GameState {
     // Kernen starter et nyt spil på heltens mob. UI'et sender helten ind i dungeonen, når åbningen ikke er set (se dungeon.ts).
     dungeon: { record: 0, seen: false, attempts: 0, last: 0, best: 0, bossLeft: 1 },
     zd: newZd(),
+    mine: newMine(),
     lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0, gold: 0, chests: 0, elites: 0, goldens: 0, eliteDrops: 0, goldenGold: 0, chestGold: 0, maxLevel: 1, levels: 0 },
   };
 }

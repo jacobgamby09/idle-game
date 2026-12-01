@@ -4,12 +4,14 @@
   import Icon, { type IconName } from './Icon.svelte';
   import type { Screen } from './screens';
 
-  let { onopen, badges = {}, locked = {} }: {
+  let { onopen, badges = {}, locked = {}, hidden = [] }: {
     onopen: (screen: Screen) => void;
     /** Mærker for beslutninger, der venter, fx "2" eller "NEW". */
     badges?: Partial<Record<Screen, string>>;
     /** Felter, der ikke er låst op endnu, med deres krav, fx "Hero Lv 14". De står tomme, så nye mekanikker kommer løbende. */
     locked?: Partial<Record<Screen, string>>;
+    /** Felter, der ikke findes i den model, spillet kører (fx The Spire og Bounties i Core Loop 2.0). */
+    hidden?: Screen[];
   } = $props();
 
   const GROUPS: { title: string; tiles: { id: Screen; label: string; icon: IconName }[] }[] = [
@@ -18,8 +20,10 @@
       { id: 'bounties', label: 'Bounties', icon: 'board' },
       { id: 'chests', label: 'Chests', icon: 'crate' },
       { id: 'dungeons', label: 'Dungeons', icon: 'key' },
+      { id: 'forge', label: 'Forge', icon: 'anvil' },
       { id: 'gear', label: 'Gear', icon: 'sword' },
       { id: 'mastery', label: 'Mastery', icon: 'trophy' },
+      { id: 'mining', label: 'Mining', icon: 'pick' },
       { id: 'mounts', label: 'Mounts', icon: 'mount' },
     ] },
     { title: 'This Prestige', tiles: [
@@ -40,6 +44,7 @@
 
 <div class="view-in">
   <!-- The Spire står øverst for sig selv: rekorden er målestokken for, hvor langt man er, og dens Floors åbner felterne herunder. -->
+  {#if !hidden.includes('dungeon')}
   <button type="button" class="dng" onclick={() => onopen('dungeon')}>
     <span class="ic">
       <Icon name="stairs" size={26} />
@@ -52,12 +57,13 @@
     </span>
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
   </button>
+  {/if}
 
   {#each GROUPS as g (g.title)}
     <section class="grp">
       <div class="grp-title">{g.title}</div>
       <div class="tiles">
-        {#each g.tiles as t (t.id)}
+        {#each g.tiles.filter(x => !hidden.includes(x.id)) as t (t.id)}
           {#if locked[t.id]}
             <div class="tile locked" role="img" aria-label="Locked. Unlocks at {locked[t.id]}.">
               <span class="ic"><Icon name="lock" size={22} /></span>

@@ -6,7 +6,7 @@
 import { xpBoost } from './ascension';
 import { chestEvery, chestTuning } from './chest';
 import { estimate, type GameEvent } from './combat';
-import { BOUNTY, BOUNTY_CHAIN, MOBS, SHOP, mobDef, unlockFloor, xpMult, xpToNext, type BountyKind } from './data';
+import { BOUNTY, BOUNTY_CHAIN, LOOP2, MOBS, SHOP, mobDef, unlockFloor, xpMult, xpToNext, type BountyKind } from './data';
 import { fmt } from './format';
 import { heroStats } from './hero';
 import { MASTERY, masteryTier } from './mastery';
@@ -17,8 +17,9 @@ import type { Bounty, GameState, Hero } from './state';
 import { mobOpen, reqProgress } from './zones';
 
 /** Tavlen åbner, når dens floor i dungeonen er klaret. */
+// I Core Loop 2.0 ligger Bounties på hylden: tavlen åbner ikke, og ingen nye opgaver kommer.
 export const bountiesUnlocked = (s: GameState): boolean =>
-  s.dungeon.record >= unlockFloor('bounties') || s.bounties.claimed > 0 || s.bounties.slots.some(b => !!b);
+  !LOOP2.on && (s.dungeon.record >= unlockFloor('bounties') || s.bounties.claimed > 0 || s.bounties.slots.some(b => !!b));
 /** Om tavlen har været i brug (en opgave hænger på den, eller en er hentet). */
 export const bountiesStarted = (s: GameState): boolean => s.bounties.claimed > 0 || s.bounties.slots.some(b => !!b);
 /** Om kæden i starten er slut. */

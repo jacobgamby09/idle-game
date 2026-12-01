@@ -5,7 +5,7 @@
   // Reglerne ligger i src/core/ascension.ts. Her er kun visning og følelse.
   import { onMount } from 'svelte';
   import {
-    BREAKPOINTS, ascend, ascensionPowerAt, atCap, bossDef, canAscend, homeMob, levelCap, mobDef, slotOpen, xpBoostAt, xpToNext, type GameEvent,
+    BREAKPOINTS, LOOP2, totalAscensions, ascend, ascensionPowerAt, atCap, bossDef, canAscend, homeMob, levelCap, mobDef, slotOpen, xpBoostAt, xpToNext, type GameEvent,
   } from '../core/index';
   import HeroSwitch from './HeroSwitch.svelte';
   import PixelIcon from './PixelIcon.svelte';
@@ -40,6 +40,9 @@
   const powerName = $derived(slotOpen(game, 'shield') ? 'Damage, Health, Armor' : 'Damage and Health');
   /** Det, en ascension nulstiller. Nye ting føjes til listen, når de kommer. */
   const RESETS = ['Level', 'Skill points'];
+  /** Total Ascensions (Core Loop 2.0): alle heltes ascensions tilsammen løfter hele kontoen. */
+  const total = $derived(totalAscensions(game));
+  const share = (n: number, per: number) => `+${Math.round(n * per * 100)}%`;
 
   // ---------- knappen, der holdes inde ----------
   let charge = $state(0);
@@ -103,6 +106,14 @@
       <div class="mult"><small>XP</small><b>{xp(level)}</b><em>→ {xp(after)}</em></div>
       <div class="mult"><small>{powerName}</small><b>{power(level)}</b><em>→ {power(after)}</em></div>
     </div>
+    {#if LOOP2.on}
+      <!-- Total Ascensions er kontoens: hver ascension, uanset helt, giver alle helte styrke og gør minen hurtigere. -->
+      <div class="ta">
+        <span><small>Total Ascensions</small><b>{total}{#if capped}<em>→ {total + 1}</em>{/if}</b></span>
+        <span><small>All heroes</small><b>{share(total, LOOP2.ta.power)}{#if capped}<em>→ {share(total + 1, LOOP2.ta.power)}</em>{/if}</b></span>
+        <span><small>Mining</small><b>{share(total, LOOP2.ta.mining)}{#if capped}<em>→ {share(total + 1, LOOP2.ta.mining)}</em>{/if}</b></span>
+      </div>
+    {/if}
     <div class="gain">
       <span class="chip">Level cap {cap} <em>→ {capAfter}</em></span>
       <span class="chip star">+1 ★ to place</span>
@@ -147,6 +158,7 @@
         <span>
           {#if inBoss}Finish the boss attempt first
           {:else if hero.fight.mode === 'dungeon'}Finish the attempt first
+          {:else if hero.fight.mode === 'mine'}Call {hero.name} back from the mine first
           {:else if !ready}Reach Lv {cap} first
           {:else if holding}Keep holding…
           {:else if calm}Ascend {hero.name}
@@ -184,6 +196,11 @@
   .gain .chip.star { color: var(--gold); border-color: currentColor; }
   /* XP-feltet er kun så bredt som sine tal, så "Damage, Health, Armor" kan stå på én linje på en smal telefon. */
   .mults { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
+  .ta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; border-top: 1px solid var(--rule); padding-top: 10px; }
+  .ta span { min-width: 0; }
+  .ta small { display: block; font: 600 9px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ta b { font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; color: var(--essence); }
+  .ta em { font: 600 10px var(--f-mono); font-style: normal; color: var(--hero); margin-left: 5px; white-space: nowrap; }
   .mult { background: var(--bg); border: 1px solid var(--rule); border-radius: 10px; padding: 8px; min-width: 0; }
   .mult small { display: block; font: 600 9px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mult b { font: 700 15px var(--f-mono); font-variant-numeric: tabular-nums; }

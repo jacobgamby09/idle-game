@@ -3,15 +3,20 @@
 // Helten har to opsæt (26. nov. 2026): ét til zoner og bosser og ét til dungeonen, så den ikke skal bygges om før hvert Floor og tilbage igen.
 // En ability virker kun, mens den sidder i et slot. Selve effekterne ligger i kampen (combat.ts), og tallene i ABILITY og SCROLLS i data.ts.
 import type { GameEvent } from './combat';
-import { ABILITIES, ABILITY, BOSSES, SCROLLS, abilityValue, unlockFloor, type AbilityId } from './data';
+import { ABILITIES, ABILITY, BOSSES, BURROW, LOOP2, SCROLLS, abilityMaxLevel, abilityValue, unlockFloor, type AbilityDef, type AbilityId } from './data';
 import type { AbilityRun, Fight, GameState, Hero } from './state';
 
 /** En kontakt til simulatoren, som kan slukke systemet for at sammenligne (--noabilities). */
 export const abilityTuning = { on: true };
 
 /** Abilities åbner på deres floor i dungeonen. */
-export const abilitiesUnlocked = (s: GameState): boolean => abilityTuning.on && s.dungeon.record >= unlockFloor('abilities');
+export const abilitiesUnlocked = (s: GameState): boolean =>
+  abilityTuning.on && (LOOP2.on ? (s.zd.wins[BURROW.id] ?? 0) > 0 : s.dungeon.record >= unlockFloor('abilities'));
 export const abilityLevel = (s: GameState, id: AbilityId): number => s.abilities.level[id];
+export const abilityDef = (id: AbilityId): AbilityDef => ABILITIES.find(a => a.id === id)!;
+/** De abilities, spillet har lige nu: Core Loop 2.0 har fire mere, og dér står de efter, hvad de koster at låse op. */
+export const abilityList = (): AbilityDef[] =>
+  (LOOP2.on ? [...ABILITIES].sort((a, b) => a.price - b.price) : ABILITIES.filter(a => !a.loop2));
 /** Hvor mange slots helten har: ét fra start og flere ved bestemte ascensions. */
 export const abilitySlots = (h: Hero): number => ABILITY.slots.filter(a => h.ascensions >= a).length;
 
@@ -30,7 +35,7 @@ export function loadout(s: GameState, h: Hero, set: AbilitySet = activeSet(h)): 
   for (let i = 0; i < n; i++) {
     const id = slots[i];
     if (!id || !(s.abilities.level[id] > 0)) continue;
-    out ??= { power: 0, flurry: 0, wind: 0, bash: 0, lust: 0 };
+    out ??= Object.fromEntries(ABILITIES.map(a => [a.id, 0])) as Record<AbilityId, number>;
     out[id] = s.abilities.level[id];
   }
   return out;
@@ -38,7 +43,8 @@ export function loadout(s: GameState, h: Hero, set: AbilitySet = activeSet(h)): 
 
 /** Tælleværket for heltens abilities i kampen. Det oprettes, første gang det bruges, og gemmes ikke (som kampen selv). */
 export function abilityRun(f: Fight): AbilityRun {
-  return (f.ab ??= { hits: 0, flurry: 0, bash: 0, wind: 0, windUsed: false, lust: 0 });
+  // Iron Skin starter klar, så den virker fra kampens første øjeblik.
+  return (f.ab ??= { hits: 0, flurry: 0, bash: 0, wind: 0, windUsed: false, lust: 0, skin: ABILITY.skin.cd, skinOn: 0 });
 }
 
 /** Låser en ability op på level 1 og sætter den i det første ledige slot hos hver helt. */
@@ -62,20 +68,27 @@ export function fillSlots(s: GameState, h: Hero): void {
   }
 }
 
-/** Det, der er låst op af noget, der allerede er sket: Power Strike på sit floor, og bossernes abilities, når bossen er slået. */
+/**
+ * Det, der er låst op af noget, der allerede er sket: Power Strike på sit floor, og bossernes abilities, når bossen er slået.
+ * I Core Loop 2.0 er kun Power Strike gratis: resten låses op for Scrolls.
+ */
 export function syncAbilities(s: GameState, ev?: GameEvent[]): void {
   if (!abilitiesUnlocked(s)) return;
   for (const a of ABILITIES) {
     if (a.from === 'floor') grantAbility(s, a.id, ev);
-    else if (a.from === 'boss' && s.defeated[BOSSES[a.boss!]!.id]) grantAbility(s, a.id, ev);
+    else if (!LOOP2.on && a.from === 'boss' && s.defeated[BOSSES[a.boss!]!.id]) grantAbility(s, a.id, ev);
   }
 }
 
 /** Prisen i Scrolls for det næste level. En ability, der købes, koster ABILITY.buy for level 1. Infinity, når den ikke kan købes eller er på loftet. */
 export function abilityCost(s: GameState, id: AbilityId): number {
-  const lv = s.abilities.level[id];
-  if (lv <= 0) return ABILITIES.find(a => a.id === id)!.from === 'scrolls' ? ABILITY.buy : Infinity;
-  return lv >= ABILITY.maxLevel ? Infinity : ABILITY.cost * lv * lv;
+  const lv = s.abilities.level[id], d = abilityDef(id);
+  if (d.loop2 && !LOOP2.on) return Infinity;
+  // Core Loop 2.0: alle abilities låses op for Scrolls (AbilityDef.price), og fra level 6 er hvert level stejlt dyrere.
+  if (lv <= 0) return LOOP2.on ? (d.price > 0 ? d.price : Infinity) : d.from === 'scrolls' ? ABILITY.buy : Infinity;
+  if (lv >= abilityMaxLevel()) return Infinity;
+  const L = ABILITY.loop2, steep = LOOP2.on && lv >= L.steepFrom ? Math.pow(L.steep, lv - L.steepFrom + 1) : 1;
+  return Math.round(ABILITY.cost * lv * lv * steep);
 }
 export const canUpgradeAbility = (s: GameState, id: AbilityId): boolean => abilitiesUnlocked(s) && s.abilities.scrolls >= abilityCost(s, id);
 export function upgradeAbility(s: GameState, id: AbilityId): boolean {
@@ -145,3 +158,8 @@ export const flurryDmg = (lv: number): number => abilityValue(ABILITY.flurry.dmg
 export const windHeal = (lv: number): number => abilityValue(ABILITY.wind.heal, lv);
 export const bashStun = (lv: number): number => abilityValue(ABILITY.bash.stun, lv);
 export const lustDmg = (lv: number): number => abilityValue(ABILITY.lust.dmg, lv);
+export const executeDmg = (lv: number): number => abilityValue(ABILITY.execute.dmg, lv);
+export const rushWalk = (lv: number): number => abilityValue(ABILITY.rush.walk, lv);
+export const skinArmor = (lv: number): number => abilityValue(ABILITY.skin.armor, lv);
+export const plunderGold = (lv: number): number => abilityValue(ABILITY.plunder.gold, lv);
+export const plunderDrops = (lv: number): number => abilityValue(ABILITY.plunder.drops, lv);

@@ -32,12 +32,17 @@ export const CRIT = { chance: 0, mult: 1.5 };
 // Tempoet (Stride, Recovery, Rest) har et loft, så det ikke stikker af. Bounty er den lange gold sink.
 // Sharpen og Toughen er små og dyre, så gear og ascension stadig er vejen forbi en mur.
 // Unlocks er engangskøb (max 1), der kan ses i banen: Elites og Golden Mobs (se RARE). De står øverst i shoppen.
-export type ShopId = 'elites' | 'goldens' | 'stride' | 'recovery' | 'rest' | 'bounty' | 'sharpen' | 'toughen' | 'scout' | 'haul' | 'tracker';
+export type ShopId = 'elites' | 'goldens' | 'stride' | 'recovery' | 'rest' | 'bounty' | 'sharpen' | 'toughen' | 'slayer' | 'fortify' | 'keen'
+  | 'keysmith' | 'lucky' | 'polish' | 'scout' | 'haul' | 'tracker' | 'shardhunter' | 'stash' | 'offline' | 'study';
+export type ShopSection = 'unlocks' | 'battle' | 'dungeons' | 'treasure' | 'account';
 export interface ShopDef {
   id: ShopId;
   name: string;
-  /** Sektionen i shoppen. Unlocks er engangskøb, og Treasure viser sig, når den første kiste er åbnet. */
-  section: 'unlocks' | 'battle' | 'treasure';
+  /**
+   * Sektionen i shoppen. Unlocks er engangskøb, Treasure viser sig, når den første kiste er fundet, Dungeons & Loot, når den første Dungeon er åben,
+   * og Account er kontoens egne (Core Loop 2.0). Mining-sektionen er Mining-opgraderingerne, der koster Gold (MINE_UPS).
+   */
+  section: ShopSection;
   /** Hvad upgraden gør, til visning. */
   desc: string;
   /** Effekten pr. level: sekunder for Stride og Recovery, andele for resten (Scout og Tracker er tillæg til en chance). */
@@ -48,6 +53,8 @@ export interface ShopDef {
   growth: number;
   /** Faktoren fra det tredje level, når den er en anden end growth. */
   late?: number;
+  /** Findes kun i Core Loop 2.0 (LOOP2.on). */
+  loop2?: boolean;
 }
 export const SHOP: readonly ShopDef[] = [
   // Priserne er sat lavt (Jacobs ønske 25. nov. 2026), så Elites mærkes hurtigt, efter shoppen er åbnet.
@@ -63,12 +70,28 @@ export const SHOP: readonly ShopDef[] = [
   { id: 'bounty', name: 'Bounty', section: 'battle', desc: 'Gold from kills', step: 0.1, max: 10, cost: 30, growth: 4.096, late: 3.24 },
   { id: 'sharpen', name: 'Sharpen', section: 'battle', desc: 'Damage for all heroes', step: 0.06, max: 5, cost: 60, growth: 27, late: 12.96 },
   { id: 'toughen', name: 'Toughen', section: 'battle', desc: 'Health for all heroes', step: 0.06, max: 5, cost: 60, growth: 27, late: 12.96 },
+  // Core Loop 2.0 (Jacobs plan 1. dec. 2026): shoppen skal have rigtige valg og række ind i World 2 og frem. Boss Slayer og Offline Cap er flyttet
+  // ind fra Bounties, og resten er nye. Keen Edge giver crit chance (Claudes valg mellem chance og skade), så den virker, før helten har Precision.
+  { id: 'slayer', name: 'Boss Slayer', section: 'battle', desc: 'Damage against bosses', step: 0.04, max: 20, cost: 150, growth: 3, late: 3, loop2: true },
+  { id: 'fortify', name: 'Fortify', section: 'battle', desc: 'Armor for all heroes', step: 0.05, max: 20, cost: 120, growth: 3, late: 3, loop2: true },
+  { id: 'keen', name: 'Keen Edge', section: 'battle', desc: 'Crit chance', step: 0.01, max: 20, cost: 100, growth: 3, late: 3, loop2: true },
+  // Dungeons & Loot: Keys, gear drops og gulvet under et roll på Relics og Keystones.
+  { id: 'keysmith', name: 'Keysmith', section: 'dungeons', desc: 'Key drops', step: 0.08, max: 20, cost: 200, growth: 3, late: 3, loop2: true },
+  { id: 'lucky', name: 'Lucky Find', section: 'dungeons', desc: 'Gear drops', step: 0.02, max: 20, cost: 400, growth: 3, late: 3.4, loop2: true },
+  { id: 'polish', name: 'Relic Polish', section: 'dungeons', desc: 'Lowest roll on Relics and Keystones', step: 0.02, max: 20, cost: 300, growth: 3, late: 3, loop2: true },
   // Treasure: kister og sjældne møder. Scout tager tiden mellem to kister fra 15 til 7,5 minut (trinnet er sekunder, som CHEST.scout),
   // og Tracker tager mount chance fra 1 ud af 4.000 til 1 ud af 2.000.
   { id: 'scout', name: 'Scout', section: 'treasure', desc: 'Time between chests', step: 90, max: 5, cost: 120, growth: 10.648, late: 7.84 },
   { id: 'haul', name: 'Haul', section: 'treasure', desc: 'Gold in chests', step: 0.2, max: 5, cost: 100, growth: 8, late: 6.25 },
   { id: 'tracker', name: 'Tracker', section: 'treasure', desc: 'Chance to meet a mount', step: 1 / 20000, max: 5, cost: 300, growth: 15.625, late: 9 },
+  { id: 'shardhunter', name: 'Shard Hunter', section: 'treasure', desc: 'Shard drops', step: 0.1, max: 20, cost: 250, growth: 3, late: 3, loop2: true },
+  { id: 'stash', name: 'Chest Stash', section: 'treasure', desc: 'Chest storage', step: 2, max: 10, cost: 200, growth: 3, late: 3, loop2: true },
+  // Account: loftet på offline-tid (sekunder pr. trin, fra 4 til 12 timer) og Hero XP (lille og dyr, så den konkurrerer med alt andet).
+  { id: 'offline', name: 'Offline Cap', section: 'account', desc: 'Longest time away', step: 1800, max: 16, cost: 200, growth: 2.5, late: 2.2, loop2: true },
+  { id: 'study', name: 'Quick Study', section: 'account', desc: 'Hero XP', step: 0.02, max: 20, cost: 500, growth: 3, late: 3.4, loop2: true },
 ];
+/** Et trin af en upgrade i shoppen, til de regler, der ikke kender shoppen (fx perks.ts og relics.ts). */
+export const shopStep = (id: ShopId): number => SHOP.find(d => d.id === id)!.step;
 
 // ---------- helte ----------
 export const HERO_BASE = { damage: 8, health: 50, speed: 0.8 };
@@ -617,8 +640,8 @@ export const resetFloors = (): void => FLOORS.clear();
 // Keys er sjældne: de dropper i zonerne, når den første Dungeon er åben, og den første boss, der åbner en Dungeon, giver én. Én sejr åbner Auto-Repeat.
 // En sejr giver basis-loot (Gold, Scrolls, ét gear-drop fra zonens slots og måske en Shard) og en chance for hver af Dungeonens tre unikke drops:
 // to Relics og en Keystone. Alle tre står på loot-tabellen fra start, og det er ren RNG uden pity. Reglerne ligger i zonedungeon.ts og combat.ts.
-export type ZdId = 'crypt' | 'grove' | 'vault';
-export type RelicId = 'bone' | 'signet' | 'fang' | 'dew' | 'cloak' | 'keyring';
+export type ZdId = 'burrow' | 'crypt' | 'grove' | 'vault';
+export type RelicId = 'charm' | 'bone' | 'signet' | 'fang' | 'dew' | 'cloak' | 'keyring';
 export type KeystoneId = 'momentum' | 'echo' | 'thorns';
 export interface ZdDef {
   id: ZdId; name: string;
@@ -626,8 +649,18 @@ export interface ZdDef {
   bossName: string;
   /** Zonen, Dungeonen hører til: dens slots dropper, og dens figurer lånes. */
   zone: string;
-  /** Bossen, der åbner Dungeonen. */
-  opens: string;
+  /** Bossen, der åbner Dungeonen. Intro-dungeonen åbner i stedet, når en mob er åben (`mob`). */
+  opens?: string;
+  mob?: string;
+  /** Rum før bossen, når det er et andet antal end ZD.rooms, og Dungeonens egne faktorer på rummenes liv og bossens liv og skade. */
+  count?: number;
+  tune?: { roomHp: number; bossHp: number; bossDmg: number };
+  /** Dungeonen koster aldrig en Key (intro-dungeonen: dens unlocks må ikke hænge på held med Keys, og ingen vil bruge en Key på den bagefter). */
+  free?: boolean;
+  /** Sekunder, før Dungeonen kan køres igen efter en sejr. Uden en Key er det pausen, der holder den fra at blive en farm. */
+  cooldown?: number;
+  /** Scrolls oven i, første gang Dungeonen klares. */
+  bonus?: number;
   /** Power for det første og det sidste rum (jævnt imellem), og for bossen. Samme skala som zonernes mobs. */
   rooms: [number, number];
   boss: number;
@@ -638,7 +671,7 @@ export interface ZdDef {
   gear: number;
   scrolls: number;
   relics: RelicId[];
-  keystone: KeystoneId;
+  keystone?: KeystoneId;
 }
 export const ZD = {
   on: true,
@@ -661,7 +694,7 @@ export const ZD = {
 // når den åbner. Crypt kræver tidlig Forest-styrke, Grove tidlig Caves og Vault The Wardens niveau.
 // Egenskaberne (Jacobs valg 28. nov. 2026): alle rum har Regenerating (2 % pr. sekund, bossen 1 %), så Flurry har et job, og Groves og Vaults bosser
 // har Enrage, så Shield Bash har et.
-export const ZDUNGEONS: readonly ZdDef[] = [
+export const ZDUNGEONS: ZdDef[] = [
   {
     id: 'crypt', name: 'Sunken Crypt', bossName: 'Bone Brute', zone: 'meadow', opens: 'meadow-boss', rooms: [5.5, 6.5], boss: 7.0,
     props: { armor: 0.3, regen: 0.02 }, bossProps: { armor: 0.3, regen: 0.01 }, gear: 2, scrolls: 4, relics: ['bone', 'signet'], keystone: 'momentum',
@@ -675,25 +708,42 @@ export const ZDUNGEONS: readonly ZdDef[] = [
     props: { armor: 0.5, swift: true, regen: 0.02 }, bossProps: { armor: 0.5, swift: true, regen: 0.01, enrage: true }, gear: 4, scrolls: 14, relics: ['cloak', 'keyring'], keystone: 'thorns',
   },
 ];
-export const zdDef = (id: ZdId): ZdDef => ZDUNGEONS.find(d => d.id === id)!;
+/**
+ * Intro-dungeonen i Core Loop 2.0 (Jacobs plan 30. nov. 2026, revideret 1. dec.): Mossy Burrow i Meadow. Den åbner, når Boar er åben, har tre korte rum
+ * og en mini-boss og koster aldrig en Key: efter en sejr har den en pause. Første sejr åbner Abilities og Mining (Hero 2 kommer fra den første Mine Boss). Den står kun i ZDUNGEONS, når LOOP2 er tændt (setLoop2 i loop2.ts).
+ * Bossens navn er en pladsholder, og figuren lånes fra zonen. Tallene er målt i simulatoren (30. nov. 2026, --mprobe): den åbner efter ca. 8 minutter,
+ * kan ikke klares, når den åbner, og falder første gang efter 16 til 30 minutter.
+ */
+export const BURROW: ZdDef = {
+  id: 'burrow', name: 'Mossy Burrow', bossName: 'Mossback', zone: 'meadow', mob: 'boar', count: 3, free: true, cooldown: 1200, bonus: 20,
+  tune: { roomHp: 1.2, bossHp: 4, bossDmg: 1.2 }, rooms: [1.8, 2.8], boss: 3.3,
+  // Et genspil giver ingen Scrolls (Jacobs valg 1. dec. 2026): kun T1-gear og chancen for et bedre roll på Traveler's Charm.
+  props: {}, bossProps: { armor: 0.25 }, gear: 1, scrolls: 0, relics: ['charm'],
+};
+export const zdDef = (id: ZdId): ZdDef => (id === 'burrow' ? BURROW : ZDUNGEONS.find(d => d.id === id)!);
+/** Rum før bossen i en Dungeon. */
+export const zdRoomCount = (id: ZdId): number => zdDef(id).count ?? ZD.rooms;
 /** En Relic har level 1 til `max`: et genfund løfter den et level, og hvert level lægger `step` til `base`. `chance` er pr. sejr i dens Dungeon. */
-export interface RelicDef { id: RelicId; name: string; dungeon: ZdId; chance: number; base: number; step: number; max: number }
-export const RELICS: readonly RelicDef[] = [
+/** `range` er Relic'ens Roll Range i Core Loop 2.0 (det laveste og det højeste, et fund kan rulle): dér afløser den level 1 til 5. */
+export interface RelicDef { id: RelicId; name: string; dungeon: ZdId; chance: number; base: number; step: number; max: number; range: [number, number] }
+/** Traveler's Charm fra intro-dungeonen: +Hero XP. Den står kun i RELICS, når LOOP2 er tændt. */
+export const CHARM: RelicDef = { id: 'charm', name: "Traveler's Charm", dungeon: 'burrow', chance: 0.2, base: 0.03, step: 0.0175, max: 5, range: [0.03, 0.10] };
+export const RELICS: RelicDef[] = [
   // +Damage mod fjender med Armor.
   // Sat ned fra +10 % og +4 % pr. level (Jacobs valg 28. nov. 2026): den gjaldt mod alle fire bosser og gjorde The Warden knap en time hurtigere.
-  { id: 'bone', name: 'Bone Charm', dungeon: 'crypt', chance: 0.18, base: 0.04, step: 0.02, max: 5 },
+  { id: 'bone', name: 'Bone Charm', dungeon: 'crypt', chance: 0.18, base: 0.04, step: 0.02, max: 5, range: [0.03, 0.10] },
   // +Key drop fra Elites.
-  { id: 'signet', name: 'Crypt Signet', dungeon: 'crypt', chance: 0.16, base: 0.15, step: 0.05, max: 5 },
+  { id: 'signet', name: 'Crypt Signet', dungeon: 'crypt', chance: 0.16, base: 0.15, step: 0.05, max: 5, range: [0.08, 0.25] },
   // Chance for, at et kill i en zone tæller dobbelt.
-  { id: 'fang', name: "Hunter's Fang", dungeon: 'grove', chance: 0.16, base: 0.12, step: 0.04, max: 5 },
-  // Kiste-timeren går hurtigere.
-  { id: 'dew', name: 'Grove Dew', dungeon: 'grove', chance: 0.16, base: 0.10, step: 0.04, max: 5 },
+  { id: 'fang', name: "Hunter's Fang", dungeon: 'grove', chance: 0.16, base: 0.12, step: 0.04, max: 5, range: [0.04, 0.12] },
+  // Kiste-timeren går hurtigere. I Core Loop 2.0: chancen for en kiste pr. møde er højere.
+  { id: 'dew', name: 'Grove Dew', dungeon: 'grove', chance: 0.16, base: 0.10, step: 0.04, max: 5, range: [0.05, 0.15] },
   // Abilities' cooldowns går hurtigere.
-  { id: 'cloak', name: 'Wyrmscale Cloak', dungeon: 'vault', chance: 0.16, base: 0.12, step: 0.04, max: 5 },
+  { id: 'cloak', name: 'Wyrmscale Cloak', dungeon: 'vault', chance: 0.16, base: 0.12, step: 0.04, max: 5, range: [0.05, 0.15] },
   // Chance for, at et run ikke bruger en Key.
-  { id: 'keyring', name: 'Vault Keyring', dungeon: 'vault', chance: 0.14, base: 0.08, step: 0.03, max: 5 },
+  { id: 'keyring', name: 'Vault Keyring', dungeon: 'vault', chance: 0.14, base: 0.08, step: 0.03, max: 5, range: [0.04, 0.12] },
 ];
-export const relicDef = (id: RelicId): RelicDef => RELICS.find(r => r.id === id)!;
+export const relicDef = (id: RelicId): RelicDef => (id === 'charm' ? CHARM : RELICS.find(r => r.id === id)!);
 /**
  * Keystones (runde 3): regelændrere, der findes én gang (1/1) og sidder i heltens ene Keystone-slot. En Keystone har én helt ad gangen, som et mount.
  *  - Momentum Strike: et drab starter den næste kamp med `value` af angrebsbjælken fyldt.
@@ -702,11 +752,12 @@ export const relicDef = (id: RelicId): RelicDef => RELICS.find(r => r.id === id)
  *  - Iron Thorns: hvert slag, helten får, kaster `value` gange heltens Armor tilbage på fjenden. Fjendens egen Armor trækkes ikke fra.
  * Echo og Thorns er gjort stærkere 28. nov. 2026 (Jacobs valg): målt gav de 0 til 8 % og 0 % i zonerne, mens Momentum gav 7 til 27 %.
  */
-export interface KeystoneDef { id: KeystoneId; name: string; dungeon: ZdId; chance: number; value: number; bonus?: number; below?: number }
+/** `range` er Keystonens Roll Range i Core Loop 2.0: det tal, et fund ruller (Momentums forspring, Echos tillæg i skade og Thorns' andel af Armor). */
+export interface KeystoneDef { id: KeystoneId; name: string; dungeon: ZdId; chance: number; value: number; bonus?: number; below?: number; range: [number, number] }
 export const KEYSTONES: readonly KeystoneDef[] = [
-  { id: 'momentum', name: 'Momentum Strike', dungeon: 'crypt', chance: 0.07, value: 0.4 },
-  { id: 'echo', name: 'Overkill Echo', dungeon: 'grove', chance: 0.07, value: 1, bonus: 0.35, below: 0.35 },
-  { id: 'thorns', name: 'Iron Thorns', dungeon: 'vault', chance: 0.07, value: 3.5 },
+  { id: 'momentum', name: 'Momentum Strike', dungeon: 'crypt', chance: 0.07, value: 0.4, range: [0.25, 0.45] },
+  { id: 'echo', name: 'Overkill Echo', dungeon: 'grove', chance: 0.07, value: 1, bonus: 0.35, below: 0.35, range: [0.15, 0.35] },
+  { id: 'thorns', name: 'Iron Thorns', dungeon: 'vault', chance: 0.07, value: 3.5, range: [2.0, 3.5] },
 ];
 export const keystoneDef = (id: KeystoneId): KeystoneDef => KEYSTONES.find(k => k.id === id)!;
 
@@ -720,10 +771,10 @@ export function zdEnemy(enemyId: string): ZdEnemy {
   let d = ZD_ENEMIES.get(enemyId);
   if (d) return d;
   const [, id, r] = enemyId.split(':') as [string, ZdId, string];
-  const def = zdDef(id), room = Number(r), guard = room > ZD.rooms;
+  const def = zdDef(id), room = Number(r), count = def.count ?? ZD.rooms, guard = room > count, t = def.tune ?? ZD;
   const z = ZONES.find(x => x.id === def.zone)!;
-  const power = guard ? def.boss : def.rooms[0] + ((def.rooms[1] - def.rooms[0]) * (room - 1)) / Math.max(1, ZD.rooms - 1);
-  const e = enemy(power, guard ? def.bossProps : def.props, guard ? { hp: ZD.bossHp, dmg: ZD.bossDmg, speed: 1 } : { hp: ZD.roomHp, dmg: 1, speed: 1 });
+  const power = guard ? def.boss : def.rooms[0] + ((def.rooms[1] - def.rooms[0]) * (room - 1)) / Math.max(1, count - 1);
+  const e = enemy(power, guard ? def.bossProps : def.props, guard ? { hp: t.bossHp, dmg: t.bossDmg, speed: 1 } : { hp: t.roomHp, dmg: 1, speed: 1 });
   d = {
     ...e, name: guard ? def.bossName : z.mobs[(room - 1) % z.mobs.length]!.name, dungeon: id, room, guard,
     look: guard ? z.boss.id : z.mobs[(room - 1) % z.mobs.length]!.id, zone: z.id, power, gold: grow(CURVE.gold, CURVE.goldGrowth, power),
@@ -978,22 +1029,34 @@ export const PERKS: readonly PerkDef[] = [
 // Reglerne står i ability.ts og kampen i combat.ts. De åbner på deres floor i dungeonen (DUNGEON_UNLOCKS).
 // Hver ability har et svar på en af fjendernes egenskaber, så de vinder på egenskaber og ikke på rå inflation:
 // Power Strike mod Armor, Flurry mod Regenerating, Shield Bash mod Swift og Enrage, Bloodlust i lange kampe, og Second Wind er udholdenhed.
-export type AbilityId = 'power' | 'flurry' | 'wind' | 'bash' | 'lust';
+export type AbilityId = 'power' | 'flurry' | 'wind' | 'bash' | 'lust' | 'execute' | 'rush' | 'skin' | 'plunder';
 export interface AbilityDef {
   id: AbilityId;
   name: string;
   /** Hvor den kommer fra: dungeonens floor (gratis), købt for Scrolls, eller en boss (dens nummer i BOSSES), første gang den falder. */
   from: 'floor' | 'scrolls' | 'boss';
   boss?: number;
+  /**
+   * Core Loop 2.0 (Jacobs plan 1. dec. 2026): prisen i Scrolls for at låse den op. Alle abilities låses op for Scrolls i stigende priser,
+   * så man vælger mellem en ny ability og et level mere i dem, man har. Power Strike er gratis med Abilities.
+   */
+  price: number;
+  /** Findes kun i Core Loop 2.0. */
+  loop2?: boolean;
 }
 export const ABILITIES: readonly AbilityDef[] = [
-  { id: 'power', name: 'Power Strike', from: 'floor' },
-  { id: 'flurry', name: 'Flurry', from: 'scrolls' },
-  { id: 'wind', name: 'Second Wind', from: 'boss', boss: 0 },
-  { id: 'bash', name: 'Shield Bash', from: 'boss', boss: 1 },
-  { id: 'lust', name: 'Bloodlust', from: 'boss', boss: 2 },
+  { id: 'power', name: 'Power Strike', from: 'floor', price: 0 },
+  { id: 'flurry', name: 'Flurry', from: 'scrolls', price: 10 },
+  { id: 'wind', name: 'Second Wind', from: 'boss', boss: 0, price: 20 },
+  { id: 'bash', name: 'Shield Bash', from: 'boss', boss: 1, price: 50 },
+  { id: 'lust', name: 'Bloodlust', from: 'boss', boss: 2, price: 300 },
+  // De fire nye i Core Loop 2.0: Rush er til zonerne, Iron Skin er svaret på Swift, Execute er til bosser og Elites, og Plunder vælger loot frem for skade.
+  { id: 'rush', name: 'Rush', from: 'scrolls', price: 30, loop2: true },
+  { id: 'skin', name: 'Iron Skin', from: 'scrolls', price: 80, loop2: true },
+  { id: 'execute', name: 'Execute', from: 'scrolls', price: 120, loop2: true },
+  { id: 'plunder', name: 'Plunder', from: 'scrolls', price: 200, loop2: true },
 ];
-/** Et tal, der går fra sit første til sit sidste i lige store skridt fra level 1 til ABILITY.maxLevel. */
+/** Et tal, der går fra sit første til sit sidste i lige store skridt fra level 1 til ABILITY.maxLevel, og videre i samme skridt derover (Core Loop 2.0 har loft 20). */
 export type Range = [number, number];
 export const ABILITY = {
   maxLevel: 10,
@@ -1011,8 +1074,236 @@ export const ABILITY = {
   bash: { cd: 10, dmg: 1, stun: [1, 2] as Range },
   /** For hver `every` sekunder, kampen har varet: +dmg skade, op til `max` gange. */
   lust: { every: 6, max: 5, dmg: [0.04, 0.08] as Range },
+  /** Core Loop 2.0: loftet for level, og fra level `steepFrom` ganges prisen for det næste level med `steep` for hvert level (så level 6 og op er rigtige spare-mål: 188, 675, 2.297 …). */
+  loop2: { maxLevel: 20, steepFrom: 5, steep: 2.5 },
+  /** Execute: slag mod en fjende under `below` af sit liv gør `dmg` mere. */
+  execute: { below: 0.35, dmg: [0.5, 1.1] as Range },
+  /** Rush: efter et drab i en zone er turen til den næste fjende `walk` kortere (højst `most`). */
+  rush: { walk: [0.15, 0.35] as Range, most: 0.8 },
+  /** Iron Skin: hvert cd. sekund i kamp er heltens Armor `armor` højere i `time` sekunder. Den starter klar i et bossforsøg og i en Dungeon. */
+  skin: { cd: 12, time: 4, armor: [1, 2] as Range },
+  /** Plunder: kills i zonerne giver `gold` mere Gold og `drops` flere gear drops. */
+  plunder: { gold: [0.2, 0.5] as Range, drops: [0.04, 0.1] as Range },
 };
 /** Hvor Scrolls kommer fra: chancen for én fra en kiste og fra en Elite, vogterens floor delt med guardPer, og bosserne første gang (i BOSSES' rækkefølge). */
 export const SCROLLS = { guardPer: 2, boss: [10, 20, 40, 80] };
+/** Loftet for en abilitys level: 10 i spillet og 20 i Core Loop 2.0. */
+export const abilityMaxLevel = (): number => (LOOP2.on ? ABILITY.loop2.maxLevel : ABILITY.maxLevel);
 export const abilityValue = (r: Range, level: number): number =>
-  r[0] + ((r[1] - r[0]) * (Math.min(ABILITY.maxLevel, Math.max(1, level)) - 1)) / (ABILITY.maxLevel - 1);
+  r[0] + ((r[1] - r[0]) * (Math.min(abilityMaxLevel(), Math.max(1, level)) - 1)) / (ABILITY.maxLevel - 1);
+
+// ---------- Core Loop 2.0 ----------
+// Jacobs plan med Gemini 30. nov. 2026 (docs/gemini-brainstorm.md, afsnit 11): ind til benet. The Spire er væk som mode, Bounties ligger på hylden,
+// og systemerne åbnes af zonerne og en intro-dungeon. Kister kommer som en chance pr. møde, Relics og Keystones har Roll Ranges (Auto-Keep Best),
+// og Mining er et mini-incremental, der er fælles for kontoen. `on` er kontakten: spillet har den slukket, til tallene er målt og godkendt,
+// og simulatoren tænder den med --loop2 (setLoop2 i loop2.ts). Reglerne ligger i loop2.ts, forge.ts og mining.ts.
+export const LOOP2 = {
+  on: false,
+  /** Shoppen åbner efter så mange kills. */
+  shopKills: 10,
+  /**
+   * Kister: chancen pr. møde i en zone og det kill, der giver den første kiste med sikkerhed. Hvert trin af Scout lægger til (LOOP2.shop.scout.step).
+   * Grove Dew ganger chancen op.
+   */
+  chest: { chance: 0.0035, first: 25 },
+  /**
+   * Kurven (Jacobs ønsker 1. dec. 2026: World 1 skal tage 16 til 24 timers aktivt spil, og Gold skal være knapt). Tallene lægges oven i spillets egne,
+   * når kontakten tændes (setLoop2): `mobs` er de ni mobs' power i rækkefølge (en jævn stige uden store spring mellem zonerne: i spillet ligger de på
+   * 0 til 2, 4,7 til 6,7 og 9,4 til 11,4), `boss` er trin oven i til hver boss i BOSSES' rækkefølge (en boss følger ellers zonens sidste mob),
+   * og `zd` er Dungeons' power (første rum, sidste rum, boss), når den er en anden end spillets.
+   */
+  mobs: [0, 1, 2, 4.5, 6.5, 8.5, 11, 13.2, 15.4],
+  boss: [-0.2, -0.3, 0.2, 0.7],
+  zd: { crypt: [3.3, 4.3, 4.8], grove: [10.3, 11.3, 11.8], vault: [14.3, 15.3, 15.8] } as Partial<Record<ZdId, [number, number, number]>>,
+  /**
+   * Ascension i Core Loop 2.0: det første loft er 20 (så helten når Meadow Brute uden at stå stille på loftet, nu hvor Ascension først åbner dér),
+   * derefter 25 og 5 mere pr. ascension, og hver ascension lægger `xp` til heltens XP (0,6 i spillet): ascensions kommer sjældnere og betyder mere,
+   * fordi de også tæller i Total Ascensions.
+   */
+  asc: { xp: 0.25, cap: 20, capNext: 25 },
+  /**
+   * Gold: hvad mobbernes Gold vokser med pr. trin i power (1,5 i spillet), hvad en Golden Mob ganger med,
+   * og kistens Gold i kills' værd (i enhver kiste, og tillægget fra en Gold Shard).
+   */
+  gold: { growth: 1.08, golden: 6, chest: 10, chestShard: 30 },
+  /**
+   * Shoppen i Core Loop 2.0 (Jacobs plan 1. dec. 2026): de upgrades, spillet har i forvejen, får disse tal oven i deres egne. De skalerende har høje
+   * lofter (20 til 25 trin) og en stejl prisvækst fra trin 3, så kun en del af shoppen er købt, når The Warden falder, og resten rækker ind i World 2.
+   * Tempoet (Stride, Recovery, Rest) og Tracker beholder deres lofter, men de sidste trin er dyre. Elites og Golden Mobs er billige, så de kommer tidligt.
+   */
+  shop: {
+    elites: { cost: 150 }, goldens: { cost: 250 },
+    stride: { growth: 4.3, late: 5 }, recovery: { growth: 5, late: 6 }, rest: { growth: 6, late: 6 },
+    bounty: { step: 0.05, max: 25, growth: 2.5, late: 2.6 },
+    sharpen: { step: 0.03, max: 25, growth: 3, late: 2.8 }, toughen: { step: 0.03, max: 25, growth: 3, late: 2.8 },
+    scout: { step: 0.0003, max: 20, growth: 3, late: 3, desc: 'Chance to find a chest' }, haul: { step: 0.1, max: 20, growth: 3, late: 3 },
+    tracker: { growth: 6, late: 6 },
+  } as Partial<Record<ShopId, Partial<Pick<ShopDef, 'step' | 'max' | 'cost' | 'growth' | 'late' | 'desc'>>>>,
+  /**
+   * Total Ascensions (Jacobs regel 1. dec. 2026): summen af alle heltes ascensions giver hele kontoen `power` Damage og Health og `mining` Mining-skade
+   * pr. ascension. Den falder aldrig, og de første ascensions på en ny helt er hurtige, så det betaler sig at bygge alle helte op.
+   */
+  ta: { power: 0.05, mining: 0.05 },
+  /** Scrolls første gang en boss falder: zonernes bosser og The Warden (i BOSSES' rækkefølge), og Mine Bosserne pr. dybde. */
+  scrolls: { boss: [30, 40, 60, 80], mine: [25, 50, 75] },
+  /** Roll Ranges: et fund ruller kvaliteten r^curve (0 til 1), så de høje rolls er sjældne. Et fund, der ikke er bedre, bliver til Scrolls. */
+  curve: 1.35,
+  salvage: { relic: 2, keystone: 5 },
+  /** Perfektion: under 50 % er grå, 50 til 74 % blå, 75 til 89 % lilla og 90 % og op guld (Pristine). */
+  grades: [0.5, 0.75, 0.9],
+};
+/** Tallet i en Roll Range ved en kvalitet (0 til 1). */
+export const rollValue = (range: readonly [number, number], q: number): number => range[0] + (range[1] - range[0]) * Math.max(0, Math.min(1, q));
+/** Perfektionens trin (0 grå til 3 guld) for en kvalitet. */
+export const rollGrade = (q: number): number => LOOP2.grades.filter(g => q >= g).length;
+
+// ---------- Mining ----------
+// En helt sendes i minen i stedet for i en zone og hakker på årer med kontoens Mining-tal (ikke heltens kamptal). Alt er fælles for kontoen:
+// Ores, opgraderinger, Forge, Gems og dybder. En åre har liv, og når den flækker, giver den Ore med det samme og en lille chance for en Gem.
+// Hver dybde har sin egen Ore og sin egen Mine Boss, som åbner den næste dybde. Tallene er pladsholdere, sat i simulatoren.
+export type OreId = 'copper' | 'iron' | 'deepstone';
+export const ORES: readonly { id: OreId; name: string }[] = [
+  { id: 'copper', name: 'Copper' }, { id: 'iron', name: 'Iron' }, { id: 'deepstone', name: 'Deepstone' },
+];
+export interface MineBossDef extends EnemyStats { id: string; name: string; depth: number; power: number; props: EnemyProps }
+export interface DepthDef {
+  depth: number; name: string; ore: OreId;
+  /** Årer, der skal mines på dybden, før dens boss kan udfordres. */
+  veins: number;
+  /** Hvad en åre i bossens barrikade har i liv i forhold til dybdens åre, når det er et andet tal end MINE.wall.hp. */
+  wall?: number;
+  boss: MineBossDef;
+}
+export const MINE = {
+  /** Sekunder mellem to årer. Stride og mount gælder ikke i minen. */
+  walk: 1.5,
+  /** Kontoens Mining-tal uden opgraderinger: skade pr. hug og hug pr. sekund. */
+  base: { damage: 5, speed: 0.8 },
+  /** En åres liv på dybde 1, og hvad det ganges med pr. dybde. */
+  hp: 40, hpGrowth: 8,
+  /** Rich Vein: chancen pr. åre, og hvad den ganger årens liv, Ore og Gem-chance med. */
+  rich: { chance: 0.04, hp: 2, ore: 3, gem: 3 },
+  /** Crystal Geode: chancen pr. åre og dens liv. Den giver altid en Gem. */
+  geode: { chance: 0.001, hp: 1.5 },
+  /** Chancen for en Gem fra en almindelig åre. Holdt lav: ca. halvanden Gem i timen for en helt, der miner hele tiden. */
+  gem: 0.0015,
+  /**
+   * Hvad en Ore-opgraderings pris ganges med i hvert bånd (Copper, Iron, Deepstone). Deepstone-båndet er dyrt (1. dec. 2026): en Deepstone-åre giver
+   * langt mere Ore i timen, og ellers var alle opgraderinger købt midt i World 1.
+   */
+  bandCost: [1, 2, 32],
+  /** Pickaxe Crit: et kritisk hug ganger med `mult`, og hvert level af opgraderingen lægger `step` til (2× mod 3× på level 9). */
+  crit: { mult: 2, step: 1 / 9 },
+  /** En Gem, der ikke er bedre end den, man har, bliver til så meget Ore fra sin dybde. */
+  salvage: 8,
+  /** Mine Bossens barrikade: antal årer, og hvad en af dem har i liv i forhold til dybdens åre. */
+  wall: { veins: 3, hp: 3 },
+  /** Hvad en Mine Boss' liv, skade og fart ganges med i forhold til en mob med samme power. */
+  boss: { hp: 6, dmg: 1, speed: 0.9 },
+  /** Skønnet (mineBossClear) skal give mindst denne andel liv tilbage, før botten går ind. */
+  margin: 0.3,
+};
+const mineBoss = (depth: number, name: string, power: number, props: EnemyProps): MineBossDef =>
+  ({ id: 'mine-boss-' + depth, name, depth, power, props, ...enemy(power, props, MINE.boss) });
+/**
+ * Minens dybder i World 1. Bossernes power er på zonernes skala og målt i simulatoren (--mprobe, 30. nov. 2026), så Copper Crusher falder lidt før
+ * Elder Treant (ca. 1 t 20), Iron Colossus omkring The Warden (ca. 4 timer) og Deepstone Tyrant sent (ca. 11 til 12 timer), for en helt, der miner hele tiden. En boss kræver begge dele: årerne foran den falder kun for Mining-tallene,
+ * og den selv kun for heltens kamptal.
+ */
+export const DEPTHS: readonly DepthDef[] = [
+  { depth: 1, name: 'Copper', ore: 'copper', veins: 150, boss: mineBoss(1, 'Copper Crusher', 7.6, { armor: 0.3 }) },
+  { depth: 2, name: 'Iron', ore: 'iron', veins: 400, boss: mineBoss(2, 'Iron Colossus', 14.5, { armor: 0.5 }) },
+  // Deepstone-årerne er så hårde, at barrikaden har det halve i liv: ellers står helten bag den i to minutter.
+  { depth: 3, name: 'Deepstone', ore: 'deepstone', veins: 2500, wall: 1.5, boss: mineBoss(3, 'Deepstone Tyrant', 18.2, { armor: 0.5, enrage: true }) },
+];
+export const depthDef = (depth: number): DepthDef => DEPTHS[Math.max(1, Math.min(DEPTHS.length, depth)) - 1]!;
+export const MINE_BOSS_PREFIX = 'mine-boss-';
+export const isMineBoss = (id: string): boolean => id.startsWith(MINE_BOSS_PREFIX);
+export const mineBossDef = (id: string): MineBossDef => DEPTHS.find(d => d.boss.id === id)!.boss;
+/** Regner Mine Bossernes tal om, når simulatoren har flyttet deres power eller faktorer. */
+export function resetMineBosses(): void {
+  for (const d of DEPTHS) Object.assign(d.boss, enemy(d.boss.power, d.boss.props, MINE.boss));
+}
+/** En åre som fjende i banen: 'vein:2' er en almindelig åre på dybde 2, og 'vein:2:rich', 'vein:2:geode' og 'vein:2:wall' er de særlige. */
+export const VEIN_PREFIX = 'vein:';
+export type VeinKind = 'vein' | 'rich' | 'geode' | 'wall';
+export const veinId = (depth: number, kind: VeinKind = 'vein'): string => VEIN_PREFIX + depth + (kind === 'vein' ? '' : ':' + kind);
+export const isVein = (id: string): boolean => id.startsWith(VEIN_PREFIX);
+export function parseVein(id: string): { depth: number; kind: VeinKind } {
+  const [, d, k] = id.split(':');
+  return { depth: Number(d), kind: (k as VeinKind | undefined) ?? 'vein' };
+}
+/** En åres liv. */
+export function veinHp(depth: number, kind: VeinKind = 'vein'): number {
+  const hp = MINE.hp * Math.pow(MINE.hpGrowth, depth - 1);
+  return hp * (kind === 'rich' ? MINE.rich.hp : kind === 'geode' ? MINE.geode.hp : kind === 'wall' ? depthDef(depth).wall ?? MINE.wall.hp : 1);
+}
+
+/**
+ * Kontoens Mining-opgraderinger. Dem, der betales med Ore, står på Mining-skærmen, og deres levels er delt i bånd: de første `band` levels
+ * koster Copper, de næste Iron og de sidste Deepstone, så hver dybde har sine egne køb. Dem, der betales med Gold, er Mining-sektionen i Gold-shoppen.
+ * Pickaxe Power ganger skaden pr. level (årernes liv vokser med en fast faktor pr. dybde), og resten lægger til.
+ */
+export type MineStat = 'power' | 'speed' | 'yield' | 'rich' | 'gem' | 'crit' | 'double' | 'breaker' | 'polish';
+export type MineUpId = 'pick' | 'swing' | 'yield' | 'vein' | 'gemfind' | 'pcrit' | 'double' | 'breaker' | 'gpolish' | 'gpick' | 'gswing' | 'gyield' | 'ggem';
+export interface MineUpDef {
+  id: MineUpId; name: string; stat: MineStat; pay: 'ore' | 'gold';
+  step: number; max: number;
+  /** Prisen for det første level og væksten pr. level (inden for et bånd, når den betales med Ore). */
+  cost: number; growth: number;
+  /** Ore: levels pr. bånd, og hvad prisen ganges med for hvert bånd. Gold: væksten fra det tredje level. */
+  band?: number; bandGrowth?: number; late?: number;
+}
+export const MINE_UPS: readonly MineUpDef[] = [
+  { id: 'pick', name: 'Pickaxe Power', stat: 'power', pay: 'ore', step: 0.2, max: 15, cost: 12.5, growth: 1.6, band: 5, bandGrowth: 2 },
+  { id: 'swing', name: 'Swing Speed', stat: 'speed', pay: 'ore', step: 0.06, max: 9, cost: 15, growth: 1.8, band: 3, bandGrowth: 2 },
+  { id: 'yield', name: 'Ore Yield', stat: 'yield', pay: 'ore', step: 0.1, max: 9, cost: 18.75, growth: 1.8, band: 3, bandGrowth: 2 },
+  { id: 'vein', name: 'Rich Vein Chance', stat: 'rich', pay: 'ore', step: 0.01, max: 9, cost: 25, growth: 1.8, band: 3, bandGrowth: 2 },
+  { id: 'gemfind', name: 'Gem Find', stat: 'gem', pay: 'ore', step: 0.1, max: 9, cost: 31.25, growth: 1.8, band: 3, bandGrowth: 2 },
+  // Fire mere (Jacobs plan 1. dec. 2026): Pickaxe Crit (chance pr. hug, og faktoren vokser med level, se MINE.crit), Double Ore (chance for dobbelt Ore
+  // fra en åre), Barricade Breaker (skade mod årerne i en Mine Boss' barrikade) og Gem Polish (gulvet under en Gems roll).
+  { id: 'pcrit', name: 'Pickaxe Crit', stat: 'crit', pay: 'ore', step: 0.03, max: 9, cost: 20, growth: 1.8, band: 3, bandGrowth: 2 },
+  { id: 'double', name: 'Double Ore', stat: 'double', pay: 'ore', step: 0.04, max: 9, cost: 22.5, growth: 1.8, band: 3, bandGrowth: 2 },
+  { id: 'breaker', name: 'Barricade Breaker', stat: 'breaker', pay: 'ore', step: 0.25, max: 9, cost: 30, growth: 1.8, band: 3, bandGrowth: 2 },
+  { id: 'gpolish', name: 'Gem Polish', stat: 'polish', pay: 'ore', step: 0.03, max: 9, cost: 37.5, growth: 1.8, band: 3, bandGrowth: 2 },
+  // Mining-sektionen i Gold-shoppen: høje lofter og en stejl kurve fra trin 3 (1. dec. 2026), så den lever videre efter World 1.
+  { id: 'gpick', name: 'Pickaxe Power', stat: 'power', pay: 'gold', step: 0.15, max: 20, cost: 150, growth: 3, late: 3 },
+  { id: 'gswing', name: 'Swing Speed', stat: 'speed', pay: 'gold', step: 0.05, max: 20, cost: 150, growth: 3, late: 3 },
+  { id: 'gyield', name: 'Ore Yield', stat: 'yield', pay: 'gold', step: 0.1, max: 20, cost: 200, growth: 3, late: 3 },
+  { id: 'ggem', name: 'Gem Find', stat: 'gem', pay: 'gold', step: 0.1, max: 20, cost: 300, growth: 3, late: 3 },
+];
+export const mineUpDef = (id: MineUpId): MineUpDef => MINE_UPS.find(d => d.id === id)!;
+
+/**
+ * The Forge: hvert af de fire fælles gear-slots har et Forge Level (0 til 10), som koster Ore og Gold. Hvert level lægger `step` til alt gear i slottet.
+ * Level 1 til 3 koster Copper, 4 til 6 Iron og 7 til 10 Deepstone (`bands`). Level `socket` åbner slottets Gem Socket, og `caps` er, hvor højt
+ * slottets gear kan merges: T5 fra start, T7 fra level 6 og T10 fra level 10.
+ */
+export const FORGE = {
+  max: 10, step: 0.04,
+  bands: [3, 6, 10],
+  socket: 3,
+  caps: [[0, 5], [6, 7], [10, 10]] as [number, number][],
+  // Level 7 til 10 er stejle (Jacobs ønske 1. dec. 2026): 7 og 8 er World 1's endgame, og 9 og 10 rækker ind i World 2 og frem.
+  ore: [15, 30, 60, 50, 100, 200, 300, 900, 2700, 8100],
+  gold: [50, 150, 400, 1500, 4000, 10000, 60000, 200000, 700000, 2500000],
+};
+/** Den Ore (0 Copper, 1 Iron, 2 Deepstone), et Forge Level koster. `level` er det level, der købes (1 til 10). */
+export const forgeOre = (level: number): number => FORGE.bands.findIndex(b => level <= b);
+
+/**
+ * Gems: sjældne fund fra årer og Geodes med en Roll Range pr. tier (T1 fra Copper, T2 fra Iron, T3 fra Deepstone). De sættes i gear-slottenes Sockets.
+ * Kun den bedste af hver slags gemmes (Auto-Keep Best), og en slags kan kun sidde i ét Socket ad gangen.
+ * Ruby lægger til crit-faktoren, Topaz til crit chance, Emerald heler en andel af heltens skade, Sapphire ganger abilities' virkning, og Amethyst giver Gold.
+ * T3 står ikke i planen og er Claudes forlængelse af rækken.
+ */
+export type GemId = 'ruby' | 'topaz' | 'emerald' | 'sapphire' | 'amethyst';
+export interface GemDef { id: GemId; name: string; desc: string; tiers: [number, number][] }
+export const GEMS: readonly GemDef[] = [
+  { id: 'ruby', name: 'Ruby', desc: 'Crit damage', tiers: [[0.04, 0.10], [0.08, 0.18], [0.14, 0.28]] },
+  { id: 'topaz', name: 'Topaz', desc: 'Crit chance', tiers: [[0.005, 0.015], [0.010, 0.025], [0.018, 0.040]] },
+  { id: 'emerald', name: 'Emerald', desc: 'Leech', tiers: [[0.003, 0.010], [0.006, 0.018], [0.010, 0.030]] },
+  { id: 'sapphire', name: 'Sapphire', desc: 'Ability power', tiers: [[0.03, 0.08], [0.06, 0.14], [0.10, 0.22]] },
+  { id: 'amethyst', name: 'Amethyst', desc: 'Gold', tiers: [[0.03, 0.08], [0.06, 0.14], [0.10, 0.22]] },
+];
+export const gemDef = (id: GemId): GemDef => GEMS.find(g => g.id === id)!;

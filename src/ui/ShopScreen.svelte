@@ -1,41 +1,84 @@
 <script lang="ts">
   // Gold-shoppen: Gold køber upgrades, der gælder alle helte. Øverst står Unlocks: engangskøb, der kan ses i banen (Elites og Golden Mobs).
-  // Derunder en sektion pr. system; den første er Battle.
-  import { SHOP, buyShop, canBuyShop, fmt, shopCost, shopMaxed, shopSectionOpen, shopShown, type RareKind, type ShopDef, type ShopId } from '../core/index';
+  // Derunder en sektion pr. system (Core Loop 2.0, 1. dec. 2026): Battle, Dungeons & Loot, Treasure, Mining og Account. En sektion viser sig,
+  // når dens system er låst op. Mining-sektionen er de Mining-opgraderinger, der koster Gold (resten koster Ore og står på skærmen Mining).
+  import {
+    MINE_UPS, SHOP, buyMineUp, buyShop, canBuyMineUp, canBuyShop, fmt, mineUpCost, mineUpMaxed, shopCost, shopMaxed, shopMiningOpen, shopSectionOpen, shopShown,
+    type MineUpDef, type RareKind, type ShopDef, type ShopId,
+  } from '../core/index';
   import BountyStrip from './bounty/BountyStrip.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { game, save } from './game.svelte';
-  import { shopValue } from './labels';
+  import { MINE_UP_DESC, mineUpValue, shopValue } from './labels';
   import { pulse } from './pulse';
   import SpriteIcon from './SpriteIcon.svelte';
   import { toast } from './toasts.svelte';
 
-  const ICON: Partial<Record<ShopId, IconName>> = { stride: 'boot', recovery: 'heart', rest: 'flame', bounty: 'coin', sharpen: 'sword', toughen: 'chest', scout: 'map', haul: 'coin', tracker: 'mount' };
+  const ICON: Partial<Record<ShopId, IconName>> = {
+    stride: 'boot', recovery: 'heart', rest: 'flame', bounty: 'coin', sharpen: 'sword', toughen: 'chest', slayer: 'skull', fortify: 'shield', keen: 'apower',
+    keysmith: 'key', lucky: 'amulet', polish: 'relic', scout: 'map', haul: 'coin', tracker: 'mount', shardhunter: 'keystone', stash: 'crate', offline: 'clock', study: 'book',
+  };
   /** Et engangskøb viser mobben, den første helt står på, i den udgave, købet åbner. */
   const RARE: Partial<Record<ShopId, RareKind>> = { elites: 'elite', goldens: 'golden' };
-  const SECTIONS: { id: ShopDef['section']; title: string; sub: string }[] = [
-    { id: 'unlocks', title: 'Unlocks', sub: 'New enemies to meet' },
-    { id: 'battle', title: 'Battle', sub: 'Faster fights and stronger heroes' },
-    { id: 'treasure', title: 'Treasure', sub: 'Chests and rare finds' },
+  const SECTIONS: { id: ShopDef['section'] | 'mining'; title: string }[] = [
+    { id: 'unlocks', title: 'Unlocks' },
+    { id: 'battle', title: 'Battle' },
+    { id: 'dungeons', title: 'Dungeons & Loot' },
+    { id: 'treasure', title: 'Treasure' },
+    { id: 'mining', title: 'Mining' },
+    { id: 'account', title: 'Account' },
   ];
   const mob = $derived(game.heroes[0]!.target);
+  const goldUps = MINE_UPS.filter(u => u.pay === 'gold');
+  const shown = (id: ShopDef['section'] | 'mining'): boolean =>
+    (id === 'mining' ? shopMiningOpen(game) : shopSectionOpen(game, id) && SHOP.some(d => d.section === id && shopShown(game, d.id)));
 
+  const flash = (card: HTMLElement | null) =>
+    pulse(card, 'buy', [{ transform: 'scale(1.025)', borderColor: 'var(--gold)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
   function buy(d: ShopDef, card: HTMLElement | null) {
     if (!buyShop(game, d.id)) return;
     save();
     if (d.section === 'unlocks') toast(`<b>${d.name}</b> unlocked`, 4000);
-    pulse(card, 'buy', [{ transform: 'scale(1.025)', borderColor: 'var(--gold)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+    flash(card);
+  }
+  function buyMine(d: MineUpDef, card: HTMLElement | null) {
+    if (!buyMineUp(game, d.id)) return;
+    save();
+    flash(card);
   }
 </script>
 
 <div class="view-in">
   <div class="shead"><h1>Shop</h1></div>
   <BountyStrip screen="shop" />
-  <p class="sub">Spend Gold on upgrades for all your heroes. Every level costs more than the last, so pick what helps you most right now.</p>
 
   <!-- En sektion viser sig først, når dens system er låst op. -->
-  {#each SECTIONS.filter(x => shopSectionOpen(game, x.id) && SHOP.some(d => d.section === x.id && shopShown(game, d.id))) as sec (sec.id)}
-    <div class="sec"><h2>{sec.title}</h2><span class="sub">{sec.sub}</span></div>
+  {#each SECTIONS.filter(x => shown(x.id)) as sec (sec.id)}
+    <div class="sec"><h2>{sec.title}</h2></div>
+    {#if sec.id === 'mining'}
+      {#each goldUps as d (d.id)}
+        {@const n = game.mine.up[d.id] ?? 0}
+        {@const maxed = mineUpMaxed(game, d.id)}
+        {@const can = canBuyMineUp(game, d.id)}
+        {@const cost = mineUpCost(game, d.id).amount}
+        <section class="card up" class:can class:maxed>
+          <span class="ic"><Icon name="pick" size={22} /></span>
+          <div class="body">
+            <div class="top"><b>{d.name}</b><span class="lv">{n}/{d.max}</span></div>
+            <span class="desc">{MINE_UP_DESC[d.stat]}</span>
+            <span class="val">{mineUpValue(d, n)}{#if !maxed}<span class="arrow">→</span><em>{mineUpValue(d, n + 1)}</em>{/if}</span>
+          </div>
+          {#if maxed}
+            <span class="max">MAX</span>
+          {:else}
+            <button type="button" class="btn sm buy" class:primary={can} disabled={!can} aria-label="Buy {d.name} level {n + 1} for {fmt(cost)} Gold"
+              onclick={e => buyMine(d, (e.currentTarget as HTMLElement).closest('.up') as HTMLElement | null)}>
+              <Icon name="coin" size={14} />{fmt(cost)}
+            </button>
+          {/if}
+        </section>
+      {/each}
+    {:else}
     {#each SHOP.filter(d => d.section === sec.id && shopShown(game, d.id)) as d (d.id)}
       {@const n = game.shop[d.id]}
       {@const maxed = shopMaxed(game, d.id)}
@@ -68,6 +111,7 @@
         {/if}
       </section>
     {/each}
+    {/if}
   {/each}
 
   <p class="sub">The shop resets on Prestige.</p>

@@ -3,7 +3,7 @@ import { abilitiesUnlocked } from './ability';
 import { ascensionUnlocked, atCap } from './ascension';
 import { bountiesReady, bountiesStarted } from './bounty';
 import { chestsUnlocked } from './chest';
-import { BOSSES, KEYSTONES, MAX_TIER, MOBS, MOUNTS, RELICS, SHARDS, SLOTS, ZDUNGEONS, type KeystoneId, type RelicId, type ShardId, type SlotId, type ZdId } from './data';
+import { BOSSES, KEYSTONES, LOOP2, MAX_TIER, MOBS, MOUNTS, RELICS, SHARDS, SLOTS, ZDUNGEONS, type KeystoneId, type RelicId, type ShardId, type SlotId, type ZdId } from './data';
 import { MASTERY, masteryTier, masteryUnlocked } from './mastery';
 import { mountLevel, mountsUnlocked } from './mount';
 import { offlineCap } from './perks';
@@ -49,12 +49,16 @@ export interface OfflineReport {
   scrolls: { total: number; chest: number; elite: number; guard: number; boss: number; dungeon: number };
   /** Zone Dungeons imens: runs vundet pr. Dungeon (Auto-Repeat), Keys fundet, Relics, der steg i level, og Keystones, der blev fundet. */
   delves: { won: number; lost: number; by: Record<ZdId, number>; keys: number; relics: { id: RelicId; from: number; to: number }[]; keystones: KeystoneId[] };
+  /** Core Loop 2.0: Relics og Keystones, der fik et bedre roll imens (kvaliteten før og efter, 0 til 1; `from` er -1 for et nyt fund). */
+  rolls: { id: RelicId | KeystoneId; from: number; to: number }[];
+  /** Minen imens: Ore pr. slags, årer i alt og Gems fundet (og hvor mange af dem der var bedre end dem, man havde). */
+  mine: { ore: number[]; veins: number; gems: number; kept: number };
   /** Mounts, der blev fanget eller steg i level. `from` er 0, når mountet er nyt. */
   mounts: { id: string; from: number; to: number }[];
   /** Bounties, der er klar til at blive hentet. */
   bounties: number;
   /** Mekanikker, der blev låst op. */
-  unlocked: ('ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties' | 'abilities' | 'chests' | 'dungeons')[];
+  unlocked: ('ascension' | 'mastery' | 'shop' | 'mounts' | 'bounties' | 'abilities' | 'chests' | 'dungeons' | 'mining')[];
   /** Rekorden i dungeonen før og efter (kun forskellige, hvis et forsøg var i gang, da spilleren gik). */
   record: { from: number; to: number };
   /** Helte, der sluttede sig til imens (id). */
@@ -79,7 +83,8 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
   const l0 = { ...s.lifetime }, a0 = { earned: s.abilities.earned, ...s.abilities.from };
   const c0 = { stock: [...s.chests.stock], over: s.chests.over, found: { ...s.chests.found }, open: chestsUnlocked(s) };
   const shut = MOBS.filter(m => !mobOpen(s, m.id)).map(m => m.id);
-  const z0 = { ...s.zd, wins: { ...s.zd.wins }, relics: { ...s.zd.relics }, keystones: { ...s.zd.keystones } }, hadZd = zdAnyOpen(s);
+  const z0 = { ...s.zd, wins: { ...s.zd.wins }, relics: { ...s.zd.relics }, keystones: { ...s.zd.keystones }, roll: { ...s.zd.roll } }, hadZd = zdAnyOpen(s);
+  const m0 = { mined: [...s.mine.mined], veins: s.mine.veins.reduce((a, b) => a + b, 0), found: { ...s.mine.found }, open: s.mine.open, hadMastery: s.mastery.open };
 
   // Ingen hændelser samles, så selv fire timer er regnet på et øjeblik.
   advance(s, seconds, STEP);
@@ -105,6 +110,16 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
       by: Object.fromEntries(ZDUNGEONS.map(d => [d.id, (s.zd.wins[d.id] ?? 0) - (z0.wins[d.id] ?? 0)])) as Record<ZdId, number>,
       relics: RELICS.filter(r => s.zd.relics[r.id] > z0.relics[r.id]).map(r => ({ id: r.id, from: z0.relics[r.id], to: s.zd.relics[r.id] })),
       keystones: KEYSTONES.filter(k => s.zd.keystones[k.id] && !z0.keystones[k.id]).map(k => k.id),
+    },
+    rolls: LOOP2.on
+      ? [
+        ...RELICS.filter(x => s.zd.relics[x.id] > 0).map(x => ({ id: x.id as RelicId | KeystoneId, had: z0.relics[x.id] > 0 })),
+        ...KEYSTONES.filter(k => s.zd.keystones[k.id]).map(k => ({ id: k.id as RelicId | KeystoneId, had: !!z0.keystones[k.id] })),
+      ].filter(x => !x.had || (s.zd.roll[x.id] ?? 0) > (z0.roll[x.id] ?? 0)).map(x => ({ id: x.id, from: x.had ? z0.roll[x.id] ?? 0 : -1, to: s.zd.roll[x.id] ?? 0 }))
+      : [],
+    mine: {
+      ore: s.mine.mined.map((n, i) => n - (m0.mined[i] ?? 0)), veins: s.mine.veins.reduce((a, b) => a + b, 0) - m0.veins,
+      gems: s.mine.found.gems - m0.found.gems, kept: s.mine.found.gems - m0.found.gems - (s.mine.found.salvaged - m0.found.salvaged),
     },
     bounties: bountiesReady(s),
     heroes: [], drops: [], newBest: [], trophies: [], bosses: [], mounts: [], unlocked: [],
@@ -133,7 +148,9 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
     const to = mountLevel(s, d.id);
     if (to > mounts[i]!) r.mounts.push({ id: d.id, from: mounts[i]!, to });
   });
-  if (!hadMastery && masteryUnlocked(s)) r.unlocked.push('mastery');
+  // I Core Loop 2.0 viser Mastery sig ved det første trofæ, og Mining åbner med den første sejr i Mossy Burrow.
+  if (LOOP2.on ? !m0.hadMastery && s.mastery.open : !hadMastery && masteryUnlocked(s)) r.unlocked.push('mastery');
+  if (LOOP2.on && !m0.open && s.mine.open) r.unlocked.push('mining');
   if (!hadShop && shopUnlocked(s)) r.unlocked.push('shop');
   if (!hadAscension && ascensionUnlocked(s)) r.unlocked.push('ascension');
   if (!hadMounts && mountsUnlocked(s)) r.unlocked.push('mounts');

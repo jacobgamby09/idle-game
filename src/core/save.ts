@@ -1,6 +1,6 @@
 import Decimal from 'break_eternity.js';
 import { bossScrolls, fillSlots, guardScrolls, syncAbilities } from './ability';
-import { ABILITIES, ABILITY, BOSSES, BOUNTY_CHAIN, CHEST, DUNGEON, KEYSTONES, MAX_TIER, RELICS, ZD, ZDUNGEONS, type KeystoneId, type ZdId, MOBS, MOUNTS, OLD_UNLOCK_FLOORS, PERKS, RARITIES, SHARDS, SHOP, SKILLS, SLOTS, STAR_MAX, ZONES, levelCap, xpToNext, type AbilityId, type BountyKind, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
+import { ABILITIES, ABILITY, BOSSES, FORGE, BOUNTY_CHAIN, CHEST, DUNGEON, KEYSTONES, MAX_TIER, RELICS, ZD, ZDUNGEONS, type KeystoneId, type ZdId, MOBS, MOUNTS, OLD_UNLOCK_FLOORS, PERKS, RARITIES, SHARDS, SHOP, SKILLS, SLOTS, STAR_MAX, ZONES, DEPTHS, GEMS, LOOP2, MINE, MINE_UPS, ORES, abilityMaxLevel, levelCap, rollValue, shopStep, unlockFloor, xpToNext, type GemId, type MineUpId, type AbilityId, type BountyKind, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
 import { floorFromOld, rewardChests, syncRecruits } from './dungeon';
 import { seatMounts, wardenMount } from './mount';
 import { addPoint } from './skills';
@@ -13,7 +13,7 @@ import { mobOpen } from './zones';
 // Kampen gemmes ikke. Helten starter på vej mod sin mob med fuldt liv, og et bossforsøg eller et forsøg i dungeonen i gang er afbrudt (det er gratis at prøve igen).
 
 /** Hæves, når formatet ændres på en måde, der kræver en omskrivning i `migrate`. */
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 
 export interface SavedHero {
   id: string;
@@ -35,6 +35,8 @@ export interface SavedHero {
   auto?: string | null;
   keystone?: string | null;
   ownDungeonSet?: boolean;
+  /** Dybden, helten er sendt i minen på (0 er zonerne). Fra version 15. */
+  mine?: number;
   /** Heltens skill points som rækkefølgen, de er sat i. Tallene pr. skill regnes ud fra den ved indlæsning. */
   build: { order: string[]; last: string[]; queue: string[]; repeat: boolean };
 }
@@ -65,7 +67,16 @@ export interface SaveFile {
       load: (string | null)[][]; gotBy: number[]; opened: number; over: number; hero: string;
     };
     dungeon?: { record: number; seen: boolean; attempts: number; last: number; best?: number; bossLeft?: number };
-    zd?: { keys: number; found: number; used: number; won: number; lost: number; scrolls: number; wins: Record<string, number>; relics: Record<string, number>; keystones: Record<string, boolean> };
+    zd?: {
+      keys: number; found: number; used: number; won: number; lost: number; scrolls: number; wins: Record<string, number>; relics: Record<string, number>; keystones: Record<string, boolean>;
+      /** Core Loop 2.0 (fra version 15): det bedste roll pr. Relic og Keystone, og hvornår intro-dungeonen kan køres igen. */
+      roll?: Record<string, number>; cool?: Record<string, number>;
+    };
+    /** Mining (fra version 15, se MineState i state.ts). */
+    mine?: {
+      open: boolean; depth: number; ores: number[]; mined: number[]; carry: number[]; veins: number[]; up: Record<string, number>; forge: Record<string, number>;
+      gems: Record<string, { id: string; tier: number; q: number }>; sockets: Record<string, string | null>; found: Record<string, number>; attempts: number;
+    };
     lifetime: {
       kills: number; deaths: number; drops: number; bossAttempts: number; gold?: number; chests?: number; elites?: number; goldens?: number;
       eliteDrops?: number; goldenGold?: number; chestGold?: number; maxLevel: number; levels?: number;
@@ -86,7 +97,7 @@ export function toSave(s: GameState, at: number, fresh: string[] = []): SaveFile
       gold: s.gold.toString(),
       heroes: s.heroes.map(h => ({
         id: h.id, name: h.name, level: h.level, xp: h.xp, target: h.target,
-        ascensions: h.ascensions, ascXp: h.ascXp, mount: h.mount, stars: { ...h.stars }, abilities: [...h.abilities], dungeonAbilities: [...h.dungeonAbilities], ownDungeonSet: h.ownDungeonSet, auto: h.auto, keystone: h.keystone,
+        ascensions: h.ascensions, ascXp: h.ascXp, mount: h.mount, stars: { ...h.stars }, abilities: [...h.abilities], dungeonAbilities: [...h.dungeonAbilities], ownDungeonSet: h.ownDungeonSet, auto: h.auto, keystone: h.keystone, mine: h.mine,
         build: { order: [...h.build.order], last: [...h.build.last], queue: [...h.build.queue], repeat: h.build.repeat },
       })),
       gear: Object.fromEntries(SLOTS.map(sl => [sl.id, { best: s.gear[sl.id].best, stash: [...s.gear[sl.id].stash] }])),
@@ -106,7 +117,12 @@ export function toSave(s: GameState, at: number, fresh: string[] = []): SaveFile
         load: s.chests.load.map(l => [...l]), gotBy: [...s.chests.gotBy], opened: s.chests.opened, over: s.chests.over, hero: s.chests.hero,
       },
       dungeon: { ...s.dungeon },
-      zd: { ...s.zd, wins: { ...s.zd.wins }, relics: { ...s.zd.relics }, keystones: { ...s.zd.keystones } },
+      zd: { ...s.zd, wins: { ...s.zd.wins }, relics: { ...s.zd.relics }, keystones: { ...s.zd.keystones }, roll: { ...s.zd.roll }, cool: { ...s.zd.cool } },
+      mine: {
+        open: s.mine.open, depth: s.mine.depth, ores: [...s.mine.ores], mined: [...s.mine.mined], carry: [...s.mine.carry], veins: [...s.mine.veins],
+        up: { ...s.mine.up }, forge: { ...s.mine.forge }, gems: Object.fromEntries(Object.entries(s.mine.gems).map(([k, g]) => [k, { ...g! }])),
+        sockets: { ...s.mine.sockets }, found: { ...s.mine.found }, attempts: s.mine.attempts,
+      },
       lifetime: { ...s.lifetime },
     },
     fresh,
@@ -129,6 +145,7 @@ export function cloneState(s: GameState): GameState {
 }
 
 type Obj = Record<string, unknown>;
+const FORGE_MAX = FORGE.max, FORGE_SOCKET = FORGE.socket;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 /** Et endeligt tal på mindst `min`, ellers `fallback`. */
 const num = (v: unknown, fallback: number, min = 0): number => (typeof v === 'number' && Number.isFinite(v) && v >= min ? v : fallback);
@@ -365,7 +382,46 @@ function migrate(file: Obj): Obj {
     }
     file.v = 14;
   }
+  if (file.v === 14) {
+    // Core Loop 2.0 (1. dec. 2026): The Spire er væk som mode, Bounties ligger på hylden, og systemerne åbnes af zonerne, Mossy Burrow og minen.
+    // Gemmet har fået Mining (Ore, opgraderinger, Forge og Gems), Roll Ranges på Relics og Keystones og Mossy Burrows pause. Et gammelt gem
+    // regnes om, så intet, det har åbnet, lukker igen. Omregningen gælder kun spillets egen model (LOOP2.on): uden den er felterne bare nye.
+    if (LOOP2.on && isObj(file.state)) loop2Migrate(file.state);
+    file.v = 15;
+  }
   return file;
+}
+
+/** Version 14 → 15: et gem fra før Core Loop 2.0 regnes om til den nye model. */
+function loop2Migrate(st: Obj): void {
+  const dn = isObj(st.dungeon) ? st.dungeon : {}, zd = isObj(st.zd) ? st.zd : {};
+  // Åbningen i The Spire findes ikke længere: et gem, der står midt i den, starter i Meadow.
+  st.dungeon = { ...dn, seen: true };
+  // Abilities og Mining åbner nu ved den første sejr i Mossy Burrow. Et gem, der har Abilities, har dem stadig, og Mining er åben.
+  const hadAbilities = int(dn.record, 0) >= unlockFloor('abilities');
+  const wins = isObj(zd.wins) ? { ...zd.wins } : {};
+  if (hadAbilities) wins.burrow = Math.max(1, int(wins.burrow, 0));
+  // Relics har ikke længere levels, men et roll i deres Roll Range: det, Relicen gav før, bliver til det roll, der giver det samme (højst toppen af dens range).
+  const relics = isObj(zd.relics) ? { ...zd.relics } : {}, stones = isObj(zd.keystones) ? zd.keystones : {}, roll: Record<string, number> = {};
+  const at = (v: number, r: readonly [number, number]): number => Math.max(0, Math.min(1, (v - r[0]) / (r[1] - r[0])));
+  for (const r of RELICS) {
+    const lv = int(relics[r.id], 0);
+    if (lv <= 0) continue;
+    roll[r.id] = at(r.base + r.step * (Math.min(lv, r.max) - 1), r.range);
+    relics[r.id] = 1;
+  }
+  for (const k of KEYSTONES) if (stones[k.id] === true) roll[k.id] = at(k.id === 'echo' ? k.bonus ?? 0 : k.value, k.range);
+  st.zd = { ...zd, wins, relics, roll, cool: {} };
+  st.mine = { open: hadAbilities };
+  // Shoppen: de skalerende upgrades har dobbelt så mange, halvt så store trin, så et gammelt trin er to nye. Boss damage og Offline time fra Bounties
+  // er flyttet ind i shoppen (Boss Slayer og Offline Cap): de levels, der er købt for Marks, følger med.
+  const shop = isObj(st.shop) ? { ...st.shop } : {};
+  for (const id of ['bounty', 'sharpen', 'toughen', 'haul']) shop[id] = int(shop[id], 0) * 2;
+  const perks = isObj(st.bounties) && isObj(st.bounties.perks) ? st.bounties.perks : {};
+  const bossPerk = PERKS.find(x => x.id === 'boss')!, offPerk = PERKS.find(x => x.id === 'offline')!;
+  shop.slayer = Math.round((int(perks.boss, 0) * bossPerk.step) / shopStep('slayer'));
+  shop.offline = Math.round((int(perks.offline, 0) * offPerk.step) / shopStep('offline'));
+  st.shop = shop;
 }
 
 /**
@@ -379,7 +435,7 @@ function loadAbilities(raw: unknown, s: GameState): void {
   a.bought = int(o.bought, 0);
   const from = isObj(o.from) ? o.from : {}, level = isObj(o.level) ? o.level : {};
   a.from = { chest: int(from.chest, 0), elite: int(from.elite, 0), guard: int(from.guard, 0), boss: int(from.boss, 0), dungeon: int(from.dungeon, 0) };
-  for (const d of ABILITIES) a.level[d.id] = Math.min(ABILITY.maxLevel, int(level[d.id], 0));
+  for (const d of ABILITIES) a.level[d.id] = Math.min(abilityMaxLevel(), int(level[d.id], 0));
   syncAbilities(s);
   for (const h of s.heroes) {
     h.abilities = h.abilities.map(id => (id && a.level[id] > 0 ? id : null));
@@ -419,15 +475,61 @@ function loadZd(raw: unknown, s: GameState): void {
   const o = isObj(raw) ? raw : {}, z = newZd();
   z.keys = int(o.keys, 0); z.found = Math.max(int(o.found, 0), z.keys); z.used = int(o.used, 0); z.won = int(o.won, 0); z.lost = int(o.lost, 0); z.scrolls = int(o.scrolls, 0);
   const wins = isObj(o.wins) ? o.wins : {}, relics = isObj(o.relics) ? o.relics : {}, stones = isObj(o.keystones) ? o.keystones : {};
-  for (const d of ZDUNGEONS) z.wins[d.id] = s.defeated[d.opens] ? int(wins[d.id], 0) : 0;
+  // En Dungeons sejre tæller kun, når den er åben: zonens boss er faldet (intro-dungeonen åbner med sin mob og har ingen boss foran sig).
+  for (const d of ZDUNGEONS) z.wins[d.id] = d.mob || (d.opens && s.defeated[d.opens]) ? int(wins[d.id], 0) : 0;
   for (const r of RELICS) z.relics[r.id] = Math.min(r.max, int(relics[r.id], 0));
   for (const k of KEYSTONES) z.keystones[k.id] = stones[k.id] === true;
+  // Core Loop 2.0: det bedste roll pr. Relic og Keystone (0 til 1), og hvornår intro-dungeonen kan køres igen.
+  const roll = isObj(o.roll) ? o.roll : {}, cool = isObj(o.cool) ? o.cool : {};
+  for (const r of RELICS) if (z.relics[r.id]! > 0) z.roll[r.id] = Math.max(0, Math.min(1, num(roll[r.id], 0)));
+  for (const k of KEYSTONES) if (z.keystones[k.id]) z.roll[k.id] = Math.max(0, Math.min(1, num(roll[k.id], 0)));
+  for (const d of ZDUNGEONS) if (d.cooldown && typeof cool[d.id] === 'number') z.cool[d.id] = Math.min(num(cool[d.id], 0), s.time + d.cooldown);
   s.zd = z;
   const worn = new Set<string>();
   for (const h of s.heroes) {
     if (h.auto && !(z.wins[h.auto] >= 1)) h.auto = null;
     if (h.keystone && z.keystones[h.keystone] && !worn.has(h.keystone)) worn.add(h.keystone);
     else h.keystone = null;
+  }
+}
+
+/**
+ * Mining (Core Loop 2.0): Ore, opgraderinger, Forge og Gems. En helt, der var sendt i minen, står der stadig: den går mod en ny åre
+ * (kampen gemmes ikke, heller ikke et forsøg mod en Mine Boss).
+ */
+function loadMine(raw: unknown, s: GameState): void {
+  const o = isObj(raw) ? raw : {}, m = s.mine;
+  const list = (v: unknown, n: number, whole = true): number[] => Array.from({ length: n }, (_, i) => (Array.isArray(v) ? (whole ? int(v[i], 0) : Math.max(0, num(v[i], 0))) : 0));
+  m.open = o.open === true;
+  m.depth = Math.max(1, Math.min(DEPTHS.length, int(o.depth, 1, 1)));
+  // En dybde er kun åben, når bossen foran den er faldet.
+  while (m.depth > 1 && !s.defeated[DEPTHS[m.depth - 2]!.boss.id]) m.depth--;
+  m.ores = list(o.ores, ORES.length); m.mined = list(o.mined, ORES.length); m.carry = list(o.carry, ORES.length, false).map(x => Math.min(x, 1));
+  m.veins = list(o.veins, DEPTHS.length);
+  const up = isObj(o.up) ? o.up : {}, forge = isObj(o.forge) ? o.forge : {}, gems = isObj(o.gems) ? o.gems : {}, sockets = isObj(o.sockets) ? o.sockets : {};
+  m.up = Object.fromEntries(MINE_UPS.map(d => [d.id, Math.min(d.max, int(up[d.id], 0))])) as Record<MineUpId, number>;
+  for (const sl of SLOTS) m.forge[sl.id] = Math.min(FORGE_MAX, int(forge[sl.id], 0));
+  m.gems = {};
+  for (const g of GEMS) {
+    const x = gems[g.id];
+    if (isObj(x)) m.gems[g.id] = { id: g.id, tier: Math.max(1, Math.min(g.tiers.length, int(x.tier, 1, 1))), q: Math.max(0, Math.min(1, num(x.q, 0))) };
+  }
+  // En slags Gem kan kun sidde i ét Socket, og kun i et slot, hvis Socket er åbent.
+  const used = new Set<string>();
+  for (const sl of SLOTS) {
+    const id = sockets[sl.id] as GemId;
+    const ok = typeof id === 'string' && !!m.gems[id] && !used.has(id) && m.forge[sl.id] >= FORGE_SOCKET;
+    m.sockets[sl.id] = ok ? id : null;
+    if (ok) used.add(id);
+  }
+  const f = isObj(o.found) ? o.found : {};
+  m.found = { gems: int(f.gems, 0), salvaged: int(f.salvaged, 0), rich: int(f.rich, 0), geodes: int(f.geodes, 0) };
+  m.attempts = int(o.attempts, 0);
+  for (const h of s.heroes) {
+    if (!(LOOP2.on && m.open && h.mine > 0)) { h.mine = 0; continue; }
+    h.mine = Math.min(h.mine, m.depth);
+    h.auto = null;
+    Object.assign(h.fight, { mode: 'mine', boss: null, phase: 'walk', timer: MINE.walk, enemy: null, next: null, atk: 0 });
   }
 }
 
@@ -445,6 +547,8 @@ function loadHero(raw: unknown, i: number, s: GameState): Hero {
   // Den stående ordre og Keystonen læses, som de er gemt, og ryddes i loadZd, hvis de ikke længere gælder.
   h.auto = ZDUNGEONS.some(d => d.id === o.auto) ? (o.auto as ZdId) : null;
   h.keystone = KEYSTONES.some(k => k.id === o.keystone) ? (o.keystone as KeystoneId) : null;
+  // Dybden, helten er sendt i minen på (0 er zonerne). Den ryddes i loadMine, hvis Mining ikke er åben.
+  h.mine = int(o.mine, 0);
   // Heltens slots læses, som de er gemt. Det, der ikke er låst op, ryddes, når abilities er læst (loadAbilities).
   if (Array.isArray(o.abilities)) {
     h.abilities = h.abilities.map((_, k) => {
@@ -577,6 +681,7 @@ export function fromSave(raw: unknown): { state: GameState; at: number; fresh: s
   const dn = isObj(st.dungeon) ? st.dungeon : {};
   s.dungeon = { record: int(dn.record, 0), seen: dn.seen === true, attempts: int(dn.attempts, 0), last: int(dn.last, 0), best: int(dn.best, 0), bossLeft: Math.max(0, Math.min(1, num(dn.bossLeft, 1))) };
   loadZd(st.zd, s);
+  loadMine(st.mine, s);
   // Et gem med rekorden til Hero 2 får helten, og et mount uden rytter (fra før mounts fik en rytter) går til den første helt til fods.
   syncRecruits(s);
   seatMounts(s);

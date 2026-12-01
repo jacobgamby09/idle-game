@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { MAX_TIER, MOBS, canMerge, merge, mergeCost, openSlots, zoneOpen, type GameEvent, type SlotId } from '../core/index';
+  import { FORGE, MAX_TIER, MOBS, canMerge, forgeLevel, forgeMult, merge, mergeCap, mergeCost, openSlots, zoneOpen, type GameEvent, type SlotId } from '../core/index';
   import BountyStrip from './bounty/BountyStrip.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { emit, game } from './game.svelte';
@@ -18,6 +18,9 @@
     for (let t = MAX_TIER; t > top; t--) if ((g.stash[t] ?? 0) > 0) { top = t; break; }
     return Array.from({ length: top }, (_, i) => i + 1);
   }
+
+  /** The Forge (Core Loop 2.0): det Forge Level, der løfter slottets loft for merge, eller null, når loftet er væk. */
+  const capLift = (slot: SlotId): number | null => FORGE.caps.find(c => c[1] > mergeCap(game, slot))?.[0] ?? null;
 
   function doMerge(slot: SlotId, tier: number) {
     const before = game.gear[slot].best;
@@ -42,8 +45,8 @@
       <div class="s-head">
         <span class={g.best ? tierClass(g.best) : 'muted'}><Icon name={ICON[sl.id]!} size={22} /></span>
         <div class="s-title">
-          <span class="s-name"><b>{sl.name}</b>{#if g.best}<span class="tier {tierClass(g.best)}">T{g.best}</span>{/if}</span>
-          <span class="next">{!g.best ? 'Nothing found yet' : g.best < MAX_TIER ? `Next: T${g.best + 1} · ${bonusParts(sl.id, g.best + 1).value}` : 'Highest tier'}</span>
+          <span class="s-name"><b>{sl.name}</b>{#if g.best}<span class="tier {tierClass(g.best)}">T{g.best}</span>{/if}{#if forgeLevel(game, sl.id) > 0}<span class="fg">Forge {forgeLevel(game, sl.id)} · +{Math.round((forgeMult(game, sl.id) - 1) * 100)}%</span>{/if}</span>
+          <span class="next">{!g.best ? 'Nothing found yet' : g.best >= mergeCap(game, sl.id) && capLift(sl.id) !== null ? `Merge cap T${mergeCap(game, sl.id)} · Forge ${capLift(sl.id)}` : g.best < MAX_TIER ? `Next: T${g.best + 1} · ${bonusParts(sl.id, g.best + 1).value}` : 'Highest tier'}</span>
         </div>
         {#if g.best}
           {@const now = bonusParts(sl.id, g.best)}
@@ -58,7 +61,7 @@
             <div class="trow">
               <span class="tier {tierClass(t)}">T{t}</span>
               <span class="cnt" class:muted={!n}>×{n}</span>
-              <span class="hint">{canMerge(game, sl.id, t) ? `${Math.floor(n / cost)} merge${n >= cost * 2 ? 's' : ''} ready` : t < MAX_TIER ? `${n}/${cost} to merge` : ''}</span>
+              <span class="hint">{canMerge(game, sl.id, t) ? `${Math.floor(n / cost)} merge${n >= cost * 2 ? 's' : ''} ready` : t >= mergeCap(game, sl.id) && capLift(sl.id) !== null ? `Merge cap · Forge ${capLift(sl.id)}` : t < MAX_TIER ? `${n}/${cost} to merge` : ''}</span>
               <button type="button" class="btn sm" class:primary={canMerge(game, sl.id, t)} disabled={!canMerge(game, sl.id, t)}
                 onclick={() => doMerge(sl.id, t)}>Merge</button>
             </div>
@@ -78,6 +81,7 @@
   .s-name { display: flex; align-items: center; gap: 7px; }
   .s-name b { font: 700 14px var(--f-mono); }
   .next { font: 600 11px var(--f-mono); color: var(--muted); }
+  .fg { font: 600 10px var(--f-mono); color: var(--gold); white-space: nowrap; }
   /* Det, slottet giver nu: det ene tal, der skal kunne ses med et hurtigt blik. */
   .now { display: flex; flex-direction: column; align-items: flex-end; text-align: right; flex: none; }
   .now b { font: 700 22px/1.05 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--hero); }

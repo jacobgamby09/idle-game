@@ -3,17 +3,17 @@
 // Tekst (skadetal, LEVEL UP) tegnes bagefter i fuld opløsning, så den står skarpt.
 // Effekterne lever kun her: kernen sender hændelser, og banen gør dem synlige.
 import {
-  RARITIES, bossDef, dungeonFoe, guardDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, parseItem, walkTime, xpToNext,
+  MINE, ORES, RARITIES, bossDef, dungeonFoe, gemDef, guardDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, isVein, mobDef, mountDef, parseItem, parseVein, walkTime, xpToNext,
   type GameEvent, type GameState, type Hero,
 } from '../../core/index';
 import { G, LANE_H, LAYER_W, R, getScene } from '../art/biomes';
 import {
-  delveEnemyLook, drawHdBg, hdAura, hdBg, hdChest, hdEnemy, hdHero, hdMount, hdMountedHero, hdRareSprite, hdSolid, isHdBoss, preloadHdAssets,
+  DELVE_VISUALS, delveEnemyLook, drawHdBg, veinLook, hdAura, hdBg, hdChest, hdEnemy, hdHero, hdMount, hdMountedHero, hdRareSprite, hdSolid, isHdBoss, preloadHdAssets,
 } from '../art/hd';
 import { mk } from '../art/pixels';
 import { ESSENCE_COLORS, HERO_COLORS, RARE_COLORS, chestArt, enemyArt, heroArt, itemIcon, mountArt, tierColor } from '../art/sprites';
 import { RARITY_ART, SHARD_ART } from '../chest/art';
-import { bonusText, itemName, itemNameOf } from '../labels';
+import { ORE_COLOR, bonusText, itemName, itemNameOf } from '../labels';
 import { bump, signals } from './signals.svelte';
 
 preloadHdAssets();
@@ -112,7 +112,7 @@ let newTier: string | null = null;
 /** Oversætter kernens hændelser til effekter på banen. */
 export function laneEvent(e: GameEvent): void {
   if (e.t === 'newTier') { newTier = `${e.slot}:${e.tier}`; return; }
-  if (e.t === 'unlock' || e.t === 'trophy' || e.t === 'floorUnlock' || e.t === 'recruit' || e.t === 'mobOpen' || e.t === 'ability' || e.t === 'zdOpen') return;
+  if (e.t === 'unlock' || e.t === 'trophy' || e.t === 'floorUnlock' || e.t === 'recruit' || e.t === 'mobOpen' || e.t === 'ability' || e.t === 'zdOpen' || e.t === 'mineOpen') return;
   const fx = laneFx(e.hero);
   switch (e.t) {
     case 'hit':
@@ -175,6 +175,27 @@ export function laneEvent(e: GameEvent): void {
     case 'enrage':
       float(fx, 'ENRAGE ×' + e.stacks, HURT, fx.ex, G - 28, true);
       burst(fx, fx.ex, G - 12, [HURT, WHITE], 8, 50);
+      break;
+    case 'skin':
+      float(fx, 'IRON SKIN', SCROLL, fx.hx + 4, G - 30, true);
+      burst(fx, fx.hx, G - 10, [WHITE, SCROLL], 8, 48);
+      break;
+    case 'vein': {
+      // En åre er flækket: Ore flyver ud i Orens farve, og en Gem får sit eget glimt.
+      const col = ORE_COLOR[e.depth - 1] ?? WHITE;
+      burst(fx, fx.ex, G - 8, [col, col, WHITE], e.kind === 'vein' ? 10 : 18, e.kind === 'vein' ? 58 : 80);
+      float(fx, `+${fmt(e.ore)} ${ORES[e.depth - 1]?.name ?? 'Ore'}${e.double ? ' ×2' : ''}`, col, fx.ex, G - 26, e.kind !== 'vein' || !!e.double);
+      if (e.gem) {
+        fx.ring = .8;
+        float(fx, e.kept ? `GEM · ${gemDef(e.gem.id).name.toUpperCase()}` : 'GEM', GOLD, fx.ex, G - 36, true);
+      }
+      break;
+    }
+    case 'mineBoss':
+      if (!e.won) break;
+      burst(fx, fx.ex, G - 12, [WHITE, GOLD, ORE_COLOR[2]], 26, 90);
+      coins(fx, 6);
+      float(fx, 'VICTORY', GOLD, fx.ex, G - 34, true);
       break;
     case 'wind':
       float(fx, '+' + fmt(e.heal), MINT, fx.hx, G - 28, true);
@@ -357,9 +378,18 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
   const Wi = Math.ceil(W / 2);
   const inBoss = f.mode === 'boss' && !!f.boss;
   const fl = f.mode === 'dungeon' && (f.floor > 0 || f.delve) ? dungeonFoe(f) : null;
-  const zoneId = fl ? fl.zone : inBoss ? bossDef(f.boss!).zone : mobDef(h.target).zone;
-  const bgId = hold ?? (f.delve ? f.delve : fl ? 'spire' : zoneId);
-  const enemyId = f.delve && fl ? delveEnemyLook(f.delve, f.room ?? 1, fl.guard) : fl ? fl.look : inBoss ? f.boss! : h.target;
+  // Minen (Core Loop 2.0): helten hakker på en åre, eller kæmper mod dybdens Mine Boss (først bag barrikadens årer).
+  const mining = f.mode === 'mine';
+  const veinId = mining ? (f.enemy && isVein(f.enemy.id) ? f.enemy.id : f.phase === 'walk' && f.next && isVein(f.next) ? f.next : null) : null;
+  const vein = veinId ? parseVein(veinId) : null;
+  const zoneId = mining ? 'caves' : fl ? fl.zone : inBoss ? bossDef(f.boss!).zone : mobDef(h.target).zone;
+  // Baggrunden: en Dungeon har sin egen (Mossy Burrow låner Meadows), The Warden kæmpes i The Spires sal, og minen har sin.
+  const bgOf = (id: string): string => (DELVE_VISUALS as Record<string, { bg: string }>)[id]?.bg ?? id;
+  const bgId = hold ? bgOf(hold) : mining ? 'mine' : f.delve ? bgOf(f.delve) : fl ? 'spire' : inBoss && bossDef(f.boss!).kind === 'warden' ? 'spire' : zoneId;
+  const enemyId = mining ? (vein ? veinLook(vein.depth, vein.kind) : f.boss ?? veinLook(h.mine || 1))
+    : f.delve && fl ? delveEnemyLook(f.delve, f.room ?? 1, fl.guard) : fl ? fl.look : inBoss ? f.boss! : h.target;
+  // Turens længe: minen har sin egen, og Rush gør turen efter et drab kortere.
+  const walkLen = mining ? MINE.walk : walkTime(s, h) * (1 - (f.rush ?? 0));
   if (fl) fx.foe = enemyArt(fl.look).colors;
 
   const hx = Math.max(30, Math.round(Wi * .22)), ex = hx + Math.min(110, Math.round(Wi * .45));
@@ -384,7 +414,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
     const EX = ex * sx;
 
     // 1. Baggrund (ruller sømløst i åbne zoner, står fast indrammet i Dungeons, Bosser & The Spire).
-    const scrollPx = !fl && !inBoss && !hold ? fx.dist * 54 : 0;
+    const scrollPx = !fl && !inBoss && !hold && !mining ? fx.dist * 54 : 0;
     drawHdBg(c, bgImg, W, Hc, floorY, scrollPx);
 
     // 2. Helten (+ evt. ridende på Stag).
@@ -445,7 +475,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
       // Tomt rum efter afsluttet run.
     } else if (special && !wildId) {
       const ch = hdChest();
-      const p = f.phase === 'walk' ? 1 - Math.max(0, f.timer) / walkTime(s, h) : 1;
+      const p = f.phase === 'walk' ? 1 - Math.max(0, f.timer) / walkLen : 1;
       const chH = Math.round(Hc * 0.34);
       const chW = ch ? Math.round(ch.naturalWidth * (chH / ch.naturalHeight)) : 36;
       const cx = Math.round(EX + (W + chW - EX) * (1 - p) - chW / 2);
@@ -454,7 +484,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
       twinkles(c, cx, cy, chW, chH, fx.t, still, 2);
     } else if (wildId) {
       const wildImg = hdMount(mountDef(wildId).id, 'wild');
-      const p = f.phase === 'walk' ? 1 - Math.max(0, f.timer) / walkTime(s, h) : 1;
+      const p = f.phase === 'walk' ? 1 - Math.max(0, f.timer) / walkLen : 1;
       const wh = Math.round(Hc * 0.48);
       const ww = wildImg ? Math.round(wildImg.naturalWidth * (wh / wildImg.naturalHeight)) : 48;
       const wx = Math.round(EX + (W + ww - EX) * (1 - p) - ww / 2);
@@ -467,7 +497,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
         const fh = Math.round(Hc * hdEnemyScaleRatio(enemyId));
         const fw = Math.round(foeImg.naturalWidth * (fh / foeImg.naturalHeight));
         const flyLift = FLYING_MOBS.has(enemyId) ? 12 + (still ? 0 : Math.round(Math.sin(fx.t * 4.5) * 4)) : 0;
-        const idleBob = !FLYING_MOBS.has(enemyId) && !still && f.phase === 'walk' ? Math.round(Math.abs(Math.sin(fx.t * 8)) * 3) : 0;
+        const idleBob = !FLYING_MOBS.has(enemyId) && !vein && !still && f.phase === 'walk' ? Math.round(Math.abs(Math.sin(fx.t * 8)) * 3) : 0;
         const drawFoe = (cx: number, hitFlash: boolean) => {
           const x = Math.round(cx - fw / 2);
           const y = floorY - fh + 3 - flyLift - idleBob;
@@ -489,6 +519,16 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
           if (rare === 'golden') twinkles(c, x, y, fw, fh, fx.t, still, 2);
         };
 
+        // Bag barrikaden står Mine Bossen og slår hen over årerne: den ses dæmpet, til årerne er væk.
+        if (mining && f.boss && vein) {
+          const bImg = hdEnemy(f.boss);
+          if (bImg) {
+            const bh = Math.round(Hc * 0.62), bw = Math.round(bImg.naturalWidth * (bh / bImg.naturalHeight));
+            c.globalAlpha = .6;
+            c.drawImage(bImg, Math.round(EX + fw * 0.35), floorY - bh + 3, bw, bh);
+            c.globalAlpha = 1;
+          }
+        }
         if (f.phase === 'fight' && f.enemy) {
           let edx = 0;
           if (!still) {
@@ -498,7 +538,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
           }
           drawFoe(EX + edx, fx.hit > .05);
         } else if (f.phase === 'walk') {
-          const p = 1 - Math.max(0, f.timer) / walkTime(s, h);
+          const p = 1 - Math.max(0, f.timer) / walkLen;
           drawFoe(EX + (W + fw / 2 + 8 - EX) * (1 - p), false);
         }
       }
@@ -547,7 +587,8 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
       const eBarY = Math.max(6, enemyTop - 9);
       bar(c, enemyCenterX - enemyBarW / 2 - 1, eBarY - 1, enemyBarW + 2, 6, 1, '#181330', '#181330');
       bar(c, enemyCenterX - enemyBarW / 2, eBarY, enemyBarW, 4, f.enemy.hp / f.enemy.maxHp, '#2a2248', '#ff6a5a');
-      bar(c, EX - 19, floorY + 7, 38, 3, f.enemy.atk, '#181330', '#ff6a5a');
+      // En åre slår ikke. I et forsøg mod en Mine Boss er bjælken bossens, mens den slår hen over barrikaden.
+      if (!vein || f.boss) bar(c, EX - 19, floorY + 7, 38, 3, vein ? f.foeAtk ?? 0 : f.enemy.atk, '#181330', '#ff6a5a');
     }
 
     if (dead) { c.fillStyle = '#181330'; c.globalAlpha = .55; c.fillRect(0, 0, W, Hc); c.globalAlpha = 1; }

@@ -4,7 +4,7 @@
   // Boksen har heltens skill points (ét pr. level, se SkillPoints.svelte), og nederst fører en linje til Ascension, når den er låst op.
   // Gear giver grundtallene, og hvert level ganger Damage og Health op (LEVEL_BONUS).
   import {
-    KEYSTONES, ascensionUnlocked, atCap, bossDef, canAscend, fmt, heroMount, heroStats, keystoneSlot, levelCap, levelMult, mobDef, pointsToPlace, slotOpen, starsFree, zdDef,
+    DEPTHS, KEYSTONES, LOOP2, mineBossDef, totalAscensions, ascensionUnlocked, atCap, bossDef, canAscend, fmt, heroMount, heroStats, keystoneSlot, levelCap, levelMult, mobDef, pointsToPlace, slotOpen, starsFree, zdDef,
     xpBoost, xpToNext, zoneDef, type Hero,
   } from '../core/index';
   import GearSlots from './GearSlots.svelte';
@@ -47,8 +47,8 @@
       <div class="meter xp"><i style="width:{capped ? 100 : Math.min(100, (hero.xp / need) * 100)}%"></i></div>
       <div class="row">
         <span class="sub">{#if capped}At the level cap{:else}XP {fmt(hero.xp)} / {fmt(need)}{/if}</span>
-        <button type="button" class="where" title="Move {hero.name} on the Zones screen" onclick={() => go('zones', index)}>
-          {#if hero.fight.delve}{zdDef(hero.fight.delve).name}{:else if hero.fight.mode === 'dungeon'}The Spire · Floor {hero.fight.floor}{:else}{zoneDef(boss ? boss.zone : mob.zone).name} · {boss ? boss.name : mob.name}{/if}
+        <button type="button" class="where" title="Move {hero.name}" onclick={() => go(hero.fight.mode === 'mine' ? 'mining' : 'zones', index)}>
+          {#if hero.fight.mode === 'mine'}Mine · {hero.fight.boss ? mineBossDef(hero.fight.boss).name : DEPTHS[Math.max(1, hero.mine) - 1]!.name}{:else if hero.fight.delve}{zdDef(hero.fight.delve).name}{:else if hero.fight.mode === 'dungeon'}The Spire · Floor {hero.fight.floor}{:else}{zoneDef(boss ? boss.zone : mob.zone).name} · {boss ? boss.name : mob.name}{/if}
         </button>
       </div>
       <div class="stats" class:four={slotOpen(game, 'shield')}>
@@ -70,6 +70,7 @@
       <button type="button" class="asc" onclick={() => go('ascension', index)}>
         <span class="a-stat ess"><PixelIcon src={essenceIcon()} /> Ascension {hero.ascensions}</span>
         <span class="a-stat xp">XP ×{xpBoost(hero).toFixed(2)}</span>
+        {#if LOOP2.on && totalAscensions(game) > 0}<span class="a-stat">Total {totalAscensions(game)}</span>{/if}
         <span class="a-go">{canAscend(hero) ? 'Ascend' : capped ? 'At the cap' : `Lv ${hero.level}/${cap}`} ›</span>
       </button>
       {/if}

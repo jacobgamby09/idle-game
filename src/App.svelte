@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, type GameEvent } from './core/index';
+  import { ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AwaySheet from './ui/AwaySheet.svelte';
@@ -11,6 +11,8 @@
   import DungeonRun from './ui/DungeonRun.svelte';
   import DungeonsScreen from './ui/DungeonsScreen.svelte';
   import DungeonScreen from './ui/DungeonScreen.svelte';
+  import ForgeScreen from './ui/ForgeScreen.svelte';
+  import MiningScreen from './ui/MiningScreen.svelte';
   import Battle from './ui/battle/Battle.svelte';
   import { laneEvent, resetFx, stepFx } from './ui/battle/lane';
   import { signals } from './ui/battle/signals.svelte';
@@ -27,10 +29,10 @@
   import StatsScreen from './ui/StatsScreen.svelte';
   import UnlockCard from './ui/UnlockCard.svelte';
   import WikiScreen from './ui/WikiScreen.svelte';
-  import { announceEvent, unlocks } from './ui/unlocks.svelte';
+  import { UNLOCKS, announce, announceEvent, unlocks } from './ui/unlocks.svelte';
   import ZonesScreen from './ui/ZonesScreen.svelte';
   import { SPEEDS, away, game, go, onEvent, onFrame, onJump, startLoop, toggleMenu, ui } from './ui/game.svelte';
-  import { bonusText, bountyGoto, itemName, masteryBonusText, masteryTierName } from './ui/labels';
+  import { bonusText, bountyGoto, itemName, masteryBonusText, masteryTierName, rollPct } from './ui/labels';
   import MasteryScreen from './ui/mastery/MasteryScreen.svelte';
   import TrophyScreen from './ui/mastery/TrophyScreen.svelte';
   import { pulse } from './ui/pulse';
@@ -56,9 +58,15 @@
   const ascensionOpen = $derived(ascensionUnlocked(game));
   /** En helt står på sit loft for level og kan ascende. */
   const ascendReady = $derived(ascensionOpen && game.heroes.some(h => canAscend(h)));
-  const masteryOpen = $derived(masteryUnlocked(game));
+  // I Core Loop 2.0 viser Mastery sig ved det første trofæ.
+  const masteryOpen = $derived(LOOP2.on ? game.mastery.open : masteryUnlocked(game));
   const shopOpen = $derived(shopUnlocked(game));
-  const buys = $derived(shopOpen ? shopAffordable(game) : 0);
+  /** Mining og The Forge åbner med den første sejr i Mossy Burrow. Mærkerne viser en Mine Boss, der kan udfordres, og køb, der er råd til. */
+  const miningOpen = $derived(mineOpen(game));
+  const mineReady = $derived(miningOpen && DEPTHS.some(d => mineBossStatus(game, d.depth) === 'ready') && !game.heroes.some(h => h.fight.mode === 'mine' && h.fight.boss));
+  const oreBuys = $derived(miningOpen ? MINE_UPS.filter(u => u.pay === 'ore' && canBuyMineUp(game, u.id)).length : 0);
+  const forgeBuys = $derived(miningOpen ? SLOTS.filter(sl => canForge(game, sl.id)).length : 0);
+  const buys = $derived(shopOpen ? shopAffordable(game) + (shopMiningOpen(game) ? MINE_UPS.filter(u => u.pay === 'gold' && canBuyMineUp(game, u.id)).length : 0) : 0);
   /** Mounts står som et låst felt, til det første er fanget i banen. */
   const mountsOpen = $derived(mountsUnlocked(game));
   /** Mærket på Bounties viser, hvor mange der er klar, ellers hvor mange perks der er råd til. */
@@ -74,14 +82,27 @@
   const stored = $derived(chestsOpen ? chestsStored(game) : 0);
   /** Dungeons står som et låst felt, til Meadow Brute er faldet. Mærket viser Keys, der venter. */
   const dungeonsOpen = $derived(zdAnyOpen(game));
-  const locked = $derived<Partial<Record<Screen, string>>>({
+  /** Keys står i HUD'en, når en Dungeon, der koster en Key, er åben (Mossy Burrow koster ingen). */
+  const keysShown = $derived(game.zd.keys > 0 || ZDUNGEONS.some(d => !d.free && zdOpen(game, d.id)));
+  /** Felter, der ikke findes i modellen: The Spire og Bounties i Core Loop 2.0, og Mining og The Forge uden den. */
+  const hidden: Screen[] = LOOP2.on ? ['dungeon', 'bounties'] : ['mining', 'forge'];
+  const locked = $derived<Partial<Record<Screen, string>>>(LOOP2.on ? {
+    ...(abilitiesOpen ? {} : { abilities: BURROW.name }),
+    ...(miningOpen ? {} : { mining: BURROW.name, forge: BURROW.name }),
+    ...(ascensionOpen ? {} : { ascension: BOSSES[0]!.name }),
+    ...(masteryOpen ? {} : { mastery: 'First trophy' }),
+    ...(shopOpen ? {} : { shop: `${LOOP2.shopKills} kills` }),
+    ...(chestsOpen ? {} : { chests: 'First chest' }),
+    ...(dungeonsOpen ? {} : { dungeons: zdGateName(ZDUNGEONS[0]!.id) }),
+    ...(mountsOpen ? {} : { mounts: 'Rare find' }),
+  } : {
     ...(abilitiesOpen ? {} : { abilities: `Floor ${unlockFloor('abilities')}` }),
     ...(bountiesOpen ? {} : { bounties: `Floor ${unlockFloor('bounties')}` }),
     ...(ascensionOpen ? {} : { ascension: `Floor ${unlockFloor('ascension')}` }),
     ...(masteryOpen ? {} : { mastery: `Floor ${unlockFloor('mastery')}` }),
     ...(shopOpen ? {} : { shop: `Floor ${unlockFloor('shop')}` }),
     ...(chestsOpen ? {} : { chests: 'First chest' }),
-    ...(dungeonsOpen ? {} : { dungeons: bossDef(ZDUNGEONS[0]!.opens).name }),
+    ...(dungeonsOpen ? {} : { dungeons: zdGateName(ZDUNGEONS[0]!.id) }),
     ...(mountsOpen ? {} : { mounts: 'Rare find' }),
   });
   const badges = $derived<Partial<Record<Screen, string>>>({
@@ -94,11 +115,13 @@
     bounties: ready ? String(ready) : ui.fresh.bounties ? 'NEW' : perks ? String(perks) : undefined,
     chests: ui.fresh.chests ? 'NEW' : stored ? String(stored) : undefined,
     dungeons: ui.fresh.dungeons ? 'NEW' : dungeonsOpen && game.zd.keys ? String(game.zd.keys) : undefined,
+    mining: ui.fresh.mining ? 'NEW' : mineReady ? '!' : oreBuys ? String(oreBuys) : undefined,
+    forge: ui.fresh.forge ? 'NEW' : forgeBuys ? String(forgeBuys) : undefined,
     shop: ui.fresh.shop ? 'NEW' : buys ? String(buys) : undefined,
     gear: merges ? String(merges) : undefined,
     zones: bossReady ? '!' : undefined,
   });
-  const waiting = $derived(dungeonCall || merges > 0 || bossReady || points > 0 || ascendReady || buys > 0 || ready > 0 || perks > 0 || slotFree || scrollBuys > 0 || stored > 0 || Object.keys(ui.fresh).length > 0);
+  const waiting = $derived(dungeonCall || merges > 0 || bossReady || points > 0 || ascendReady || buys > 0 || ready > 0 || perks > 0 || slotFree || scrollBuys > 0 || stored > 0 || mineReady || oreBuys > 0 || forgeBuys > 0 || Object.keys(ui.fresh).length > 0);
 
   // En bounty, der bliver klar, mens man står et andet sted end Battle og Bounties, får en besked. Den hentes kun på Bounties.
   // Det første tal er udgangspunktet (fx efter en genindlæsning) og giver ingen besked.
@@ -169,10 +192,29 @@
       toast(`<b>${zdDef(e.id).name}</b> · new Dungeon`, 6000);
     }
     if (e.t === 'key' && ui.screen !== 'battle') toast('<b>Key found</b>', 3500);
+    // Mining: skærmen åbner med et kort, en Gem, der er bedre end den, man har, får en besked, og et forsøg mod en Mine Boss melder, hvordan det gik.
+    if (e.t === 'mineOpen') {
+      announce(UNLOCKS.mining);
+      ui.fresh.mining = true;
+      ui.fresh.forge = true;
+    }
+    if (e.t === 'vein' && e.gem && e.kept) {
+      if (ui.screen !== 'forge') ui.fresh.forge = true;
+      toast(`<b>${gemDef(e.gem.id).name} T${e.gem.tier}</b> · ${rollPct(e.gem.q)} roll`, 6000);
+    }
+    if (e.t === 'mineBoss') {
+      const b = mineBossDef(e.boss), name = game.heroes.find(x => x.id === e.hero)?.name ?? 'Your hero';
+      if (e.won) toast(`<b>${b.name}</b> defeated${b.depth < DEPTHS.length ? ` · ${DEPTHS[b.depth]!.name} depth open` : ''}`, 6000);
+      else toast(`<b>${name}</b> fell to ${b.name}${(e.wall ?? 0) > 0 ? ' behind the barricade' : ''}. Trying again is free.`, 5000);
+    }
     if (e.t === 'delve' && !ui.delve) {
       const name = game.heroes.find(x => x.id === e.hero)?.name ?? 'Your hero', d = zdDef(e.id);
-      for (const r of e.relics) toast(`<b>${RELICS.find(x => x.id === r.id)!.name} Lv ${r.level}</b> · ${d.name}`, 6000);
-      if (e.keystone) toast(`<b>Keystone found</b> · ${KEYSTONES.find(k => k.id === e.keystone)!.name}`, 8000);
+      // Core Loop 2.0: en Relic eller Keystone har et roll, og kun et fund, der er bedre end det, man har, er en besked værd.
+      for (const r of e.relics) {
+        if (r.q === undefined) toast(`<b>${RELICS.find(x => x.id === r.id)!.name} Lv ${r.level}</b> · ${d.name}`, 6000);
+        else if (r.best) toast(`<b>${RELICS.find(x => x.id === r.id)!.name}</b> · ${rollPct(r.q)} roll · ${d.name}`, 6000);
+      }
+      if (e.keystone && (!e.stone || e.stone.best)) toast(`<b>Keystone found</b> · ${KEYSTONES.find(k => k.id === e.keystone)!.name}${e.stone ? ` · ${rollPct(e.stone.q)} roll` : ''}`, 8000);
       if ((e.relics.length || e.keystone) && ui.screen !== 'dungeons') ui.fresh.dungeons = true;
       if (!e.won) toast(`<b>${name}</b> fell in ${d.name} · Auto-Repeat stopped`, 6000);
     }
@@ -263,14 +305,14 @@
       <span class="cur gold" title="Gold" bind:this={goldEl}><Icon name="coin" size={18} /><b>{fmt(shownGold)}</b></span>
       {#if abilitiesOpen}<span class="cur scroll" title="Scrolls"><Icon name="scroll" size={18} /><b>{fmt(game.abilities.scrolls - ui.hold.scrolls)}</b></span>{/if}
       {#if bountiesOpen}<span class="cur mark" id="hud-marks" title="Marks"><Icon name="mark" size={18} /><b>{fmt(game.bounties.marks)}</b></span>{/if}
-      {#if dungeonsOpen}<span class="cur key" title="Keys"><Icon name="key" size={18} /><b>{fmt(game.zd.keys)}</b></span>{/if}
+      {#if keysShown}<span class="cur key" title="Keys"><Icon name="key" size={18} /><b>{fmt(game.zd.keys)}</b></span>{/if}
       <button type="button" class="tag" title="Test speed (only for testing)" onclick={cycleSpeed}>Speed ×{ui.speed}</button>
     </div>
   </header>
 
   <main class="view" bind:this={view}>
     {#if ui.screen === 'menu'}
-      <Menu onopen={s => { if (s === 'abilities') ui.abilitySet = 'zones'; go(s); }} {badges} {locked} />
+      <Menu onopen={s => { if (s === 'abilities') ui.abilitySet = 'zones'; go(s); }} {badges} {locked} {hidden} />
     {:else if ui.screen === 'battle'}
       <Battle />
     {:else if ui.screen === 'dungeon'}
@@ -289,6 +331,10 @@
       <ChestsScreen />
     {:else if ui.screen === 'dungeons' && dungeonsOpen}
       <DungeonsScreen />
+    {:else if ui.screen === 'mining' && miningOpen}
+      <MiningScreen />
+    {:else if ui.screen === 'forge' && miningOpen}
+      <ForgeScreen />
     {:else if ui.screen === 'mounts' && mountsOpen}
       <MountsScreen />
     {:else if ui.screen === 'shop' && shopOpen}

@@ -1,11 +1,13 @@
 import { MAX_TIER, gearStat, mergeCost, type SlotId } from './data';
 import type { GameEvent } from './combat';
+import { forgeMult, mergeCap } from './forge';
 import { addMastery } from './mastery';
 import type { GameState } from './state';
 
 /** Tallet fra den bedste tier i en slot, fx Damage fra Weapon. 0 uden gear. */
 export function slotStat(s: GameState, slot: SlotId): number {
-  return gearStat(slot, s.gear[slot].best);
+  // The Forge (Core Loop 2.0) ganger alt gear i slottet op. Uden den er faktoren 1.
+  return gearStat(slot, s.gear[slot].best) * forgeMult(s, slot);
 }
 
 /** Lægger items i stashen og løfter den bedste tier, hvis det er en ny. */
@@ -17,7 +19,8 @@ export function addItems(s: GameState, slot: SlotId, tier: number, n = 1): void 
 }
 
 export function canMerge(s: GameState, slot: SlotId, tier: number): boolean {
-  return tier >= 1 && tier < MAX_TIER && (s.gear[slot].stash[tier] ?? 0) >= mergeCost(tier);
+  // I Core Loop 2.0 har slottet et loft for, hvor højt der kan merges, som The Forge hæver (mergeCap).
+  return tier >= 1 && tier < Math.min(MAX_TIER, mergeCap(s, slot)) && (s.gear[slot].stash[tier] ?? 0) >= mergeCost(tier);
 }
 
 /** Et antal ens af en tier (se mergeCost) bliver til 1 af næste tier. Returnerer den nye tier eller 0, hvis det ikke kunne lade sig gøre. */

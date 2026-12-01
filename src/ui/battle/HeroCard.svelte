@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ABILITIES, ABILITY, abilitiesUnlocked, abilityLevel, abilitySlots, activeSet, cooldownSpeed, slotsOf, type AbilityId, ascensionUnlocked, atCap, bossDef, canAscend, dungeonFoe, floorRooms, fmt, leaveDelve, leaveDungeon, ZD, zdDef, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, xpMult, xpToNext, zoneDef, type GameEvent } from '../../core/index';
+  import { ABILITIES, ABILITY, abilitiesUnlocked, abilityLevel, abilitySlots, activeSet, cooldownSpeed, slotsOf, type AbilityId, ascensionUnlocked, atCap, bossDef, canAscend, dungeonFoe, floorRooms, fmt, leaveDelve, leaveDungeon, zdDef, zdRoomCount, abilityMaxLevel, DEPTHS, MINE, isVein, leaveMine, mineBossDef, parseVein, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, xpMult, xpToNext, zoneDef, type GameEvent } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
-  import { emit, game, go, onFrame, ui } from '../game.svelte';
+  import { emit, game, go, onFrame, save, ui } from '../game.svelte';
   import Icon from '../Icon.svelte';
   import { ABILITY_DESC, ABILITY_ICON, abilityText, xpEffect } from '../labels';
   import { pulse } from '../pulse';
@@ -18,6 +18,17 @@
   /** Zone Dungeonen, helten er i (et run på Auto-Repeat kører her på kortet), eller null. */
   const delve = $derived(hero.fight.delve ? zdDef(hero.fight.delve) : null);
   const mob = $derived(mobDef(hero.target));
+  /**
+   * Minen (Core Loop 2.0): helten hakker på årer på en dybde, eller er i gang med et forsøg mod dybdens Mine Boss
+   * (først barrikadens årer, så bossen selv). `vein` er åren i banen eller på vej ind.
+   */
+  const mining = $derived(hero.fight.mode === 'mine');
+  const mineBoss = $derived(mining && hero.fight.boss ? mineBossDef(hero.fight.boss) : null);
+  const depth = $derived(mining ? DEPTHS[Math.max(1, mineBoss ? mineBoss.depth : hero.mine) - 1]! : null);
+  const vein = $derived.by(() => {
+    const f = hero.fight, id = f.enemy && isVein(f.enemy.id) ? f.enemy.id : f.next && isVein(f.next) ? f.next : null;
+    return mining && id ? parseVein(id) : null;
+  });
   /** Et særligt møde (et vildt mount eller en kiste), der er på vej ind i banen eller står foran helten. */
   const wild = $derived.by(() => {
     const f = hero.fight, id = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : f.mode === 'farm' ? f.next : null;
@@ -34,7 +45,7 @@
   const capped = $derived(atCap(hero));
   const xpPct = $derived(capped ? 100 : Math.min(100, (hero.xp / xpToNext(hero.level)) * 100));
   /** Hvad level-forskellen til mobben gør ved heltens XP ("+40% XP" eller "−40% XP"). Det står ved mobben og er signalet om, at helten er vokset fra den. */
-  const xm = $derived(inBoss || floor ? 1 : xpMult(hero.level, mob.level));
+  const xm = $derived(inBoss || floor || mining ? 1 : xpMult(hero.level, mob.level));
   const xpNote = $derived(xpEffect(xm));
   /** Beslutninger, der venter på helten: points at sætte, og om den kan ascende. Vises som små mærker under navnet. */
   const toPlace = $derived(pointsToPlace(hero));
@@ -57,6 +68,9 @@
       else if (id === 'flurry') p = (r?.flurry ?? 0) / ABILITY.flurry.cd;
       else if (id === 'bash') p = (r?.bash ?? 0) / ABILITY.bash.cd;
       else if (id === 'lust') p = f.phase === 'fight' ? Math.min(ABILITY.lust.max, Math.floor((r?.lust ?? 0) / ABILITY.lust.every)) / ABILITY.lust.max : 0;
+      // Iron Skin: fuld, mens den virker, og ellers på vej mod den næste. Execute, Rush og Plunder virker hele tiden.
+      else if (id === 'skin') p = (r?.skinOn ?? 0) > 0 ? 1 : (r?.skin ?? 0) / ABILITY.skin.cd;
+      else if (id === 'execute' || id === 'rush' || id === 'plunder') p = 1;
       else p = f.mode === 'farm' ? 1 - Math.max(0, r?.wind ?? 0) / ABILITY.wind.cd : r?.windUsed ? 0 : 1;
       return { i, id, name: ABILITIES.find(a => a.id === id)!.name, p: Math.max(0, Math.min(1, p)) };
     });
@@ -72,11 +86,17 @@
     if (id === 'flurry') return left(r?.flurry ?? 0, ABILITY.flurry.cd);
     if (id === 'bash') return left(r?.bash ?? 0, ABILITY.bash.cd);
     if (id === 'lust') return `${f.phase === 'fight' ? Math.min(ABILITY.lust.max, Math.floor((r?.lust ?? 0) / ABILITY.lust.every)) : 0}/${ABILITY.lust.max} built up`;
+    if (id === 'skin') return (r?.skinOn ?? 0) > 0 ? `Active ${Math.max(0, r!.skinOn).toFixed(1)} s` : left(r?.skin ?? 0, ABILITY.skin.cd);
+    if (id === 'execute' || id === 'rush' || id === 'plunder') return 'Always on';
     if (f.mode !== 'farm') return r?.windUsed ? 'Used' : 'Ready';
     const t = Math.max(0, r?.wind ?? 0) / cds;
     return t < 0.05 ? 'Ready' : `Ready in ${t.toFixed(0)} s`;
   }
 
+  /** Kalder helten tilbage fra minen til sin mob. */
+  function recall() {
+    if (leaveMine(game, hero)) save();
+  }
   /** Trækker helten ud af dungeonen, før den dør. */
   function retreat() {
     const ev: GameEvent[] = [];
@@ -99,16 +119,17 @@
   });
 </script>
 
-<article class="card hcard" class:boss={inBoss} class:dungeon={!!floor} bind:this={card}>
+<article class="card hcard" class:boss={inBoss || !!mineBoss} class:dungeon={!!floor} class:mine={mining && !mineBoss} bind:this={card}>
   <div class="hc-head">
     <div class="hc-left">
       <span class="hc-name">
         {hero.name} <span class="lv" class:capped>Lv {hero.level}/{levelCap(hero.ascensions)}</span>
         {#if hero.ascensions > 0}<span class="stars" title="Ascension level">★{hero.ascensions}</span>{/if}
       </span>
-      {#if toPlace > 0 || stars > 0 || canAsc || floor}
+      {#if toPlace > 0 || stars > 0 || canAsc || floor || (mining && !mineBoss)}
         <div class="hc-flags">
           {#if floor}<button type="button" class="flag out" onclick={retreat}>Retreat</button>{/if}
+          {#if mining && !mineBoss}<button type="button" class="flag out" onclick={recall}>Recall</button>{/if}
           {#if toPlace > 0}<button type="button" class="flag" aria-label="{toPlace} skill points to place" onclick={() => go('hero', index)}>{toPlace} {toPlace === 1 ? 'point' : 'points'}</button>{/if}
           {#if stars > 0}<button type="button" class="flag star" aria-label="{stars} {stars === 1 ? 'star' : 'stars'} to place" onclick={() => go('hero', index)}>{stars} ★</button>{/if}
           {#if canAsc}<button type="button" class="flag ready" aria-label="At the level cap. Ready to ascend" onclick={() => go('ascension', index)}>Ascend</button>{/if}
@@ -117,9 +138,15 @@
     </div>
     <!-- Feltet med zone og mob er en knap, der åbner mob-arket (MobSheet.svelte), så helten kan sendes videre uden om kortet. -->
     {#snippet where()}
-      <b>{delve ? delve.name : floor ? 'The Spire' : zone.name}</b><br>
-      {#if delve && floor}
-        <span class="floorname">{floor.guard ? 'Boss' : `Room ${hero.fight.room ?? 1}/${ZD.rooms}`}</span>
+      <b>{mining ? 'Mine' : delve ? delve.name : floor ? 'The Spire' : zone.name}</b><br>
+      {#if mineBoss}
+        <span class="bossname">{mineBoss.name}</span>
+        {#if (hero.fight.wall ?? 0) > 0}<span class="wild">Barricade {MINE.wall.veins - (hero.fight.wall ?? 0) + 1}/{MINE.wall.veins}</span>{/if}
+      {:else if mining && depth}
+        <span class="floorname">{depth.name}</span>
+        {#if vein && vein.kind !== 'vein'}<span class="wild">{vein.kind === 'rich' ? 'Rich Vein' : 'Crystal Geode'}</span>{/if}
+      {:else if delve && floor}
+        <span class="floorname">{floor.guard ? 'Boss' : `Room ${hero.fight.room ?? 1}/${zdRoomCount(delve.id)}`}</span>
       {:else if floor}
         <span class="floorname">Floor {floor.floor} · {floor.guard ? 'Guardian' : `Room ${hero.fight.room ?? 1}/${floorRooms(floor.floor)}`}</span>
       {:else if inBoss}
@@ -130,10 +157,17 @@
         {#if rare}<span class="rare {rare}">{rare === 'elite' ? 'Elite' : 'Golden'}</span>{/if}
         {mob.name}
       {/if}
-      {#if xpNote && !inBoss && !floor}<span class="xpn" class:up={xm > 1} title="XP depends on the hero's level compared to the mob's">{xpNote}</span>{/if}
-      {#if floor || !wild}<span class="props"><EnemyTags enemy={floor ?? (inBoss ? bossDef(hero.fight.boss!) : mob)} /></span>{/if}
+      {#if xpNote && !inBoss && !floor && !mining}<span class="xpn" class:up={xm > 1} title="XP depends on the hero's level compared to the mob's">{xpNote}</span>{/if}
+      {#if mineBoss}<span class="props"><EnemyTags enemy={mineBoss} /></span>
+      {:else if !mining && (floor || !wild)}<span class="props"><EnemyTags enemy={floor ?? (inBoss ? bossDef(hero.fight.boss!) : mob)} /></span>{/if}
     {/snippet}
-    {#if !inBoss && !floor}
+    {#if mining}
+      <!-- En helt i minen: feltet fører til skærmen Mining, hvor den flyttes eller kaldes tilbage. -->
+      <button type="button" class="hc-zone pick" aria-label="{hero.name} is in the mine. Open Mining" onclick={() => { ui.depth = depth?.depth ?? 1; go('mining', index); }}>
+        <span>{@render where()}</span>
+        <svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+    {:else if !inBoss && !floor}
       <button type="button" class="hc-zone pick" aria-label="{zone.name}, {mob.name}. Change mob" onclick={() => (ui.mobSheet = index)}>
         <span>{@render where()}</span>
         <svg class="chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
@@ -143,7 +177,7 @@
     {/if}
   </div>
 
-  <canvas bind:this={canvas} aria-label="{hero.name} fighting in {delve ? delve.name : floor ? `the Spire, floor ${floor.floor}` : zone.name}"></canvas>
+  <canvas bind:this={canvas} aria-label="{hero.name} {mining ? 'in the mine' : `fighting in ${delve ? delve.name : floor ? `the Spire, floor ${floor.floor}` : zone.name}`}"></canvas>
 
   <div class="xp" class:capped bind:this={xpBar} title={capped ? 'At the level cap' : `XP ${fmt(hero.xp)} / ${fmt(xpToNext(hero.level))}`}><i style="width:{xpPct}%"></i></div>
 
@@ -163,7 +197,7 @@
     {#if shown && shown.id}
       {@const lv = abilityLevel(game, shown.id)}
       <div class="ab-info">
-        <div class="ai-head"><b>{shown.name}</b><span>Lv {lv}/{ABILITY.maxLevel}</span><em>{status(shown.id)}</em></div>
+        <div class="ai-head"><b>{shown.name}</b><span>Lv {lv}/{abilityMaxLevel()}</span><em>{status(shown.id)}</em></div>
         <p>{ABILITY_DESC[shown.id]}. <span>{abilityText(shown.id, lv)}.</span></p>
       </div>
     {/if}
@@ -174,6 +208,7 @@
   .hcard { overflow: hidden; }
   .hcard.boss { border-color: var(--enemy); }
   .hcard.dungeon { border-color: var(--accent); }
+  .hcard.mine { border-color: var(--key); }
   .hc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; padding: 10px 12px 6px; }
   .hc-left { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .hc-flags { display: flex; gap: 6px; flex-wrap: wrap; }

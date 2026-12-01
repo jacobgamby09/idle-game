@@ -2,7 +2,7 @@
 // og level n koster grundprisen gange n² (som traits).
 // En perk viser sig, når den kan bruges (PerkDef.opens). Perks og Marks er permanente.
 // Her ligger køb og effekter, så kampen kan bruge dem uden at kende tavlen (bounty.ts). Tallene ligger i PERKS og BOUNTY i data.ts.
-import { BOSSES, BOUNTY, BOUNTY_CHAIN, OFFLINE_CAP, PERKS, unlockFloor, type PerkDef, type PerkId } from './data';
+import { BOSSES, BOUNTY, BOUNTY_CHAIN, LOOP2, OFFLINE_CAP, PERKS, shopStep, unlockFloor, type PerkDef, type PerkId } from './data';
 import type { GameState } from './state';
 
 const BY = new Map(PERKS.map(p => [p.id, p]));
@@ -17,7 +17,7 @@ export const perkLevel = (s: GameState, id: PerkId): number => s.bounties.perks[
 export const perkMaxed = (s: GameState, id: PerkId): boolean => perkLevel(s, id) >= perkDef(id).max;
 
 /** Om den første boss kan udfordres (eller har kunnet det): kill-kravet er opfyldt, den er prøvet, eller en boss er slået. */
-function bossSeen(s: GameState): boolean {
+export function bossSeen(s: GameState): boolean {
   if (s.lifetime.bossAttempts > 0 || Object.keys(s.defeated).length > 0) return true;
   const first = BOSSES[0];
   return !!first && first.req.every(r => (s.kills[r.mob] ?? 0) >= r.kills);
@@ -56,12 +56,13 @@ export const perksAffordable = (s: GameState): number => PERKS.filter(p => canBu
 // ---------- effekterne ----------
 /** Den samlede effekt af en perk på et bestemt level, fx 0,15 for Boss damage på level 3. */
 export const perkEffect = (id: PerkId, level: number): number => perkDef(id).step * level;
-const effect = (s: GameState, id: PerkId): number => perkEffect(id, perkLevel(s, id));
+// I Core Loop 2.0 ligger Bounties på hylden, så perks virker ikke. Boss damage og offline-tid købes i shoppen i stedet (Boss Slayer og Offline Cap).
+const effect = (s: GameState, id: PerkId): number => (LOOP2.on ? 0 : perkEffect(id, perkLevel(s, id)));
 
 /** Hvad heltens slag ganges med i et bossforsøg. */
-export const bossDamageMult = (s: GameState): number => 1 + effect(s, 'boss');
+export const bossDamageMult = (s: GameState): number => 1 + effect(s, 'boss') + shopStep('slayer') * (s.shop.slayer ?? 0);
 /** Loftet på offline-tid i sekunder. */
-export const offlineCap = (s: GameState): number => OFFLINE_CAP + effect(s, 'offline');
+export const offlineCap = (s: GameState): number => OFFLINE_CAP + effect(s, 'offline') + shopStep('offline') * (s.shop.offline ?? 0);
 /** Chancen for, at en bounty giver dobbelt. */
 export const gildedChance = (s: GameState): number => effect(s, 'gilded');
 /** Chancen for, at et drop bliver til to. */

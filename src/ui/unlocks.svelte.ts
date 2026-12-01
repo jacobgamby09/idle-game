@@ -33,7 +33,8 @@ export const UNLOCKS = {
   chests: { key: 'chests', screen: 'chests', icon: 'crate', kicker: 'New', title: 'Chests', text: 'Chests you find are kept until you open them. Put Shards in a chest to decide what it gives.' },
   shop: { key: 'shop', screen: 'shop', icon: 'coin', kicker: 'New', title: 'Shop', text: 'Spend Gold on new enemies to meet and on upgrades for all heroes: faster fights, more Gold, more Damage and Health.' },
   ascension: { key: 'ascension', screen: 'ascension', icon: 'star', kicker: 'New', title: 'Ascension', text: 'A hero stops at its level cap. Ascend there: it starts over stronger, with a higher cap and a star to place.' },
-  dungeons: { key: 'dungeons', screen: 'dungeons', icon: 'key', kicker: 'New', title: 'Dungeons', text: 'Five hard rooms and a boss on one life. A run costs a Key, and Keys are rare. Each Dungeon hides two Relics and a Keystone.' },
+  dungeons: { key: 'dungeons', screen: 'dungeons', icon: 'key', kicker: 'New', title: 'Dungeons', text: 'Hard rooms and a boss on one life. Mossy Burrow is the first. Clear it to learn Abilities and open the mine.' },
+  mining: { key: 'mining', screen: 'mining', icon: 'pick', kicker: 'New', title: 'Mining', text: 'Send a hero into the mine instead of a zone. Ore pays for mining upgrades and for The Forge, which makes all your gear stronger.' },
   shield: { key: 'shield', screen: 'gear', icon: 'shield', kicker: 'New gear slot', title: 'Shield', text: 'Shields give Armor, which is taken off every hit your heroes take. Forest spiders drop them.' },
 } satisfies Record<string, Unlock>;
 

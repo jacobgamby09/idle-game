@@ -4,16 +4,18 @@
   // og det sjældne (en Relic eller en Keystone). Dør helten, er ingen Key brugt. Spillet kører videre imens, så de andre helte farmer.
   // Runs på Auto-Repeat kører ikke her, men på heltens kort på Battle.
   import { onMount } from 'svelte';
-  import { KEYSTONES, RELICS, SHARDS, ZD, canEnterDelve, dungeonFoe, enterDelve, fmt, heroStats, leaveDelve, parseItem, zdDef, type GameEvent } from '../core/index';
+  import { KEYSTONES, LOOP2, RELICS, SHARDS, canEnterDelve, zdFree, zdRoomCount, dungeonFoe, enterDelve, fmt, heroStats, leaveDelve, parseItem, zdDef, type GameEvent } from '../core/index';
   import { drawLane, laneBusy } from './battle/lane';
   import { SPEEDS, emit, game, go, onEvent, onFrame, save, ui } from './game.svelte';
   import Icon from './Icon.svelte';
   import { hdIconUrl } from './art/hd';
-  import { itemName, keystoneText, relicText, tierClass } from './labels';
+  import { gradeColor, itemName, keystoneRollText, keystoneText, relicRollText, relicText, rollPct, tierClass } from './labels';
 
   const run = ui.delve!;
   const d = zdDef(run.id);
-  const rooms = ZD.rooms + 1;
+  /** Rum før bossen (fem, og tre i Mossy Burrow), og ruderne under banen: et pr. rum og bossen. */
+  const count = zdRoomCount(run.id), rooms = count + 1;
+  const free = zdFree(run.id);
   const hero = $derived(game.heroes.find(h => h.id === run.hero) ?? game.heroes[0]!);
   const inside = $derived(hero.fight.delve === run.id);
   let room = $state(1);
@@ -86,10 +88,10 @@
     <span class="kick">Dungeon</span>
     {#if over && won}<b class="win">{d.name} cleared!</b>{:else}<b>{d.name}</b>{/if}
     <span class="who" class:good={over && won}>
-      {#if !over}{hero.name} · {foe?.guard ? 'Boss' : `Room ${room}/${ZD.rooms}`}
-      {:else if won}{end?.free ? 'The Key was spared' : 'One Key used'}
-      {:else if left}{hero.name} left · no Key used
-      {:else if end}{hero.name} fell {end.room >= ZD.rooms ? 'to the Boss' : `in room ${end.room + 1}`} · no Key used
+      {#if !over}{hero.name} · {foe?.guard ? 'Boss' : `Room ${room}/${count}`}
+      {:else if won}{free ? 'No Key needed' : end?.free ? 'The Key was spared' : 'One Key used'}
+      {:else if left}{hero.name} left{free ? '' : ' · no Key used'}
+      {:else if end}{hero.name} fell {end.room >= count ? 'to the Boss' : `in room ${end.room + 1}`}{free ? '' : ' · no Key used'}
       {:else}The run is over{/if}
     </span>
   </header>
@@ -113,24 +115,30 @@
         {#if end.keystone}
           {@const k = KEYSTONES.find(x => x.id === end!.keystone)!}
           {@const kSrc = hdIconUrl('keystone-' + k.id)}
-          <div class="chase stone">{#if kSrc}<img class="chase-ic" src={kSrc} alt="" />{:else}<Icon name="keystone" size={22} />{/if}<span><small>Keystone found</small><b>{k.name}</b><em>{keystoneText(k.id)}</em></span></div>
+          <div class="chase stone">{#if kSrc}<img class="chase-ic" src={kSrc} alt="" />{:else}<Icon name="keystone" size={22} />{/if}<span><small>{end.stone && !end.stone.best ? 'Keystone · kept the better roll' : 'Keystone found'}</small><b>{k.name}{#if end.stone}&nbsp;<i style="color:{gradeColor(end.stone.q)}">{rollPct(end.stone.q)}</i>{/if}</b><em>{LOOP2.on ? keystoneRollText(game, k.id, true) : keystoneText(k.id)}</em></span></div>
         {/if}
         {#each end.relics as r (r.id)}
           {@const def = RELICS.find(x => x.id === r.id)!}
           {@const rSrc = hdIconUrl('relic-' + r.id)}
-          <div class="chase">{#if rSrc}<img class="chase-ic" src={rSrc} alt="" />{:else}<Icon name="relic" size={22} />{/if}<span><small>{r.level === 1 ? 'Relic found' : 'Relic'}</small><b>{def.name} · Lv {r.level}/{def.max}</b><em>{relicText(r.id, r.level)}</em></span></div>
+          <div class="chase">{#if rSrc}<img class="chase-ic" src={rSrc} alt="" />{:else}<Icon name="relic" size={22} />{/if}<span>
+            {#if r.q !== undefined}
+              <small>{r.best ? 'Relic found' : 'Relic · kept the better roll'}</small><b>{def.name}&nbsp;<i style="color:{gradeColor(r.q)}">{rollPct(r.q)}</i></b><em>{relicRollText(r.id, r.q)}</em>
+            {:else}
+              <small>{r.level === 1 ? 'Relic found' : 'Relic'}</small><b>{def.name} · Lv {r.level}/{def.max}</b><em>{relicText(r.id, r.level)}</em>
+            {/if}
+          </span></div>
         {/each}
         <dl>
           <div><dt>Gold</dt><dd class="gd">+{fmt(end.gold)}</dd></div>
           {#if gear}<div><dt>Gear</dt><dd class={tierClass(gear.tier)}>{itemName(gear.slot, gear.tier)}</dd></div>{/if}
           {#if end.scrolls > 0}<div><dt>Scrolls</dt><dd class="sc">+{end.scrolls}</dd></div>{/if}
           {#if end.shard}<div><dt>Shard</dt><dd>{SHARDS.find(x => x.id === end!.shard)!.name} Shard</dd></div>{/if}
-          <div><dt>Keys left</dt><dd>{game.zd.keys}</dd></div>
+          {#if !free}<div><dt>Keys left</dt><dd>{game.zd.keys}</dd></div>{/if}
         </dl>
       {:else}
         <dl>
-          {#if end}<div><dt>Rooms cleared</dt><dd>{Math.min(end.room, ZD.rooms)}/{ZD.rooms}</dd></div>{/if}
-          <div><dt>Keys left</dt><dd>{game.zd.keys}</dd></div>
+          {#if end}<div><dt>Rooms cleared</dt><dd>{Math.min(end.room, count)}/{count}</dd></div>{/if}
+          {#if !free}<div><dt>Keys left</dt><dd>{game.zd.keys}</dd></div>{/if}
         </dl>
       {/if}
       <div class="btns">

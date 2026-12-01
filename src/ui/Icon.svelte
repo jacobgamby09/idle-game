@@ -43,6 +43,14 @@
     // Chests: en kiste med låg og lås (ikonet 'chest' er en Chestplate).
     crate: '<path d="M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8.5H4z"/><path d="M4 12h16M12 10.5v3.5"/>',
     star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>',
+    // Core Loop 2.0: de fire nye abilities, Mining (en hakke), The Forge (en ambolt) og en Gem.
+    aexecute: '<path d="M5 5l14 14M19 5L5 19"/><circle cx="12" cy="12" r="3"/>',
+    arush: '<path d="M4 12h9M4 7h6M4 17h6"/><path d="M13 6l6 6-6 6"/>',
+    askin: '<path d="M12 3l7 3v5c0 4.6-3 8-7 10-4-2-7-5.4-7-10V6z"/><path d="M9 9h6M9 12.5h6M10.5 16h3"/>',
+    aplunder: '<path d="M6 9h12l-1.5 10h-9z"/><path d="M9 9a3 3 0 0 1 6 0"/><circle cx="12" cy="14" r="1.6"/>',
+    pick: '<path d="M4 9c4-4.5 12-4.5 16 0"/><path d="M12 6.5V21"/>',
+    anvil: '<path d="M4 8h13a3 3 0 0 0 3-2v3a4 4 0 0 1-4 4h-1l1 5H8l1-5a5 5 0 0 1-5-5z"/><path d="M7 21h10"/>',
+    gem: '<path d="M7 4h10l4 5-9 11L3 9z"/><path d="M3 9h18M9 4l-2 5 5 11 5-11-2-5"/>',
   } as const;
   export type IconName = keyof typeof PATHS;
 </script>

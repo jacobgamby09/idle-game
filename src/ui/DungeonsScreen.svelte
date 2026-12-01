@@ -8,8 +8,8 @@
   // Et run, spilleren selv starter, fylder skærmen (DelveRun.svelte). Auto-Repeat er en stående ordre og kører på heltens kort på Battle.
   // Skærmen har ingen forklarende tekst (Jacobs ønske 23. nov. 2026): reglerne står i wikien.
   import {
-    KEYSTONES, RELICS, ZD, ZDUNGEONS, abilitiesUnlocked, autoOpen, bossDef, canEnterDelve, enterDelve, equipKeystone, isMountEnemy,
-    keystoneSlot, setAuto, zdCollected, zdEnemy, zdEnemyId, zdOpen, zdWins, zoneDef,
+    KEYSTONES, LOOP2, RELICS, ZD, ZDUNGEONS, zdGateName, abilitiesUnlocked, autoOpen, canEnterDelve, enterDelve, equipKeystone, isMountEnemy,
+    keystoneSlot, rollOf, setAuto, zdCollected, zdEnemy, zdEnemyId, zdFree, zdOpen, zdRoomCount, zdUniques, zdWait, zdWins, zoneDef,
     type Hero, type KeystoneId,
   } from '../core/index';
   import EnemyTags from './EnemyTags.svelte';
@@ -17,7 +17,7 @@
   import HeroSwitch from './HeroSwitch.svelte';
   import Icon from './Icon.svelte';
   import { DELVE_VISUALS, hdIconUrl } from './art/hd';
-  import { keystoneText, relicText, slotDef, tierClass } from './labels';
+  import { clock, gradeColor, keystoneRollText, keystoneText, relicRangeText, relicRollText, relicText, rollPct, slotDef, tierClass } from './labels';
   import SpriteIcon from './SpriteIcon.svelte';
   import SceneStrip from './zones/SceneStrip.svelte';
 
@@ -28,7 +28,12 @@
   const vis = $derived(DELVE_VISUALS[d.id]);
   const zone = $derived(zoneDef(d.zone));
   const room = $derived(zdEnemy(zdEnemyId(d.id, 1)));
-  const boss = $derived(zdEnemy(zdEnemyId(d.id, ZD.rooms + 1)));
+  const roomCount = $derived(zdRoomCount(d.id));
+  const boss = $derived(zdEnemy(zdEnemyId(d.id, roomCount + 1)));
+  /** Mossy Burrow koster aldrig en Key: efter en sejr har den en pause i stedet. */
+  const free = $derived(zdFree(d.id));
+  const wait = $derived(zdWait(game, d.id));
+  const uniques = $derived(zdUniques(d.id));
   const wins = $derived(zdWins(game, d.id));
   const found = $derived(zdCollected(game, d.id));
   /** Zonens slots, som det sikre gear-drop vælges blandt. */
@@ -43,7 +48,9 @@
     if (f.mode === 'dungeon') return `${h.name} is already inside.`;
     if (f.phase === 'dead') return `${h.name} is down and will be back in a moment.`;
     if ((f.next && isMountEnemy(f.next)) || (f.enemy && isMountEnemy(f.enemy.id))) return 'A mount is in the lane. Catch it first.';
-    if (game.zd.keys <= game.heroes.filter(x => x.fight.delve).length) return 'No Key.';
+    if (f.mode === 'mine') return `${h.name} is in the mine.`;
+    if (free) return null;
+    if (game.zd.keys <= game.heroes.filter(x => x.fight.delve && !zdFree(x.fight.delve)).length) return 'No Key.';
     return null;
   }
   const stop = $derived(blocked(hero));
@@ -73,25 +80,25 @@
 
   <HeroSwitch />
 
-  <div class="pick" role="group" aria-label="Choose Dungeon">
+  <div class="pick" role="group" aria-label="Choose Dungeon" style="grid-template-columns:repeat({ZDUNGEONS.length > 3 ? 2 : 3}, minmax(0, 1fr))">
     {#each ZDUNGEONS as x (x.id)}
       {#if zdOpen(game, x.id)}
-        <button type="button" class="dg" aria-pressed={ui.dungeon === x.id} class:full={zdCollected(game, x.id) >= 3} onclick={() => (ui.dungeon = x.id)}>
+        <button type="button" class="dg" aria-pressed={ui.dungeon === x.id} class:full={zdCollected(game, x.id) >= zdUniques(x.id)} onclick={() => (ui.dungeon = x.id)}>
           <b>{x.name}</b>
-          <span>{zdCollected(game, x.id)}/3</span>
+          <span>{zdCollected(game, x.id)}/{zdUniques(x.id)}</span>
         </button>
       {:else}
-        <div class="dg locked" role="img" aria-label="Locked. Defeat {bossDef(x.opens).name}.">
+        <div class="dg locked" role="img" aria-label="Locked. Defeat {zdGateName(x.id)}.">
           <b><Icon name="lock" size={12} /> {zoneDef(x.zone).name}</b>
-          <span>{bossDef(x.opens).name}</span>
+          <span>{zdGateName(x.id)}</span>
         </div>
       {/if}
     {/each}
   </div>
 
-  <section class="card dn" class:full={found >= 3} aria-label={d.name}>
+  <section class="card dn" class:full={found >= uniques} aria-label={d.name}>
     <!-- Dungeonens egen High-Craft Pixel Art baggrund. -->
-    <div class="scene {d.id}"><SceneStrip zone={d.id} h={36} /></div>
+    <div class="scene {d.id}"><SceneStrip zone={vis.bg} h={36} /></div>
     <div class="dnh">
       <div>
         <small>{zone.name}</small>
@@ -103,7 +110,7 @@
     <div class="foes">
       <div class="foe">
         <span class="figs" aria-hidden="true">{#each vis.mobs as m (m)}<SpriteIcon id={m} scale={2} />{/each}</span>
-        <b>{ZD.rooms} rooms</b>
+        <b>{roomCount} rooms</b>
         <EnemyTags enemy={room} />
       </div>
       <div class="foe">
@@ -122,7 +129,8 @@
         </span>
         <button type="button" class="sw" role="switch" aria-checked={hero.auto === d.id} aria-label="Auto-Repeat {d.name} with {hero.name}" disabled={!autoOpen(game, d.id)} onclick={toggleAuto}><i></i></button>
       </div>
-      <button type="button" class="btn primary block" disabled={!canEnterDelve(game, hero, d.id)} onclick={enter}>Enter {d.name} <span class="cost"><Icon name="key" size={14} /> 1</span></button>
+      <button type="button" class="btn primary block" disabled={!canEnterDelve(game, hero, d.id)} onclick={enter}>Enter {d.name}
+        {#if !free}<span class="cost"><Icon name="key" size={14} /> 1</span>{:else if wait > 0}<span class="cost">{clock(wait)}</span>{:else}<span class="cost">Free</span>{/if}</button>
       {#if stop}<p class="sub">{stop}</p>{/if}
     </div>
 
@@ -131,13 +139,14 @@
     <div class="every">
       <span class="gd"><Icon name="coin" size={13} /> Gold</span>
       <span class={tierClass(d.gear)}><b class="tier">T{d.gear}</b> {slots.join(', ')}</span>
-      {#if scrollsKnown}<span class="sc"><Icon name="scroll" size={13} /> +{d.scrolls} Scrolls</span>{/if}
+      {#if scrollsKnown && d.scrolls > 0}<span class="sc"><Icon name="scroll" size={13} /> +{d.scrolls} Scrolls</span>{/if}
+      {#if scrollsKnown && wins === 0 && (d.bonus ?? 0) > 0}<span class="sc"><Icon name="scroll" size={13} /> First win +{d.bonus}</span>{/if}
       <span class="sh">Shard {pct(ZD.shard)}</span>
     </div>
 
     <div class="lh">
-      <small>Collection · <b class:done={found >= 3}>{found}/3</b></small>
-      <span class="goal" class:done={found >= 3}>3/3: +{pct(ZD.collection)} {zone.name} Keys</span>
+      <small>Collection · <b class:done={found >= uniques}>{found}/{uniques}</b></small>
+      {#if d.keystone}<span class="goal" class:done={found >= uniques}>{uniques}/{uniques}: +{pct(ZD.collection)} {zone.name} Keys</span>{/if}
     </div>
     <ul class="uniq">
       {#each d.relics as id (id)}
@@ -146,10 +155,20 @@
         {@const iconSrc = hdIconUrl('relic-' + id)}
         <li class:missing={lv === 0}>
           <span class="gem relic">{#if iconSrc}<img class="hd-ic" src={iconSrc} alt="" />{:else}<Icon name="relic" size={18} />{/if}</span>
-          <span class="what">
-            <b>{r.name}<i>{lv}/{r.max}</i></b>
-            <span>{relicText(id, lv)}{#if lv > 0 && lv < r.max}<em>&nbsp;→ {relicText(id, lv + 1).match(/\d+%/)?.[0]}</em>{/if}</span>
-          </span>
+          {#if LOOP2.on}
+            <!-- Roll Range: det bedste fund gemmes. Perfektionen står som procent i sin farve (grå, blå, lilla, guld). -->
+            {@const q = rollOf(game, id)}
+            <span class="what">
+              <b>{r.name}{#if lv > 0}<i class="roll" style="color:{gradeColor(q)}">{rollPct(q)}</i>{/if}</b>
+              <span>{lv > 0 ? relicRollText(id, q) : relicRangeText(id)}</span>
+              {#if lv > 0}<span class="rbar" style="--g:{gradeColor(q)}"><i style="width:{q * 100}%"></i></span>{/if}
+            </span>
+          {:else}
+            <span class="what">
+              <b>{r.name}<i>{lv}/{r.max}</i></b>
+              <span>{relicText(id, lv)}{#if lv > 0 && lv < r.max}<em>&nbsp;→ {relicText(id, lv + 1).match(/\d+%/)?.[0]}</em>{/if}</span>
+            </span>
+          {/if}
           <span class="odds">{pct(r.chance)}</span>
         </li>
       {/each}
@@ -158,11 +177,21 @@
         {@const kSrc = hdIconUrl('keystone-' + k.id)}
         <li class:missing={!has} class="stone">
           <span class="gem key">{#if kSrc}<img class="hd-ic" src={kSrc} alt="" />{:else}<Icon name="keystone" size={18} />{/if}</span>
-          <span class="what">
-            <b>{k.name}<i>Keystone</i></b>
-            <span>{keystoneText(k.id)}</span>
-          </span>
-          <span class="odds">{has ? '✓' : pct(k.chance)}</span>
+          {#if LOOP2.on}
+            {@const q = rollOf(game, k.id)}
+            <span class="what">
+              <b>{k.name}{#if has}<i class="roll" style="color:{gradeColor(q)}">{rollPct(q)}</i>{:else}<i>Keystone</i>{/if}</b>
+              <span>{keystoneRollText(game, k.id, has)}</span>
+              {#if has}<span class="rbar" style="--g:{gradeColor(q)}"><i style="width:{q * 100}%"></i></span>{/if}
+            </span>
+            <span class="odds">{pct(k.chance)}</span>
+          {:else}
+            <span class="what">
+              <b>{k.name}<i>Keystone</i></b>
+              <span>{keystoneText(k.id)}</span>
+            </span>
+            <span class="odds">{has ? '✓' : pct(k.chance)}</span>
+          {/if}
         </li>
       {/each}
     </ul>
@@ -187,7 +216,7 @@
               <li>
                 <span class="what">
                   <b>{k.name}{#if other && !on}<i>{other.name}</i>{/if}</b>
-                  <span>{keystoneText(k.id)}</span>
+                  <span>{LOOP2.on ? keystoneRollText(game, k.id, true) : keystoneText(k.id)}</span>
                 </span>
                 <button type="button" class="btn sm" class:primary={!on} disabled={hero.fight.mode !== 'farm'} onclick={() => wear(on ? null : k.id)}>{on ? 'Remove' : 'Equip'}</button>
               </li>
@@ -202,6 +231,9 @@
 <style>
   small { display: block; font: 600 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
   .pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .what b i.roll { border: 0; padding: 0; font: 700 12px var(--f-mono); letter-spacing: 0; }
+  .rbar { display: block; height: 4px; border-radius: 2px; background: var(--rule); overflow: hidden; margin-top: 3px; }
+  .rbar i { display: block; height: 100%; background: var(--g); }
   .dg { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; min-width: 0; padding: 8px 10px; border: 1.5px solid var(--rule); border-radius: 10px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
   .dg b { font: 700 12px var(--f-mono); overflow-wrap: anywhere; display: inline-flex; align-items: center; gap: 5px; }
   .dg span { font: 600 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }

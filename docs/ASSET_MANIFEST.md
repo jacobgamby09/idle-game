@@ -99,7 +99,35 @@ Placering: `public/assets/vertical-slice/`
 
 ---
 
-### Batch 5 — Fremtidige Sprints (Sprint 2+)
-- **Sprint 2 — Booster Pack Cards:** 30 World 1-kort (3 sæt à 10 kort) + Booster Pack-emballage
-- **Sprint 3 — Mining:** Malmårer, hakker, barrer, ambolt/smedje, sjældne Gear Gems
-- **Sprint 4 — Companions (Pets):** Fysiske ledsager-sprites til kamp/mining
+### Batch 5A — Core Loop 2.0 & Mining Assets (16 stk.) ✅ Færdig (30. nov. 2026) → `public/assets/` & `src/ui/art/assets/`
+| ID | Navn | Kategori | Sti (WebP bundle) | Status |
+|---|---|---|---|---|
+| `bg-mine` | The Deep Mine | Mine Background | `backgrounds/bg-mine.webp` (`19 KB`) | ✅ Klar |
+| `vein-copper` | Copper Vein | Depth 1 Malmåre | `mining/vein-copper.webp` (`4.2 KB`) | ✅ Klar |
+| `vein-iron` | Iron Vein | Depth 2 Malmåre | `mining/vein-iron.webp` (`4.2 KB`) | ✅ Klar |
+| `vein-deepstone` | Deepstone Vein | Depth 3 Malmåre | `mining/vein-deepstone.webp` (`3.6 KB`) | ✅ Klar |
+| `vein-rich` | Rich Ore Vein | Sjælden rig åre | `mining/vein-rich.webp` (`5.3 KB`) | ✅ Klar |
+| `vein-geode` | Crystal Geode | Sjælden Gem-geode | `mining/vein-geode.webp` (`4.4 KB`) | ✅ Klar |
+| `boss-copper-crusher` | Copper Crusher | Depth 1 Mine Boss (`←`) | `bosses/boss-copper-crusher.webp` (`10.1 KB`) | ✅ Klar |
+| `boss-iron-colossus` | Iron Colossus | Depth 2 Mine Boss (`←`) | `bosses/boss-iron-colossus.webp` (`9.5 KB`) | ✅ Klar |
+| `boss-deepstone-tyrant` | Deepstone Tyrant | Depth 3 Mine Boss (`←`) | `bosses/boss-deepstone-tyrant.webp` (`10.0 KB`) | ✅ Klar |
+| `icon-pickaxe` | Mining Pickaxe | Mining UI Ikon | `icons/icon-pickaxe.webp` (`1.9 KB`) | ✅ Klar |
+| `icon-gem-ruby` | Ruby Gem | Crit Damage Gem | `icons/icon-gem-ruby.webp` (`1.2 KB`) | ✅ Klar |
+| `icon-gem-topaz` | Topaz Gem | Crit Chance Gem | `icons/icon-gem-topaz.webp` (`1.8 KB`) | ✅ Klar |
+| `icon-gem-emerald` | Emerald Gem | Leech Gem | `icons/icon-gem-emerald.webp` (`1.2 KB`) | ✅ Klar |
+| `icon-gem-sapphire` | Sapphire Gem | Ability Power Gem | `icons/icon-gem-sapphire.webp` (`1.3 KB`) | ✅ Klar |
+| `icon-gem-amethyst` | Amethyst Gem | Gold/Mining Gem | `icons/icon-gem-amethyst.webp` (`1.4 KB`) | ✅ Klar |
+| `icon-relic-traveler` | Traveler's Charm | Intro Dungeon Relic | `icons/icon-relic-traveler.webp` (`2.2 KB`) | ✅ Klar |
+
+### Batch 5B — Nye Core Loop 2.0 Ability-ikoner (4 stk.) ✅ Færdig (1. dec. 2026) → `public/assets/icons/` & `src/ui/art/assets/icons/`
+| ID | Navn | Kategori | Sti (WebP bundle) | Status |
+|---|---|---|---|---|
+| `icon-ability-execute` | Execute | Boss/Elite Finisher Ability | `icons/icon-ability-execute.webp` (`3.9 KB`) | ✅ Klar |
+| `icon-ability-rush` | Rush | AFK Zone-Tempo Ability | `icons/icon-ability-rush.webp` (`4.2 KB`) | ✅ Klar |
+| `icon-ability-iron-skin` | Iron Skin | Armor Buff Ability | `icons/icon-ability-iron-skin.webp` (`4.9 KB`) | ✅ Klar |
+| `icon-ability-plunder` | Plunder | Gold/Loot Utility Ability | `icons/icon-ability-plunder.webp` (`5.2 KB`) | ✅ Klar |
+
+### Batch 5C — Fremtidige Sprints
+- **Booster Pack Cards + Collection:** 30 World 1-kort (3 sæt à 10 kort) + Booster Pack-emballage
+- **Fishing & Hero 3:** Fiskesø-baggrund, fisk, fiskestang, Hero 3 sprite
+- **Companions (Pets):** Fysiske ledsager-sprites til kamp/mining

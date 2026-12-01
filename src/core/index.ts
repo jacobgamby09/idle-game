@@ -11,8 +11,16 @@ export {
   addStar, canAddStar, skillDef, skillMax, skillOpen, skillRoom, starsFree, starsPlaced, starsTotal,
 } from './skills';
 export { tickHero, dungeonEnemyId, dungeonFoe, enemyStats, estimate, floorOf, soak, type GameEvent, type Estimate, type Difficulty } from './combat';
-export { autoOpen, canEnterDelve, enterDelve, equipKeystone, keystoneSlot, leaveDelve, setAuto, setZoneDungeons, zdAnyOpen, zdClear, zdOpen, zdRooms, zdWins } from './zonedungeon';
-export { boneMult, chestSpeed, cooldownSpeed, relicValue, zdCollected } from './relics';
+export { autoOpen, canEnterDelve, enterDelve, equipKeystone, keystoneSlot, leaveDelve, setAuto, setZoneDungeons, zdAnyOpen, zdClear, zdFree, zdGateName, zdOpen, zdRooms, zdWait, zdWins } from './zonedungeon';
+export { boneMult, chestSpeed, cooldownSpeed, keepRoll, relicValue, rollFloor, rollOf, rollQuality, stoneValue, zdCollected, zdOpenFor, zdUniques } from './relics';
+export { setLoop2 } from './loop2';
+export {
+  accountPower, addGem, buyMineUp, canBuyMineUp, canForge, forge, forgeCost, forgeLevel, forgeMult, gemBonus, gemChance, gemValue, mergeCap, mineDamage, mineOpen, mineSpeed,
+  doubleOre, gemFloor, mineCrit, mineHit, mineUpCost, mineUpPrice, mineUpMaxed, oreYield, richChance, rollGem, socketGem, socketOpen, totalAscensions, wallMult,
+} from './forge';
+export {
+  canChallengeMineBoss, canMine, challengeMineBoss, depthOpen, gemLabel, leaveMine, mineBossClear, mineBossStatus, openMine, sendToMine, type MineBossStatus,
+} from './mining';
 export {
   attemptFrom, canEnterDungeon, dungeonReach, dungeonReady, dungeonRunner, dungeonStart, dungeonUnlocked, endOpening, enterDungeon, heroRecruited,
   floorClear, runClear, floorFromOld, floorInfo, leaveDungeon, nextUnlock, rewardChests, setFloorModel, setSoloModel, startOpening, syncRecruits, type FloorInfo,
@@ -27,14 +35,14 @@ export {
 } from './mastery';
 export {
   buyShop, canBuyShop, goldMult, rareChance, rareUnlocked, respawnTime, shopAffordable, shopCost, shopDef, shopEffect, shopMaxed, shopSectionOpen, shopShown, shopUnlocked,
-  tempoTuning, walkHeal, walkTime,
+  tempoTuning, walkHeal, walkTime, armorMult, critBonus, keyMult, lootBonus, shardMult, shopMiningOpen, shopSteps, stashSlots, studyMult,
 } from './shop';
 export {
   MOUNT_PREFIX, canRide, gainMount, heroMount, isMountEnemy, mountChance, mountDef, mountEffect, mountFor, mountLevel, mountTuning, mountsUnlocked, ride, rider,
   seatMounts,
 } from './mount';
 export {
-  CHEST_ENEMY, CHEST_PREFIX, chestBase, chestCap, chestCapAt, chestEvery, chestGoldMult, chestGoldUnit, chestHero, chestSlots, chestSlotsAt, chestTuning, chestXpNeed,
+  CHEST_ENEMY, CHEST_PREFIX, chestBase, chestCap, chestChance, chestInLane, firstChestDue, chestCapAt, chestEvery, chestGoldMult, chestGoldUnit, chestHero, chestSlots, chestSlotsAt, chestTuning, chestXpNeed,
   chestsFound, chestsStored, chestsUnlocked, collectChest, equipShard, findShard, isChestEnemy, openAllChests, openChest, rarityOdds, setChestHero, shardSlot, shardUsable,
   grantChest, shardValue, shardsFound, unequipShard, type ChestLoot, type ChestOpening,
 } from './chest';
@@ -43,12 +51,13 @@ export {
   claimBounty, fillBounties, rollBounty, swapBounty, type Claim,
 } from './bounty';
 export {
-  bossDamageMult, bountySlots, buyPerk, canBuyPerk, doubleDropChance, gildedChance, lureChance, offlineCap, perkCost, perkDef,
+  bossDamageMult, bossSeen, bountySlots, buyPerk, canBuyPerk, doubleDropChance, gildedChance, lureChance, offlineCap, perkCost, perkDef,
   perkEffect, perkLevel, perkMaxed, perkOpen, perkPrice, perksAffordable, swapsPerBounty,
 } from './perks';
 export {
   abilitiesAffordable, abilitiesUnlocked, abilityCost, abilityEquipped, abilityLevel, abilitySlots, abilityTuning, bashStun, canUpgradeAbility, slotWaiting, equipAbility, fillSlots, flurryDmg, gainScrolls,
   grantAbility, guardScrolls, bossScrolls, abilityRun, loadout, lustDmg, powerMult, syncAbilities, upgradeAbility, windHeal, activeSet, slotsOf, setsLinked, linkSets, type AbilitySet,
+  abilityDef, abilityList, executeDmg, plunderDrops, plunderGold, rushWalk, skinArmor,
 } from './ability';
 export { tick, advance, STEP } from './tick';
 export { SAVE_VERSION, cloneState, fromSave, toSave, type SaveFile } from './save';

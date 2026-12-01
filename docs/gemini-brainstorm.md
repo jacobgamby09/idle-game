@@ -305,3 +305,102 @@ Giver følelsen af klasser og specialiserede builds, men fungerer som **frit ski
 1. Hvilke 2–3 modes skal fylde hullerne i World 1 (`Floor 30, 40, 50, 80, 90`) — og hvor mange modes skal World 1 højst have, før tempoet føles overfyldt?
 2. Hvordan skal **Account Prestige** spille sammen med **Hero Ascension** — skal Account Prestige nulstille Gear og Ascension mod en ny World-valuta, eller skal Gear overleve begge dele?
 3. Skal **Bounty Milestones → Chest-opgraderinger** starte allerede i World 1 (fx Iron Chest ved 10–15 bounties og Gilded Chest ved 50)?
+
+---
+
+## 11. Core Loop 2.0 — Ind til benet, ARPG Roll Ranges & Account-delt Mining (30. nov. 2026)
+
+*Besluttet efter gennemspil af v67/v68: 3 overlappende kamp-modes (Zones + The Spire + Dungeons) føles for ensformigt og tager for meget plads fra ikke-combat modes. Vi skærer ind til benet, fjerner The Spire, lægger Bounties på hylden for nu, gør Dual-Hero + Mining til early-game kerne ("altid én helt for lidt"), og tilføjer enkel ARPG Roll-Range itemization på chase drops.*
+
+### A. Strukturskifte (Skåret ind til benet)
+* **Fjernet:** **The Spire (ED)** fjernes som mode. (Vores High-Craft `bg-the-spire`-baggrund genbruges som arena for **The Warden**!).
+* **På hylden midlertidigt:** **Bounties** (slås fra / gemmes til flere modes er på plads).
+* **Beholdt & skærpet:**
+  1. **Zones** (AFK-motor: deterministisk **Gear Merge**, XP, Gold, Keys, Elites, Golden Mobs, Stag, **Chests som `%`-chance**).
+  2. **Dungeons** (Push, unlocks & **ARPG Roll-Range Chase** — inkl. en tidlig **Intro Dungeon** i Meadow + de 3 Zone Dungeons).
+  3. **Mining** (Selvstændigt **100 % Account-delt** mini-incremental med Ores, **Gear Slot Forging**, sjældne **ARPG-rolled Gems** og **Hybrid 3-Vein Mine Bosses**!).
+  4. **Gold Shop** (Fælles prioritering på tværs af **Unlocks**, **Combat/QoL**, **Treasure (Chest % / Mount)** og **Mining** — man vil opgradere alt, men må prioritere!).
+  5. **Abilities, Ascension (`★`), Mastery & Chests/Shards** forbliver som kerne-støtte.
+* **Kerne-identitet ("Altid én hero for lidt"):** **Hero 2 (Bryn)** + **Mining** åbner tidligt (~15–25 min inde), så man fra early game har 2 helte til 3+ vigtige opgaver (Zones, Dungeons, Mining). Hero 3 kommer først sammen med fremtidige aktive modes (Fishing m.m.).
+
+### B. Ny Unlock-stige i World 1 (uden The Spire)
+1. **Start (0 min):** **Aric** i **Meadow** (*Slime → Wolf → Boar*). **Gold Shop** åbner tidligt (fx ved 10 kills / Wolf).
+2. **Intro Dungeon** (*Mossy Burrow* — åbner ved **Boar**, ~10–15 min inde): 3 korte rum + mini-boss (1. indgang/nøgle gratis). Første sejr åbner **Abilities**, **Hero 2 (Bryn)** og **Mining**!
+3. **Meadow Brute:** Åbner **Forest**, **Sunken Crypt** (Dungeon 1) og **Ascension**.
+4. **Elder Treant:** Åbner **Caves** og **Hollow Grove** (Dungeon 2).
+5. **Cave Wyrm:** Åbner **Wyrm's Vault** (Dungeon 3) og **The Warden** (kæmpes på `bg-the-spire`!).
+6. **Mastery** & **Chests** åbner naturligt ved første trophy / første kiste (garanteret 1. kiste tidligt, fx efter ~25 kills eller Intro Dungeon).
+
+### C. Chests som %-chance i stedet for fast timer
+* Erstatter den faste 15-min timer med en lav **`%`-chance pr. zone-møde** (foreslået udgangspunkt **`0,35 %`** ≈ 1 ud af 285, måles i simulatoren) + 1 garanteret første kiste tidligt.
+* Boostes af **Gold Shop** (erstatter *Scout*-timeren med *Chest Chance*) og Relic'en **Grove Dew**. Skalerer dermed naturligt med kill-fart, Stride, Stag og 2 helte i zonerne.
+
+### D. ARPG Roll Ranges (Stramme World 1 early-game tal — Auto-Keep Best)
+* **Zone Gear (4 slots):** Beholder rent deterministisk **Merge** (ingen Roll Ranges).
+* **Dungeon Relics (Auto-Keep Best Roll + visuel perfektion-bar & farvekode `<50% / 50–74% / 75–89% / 90–100% Pristine`):** Lavere rolls bliver automatisk til lidt Scrolls/Gold. Let vægtet roll-kurve (fx `r^1.35`).
+  * *Traveler's Charm* (Intro Dungeon): **`+3% – +10%`** Hero XP
+  * *Bone Charm* (Sunken Crypt): **`+3% – +10%`** Damage vs. Armor
+  * *Crypt Signet* (Sunken Crypt): **`+8% – +25%`** Key drop fra Elites
+  * *Hunter's Fang* (Hollow Grove): **`+4% – +12%`** Double-Kill chance i zoner
+  * *Grove Dew* (Hollow Grove): **`+5% – +15%`** Chest spawn chance
+  * *Wyrmscale Cloak* (Wyrm's Vault): **`+5% – +15%`** Ability cooldown speed
+  * *Vault Keyring* (Wyrm's Vault): **`+4% – +12%`** Chance for gratis Dungeon run
+* **Keystones (1 pr. helt, Auto-Keep Best Roll):**
+  * *Momentum Strike* (Sunken Crypt): **`25% – 45%`** Attack Bar efter drab
+  * *Overkill Echo* (Hollow Grove): **`+15% – +35%`** Damage under 35 % HP + overkill
+  * *Iron Thorns* (Wyrm's Vault): **`200% – 350%`** af Armor reflekteret
+* **Mining Gems (sjældne ARPG-drops fra årer/Geodes, sættes i delte Gear Sockets — T1 Copper / T2 Iron):**
+  * *Ruby* (Crit Damage): **`+4%–10%`** (T1) / **`+8%–18%`** (T2)
+  * *Topaz* (Crit Chance): **`+0.5%–1.5%`** (T1) / **`+1.0%–2.5%`** (T2)
+  * *Emerald* (Leech): **`+0.3%–1.0%`** (T1) / **`+0.6%–1.8%`** (T2)
+  * *Sapphire* (Ability Power): **`+3%–8%`** (T1) / **`+6%–14%`** (T2)
+  * *Amethyst* (Gold el. Mining Speed): **`+3%–8%`** (T1) / **`+6%–14%`** (T2)
+
+### E. Mining — Account-delt Mini-Incremental & Hybrid 3-Vein Mine Bosses
+* **100 % Account-delt (ingen hero-specifik Mining XP):** Enhver helt kan sendes ind og ud af Minen uden tab.
+* **Selve Miningen:** Helten svinger sin Pickaxe på angrebsbjælken (bruger Account *Mining Damage* & *Mining Speed*) mod årens *Hardness/HP*. Når åren flækker, giver den **Ores** (direkte uden smelte-ventetid!) + lav chance for en sjælden **ARPG-rolled Gem**. Sjældne møder: **Rich Vein** (`2×` HP, `3×` Ore + højere Gem-chance) og **Crystal Geode** (garanteret Gem / stort boost).
+* **Dobbelt ressource-prioritering (Ores + Gold):**
+  1. **Account Mining Upgrades:** *Pickaxe Power*, *Swing Speed*, *Ore Yield*, *Rich Vein Chance*, *Gem Find* (plus Mining-sektion i Gold Shop!).
+  2. **Gear Slot Forging (The Forge — primære combat-loop):** Opgraderer de 4 delte Gear Slots (`Lv 0 → 10`): `+4%` til alt gear i slottet pr. level, **Gem Socket 1** ved **Lv 3 (Copper)**, **Merge Cap `T5 → T7`** ved **Lv 6 (Iron)**, **Merge Cap `T7 → T10`** ved **Lv 10 (Deepstone)**.
+* **Selvstændig Dybde-progression med Hybrid 3-Vein Mine Bosses:**
+  * Dybder i World 1: **Depth 1 (Copper)** → **Depth 2 (Iron)** → **Depth 3 (Deepstone)** — følger ikke blindt Zonerne, men gates af sin egen **Mine Boss** efter `X` minede årer!
+  * **Hybrid Boss-kamp:** Bossen står bag **3 Malmårer (Ore Barricade)** og slår på helten imens. Helten skal først smadre alle 3 årer med sin **Pickaxe** (Account Mining DPS), og først når den 3. åre splintres, trækker helten sværdet og kæmper mod selve bossen med **Combat Stats**! Tvinger spilleren til at bygge *både* Mining og Combat for at rykke dybere.
+
+
+### F. Justeringer efter 1. Core Loop 2.0-simulering (1. dec. 2026)
+*Besluttet efter Claudes 12-seeds sim-rapport (30. nov. 2026), inden UI, Save v15 og Batch 5A Mining-assets bygges ind:*
+
+1. **Godkendt fra 1. måling:**
+   * **Meadow Brute sænkes 0,8 trin** (undgår 24 min stilstand på Lv 16-loftet uden The Spire).
+   * **Kiste-chance:** **`0,35 %` base + `+0,03 %/lv` på Scout** (~151 kister på 12 t mod 295).
+   * **Gems:** Kun 1 Gem af hver type kan sidde i de 4 sockets ("vælg 4 ud af 5"), **Amethyst = Gold**, og Keystones kan droppe igen for bedre roll.
+2. **Mining med 1 Hero først → Hero 2 (Bryn) låses op ved `Copper Crusher`:**
+   * **Mossy Burrow** åbner nu **Abilities + Mining** (stadig kun 1 helt, Aric). Spilleren mærker flaskehalsen ved at skulle dele Aric mellem Combat og Mining, og frigørelsen når **Copper Crusher** (1. Mine Boss) besejres og **Hero 2 (Bryn)** låses op! (Samme mønster genbruges senere: Fishing med 2 helte → Hero 3.)
+3. **Global Account Bonus fra Total Ascensions (incitament til at bygge alle helte op):**
+   * Summen af alle heltes Ascensions på tværs af kontoen (**Total Ascensions**) giver hele kontoen **`+5 %` Combat Power (Damage & Health) og `+5 %` Mining Power pr. Total Ascension** (falder aldrig ved ascension).
+   * Eliminerer "Lv 1 Mine-slave"-fænomenet uden at indføre hero-specifik Mining XP: hurtige tidlige ascensions på Hero 2+ er ekstremt høj værdi for hele kontoen.
+4. **Stræk World 1-tempoet (2–4 rigtige dage, ~16–24 t aktiv sim-tid) + Mining batter FØR The Warden:**
+   * **Første time stadig hurtig og sprød (hooket):** Shop ~1–2 min, første kiste ~2–3 min, Mossy Burrow ~20–30 min, Meadow Brute (Ascension + Forest + Sunken Crypt) ~45–60 min.
+   * **Mid/Late World 1 strækkes i meningsfulde trapper:** Copper Crusher (Hero 2) ~2–3 t, Forge 3 (Gem Sockets) tidligt nok til at mærkes mod Elder Treant (~3–5 t), Sunken Crypt kort efter Meadow Brute, **Iron Colossus & Forge 6 (T6+ Merge Cap) FØR The Warden** (~8–13 t), Cave Wyrm ~8–12 t, **The Warden ~16–24 t aktiv sim-tid** (svarende til ~2–4 rigtige dage ved 30–60 min besøg).
+5. **Tone Gold MEGET ned (væk fra 65 mio. på 12 t):**
+   * Fladere `CURVE.goldGrowth` (ned mod `~1,18–1,22`), lavere Golden Mob-multiplikator (fx `×6–×8` i stedet for `×15`), evt. strammere Chest Gold, og nedskalerede Shop + Forge Gold-priser, så hele World 1 (24 t) lander i **~0,5–2 mio. Gold totalt** (Meadow 1–10 Gold/mob, Forest 12–50, Caves 60–250; top upgrades & Forge 6–8 i `5K–150K` Gold).
+6. **Early Scrolls & Mossy Burrow genspil:**
+   * Hæv tidlige Scrolls (Mossy Burrow første sejr `20` Scrolls + gode engangs-scrolls på Zone Bosser & Mine Bosser), så time 1–2 har rigeligt liv til Abilities (~70–100 Scrolls).
+   * **Mossy Burrow efter første sejr:** Gratis entré med cooldown (fx **15–20 min**, koster *ikke* en Dungeon Key, lav/ingen Scroll-farm på genspil), så man faktisk kan jage et guld-roll på *Traveler's Charm* uden at brænde værdifulde Sunken Crypt / Hollow Grove Keys.
+
+### G. Langsigtet dybde: Gold Shop, 9 Abilities (Scroll-unlocks) & Udvidet Mining (1. dec. 2026)
+*Besluttet efter 2. sim-rapport (24 t / 1,49 mio. Gold), hvor 50/51 shop-trin og alle 5 abilities blev maxet i World 1. Alle systemer skal have ægte prioritering i World 1 og rigeligt runway til World 2+:*
+
+1. **Gold Shop (6 sektioner, høje lofter 15–25 trin & stejl prisvækst fra trin 3+, kun ~25–40 % købt ved The Warden):**
+   * **Unlocks:** Elites & Golden Mobs (sænkede engangspriser, så Elites rammes ~25–40 min og Golden Mobs ~1,5–2 t).
+   * **Battle:** Stride, Recovery, Rest, Bounty, Sharpen, Toughen + **Boss Slayer** (`+Boss Damage`), **Fortify** (`+Hero Armor %`), **Keen Edge** (`+Crit`).
+   * **Dungeons & Loot** *(ny sektion)*: **Keysmith** (`+Key Drop Chance`), **Lucky Find** (`+Gear Drop Chance`), **Relic Polish** (`+minimums-roll %` gulv på Relics & Keystones).
+   * **Treasure:** Scout (`+Chest %`), Haul, Tracker + **Shard Hunter** (`+Shard Drop Chance`), **Chest Stash** (`+2 lagerpladser` pr. trin).
+   * **Mining:** 4 Gold-upgrades med højere lofter/stejl kurve.
+   * **Account / QoL** *(ny sektion)*: **Offline Cap** (`+30 min` pr. trin, 4 t → 12 t), **Quick Study** (`+Hero XP %`, lille/dyr).
+2. **Abilities (9 stk., ALLE låses op for Scrolls, max Lv 20 med stejl pris fra Lv 6+):**
+   * *Power Strike* er stadig gratis starter ved Mossy Burrow; alle øvrige **8 abilities låses op for Scrolls** i stigende pristrin (ikke længere låst bag zone-bosser).
+   * **4 nye Abilities** ud over de 5 eksisterende: **Execute** (`+skade` mod fjender under `35 % HP`), **Rush** (AFK Zone-farmer: hurtigere gå-tid/tempo efter drab — navngivet *Rush* for at undgå sammenfald med Keystonen *Momentum Strike*), **Iron Skin** (`+Armor` i `4 s` på cooldown), **Plunder** (`+Gold`/loot-utility ved aktivering/drab).
+3. **Mining (4 nye Ore-upgrades + Forge 7–10 strakt til World 2+):**
+   * **Nye Ore-upgrades:** **Pickaxe Crit** (`2×–3×` kritisk hak), **Double Ore** (chance for dobbelt Ore), **Barricade Breaker** (`+Mining Damage` mod Mine Bosses' 3-åre barrikader), **Gem Polish** (`+minimums-roll %` gulv på Gems / højere Geode-chance).
+   * **The Forge:** Forge 1–6 forbliver World 1's kerne (Socket ved Lv 3, `T5 → T7` ved Lv 6 før The Warden), mens **Forge 7–10** (`T7 → T10` ved Lv 10) skaleres markant stejlere ind i World 2+.

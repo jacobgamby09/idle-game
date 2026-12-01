@@ -6,13 +6,13 @@
 import { abilitiesUnlocked, gainScrolls } from './ability';
 import { atCap, xpBoost } from './ascension';
 import type { GameEvent } from './combat';
-import { CHEST, RARITIES, SHARDS, SHOP, ZONES, mobDef, xpMult, type MobDef, type RareKind, type ShardId, type SlotId } from './data';
+import { CHEST, LOOP2, RARITIES, SHARDS, SHOP, ZONES, mobDef, xpMult, type MobDef, type RareKind, type ShardId, type SlotId } from './data';
 import { addItems } from './gear';
 import { gainXp } from './hero';
 import { masteryBonus } from './mastery';
 import { rand } from './rng';
 import { chestSpeed } from './relics';
-import { goldMult } from './shop';
+import { goldMult, shardMult, stashSlots, studyMult } from './shop';
 import { autoFill } from './skills';
 import type { GameState, Hero } from './state';
 import { openMobs } from './zones';
@@ -37,7 +37,7 @@ export const chestsUnlocked = (s: GameState): boolean => chestsFound(s) > 0;
 export const chestsStored = (s: GameState): number => sum(s.chests.stock);
 /** Lagerets pladser på et Chest Level. */
 export const chestCapAt = (level: number): number => CHEST.cap + CHEST.capPer * (level - 1);
-export const chestCap = (s: GameState): number => chestCapAt(s.chests.level);
+export const chestCap = (s: GameState): number => chestCapAt(s.chests.level) + stashSlots(s);
 /** Hvor mange af kistens slots der er åbne på et Chest Level. */
 export const chestSlotsAt = (level: number): number => CHEST.slots.filter(l => level >= l).length;
 export const chestSlots = (s: GameState): number => chestSlotsAt(s.chests.level);
@@ -80,11 +80,22 @@ function gainChestXp(s: GameState, n: number): number {
 // ---------- kisten i banen ----------
 /** Timeren går hele tiden, også under 0, mens kisten venter på en helt i en zone. */
 export function tickChests(s: GameState, dt: number): void {
-  if (chestTuning.on) s.chests.timer -= dt * chestSpeed(s);
+  // I Core Loop 2.0 er der ingen timer: kisten er en chance pr. møde (chestChance).
+  if (chestTuning.on && !LOOP2.on) s.chests.timer -= dt * chestSpeed(s);
 }
+/** Om der står en kiste i en bane (eller er på vej ind). Der er højst én ad gangen. */
+export const chestInLane = (s: GameState): boolean => s.heroes.some(h => h.fight.next === CHEST_ENEMY || h.fight.enemy?.id === CHEST_ENEMY);
+/**
+ * Core Loop 2.0: chancen for, at det næste møde i en zone er en kiste. Scout i shoppen lægger til, og Grove Dew ganger den op,
+ * så kisterne følger tempoet: Stride, mount og to helte i zonerne giver flere.
+ */
+export const chestChance = (s: GameState): number =>
+  chestTuning.on && LOOP2.on ? (LOOP2.chest.chance + step('scout') * s.shop.scout) * chestSpeed(s) : 0;
+/** Core Loop 2.0: den allerførste kiste kommer med sikkerhed efter de første kills, så systemet viser sig tidligt. */
+export const firstChestDue = (s: GameState): boolean =>
+  chestTuning.on && LOOP2.on && !chestsUnlocked(s) && s.lifetime.kills >= LOOP2.chest.first;
 /** Om den næste helt, der går mod et møde i en zone, møder en kiste. Der er højst én kiste i banerne ad gangen. */
-export const chestDue = (s: GameState): boolean =>
-  chestTuning.on && s.chests.timer <= 0 && !s.heroes.some(h => h.fight.next === CHEST_ENEMY || h.fight.enemy?.id === CHEST_ENEMY);
+export const chestDue = (s: GameState): boolean => chestTuning.on && !LOOP2.on && s.chests.timer <= 0 && !chestInLane(s);
 
 /**
  * Helten har slået kisten op i banen: dens rarity rulles nu, og den lægges på lageret.
@@ -138,9 +149,9 @@ export const shardsFound = (s: GameState): number => sum(SHARDS.map(d => s.chest
  */
 export function shardDrops(s: GameState, h: Hero, m: MobDef, rare: RareKind | undefined, ev?: GameEvent[]): void {
   if (!chestTuning.on || !chestsUnlocked(s)) return;
-  const R = CHEST.rate;
+  const R = CHEST.rate, more = shardMult(s);
   const roll = (id: ShardId, chance: number): void => {
-    if (!(rand(s) < chance)) return;
+    if (!(rand(s) < chance * more)) return;
     findShard(s, id);
     ev?.push({ t: 'shard', hero: h.id, id });
   };
@@ -235,7 +246,7 @@ export const chestGoldUnit = (s: GameState): number =>
 /** XP for ét kill på heltens mob, med reglen for XP efter level og heltens ascension. Hero XP Shards måles i sådanne kills. */
 const heroXpUnit = (s: GameState, h: Hero): number => {
   const m = mobDef(h.target);
-  return m.xp * xpMult(h.level, m.level) * xpBoost(h) * (1 + masteryBonus(s).xp);
+  return m.xp * xpMult(h.level, m.level) * xpBoost(h) * (1 + masteryBonus(s).xp) * studyMult(s);
 };
 /** Hvor mange items en Gear Shard giver i en kiste med denne faktor. */
 const gearCount = (mult: number): number => Math.max(1, Math.round(CHEST.gear * mult));

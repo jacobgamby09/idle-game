@@ -1,5 +1,5 @@
 // Bindeleddet mellem kernen og UI'et: spillets tilstand, game loop, hændelser, gemning og offline-tid.
-import { CHEST, RARE, advance, chestTuning, cloneState, dungeonRunner, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, startOpening, STEP, toSave, type GameEvent, type GameState, type OfflineReport, type ShardId, type ZdId } from '../core/index';
+import { CHEST, LOOP2, RARE, advance, chestTuning, cloneState, dungeonRunner, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, startOpening, STEP, toSave, type GameEvent, type GameState, type OfflineReport, type ShardId, type ZdId } from '../core/index';
 import { duration } from './labels';
 import { TITLES, type Screen } from './screens';
 import { toast } from './toasts.svelte';
@@ -40,8 +40,13 @@ const boot = (() => {
 
 /** Spillets tilstand. $state gør den reaktiv, så UI'et følger med, når kernen ændrer den. */
 export const game = $state(boot?.state ?? newGame(newSeed()));
-// Et nyt spil starter i Endless Dungeon (se Opening.svelte). Åbningen kører, til spilleren har set beskeden.
-if (!game.dungeon.seen) startOpening(game);
+// Core Loop 2.0: et nyt spil starter direkte i Meadow. (Før startede det i The Spire: se Opening.svelte, som den gamle model stadig bruger.)
+function begin(s: GameState): void {
+  if (s.dungeon.seen) return;
+  if (LOOP2.on) s.dungeon.seen = true;
+  else startOpening(s);
+}
+begin(game);
 
 
 /** UI-tilstand: aktuel skærm, skærmen menuen blev åbnet fra, valgt helt (deles af Hero, Gear og Zones), mob-arket og test-hastighed. */
@@ -62,6 +67,8 @@ export const ui = $state({
   delve: null as { hero: string; id: ZdId } | null,
   /** Den Dungeon, skærmen Dungeons viser. */
   dungeon: 'crypt' as ZdId,
+  /** Den dybde, skærmen Mining viser (1 til 3). */
+  depth: 1,
   /** Hvilket af heltens to opsæt Abilities-skærmen viser: det til zoner og bosser eller det til dungeonen. */
   abilitySet: 'zones' as 'zones' | 'dungeon',
   /** Chest-skærmen: den valgte rarity (0 til 4), og den Shard, hvis ark er åbent (se chest/ShardSheet.svelte), eller null. */
@@ -83,8 +90,8 @@ export const saveInfo = $state({ at: 0, ok: true });
 export const away = $state({ report: null as OfflineReport | null });
 
 // Kun på udviklingsserveren: en dør ind til tilstanden, så sjældne ting (fx et mount) kan prøves i browseren.
-// `away.report` kan sættes for at se oversigten "While you were away" uden at vente.
-if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (globalThis as Record<string, unknown>).__warden = { game, mountTuning, chestTuning, chest: CHEST, rare: RARE, away };
+// `away.report` kan sættes for at se oversigten "While you were away" uden at vente, og `__warden.preview()` viser den for en time på en kopi af spillet.
+if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (globalThis as Record<string, unknown>).__warden = { game, mountTuning, chestTuning, chest: CHEST, rare: RARE, away, preview: () => { away.report = offlineProgress(cloneState(game), 3600); } };
 
 export const SPEEDS = [1, 4, 16] as const;
 
@@ -153,6 +160,7 @@ function catchUp(seconds: number): void {
   const r = offlineProgress(copy, seconds);
   Object.assign(game, copy);
   for (const f of r.unlocked) ui.fresh[f] = true;
+  if (r.unlocked.includes('mining')) ui.fresh.forge = true;
   if (r.recruits.length && ui.screen !== 'hero') ui.fresh.hero = true;
   if (r.trophies.length && ui.screen !== 'mastery' && ui.screen !== 'trophies') ui.fresh.mastery = true;
   if (r.mounts.length && ui.screen !== 'mounts') ui.fresh.mounts = true;
@@ -177,7 +185,7 @@ function catchUp(seconds: number): void {
 }
 
 /** Hændelser, der er værd at gemme med det samme, så de ikke kan gå tabt i de sidste sekunder før et gem. */
-const SAVE_ON = new Set<GameEvent['t']>(['bossWin', 'newTier', 'trophy', 'unlock', 'levelUp', 'mount', 'floorUnlock', 'recruit', 'dungeonEnd', 'mobOpen', 'chest', 'delve', 'key']);
+const SAVE_ON = new Set<GameEvent['t']>(['bossWin', 'newTier', 'trophy', 'unlock', 'levelUp', 'mount', 'floorUnlock', 'recruit', 'dungeonEnd', 'mobOpen', 'chest', 'delve', 'key', 'mineOpen', 'mineBoss']);
 
 /**
  * Starter game loop. Den tegner med requestAnimationFrame, og en reserve-timer holder spillet i gang, når der ikke tegnes.
@@ -236,7 +244,7 @@ export function startLoop(): () => void {
 /** Starter helt forfra. Det gamle gem bliver overskrevet. En skitse kan give sin egen tilstand at starte fra. */
 export function resetGame(state: GameState = newGame(newSeed())): void {
   Object.assign(game, state);
-  if (!game.dungeon.seen) startOpening(game);
+  begin(game);
   simulatedTo = Date.now();
   ui.screen = 'battle';
   ui.back = 'battle';
@@ -244,6 +252,8 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.mobSheet = null;
   ui.zone = null;
   ui.run = null;
+  ui.delve = null;
+  ui.depth = 1;
   ui.chest = { sel: 0, shard: null };
   ui.hold = { gold: 0, scrolls: 0 };
   ui.fresh = {};

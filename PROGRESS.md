@@ -5,22 +5,38 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** komplet World 1 High-Craft Pixel Art (Batch 1 til 4 — alle 68 assets inkl. 33 ikoner, dedikerede ridende Stag-sprites og playtest-rettelser; 28. nov. 2026, bygget ind af Gemini).
-- **Online:** version 69 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) med hele World 1-grafikken (Batch 1 til 4), nye kister og banen, der spiller færdig ved sejr.
-- **Git:** seneste commit er "Kister forfra med åbent låg, og banen fryser ikke midt i sejren" (28. nov. 2026), pushet til GitHub.
-- **Tests:** 298 består. `npm run check` og `npm run build` er grønne.
+- **Senest tilføjet:** Core Loop 2.0 er spillets model (1. dec. 2026): start i Meadow, Mossy Burrow, Mining, The Forge, en shop med seks sektioner og ni abilities.
+- **Online:** version 70 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) med Core Loop 2.0.
+- **Git:** seneste commit er "Core Loop 2.0 er spillets model" (1. dec. 2026), pushet til GitHub.
+- **Tests:** 326 består (28 for Core Loop 2.0). `npm run check` er grøn.
+- **Gemmet:** version 15. Et gem fra version 14 regnes om.
 
 ## Det kan spilles i dag
 
-- **Endless Dungeon:** spillet starter her. World 1 er 20 Floors, hvert en mini-dungeon på 10 kampe på ét liv, og rekorden åbner systemerne.
-- **Battle:** ét kort pr. helt med banen i pixel art, mob-ark og næste boss. Elites og Golden Mobs dukker op i banen, når de er købt.
-- **World 1:** Meadow, Forest og Caves med ni mobs, tre bosser og The Warden. Kills på én mob åbner den næste.
-- **Heroes:** to helte (Hero 2 fra Floor 12), én ad gangen på skærmen, level med et loft, skill points, stjerner og ascension pr. helt.
-- **Gear:** fire slots som spor med merge, fælles for alle helte.
-- **Systemer:** Chests med Shards, Abilities med Scrolls, Gold-shop med engangskøb (Unlocks), Mastery med trophy board, Bounties med perks og mounts (Stag).
+- **Battle:** spillet starter i Meadow. Ét kort pr. helt med banen, mob-ark og næste boss. Elites og Golden Mobs dukker op, når de er købt, og en helt i minen ses på sit kort.
+- **World 1:** Meadow, Forest og Caves med ni mobs, tre bosser og The Warden. Kills på én mob åbner den næste. Ca. 17 timer til The Warden i simulatoren.
+- **Dungeons:** Mossy Burrow (gratis, med pause) åbner Abilities og Mining. Sunken Crypt, Hollow Grove og Wyrm's Vault koster Keys. Relics og Keystones har et roll, og kun det bedste gemmes.
+- **Mining og The Forge:** en helt hakker på årer med kontoens Mining-tal. Ore køber opgraderinger og Forge Levels (stærkere gear, Gem Sockets og loftet for merge), og tre Mine Bosser står bag barrikader. Copper Crusher giver Hero 2.
+- **Heroes:** to helte, level med et loft, skill points, stjerner, ascension pr. helt og Total Ascensions for hele kontoen.
+- **Gear:** fire slots som spor med merge, fælles for alle helte. Loftet er T5, til The Forge løfter det.
+- **Systemer:** Gold-shop med seks sektioner, ni abilities for Scrolls (loft 20), Chests med Shards, Mastery med trophy board og mounts (Stag).
 - **Rundt om:** gem og offline-tid, unlock-kort, Wiki, Stats og Options.
+- **Lagt på hylden:** The Spire og Bounties.
 
 ## Log
+
+### 1. dec. 2026
+- **Core Loop 2.0 er bygget ind i spillet:** et nyt spil starter i Meadow, The Spire og Bounties er ude af menuen, og Mining og The Forge er nye skærme. En helt i minen og en Mine Boss-kamp ses i banen på Battle. Dungeons har Mossy Burrow og viser rolls i perfektionens farve. Ascension viser Total Ascensions, og Gear viser loftet for merge. Geminis Batch 5A (minen, årer, Mine Bosser, Gems og fire ability-ikoner) er koblet på.
+- **Shop med seks sektioner og 402 trin:** Unlocks, Battle, Dungeons & Loot, Treasure, Mining og Account, med ti nye upgrades (Boss Slayer, Fortify, Keen Edge, Keysmith, Lucky Find, Relic Polish, Shard Hunter, Chest Stash, Offline Cap og Quick Study) og høje lofter. Ca. en tredjedel er købt, når The Warden falder.
+- **Ni abilities, alle for Scrolls, loft 20:** Execute, Rush, Iron Skin og Plunder er nye, og bosserne giver ikke længere abilities. Fra level 6 er hvert level stejlt dyrere.
+- **Mining udvidet:** Pickaxe Crit, Double Ore, Barricade Breaker og Gem Polish, og Forge 7 til 10 er strakt ind i World 2.
+- **Gemmets version 15,** "While you were away" med Mining og rolls, og wikien med artiklerne Mining og The Forge and Gems.
+- **Version 70** er lagt online.
+- **Tjek-sim på 12 seeds:** The Warden efter 17 t 05, 33 % af shoppen købt, abilities på Lv 7 til 8, Elites efter 32 min, Golden Mobs efter 1 t 59 og 1,3 mio. Gold på 24 timer.
+- **Core Loop 2.0, anden runde (stadig bag den slukkede kontakt):** Hero 2 kommer fra Copper Crusher, så Mining starter med én helt. Total Ascensions giver hele kontoen +5 % styrke og +5 % Mining-skade pr. ascension. World 1 er strakt fra ca. 3,5 til ca. 18 timers aktivt spil med en jævn stige af mobs, et første loft på Lv 20 og sjældnere ascensions. Gold er skåret fra 65 mio. på 12 timer til ca. 1,5 mio. på 24. Mossy Burrow er gratis med 20 minutters pause, og de første bosser giver flere Scrolls. Målt på 12 seeds à 24 timer med fem strategier for Hero 2 og ved besøg hver halve time.
+
+### 30. nov. 2026
+- **Core Loop 2.0 i kernen, bag en slukket kontakt:** ny unlock-stige uden The Spire (Shop efter de første kills, Abilities, Hero 2 og Mining fra Mossy Burrow, Ascension fra Meadow Brute), kister som en chance pr. møde, Roll Ranges med Auto-Keep Best på Relics og Keystones, og Mining som kontoens mini-incremental: årer, Ore, opgraderinger for Ore og Gold, The Forge (Forge Level pr. gear-slot, Gem Sockets og loftet for merge), Gems og tre dybder med hver sin Mine Boss bag en barrikade (`loop2.ts`, `forge.ts`, `mining.ts`). Simulatoren har fået `--loop2` og en bot, der bruger minen. Spillet er uændret, til tallene er godkendt.
 
 ### 28. nov. 2026
 - **Version 69:** alle fem kister er tegnet om lige forfra, både lukket og åben, og låget skifter til det åbne, når kisten åbnes. Banen frøs før efter 0,9 s ved en sejr i The Spire, i Dungeons og i åbningen, midt i mønter, XP og LEVEL UP. Nu spiller animationerne færdig, før banen falder til ro (`laneBusy` i `lane.ts`). Bygget af Gemini efter Jacobs test på telefonen.
@@ -179,6 +195,8 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## På vej
 
+- **Core Loop 2.0 skal spilles:** Jacob laver et reset på telefonen og spiller version 70 fra start. Åbent er, om 17 timer til The Warden er rigtigt, og om rolls og Scrolls kommer for hurtigt.
+- **Batch 5B (Gemini):** egne billeder til Mossy Burrow og Mossback.
 - **Balance-runde efter Sprint 1:** bosserne falder ca. en halv time tidligere med Relics, Keys ligger over målet sent (12 til 15 i timen), fordi Overkill Echo fordobler farmingen, og Scrolls stiger med halvdelen efter The Warden. Jacob spiller det først.
 - **Sprint 2 og frem** (Jacobs plan, `docs/gemini-brainstorm.md`, afsnit 9): Zone Booster Packs, Companions, og Mining med Gear Slot Tiers.
 - **The Chest & Shards, Fase 2:** Shard Ranks (ofre Shards for at opgradere en Shard), nye Shards (Amplifier, Luck) og perken Keep Best Chests. Ikke designet færdigt.

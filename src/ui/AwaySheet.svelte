@@ -2,10 +2,10 @@
   // "While you were away": oversigten over, hvad heltene nåede, mens spillet var lukket eller skjult.
   // Den vises efter mindst fem minutters fravær og ligger over skærmen, til den lukkes.
   // Linjerne med det nye er links: et tryk lukker oversigten og åbner skærmen, hvor det bor (i stedet for et unlock-kort pr. linje).
-  import { KEYSTONES, RARITIES, RELICS, SHARDS, ZDUNGEONS, bossDef, fmt, masteryDef, mobDef, mountDef, offlineCap, zoneDef, type OfflineReport } from '../core/index';
+  import { KEYSTONES, LOOP2, ORES, RARITIES, RELICS, SHARDS, ZDUNGEONS, bossDef, fmt, masteryDef, mobDef, mountDef, offlineCap, zoneDef, type OfflineReport } from '../core/index';
   import { game, go } from './game.svelte';
   import Icon from './Icon.svelte';
-  import { RARITY_COLOR, duration, itemName, masteryTierName, slotDef, tierClass } from './labels';
+  import { RARITY_COLOR, duration, itemName, masteryTierName, rollPct, slotDef, tierClass } from './labels';
   import { TITLES, type Screen } from './screens';
 
   let { report, onclose }: { report: OfflineReport; onclose: () => void } = $props();
@@ -15,8 +15,14 @@
   const news = $derived<{ kind: string; label: string; text: string; to?: Screen }[]>([
     ...(report.record.to > report.record.from ? [{ kind: 'new', label: 'The Spire', text: `Floor ${report.record.from} → ${report.record.to}`, to: 'dungeon' as const }] : []),
     // Det sjældne fra Dungeons står først: en Keystone og Relics, der blev fundet på Auto-Repeat.
-    ...report.delves.keystones.map(id => ({ kind: 'trophy', label: 'Keystone', text: KEYSTONES.find(k => k.id === id)!.name, to: 'dungeons' as const })),
-    ...report.delves.relics.map(r => ({ kind: 'trophy', label: r.from ? 'Relic' : 'Relic found', text: `${RELICS.find(x => x.id === r.id)!.name} · Lv ${r.from ? `${r.from} → ` : ''}${r.to}`, to: 'dungeons' as const })),
+    // I Core Loop 2.0 har de et roll: et nyt fund og et bedre roll står her, med kvaliteten før og efter.
+    ...(LOOP2.on ? report.rolls.map(r => {
+      const k = KEYSTONES.find(x => x.id === r.id), name = k ? k.name : RELICS.find(x => x.id === r.id)!.name;
+      return { kind: 'trophy', label: r.from < 0 ? (k ? 'Keystone' : 'Relic found') : 'Better roll', text: `${name} · ${r.from >= 0 ? `${rollPct(r.from)} → ` : ''}${rollPct(r.to)}`, to: 'dungeons' as const };
+    }) : [
+      ...report.delves.keystones.map(id => ({ kind: 'trophy', label: 'Keystone', text: KEYSTONES.find(k => k.id === id)!.name, to: 'dungeons' as const })),
+      ...report.delves.relics.map(r => ({ kind: 'trophy', label: r.from ? 'Relic' : 'Relic found', text: `${RELICS.find(x => x.id === r.id)!.name} · Lv ${r.from ? `${r.from} → ` : ''}${r.to}`, to: 'dungeons' as const })),
+    ]),
     ...report.recruits.map(id => ({ kind: 'new', label: 'New hero', text: game.heroes.find(h => h.id === id)?.name ?? 'Hero', to: 'hero' as const })),
     ...(report.bounties ? [{ kind: 'new', label: 'Bounties', text: `${report.bounties} ready to claim`, to: 'bounties' as const }] : []),
     ...report.mounts.map(m => ({ kind: 'trophy', label: m.from ? 'Mount' : 'Mount found', text: m.from ? `${mountDef(m.id).name} · Lv ${m.from} → ${m.to}` : mountDef(m.id).name + (m.to > 1 ? ` · Lv ${m.to}` : ''), to: 'mounts' as const })),
@@ -49,6 +55,11 @@
       ...(report.delves.won > 0 || report.delves.keys > 0 || report.delves.lost > 0 ? [{
         kind: 'delve', label: 'Dungeons', main: report.delves.won > 0 ? `${fmt(report.delves.won)} ${report.delves.won === 1 ? 'run' : 'runs'}` : `+${fmt(report.delves.keys)} ${report.delves.keys === 1 ? 'Key' : 'Keys'}`,
         sub: [parts(ZDUNGEONS.map(d => [report.delves.by[d.id], d.name] as [number, string])), report.delves.won > 0 && report.delves.keys > 0 ? `+${fmt(report.delves.keys)} Keys` : '', report.delves.lost > 0 ? 'Auto-Repeat stopped' : ''].filter(Boolean).join(' · '), to: 'dungeons' as Screen,
+      }] : []),
+      // Minen: årer og Ore pr. slags, og Gems (dem, der var bedre end dem, man havde).
+      ...(report.mine.veins > 0 ? [{
+        kind: 'mine', label: 'Mining', main: `${fmt(report.mine.veins)} ${report.mine.veins === 1 ? 'vein' : 'veins'}`,
+        sub: [parts(ORES.map((o, i) => [report.mine.ore[i] ?? 0, o.name] as [number, string])), report.mine.gems > 0 ? `${report.mine.gems} ${report.mine.gems === 1 ? 'Gem' : 'Gems'}${report.mine.kept > 0 ? ` (${report.mine.kept} kept)` : ''}` : ''].filter(Boolean).join(' · '), to: 'mining' as Screen,
       }] : []),
       ...(report.elites.n > 0 ? [{ kind: 'elite', label: 'Elites', main: fmt(report.elites.n), sub: `+${fmt(report.elites.drops)} ${report.elites.drops === 1 ? 'drop' : 'drops'}` }] : []),
       ...(report.goldens.n > 0 ? [{ kind: 'golden', label: 'Golden Mobs', main: fmt(report.goldens.n), sub: `+${fmt(report.goldens.gold)} Gold` }] : []),

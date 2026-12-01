@@ -1,10 +1,11 @@
 import { fillSlots } from './ability';
 import { ASCENSION, CRIT, HERO_BASE, HERO_NAMES, SKILLS, STAR, levelCap, levelMult, xpToNext, type SkillId } from './data';
 import { ascensionPower } from './ascension';
+import { accountPower, gemBonus } from './forge';
 import { slotStat } from './gear';
 import { masteryBonus } from './mastery';
 import { mountCharge, mountPower, seatMounts } from './mount';
-import { damageMult, healthMult } from './shop';
+import { armorMult, critBonus, damageMult, healthMult, lootBonus } from './shop';
 import { newHero, type GameState, type Hero } from './state';
 
 export interface HeroStats {
@@ -23,6 +24,10 @@ export interface HeroStats {
   pierce: number;
   /** Charge: hvad det første slag i hver kamp ganges med. 1 uden mount. */
   charge: number;
+  /** Leech: andel af heltens skade, den heler sig selv med (Emerald). */
+  leech: number;
+  /** Ability power: tillæg til det, heltens abilities gør (Sapphire). 0,05 er +5 %. */
+  ap: number;
 }
 
 const STEP = Object.fromEntries(SKILLS.map(k => [k.id, k.step])) as Record<SkillId, number>;
@@ -38,18 +43,23 @@ export function heroStats(s: GameState, h: Hero): HeroStats {
   const st = h.stars;
   // Ascensionen er heltens egen: hvert level ganger dens Damage og Health.
   const asc = ascensionPower(h);
+  // Total Ascensions (Core Loop 2.0) er kontoens: alle heltes ascensions tilsammen løfter alle heltes Damage og Health.
+  const acct = accountPower(s);
   return {
-    damage: (HERO_BASE.damage + slotStat(s, 'weapon')) * mult * (1 + STEP.might * t.might + STAR.might.value * st.might) * asc * (1 + m.damage + m.power) * damageMult(s) * mount,
-    maxHp: (HERO_BASE.health + slotStat(s, 'armor')) * mult * (1 + STEP.vigor * t.vigor + STAR.vigor.value * st.vigor) * asc * (1 + m.health + m.power) * healthMult(s) * mount,
+    damage: (HERO_BASE.damage + slotStat(s, 'weapon')) * mult * (1 + STEP.might * t.might + STAR.might.value * st.might) * asc * (1 + m.damage + m.power) * damageMult(s) * mount * acct,
+    maxHp: (HERO_BASE.health + slotStat(s, 'armor')) * mult * (1 + STEP.vigor * t.vigor + STAR.vigor.value * st.vigor) * asc * (1 + m.health + m.power) * healthMult(s) * mount * acct,
     // Level giver ikke attack speed. Den kommer fra amuletten, Haste og mastery som faste tillæg.
     speed: HERO_BASE.speed + slotStat(s, 'amulet') + STEP.haste * t.haste + STAR.haste.value * st.haste + m.speed,
-    lootMult: 1 + STEP.fortune * t.fortune + STAR.fortune.value * st.fortune + m.loot,
-    // Heltens Armor: Shield ganget op af level, heltens ascension og mastery. Shop, skill points og mount rører den ikke.
-    block: slotStat(s, 'shield') * mult * (ASCENSION.armor ? asc : 1) * (1 + m.block),
-    critChance: CRIT.chance + STEP.precision * t.precision + STAR.precision.value * st.precision,
-    critMult: CRIT.mult + STEP.ferocity * t.ferocity + STAR.ferocity.value * st.ferocity,
+    lootMult: 1 + STEP.fortune * t.fortune + STAR.fortune.value * st.fortune + m.loot + lootBonus(s),
+    // Heltens Armor: Shield ganget op af level, heltens ascension og mastery. Skill points og mount rører den ikke, og i shoppen kun Fortify (Core Loop 2.0).
+    block: slotStat(s, 'shield') * mult * (ASCENSION.armor ? asc : 1) * (1 + m.block) * armorMult(s),
+    // Gems fra minen (Core Loop 2.0) lægger til crit og giver Leech og Ability power. Uden et Socket er de 0.
+    critChance: CRIT.chance + STEP.precision * t.precision + STAR.precision.value * st.precision + gemBonus(s, 'topaz') + critBonus(s),
+    critMult: CRIT.mult + STEP.ferocity * t.ferocity + STAR.ferocity.value * st.ferocity + gemBonus(s, 'ruby'),
     pierce: Math.min(1, m.pierce),
     charge: mountCharge(s, h),
+    leech: gemBonus(s, 'emerald'),
+    ap: gemBonus(s, 'sapphire'),
   };
 }
 

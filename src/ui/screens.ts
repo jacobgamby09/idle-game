@@ -1,10 +1,12 @@
-export type Screen = 'battle' | 'menu' | 'dungeon' | 'gear' | 'hero' | 'shop' | 'ascension' | 'mastery' | 'trophies' | 'mounts' | 'bounties' | 'abilities' | 'chests' | 'dungeons' | 'zones' | 'stats' | 'wiki' | 'options' | 'logs';
+export type Screen = 'battle' | 'menu' | 'dungeon' | 'gear' | 'hero' | 'shop' | 'ascension' | 'mastery' | 'trophies' | 'mounts' | 'bounties' | 'abilities' | 'chests' | 'dungeons' | 'mining' | 'forge' | 'zones' | 'stats' | 'wiki' | 'options' | 'logs';
 
 export const TITLES: Record<Screen, string> = {
   battle: 'Battle',
   menu: 'Menu',
   dungeon: 'The Spire',
   dungeons: 'Dungeons',
+  mining: 'Mining',
+  forge: 'The Forge',
   gear: 'Gear',
   hero: 'Heroes',
   shop: 'Shop',

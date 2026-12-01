@@ -35,7 +35,7 @@ describe('Gold-shop', () => {
     // Treasure er først åben, når en kiste er fundet, og engangskøbene viser sig, når Abilities er åbne.
     s.lifetime.chests = 1;
     s.dungeon.record = unlockFloor('abilities');
-    for (const d of SHOP) {
+    for (const d of SHOP.filter(x => !x.loop2)) {
       max(s, d.id);
       expect(s.shop[d.id]).toBe(d.max);
       expect(shopMaxed(s, d.id)).toBe(true);

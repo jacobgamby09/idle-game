@@ -7,9 +7,10 @@
 // En Keystone sidder i heltens ene Keystone-slot og har én helt ad gangen, som et mount. Slottet findes, når den første Keystone er fundet.
 // Lootet og selve kampen ligger i combat.ts (startDelve, delveWin, endDelve), tallene i ZD, ZDUNGEONS, RELICS og KEYSTONES i data.ts, og Relics' virkning i relics.ts.
 import { endDelve, startDelve } from './combat';
-import { ZD, ZDUNGEONS, resetZd, zdDef, zdEnemyId, type KeystoneId, type ZdId } from './data';
+import { ZD, ZDUNGEONS, bossDef, mobDef, resetZd, zdDef, zdEnemyId, zdRoomCount, type KeystoneId, type ZdId } from './data';
 import { runClear } from './dungeon';
 import { isMountEnemy } from './mount';
+import { zdOpenFor } from './relics';
 import { walkTime } from './shop';
 import type { GameEvent } from './combat';
 import type { GameState, Hero } from './state';
@@ -21,7 +22,16 @@ export function setZoneDungeons(on: boolean): void {
 }
 
 /** Om en Dungeon er åben: zonens boss er faldet. */
-export const zdOpen = (s: GameState, id: ZdId): boolean => ZD.on && !!s.defeated[zdDef(id).opens];
+export const zdOpen = (s: GameState, id: ZdId): boolean => zdOpenFor(s, zdDef(id));
+/** Om et run i Dungeonen er gratis: intro-dungeonen koster aldrig en Key. */
+export const zdFree = (id: ZdId): boolean => !!zdDef(id).free;
+/** Sekunder, til Dungeonen kan køres igen (intro-dungeonen har en pause efter en sejr). 0, når den er klar. */
+export const zdWait = (s: GameState, id: ZdId): number => Math.max(0, (s.zd.cool[id] ?? 0) - s.time);
+/** Navnet på det, der åbner en Dungeon: zonens boss, eller (intro-dungeonen) den mob, der skal være åben. */
+export function zdGateName(id: ZdId): string {
+  const d = zdDef(id);
+  return d.opens ? bossDef(d.opens).name : d.mob ? mobDef(d.mob).name : '';
+}
 /** Om der er en Dungeon åben (så dropper Keys i zonerne). */
 export const zdAnyOpen = (s: GameState): boolean => ZDUNGEONS.some(d => zdOpen(s, d.id));
 /** Sejre i en Dungeon. */
@@ -30,7 +40,7 @@ export const zdWins = (s: GameState, id: ZdId): number => s.zd.wins[id] ?? 0;
 export const autoOpen = (s: GameState, id: ZdId): boolean => zdOpen(s, id) && zdWins(s, id) >= 1;
 
 /** Fjenderne i et run, rum for rum, med bossen sidst. */
-export const zdRooms = (id: ZdId): string[] => Array.from({ length: ZD.rooms + 1 }, (_, i) => zdEnemyId(id, i + 1));
+export const zdRooms = (id: ZdId): string[] => Array.from({ length: zdRoomCount(id) + 1 }, (_, i) => zdEnemyId(id, i + 1));
 /** Hvordan helten står til at klare et run, regnet uden tilfældighed: de rum, den klarer, og andelen af dens liv bagefter (negativ, når den falder). */
 export const zdClear = (s: GameState, h: Hero, id: ZdId): { rooms: number; left: number } => runClear(s, h, zdRooms(id));
 
@@ -39,7 +49,8 @@ export function canEnterDelve(s: GameState, h: Hero, id: ZdId): boolean {
   const f = h.fight;
   if (!zdOpen(s, id) || f.mode !== 'farm' || f.phase === 'dead') return false;
   if ((f.next && isMountEnemy(f.next)) || (f.enemy && isMountEnemy(f.enemy.id))) return false;
-  return s.zd.keys > s.heroes.filter(x => x.fight.delve).length;
+  if (zdFree(id)) return zdWait(s, id) <= 0;
+  return s.zd.keys > s.heroes.filter(x => x.fight.delve && !zdFree(x.fight.delve)).length;
 }
 /** Starter et run. */
 export const enterDelve = (s: GameState, h: Hero, id: ZdId): boolean => canEnterDelve(s, h, id) && startDelve(s, h, id);
