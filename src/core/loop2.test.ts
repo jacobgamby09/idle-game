@@ -11,7 +11,7 @@ import {
   ABILITIES, ABILITY, MINE_UPS, abilityCost, abilityList, abilityMaxLevel, abilityRun, armorMult, bossDamageMult, canBuyShop, chestCap, doubleOre, estimate, executeDmg, gemFloor,
   grantAbility, keyMult, mineCrit, mineHit, offlineCap, powerMult, rollFloor, rollQuality, shardMult, shopSectionOpen, shopShown, shopStep, shopSteps, studyMult, syncAbilities,
   upgradeAbility, wallMult, OFFLINE_CAP,
-  SAVE_VERSION, cloneState, fromSave, toSave, PERKS, offlineProgress,
+  SAVE_VERSION, cloneState, fromSave, toSave, PERKS, offlineProgress, canChallenge, challenge, reqProgress, setTarget,
   type GameEvent, type GameState, type Hero,
 } from './index';
 
@@ -410,6 +410,64 @@ describe('Mining og The Forge', () => {
     const before = s.mine.veins[0]!;
     for (let t = 0; t < 60; t += 0.05) advance(s, 0.05, 0.05);
     expect(s.mine.veins[0]).toBeGreaterThan(before);
+  });
+
+  it('sender en helt, der hakker på årer, direkte til en mob, men ikke midt i et forsøg mod en Mine Boss', () => {
+    const { s, h } = mining();
+    expect(sendToMine(s, h, 1)).toBe(true);
+    play(s, () => (s.mine.veins[0] ?? 0) < 1);
+    // Direkte til en anden mob, uden Recall først: helten forlader minen og går mod mobben.
+    expect(setTarget(s, h, 'wolf')).toBe(true);
+    expect(h.fight).toMatchObject({ mode: 'farm', phase: 'walk', enemy: null, next: null, boss: null });
+    expect(h.mine).toBe(0);
+    expect(h.target).toBe('wolf');
+    const kills = s.kills.wolf ?? 0;
+    play(s, () => (s.kills.wolf ?? 0) === kills, [], 120);
+    expect(s.kills.wolf).toBeGreaterThan(kills);
+    expect(h.fight.mode).toBe('farm');
+    // Også til den mob, helten stod på, før den gik i minen.
+    expect(sendToMine(s, h, 1)).toBe(true);
+    expect(setTarget(s, h, 'wolf')).toBe(true);
+    expect(h.fight.mode).toBe('farm');
+    expect(h.mine).toBe(0);
+    // En mob, der ikke er åben, flytter ingen ud af minen.
+    expect(sendToMine(s, h, 1)).toBe(true);
+    expect(setTarget(s, h, 'spider')).toBe(false);
+    expect(h.fight.mode).toBe('mine');
+    // Midt i et forsøg mod en Mine Boss kan helten ikke sendes.
+    s.mine.veins[0] = depthDef(1).veins;
+    expect(challengeMineBoss(s, h, 1)).toBe(true);
+    expect(setTarget(s, h, 'slime')).toBe(false);
+    expect(h.fight).toMatchObject({ mode: 'mine', boss: depthDef(1).boss.id });
+    expect(h.target).toBe('wolf');
+  });
+
+  it('lader en helt, der hakker på årer, udfordre en zone-boss direkte, og sender den tilbage til årerne bagefter', () => {
+    const { s, h } = mining();
+    const boss = BOSSES[0]!.id;
+    for (const r of reqProgress(s, boss)) s.kills[r.mob] = r.need;
+    expect(sendToMine(s, h, 1)).toBe(true);
+    play(s, () => (s.mine.veins[0] ?? 0) < 1);
+    expect(canChallenge(s, h, boss)).toBe(true);
+    expect(challenge(s, h, boss)).toBe(true);
+    expect(h.fight).toMatchObject({ mode: 'boss', boss, next: null });
+    expect(h.fight.enemy?.id).toBe(boss);
+    // Imens kan den hverken sendes til en mob eller udfordre igen.
+    expect(setTarget(s, h, 'wolf')).toBe(false);
+    expect(canChallenge(s, h, boss)).toBe(false);
+    play(s, () => h.fight.mode === 'boss');
+    // Vundet eller tabt: helten står i minen igen og hakker videre.
+    expect(h.fight.mode).toBe('mine');
+    expect(h.fight.boss).toBe(null);
+    expect(h.mine).toBe(1);
+    const before = s.mine.veins[0]!;
+    for (let t = 0; t < 60; t += 0.05) advance(s, 0.05, 0.05);
+    expect(s.mine.veins[0]).toBeGreaterThan(before);
+    // Et forsøg mod en Mine Boss kan ikke forlades for en zone-boss.
+    delete s.defeated[boss];
+    s.mine.veins[0] = depthDef(1).veins;
+    expect(challengeMineBoss(s, h, 1)).toBe(true);
+    expect(canChallenge(s, h, boss)).toBe(false);
   });
 
   it('har tre dybder med hver sin Ore og en boss, der bliver stærkere', () => {

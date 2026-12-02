@@ -131,7 +131,7 @@ export const ARTICLES: readonly Article[] = [
         ['Walk to the next enemy', `${(TEMPO.walk - shopEffect('stride', g.shop.stride)).toFixed(1)} s`],
         ['Health restored on the way', pct(walkHeal(g))],
       ] },
-      { p: `**Milestones.** The first time a run on a mob reaches ${RUNS.milestones.at.map(a => `${a}/${RUNS.len}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}, it pays Gold worth ${RUNS.milestones.gold.join(', ').replace(/, ([^,]*)$/, ' and $1')} kills on that mob and one sure gear drop from it. Each mob pays each milestone once. The small diamonds under the run bar on Battle fill in as they are collected.` },
+      { p: `**Milestones.** The first time a run on a mob reaches ${RUNS.milestones.at.map(a => `${a}/${RUNS.len}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}, it pays Gold worth ${RUNS.milestones.gold.join(', ').replace(/, ([^,]*)$/, ' and $1')} kills on that mob and one sure gear drop from it. Each mob pays each milestone once. The small diamonds under the run bar on Overview fill in as they are collected.` },
       { p: `**Clear Bonus.** Every ${RUNS.len}/${RUNS.len} gives Gold worth ${RUNS.clear.gold} kills on the mob at its highest level, and one sure gear drop from the mob.${ZDUNGEONS.some(d => !d.free && zdOpen(g, d.id)) ? ` While a Dungeon that costs a Key is open, it also has a ${pct(RUNS.clear.key * keyMult(g))} chance of a Key.` : ''}` },
       { p: `The furthest a mob has been taken in one run is remembered, for example "Best 12/${RUNS.len}". A hero sent to another mob starts a new run there with the Health it has: only a clear and a death give full Health. Every hit lands within ${pct(DAMAGE_SPREAD)} above or below its number.` },
       when(g.shop.vanguard > 0, { p: `**Vanguard** gives a shield of ${pct(shopEffect('vanguard', g.shop.vanguard))} of the hero's Health at the start of a run. It takes the hits first.` }),
@@ -531,7 +531,7 @@ export const ARTICLES: readonly Article[] = [
         when(keyed, { p: `The Dungeons screen keeps a **collection** for each Dungeon. With every unique drop of a zone's Dungeon found, ${pct(ZD.collection)} more Keys drop in that zone.` }),
         { p: `Win a Dungeon once and **Auto-Repeat** opens for it. It is a standing order: the hero goes in between two runs whenever it can (a Key, or ${BURROW.name} being rested), also while you are away, and goes back to its mob in between. If the hero dies inside, the order stops.` },
         when(shut.length > 0, { p: `${shut.length === 1 ? 'One more Dungeon opens' : `${shut.length} more Dungeons open`} when ${join(shut.map(d => zdGateName(d.id)))} ${shut.length === 1 ? 'falls' : 'fall'}.` }),
-        { p: 'A run you start yourself takes over the screen until it is over. A run on Auto-Repeat plays on the hero\'s card on Battle.' },
+        { p: 'A run you start yourself takes over the screen until it is over. A run on Auto-Repeat plays on the hero\'s card on Overview.' },
       );
     },
   },
@@ -544,6 +544,7 @@ export const ARTICLES: readonly Article[] = [
       return only<Block>(
         { p: 'A hero can be sent into **the mine** instead of a zone. There it breaks one vein after another, and every vein gives Ore the moment it breaks.' },
         { p: 'Mining uses **the account\'s numbers**, not the hero\'s: any hero mines equally well, and a hero earns no XP in the mine. Sending a hero down is a choice between Ore and everything the zones give.' },
+        { p: 'A hero in the mine can be sent **straight to a mob** from Zones, and can challenge a zone boss from there. After a boss attempt, won or lost, it goes back to its vein. Only an attempt on a Mine Boss cannot be left.' },
         { head: 'Your mining numbers', rows: [
           ['Damage per swing', fmt(mineDamage(g))],
           ['Swings per second', mineSpeed(g).toFixed(2)],

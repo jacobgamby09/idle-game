@@ -3,6 +3,7 @@
   const PATHS = {
     grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
     battle: '<path d="M4 4l11 11M12 18l6-6M16 16l3.5 3.5"/><path d="M20 4L9 15M6 12l6 6M8 16l-3.5 3.5"/>',
+    overview: '<rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M7 7.5h5M7 16.5h5"/>',
     coin: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5h4a1.5 1.5 0 0 1 0 3h-3"/>',
     lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     key: '<circle cx="8" cy="8" r="4"/><path d="M11 11l9 9M16 16l2.5-2.5M13.5 13.5l2-2"/>',

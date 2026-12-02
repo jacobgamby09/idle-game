@@ -1,7 +1,7 @@
 export type Screen = 'battle' | 'menu' | 'dungeon' | 'gear' | 'hero' | 'shop' | 'ascension' | 'mastery' | 'trophies' | 'mounts' | 'bounties' | 'abilities' | 'chests' | 'dungeons' | 'mining' | 'forge' | 'zones' | 'stats' | 'wiki' | 'options' | 'logs';
 
 export const TITLES: Record<Screen, string> = {
-  battle: 'Battle',
+  battle: 'Overview',
   menu: 'Menu',
   dungeon: 'The Spire',
   dungeons: 'Dungeons',

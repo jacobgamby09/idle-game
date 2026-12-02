@@ -730,7 +730,8 @@ function bossWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
   }
   // 20-mobs runs: en boss kan åbne heltenes næste slot til abilities (RUNS.slots). Det fyldes, hvis en ability står ledig.
   if (RUNS.on && first) for (const x of s.heroes) fillSlots(s, x);
-  f.mode = 'farm';
+  // En helt, der kom fra minen, går tilbage til sin åre (som efter et forsøg mod en Mine Boss).
+  f.mode = h.mine > 0 ? 'mine' : 'farm';
   f.boss = null;
   f.run = 0;
   walk(s, h, ev);
@@ -751,9 +752,10 @@ function die(s: GameState, h: Hero, ev?: GameEvent[]): void {
   if (f.delve) endDelve(s, h, ev);
   else if (f.mode === 'dungeon') endAttempt(s, h, ev);
   // Et forsøg mod en Mine Boss er slut. En helt, der er sendt i minen, bliver der og miner videre, når den er på benene igen.
+  // Det samme gælder et bossforsøg, helten gik til direkte fra minen.
   const mining = f.mode === 'mine';
   if (mining) mineBossLose(s, h, ev);
-  f.mode = mining && h.mine > 0 ? 'mine' : 'farm';
+  f.mode = (mining || f.mode === 'boss') && h.mine > 0 ? 'mine' : 'farm';
   f.boss = null;
   f.hp = 0;
   f.enemy = null;

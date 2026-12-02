@@ -35,7 +35,7 @@
 </script>
 
 <div class="view-in">
-  <div class="shead"><h1>Mastery</h1><span class="sub">Permanent</span></div>
+  <div class="shead"><h1>Mastery</h1><span class="sub">Upgrades</span></div>
   <MasteryTabs />
 
   <section class="board">

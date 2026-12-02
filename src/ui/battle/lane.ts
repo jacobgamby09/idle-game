@@ -75,6 +75,16 @@ export function laneFx(heroId: string): LaneFx {
   return f;
 }
 
+/**
+ * Helte, hvis bane står stille på et slutbillede (et Dungeon-run, der er slut, men stadig fylder skærmen): kernen har allerede
+ * sendt helten videre til sin mob, og hændelserne fra den nye kamp må ikke blive til effekter i Dungeonens bane.
+ */
+const muted = new Set<string>();
+export function laneMute(heroId: string, on: boolean): void {
+  if (on) muted.add(heroId);
+  else muted.delete(heroId);
+}
+
 /** Smider alle effekter væk, fx efter et spring i tid eller en nulstilling. */
 export function resetFx(): void {
   fxs.clear();
@@ -117,6 +127,7 @@ let newTier: string | null = null;
 export function laneEvent(e: GameEvent): void {
   if (e.t === 'newTier') { newTier = `${e.slot}:${e.tier}`; return; }
   if (e.t === 'unlock' || e.t === 'trophy' || e.t === 'floorUnlock' || e.t === 'recruit' || e.t === 'mobOpen' || e.t === 'ability' || e.t === 'zdOpen' || e.t === 'mineOpen') return;
+  if (muted.has(e.hero)) return;
   const fx = laneFx(e.hero);
   switch (e.t) {
     case 'hit':
@@ -320,7 +331,7 @@ export function stepFx(s: GameState, real: number, dt: number): void {
     fx.flash = Math.max(0, fx.flash - real * 2.5);
     if (h.fight.phase === 'walk') {
       fx.dist += dt;
-      if (heroMount(s, h) && !reduceMotion) {
+      if (heroMount(s, h) && !reduceMotion && !muted.has(h.id)) {
         fx.dust += real * 12;
         while (fx.dust > 1 && fx.parts.length < MAX_PARTS) {
           fx.dust -= 1;
@@ -422,7 +433,8 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
   fx.W = Wi; fx.hx = hx; fx.ex = ex; fx.xp = h.xp / xpToNext(h.level);
 
   const bgImg = hdBg(bgId);
-  const variant = Math.max(0, s.heroes.indexOf(h));
+  // Slås op på id, så et frosset billede af helten (DelveRun.svelte) får den rette dragt.
+  const variant = Math.max(0, s.heroes.findIndex(x => x.id === h.id));
   const heroImg = hdHero(variant);
   const sc = getScene(zoneId, Wi);
   const still = reduceMotion;

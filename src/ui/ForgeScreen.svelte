@@ -40,7 +40,7 @@
 </script>
 
 <div class="view-in">
-  <div class="shead"><h1>The Forge</h1><span class="sub">Permanent</span></div>
+  <div class="shead"><h1>The Forge</h1><span class="sub">Upgrades</span></div>
 
   <div class="ores">
     {#each ORES as o, i (o.id)}

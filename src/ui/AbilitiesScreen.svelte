@@ -51,7 +51,7 @@
 </script>
 
 <div class="view-in">
-  <div class="shead"><h1>Abilities</h1><span class="sub">Permanent</span></div>
+  <div class="shead"><h1>Abilities</h1><span class="sub">Upgrades</span></div>
   <HeroSwitch mark={h => slotWaiting(game, h)} />
 
   <section class="card slots" aria-label="{hero.name}'s ability slots">

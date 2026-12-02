@@ -50,7 +50,8 @@
   }
 
   function send(mobId: string, name: string) {
-    if (hero.target === mobId) return;
+    // En helt i minen står ikke på sin mob: et tryk på den sender helten tilbage dertil.
+    if (hero.target === mobId && hero.fight.mode !== 'mine') return;
     if (setTarget(game, hero, mobId)) toast(`<b>${hero.name}</b> is now hunting ${name}`);
   }
 
@@ -65,7 +66,8 @@
     return st === 'defeated' ? '✓' : st === 'ready' ? '!' : pct(b) + '%';
   };
   const fighting = (b: BossDef) => game.heroes.some(h => h.fight.mode === 'boss' && h.fight.boss === b.id);
-  const heroesIn = (z: ZoneDef) => game.heroes.map((h, i) => ({ h, i })).filter(x => mobDef(x.h.target).zone === z.id);
+  /** Heltene, der står i zonen. En helt i minen står ikke i nogen zone. */
+  const heroesIn = (z: ZoneDef) => game.heroes.map((h, i) => ({ h, i })).filter(x => x.h.fight.mode !== 'mine' && mobDef(x.h.target).zone === z.id);
   const wardenSeen = $derived(zoneOpen(game, warden.zone));
 </script>
 
@@ -119,7 +121,7 @@
               {#each z.mobs as m (m.id)}
                 {@const shut = !mobOpen(game, m.id)}
                 <!-- En mob, der ikke er åben endnu, er en silhuet i et stiplet felt. -->
-                <span class="mini" class:shut class:here={game.heroes.some(h => h.target === m.id)}>
+                <span class="mini" class:shut class:here={game.heroes.some(h => h.target === m.id && h.fight.mode !== 'mine')}>
                   <SpriteIcon id={m.id} scale={1} shape={shut} />
                   <span class="dp {shut ? 'off' : tierClass(m.drop.tier)}"><Icon name={ICON[m.drop.slot]!} size={12} /><b>T{m.drop.tier}</b></span>
                 </span>

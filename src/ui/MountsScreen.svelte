@@ -80,7 +80,7 @@
 </script>
 
 <div class="view-in">
-  <div class="shead"><h1>Mounts</h1><span class="sub">Permanent</span></div>
+  <div class="shead"><h1>Mounts</h1><span class="sub">Upgrades</span></div>
   <p class="sub">A mount is a rare find in battle. One hero rides it, and every time you meet it again it gains a level.</p>
 
   {#each found as m (m.id)}

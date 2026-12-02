@@ -2,6 +2,7 @@ import { bossDef, mobBefore, mobDef, RUNS, SLOTS, WORLDS, ZONES, zoneDef, type M
 import { spawn } from './combat';
 import { heroStats } from './hero';
 import { isChestEnemy } from './chest';
+import { leaveMine } from './mining';
 import { isMountEnemy } from './mount';
 import type { GameState, Hero } from './state';
 
@@ -88,16 +89,25 @@ export function bossStatus(s: GameState, bossId: string): BossStatus {
 /** Om en helt kan starte et bossforsøg nu. Et forsøg koster intet, når kravet er opfyldt. */
 export function canChallenge(s: GameState, h: Hero, bossId: string): boolean {
   if (bossStatus(s, bossId) !== 'ready') return false;
-  if (h.fight.mode !== 'farm' || h.fight.phase === 'dead') return false;
+  // En helt, der hakker på årer i minen (ikke i et forsøg mod en Mine Boss), kan udfordre en boss direkte derfra.
+  if (!(h.fight.mode === 'farm' || mining(h)) || h.fight.phase === 'dead') return false;
   // Et mount i banen skal fanges først, så det ikke går tabt i et bossforsøg.
   if ((h.fight.next && isMountEnemy(h.fight.next)) || (h.fight.enemy && isMountEnemy(h.fight.enemy.id))) return false;
   return !s.heroes.some(x => x.fight.mode === 'boss' && x.fight.boss === bossId);
 }
 
-/** Starter et bossforsøg: én helt med fuldt liv. Dør helten, stopper forsøget, og bossen har fuldt liv næste gang. */
+/** Om helten hakker på årer i minen, og altså kan sendes videre direkte derfra. Et forsøg mod en Mine Boss kan ikke afbrydes. */
+const mining = (h: Hero): boolean => h.fight.mode === 'mine' && !h.fight.boss;
+
+/**
+ * Starter et bossforsøg: én helt med fuldt liv. Dør helten, stopper forsøget, og bossen har fuldt liv næste gang.
+ * En helt, der kommer fra minen, går tilbage til sin åre bagefter (`Hero.mine` står, som ved et forsøg mod en Mine Boss).
+ */
 export function challenge(s: GameState, h: Hero, bossId: string): boolean {
   if (!canChallenge(s, h, bossId)) return false;
   const f = h.fight;
+  // Åren, helten var på vej mod, er ikke et møde i en zone.
+  if (mining(h)) f.next = null;
   f.mode = 'boss';
   f.boss = bossId;
   f.run = 0;
@@ -108,10 +118,16 @@ export function challenge(s: GameState, h: Hero, bossId: string): boolean {
   return true;
 }
 
-/** Sender en helt til en mob, der er åben. */
+/**
+ * Sender en helt til en mob, der er åben. En helt, der hakker på årer i minen, forlader minen og går direkte til mobben
+ * (version 73: før skulle den kaldes tilbage først). Midt i et bossforsøg, et forsøg mod en Mine Boss eller en Dungeon kan den ikke sendes.
+ */
 export function setTarget(s: GameState, h: Hero, mobId: string): boolean {
-  if (!mobOpen(s, mobId) || h.fight.mode !== 'farm') return false;
-  const moved = h.target !== mobId;
+  if (!mobOpen(s, mobId)) return false;
+  const fromMine = mining(h);
+  if (fromMine) leaveMine(s, h);
+  if (h.fight.mode !== 'farm') return false;
+  const moved = h.target !== mobId || fromMine;
   h.target = mobId;
   const f = h.fight;
   // 20-mobs runs: på en ny mob starter et nyt run fra 1/20, med det liv helten har (kun et clear og en død giver fuldt liv).

@@ -5,18 +5,18 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** Early-Game Tempo & Punch (1. dec. 2026): hurtigere grundtempo, billige første køb i shoppen, +8 % pr. trin og mini-milestones ved 5/20, 10/20 og 15/20.
-- **Online:** version 72 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) med Early-Game Tempo & Punch.
-- **Git:** seneste commit er "Early-Game Tempo & Punch: hurtigere start, to-trins priskurve og mini-milestones" (1. dec. 2026), pushet til GitHub.
-- **Tests:** 358 består (28 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
+- **Senest tilføjet:** version 73 (2. dec. 2026): to fejl rettet (send direkte fra minen, og Dungeon-banen fryser efter et run), Battle hedder Overview, menuen har grupperne Modes og Upgrades, og Mining har fanerne Mine og Upgrades.
+- **Online:** version 73 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Version 73: send direkte fra minen, frossen Dungeon-bane, Overview, ny menu og Mining med faner" (2. dec. 2026), pushet til GitHub.
+- **Tests:** 360 består (30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
 - **Gemmet:** version 17. Et gem fra version 16 regnes om.
 
 ## Det kan spilles i dag
 
-- **Battle:** spillet starter i Meadow. Hver mob er et run på 20 mobs på ét liv: mobben stiger fra Lv 1 til Lv 10 ("Lv 4 Slime" i banen), og kortet viser "7/20 · Best 12/20". 20/20 giver fuldt liv og en Clear Bonus, og første gang et run når 5/20, 10/20 og 15/20 på en mob, giver det Gold og et gear-drop.
+- **Overview (hed Battle til version 73):** spillet starter i Meadow. Hver mob er et run på 20 mobs på ét liv: mobben stiger fra Lv 1 til Lv 10 ("Lv 4 Slime" i banen), og kortet viser "7/20 · Best 12/20". 20/20 giver fuldt liv og en Clear Bonus, og første gang et run når 5/20, 10/20 og 15/20 på en mob, giver det Gold og et gear-drop.
 - **World 1:** Meadow, Forest og Caves med ni mobs, tre bosser og The Warden. En mob, der klares 20/20, åbner den næste, og zonens sidste gør bossen klar. Slime klares efter ca. 7 min, Meadow Brute falder efter ca. 40, og The Warden efter ca. 18 timer i simulatoren.
 - **Dungeons:** Mossy Burrow (gratis, med pause) åbner Abilities. Sunken Crypt, Hollow Grove og Wyrm's Vault koster Keys, som dropper fra kills og clears. Relics og Keystones har et roll, og kun det bedste gemmes.
-- **Mining og The Forge:** åbner med Meadow Brute. En helt hakker på årer med kontoens Mining-tal, Ore køber opgraderinger og Forge Levels, og tre Mine Bosser står bag barrikader. Copper Crusher giver Hero 2.
+- **Mining og The Forge:** åbner med Meadow Brute. En helt hakker på årer med kontoens Mining-tal, Ore køber opgraderinger og Forge Levels, og tre Mine Bosser står bag barrikader. Copper Crusher giver Hero 2. En helt i minen kan sendes direkte til en mob eller en zone-boss.
 - **Heroes:** to helte, level uden loft, seks skills fra start, og Total Hero Levels som bonus til hele kontoen.
 - **Gear:** fire slots som spor med merge, fælles for alle helte. Loftet er T5, til The Forge løfter det.
 - **Systemer:** Gold-shop med fire sektioner og 27 upgrades (billige første trin, derefter stejle priser), ni abilities for Scrolls (loft 20, slot 2 og 3 fra Elder Treant og Cave Wyrm) og Mastery med trophy board.
@@ -24,6 +24,14 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 - **Lagt på hylden:** The Spire og Bounties. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
 
 ## Log
+
+### 2. dec. 2026
+- **Send direkte fra minen (fejl fra Jacobs playtest af version 72):** en helt, der hakker på årer, kan sendes til en mob fra Zones og mob-arket uden Recall først (`setTarget`). Den kan også udfordre en zone-boss direkte og går tilbage til sin åre bagefter. Kun en boss, en Mine Boss og en Dungeon låser helten.
+- **Dungeon-banen fryser, når et run er slut:** før kæmpede helten videre mod zonens mobs oven på Dungeonens baggrund på tabs- og sejrsskærmen. Nu spilles slut-effekterne færdige, og billedet står stille (`DelveRun.svelte`, `laneMute` i `lane.ts`).
+- **Battle hedder Overview** i bundbaren (med et nyt ikon) og i wikien.
+- **Menuen har tre grupper:** Modes (Zones, Dungeons, Mining), Upgrades (Heroes, Gear, Forge, Abilities, Shop, Mastery) og Miscellaneous. Linjen om Prestige nederst er væk, og skærmenes undertitler følger grupperne.
+- **Mining har to faner:** Mine (de tre dybder som ét kort hver med Ore og status, og den valgte dybde med åre, Send og Recall og Mine Boss, uden scroll på en telefon) og Upgrades (Ore på lager, Mining-tallene og de ni opgraderinger som rækker med Orens farve, og et tal på fanen for køb, der er råd til).
+- **Version 73** er lagt online.
 
 ### 1. dec. 2026
 - **Early-Game Tempo & Punch (efter Jacobs første gennemspil af version 71):** turen mellem to kampe er 1,8 s (før 3,0), ventetiden efter død 2,5 s (før 6,0), og helten slår 1,0 gang i sekundet (før 0,8). Stride og Recovery tager dem ned til 0,6 s og 0,5 s.

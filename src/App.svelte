@@ -397,8 +397,8 @@
   <nav class="bar" aria-label="Navigation">
     <div class="bar-in">
       <button type="button" class="navbtn" aria-current={ui.screen === 'battle' ? 'page' : undefined} onclick={() => go('battle')}>
-        <Icon name="battle" size={22} />
-        <span>Battle</span>
+        <Icon name="overview" size={22} />
+        <span>Overview</span>
       </button>
       <button type="button" class="navbtn" aria-current={ui.screen === 'menu' ? 'page' : undefined}
         aria-expanded={ui.screen === 'menu'} onclick={toggleMenu}>

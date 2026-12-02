@@ -19,8 +19,10 @@
   } = $props();
 
   const hs = $derived(heroStats(game, hero));
-  /** Under et bossforsøg kan helten ikke flyttes. */
-  const busy = $derived(hero.fight.mode !== 'farm');
+  /** En helt, der hakker på årer i minen, kan sendes direkte til en mob (version 73). */
+  const mining = $derived(hero.fight.mode === 'mine' && !hero.fight.boss);
+  /** Midt i et bossforsøg, et forsøg mod en Mine Boss eller en Dungeon kan helten ikke flyttes. */
+  const busy = $derived(hero.fight.mode !== 'farm' && !mining);
 
   const ICON: Record<string, IconName> = { weapon: 'sword', armor: 'chest', amulet: 'amulet', shield: 'shield' };
 </script>
@@ -51,8 +53,8 @@
         </span>
       </div>
     {:else}
-      {@const here = hero.target === m.id}
-      {@const others = game.heroes.filter(h => h !== hero && h.target === m.id)}
+      {@const here = hero.target === m.id && !mining}
+      {@const others = game.heroes.filter(h => h !== hero && h.target === m.id && h.fight.mode !== 'mine')}
       <button type="button" class="mob" class:here disabled={busy} onclick={() => onsend(m.id, m.name)}>
         <span class="m-main">
           <span class="m-name"><SpriteIcon id={m.id} /> {m.name}</span>

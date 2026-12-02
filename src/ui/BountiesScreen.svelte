@@ -33,7 +33,7 @@
 </script>
 
 <div class="view-in">
-  <div class="shead"><h1>Bounties</h1><span class="sub">Permanent</span></div>
+  <div class="shead"><h1>Bounties</h1><span class="sub">Upgrades</span></div>
 
   <div class="sec"><h2>Board</h2><span class="sub">Counts on its own. Nothing expires.</span></div>
   {#each slots as slot (slot)}

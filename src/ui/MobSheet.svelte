@@ -13,11 +13,13 @@
   /** Zonen, arket viser. Det åbner i den zone, helten står i. */
   let zoneId = $state(mobDef(game.heroes[Math.min(ui.mobSheet ?? 0, game.heroes.length - 1)]!.target).zone);
   const zone = $derived(zones.find(z => z.id === zoneId) ?? zones[0]!);
-  const busy = $derived(hero.fight.mode !== 'farm');
+  /** En helt, der hakker på årer i minen, kan sendes direkte herfra. Kun en boss, en Mine Boss og en Dungeon låser den. */
+  const mining = $derived(hero.fight.mode === 'mine' && !hero.fight.boss);
+  const busy = $derived(hero.fight.mode !== 'farm' && !mining);
 
   const close = () => { ui.mobSheet = null; };
   function send(mobId: string, name: string) {
-    if (hero.target === mobId) { close(); return; }
+    if (hero.target === mobId && !mining) { close(); return; }
     if (setTarget(game, hero, mobId)) toast(`<b>${hero.name}</b> is now hunting ${name}`);
     close();
   }
@@ -52,7 +54,7 @@
       </div>
     {/if}
 
-    {#if busy}<p class="sub">{hero.name} is {hero.fight.mode === 'dungeon' ? (hero.fight.delve ? 'in a Dungeon' : 'in the Spire') : 'fighting a boss'} and cannot move right now.</p>{/if}
+    {#if busy}<p class="sub">{hero.name} is {hero.fight.mode === 'dungeon' ? (hero.fight.delve ? 'in a Dungeon' : 'in the Spire') : hero.fight.mode === 'mine' ? 'fighting a Mine Boss' : 'fighting a boss'} and cannot move right now.</p>{/if}
 
     <MobRows {hero} {zone} onsend={send} />
 

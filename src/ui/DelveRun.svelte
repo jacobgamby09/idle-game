@@ -2,10 +2,12 @@
   // Et run i en Zone Dungeon, som spilleren selv har startet, fylder hele skærmen, som et forsøg i The Spire (28. nov. 2026):
   // banen, heltens Health, de fem rum og bossen som ruder, og Retreat. Når runnet er slut, står lootet her: Gold, Scrolls, gearet,
   // og det sjældne (en Relic eller en Keystone). Dør helten, er ingen Key brugt. Spillet kører videre imens, så de andre helte farmer.
-  // Runs på Auto-Repeat kører ikke her, men på heltens kort på Battle.
+  // Runs på Auto-Repeat kører ikke her, men på heltens kort på Overview.
+  // Når runnet er slut, fryser banen (version 73): kernen sender helten tilbage til sin mob med det samme, og den kamp må ikke ses her.
+  // Banen tegnes derfor fra et billede af helten, som den stod, da runnet sluttede, slut-effekterne spilles færdige, og så står billedet stille.
   import { onMount } from 'svelte';
-  import { KEYSTONES, LOOP2, RELICS, SHARDS, canEnterDelve, zdFree, zdRoomCount, dungeonFoe, enterDelve, fmt, heroStats, leaveDelve, parseItem, zdDef, type GameEvent } from '../core/index';
-  import { drawLane, laneBusy } from './battle/lane';
+  import { KEYSTONES, LOOP2, RELICS, SHARDS, canEnterDelve, zdFree, zdRoomCount, dungeonFoe, enterDelve, fmt, heroStats, leaveDelve, parseItem, zdDef, type GameEvent, type Hero } from '../core/index';
+  import { drawLane, laneBusy, laneMute } from './battle/lane';
   import { SPEEDS, emit, game, go, onEvent, onFrame, save, ui } from './game.svelte';
   import Icon from './Icon.svelte';
   import { hdIconUrl } from './art/hd';
@@ -31,27 +33,33 @@
   let freeze = 0;
   let button: HTMLButtonElement | undefined = $state();
 
+  /** Helten, som den stod, da runnet sluttede: faldet, eller stående i det tomme rum. Banen tegnes herfra, når runnet er slut. */
+  let frozen: Hero | null = null;
   function finish(e?: GameEvent & { t: 'delve' }) {
     if (over) return;
     over = true;
     end = e ?? null;
     freeze = performance.now() + 900;
+    // Kernen har allerede sendt helten videre (til sin mob, eller ind i det næste run på Auto-Repeat). Billedet her er runnets eget slut.
+    const snap = $state.snapshot(hero) as Hero;
+    Object.assign(snap.fight, { mode: 'farm', delve: null, boss: null, phase: e && !e.won && !left ? 'dead' : 'walk', enemy: null, next: null, atk: 0 });
+    frozen = snap;
+    laneMute(run.hero, true);
   }
   onMount(() => {
     let settled = false;
     const offs = [
       onFrame(() => {
-        if (!over || performance.now() < freeze || laneBusy(hero.id)) {
-          drawLane(canvas, game, hero, true, inside ? null : d.id);
-          settled = false;
-        } else if (!settled) {
-          drawLane(canvas, game, hero, true, inside ? null : d.id);
-          settled = true;
-        }
+        if (!over) { drawLane(canvas, game, hero, true); return; }
+        if (settled) return;
+        drawLane(canvas, game, frozen ?? hero, true, d.id);
+        // Slut-effekterne (gnister, mønter, "DUNGEON CLEARED") spilles færdige, og så står billedet stille. Loftet er en sikring.
+        const now = performance.now();
+        if (now >= freeze && (!laneBusy(run.hero) || now >= freeze + 3000)) settled = true;
       }),
       onEvent(e => { if (e.t === 'delve' && e.hero === run.hero) finish(e); }),
     ];
-    return () => offs.forEach(off => off());
+    return () => { offs.forEach(off => off()); laneMute(run.hero, false); };
   });
   $effect(() => { if (!inside) finish(); });
   $effect(() => { if (over) button?.focus(); });

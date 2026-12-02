@@ -15,22 +15,24 @@
   } = $props();
 
   const GROUPS: { title: string; tiles: { id: Screen; label: string; icon: IconName }[] }[] = [
-    { title: 'Permanent', tiles: [
+    // Modes er det, en helt kan sendes ud i (Jacobs gruppering, version 73: før lå de spredt på Permanent og This Prestige). Nye modes, fx Fishing, kommer her.
+    { title: 'Modes', tiles: [
+      { id: 'zones', label: 'Zones', icon: 'map' },
+      { id: 'dungeons', label: 'Dungeons', icon: 'key' },
+      { id: 'mining', label: 'Mining', icon: 'pick' },
+    ] },
+    // Upgrades er det, der gør heltene og kontoen stærkere. De fire sidste er sat på pause i 20-mobs runs og står kun i de ældre modeller.
+    { title: 'Upgrades', tiles: [
+      { id: 'hero', label: 'Heroes', icon: 'hero' },
+      { id: 'gear', label: 'Gear', icon: 'sword' },
+      { id: 'forge', label: 'Forge', icon: 'anvil' },
       { id: 'abilities', label: 'Abilities', icon: 'ability' },
+      { id: 'shop', label: 'Shop', icon: 'coin' },
+      { id: 'mastery', label: 'Mastery', icon: 'trophy' },
+      { id: 'ascension', label: 'Ascension', icon: 'star' },
       { id: 'bounties', label: 'Bounties', icon: 'board' },
       { id: 'chests', label: 'Chests', icon: 'crate' },
-      { id: 'dungeons', label: 'Dungeons', icon: 'key' },
-      { id: 'forge', label: 'Forge', icon: 'anvil' },
-      { id: 'gear', label: 'Gear', icon: 'sword' },
-      { id: 'mastery', label: 'Mastery', icon: 'trophy' },
-      { id: 'mining', label: 'Mining', icon: 'pick' },
       { id: 'mounts', label: 'Mounts', icon: 'mount' },
-    ] },
-    { title: 'This Prestige', tiles: [
-      { id: 'hero', label: 'Heroes', icon: 'hero' },
-      { id: 'zones', label: 'Zones', icon: 'map' },
-      { id: 'shop', label: 'Shop', icon: 'coin' },
-      { id: 'ascension', label: 'Ascension', icon: 'star' },
     ] },
     { title: 'Miscellaneous', tiles: [
       { id: 'wiki', label: 'Wiki', icon: 'book' },
@@ -82,7 +84,6 @@
       </div>
     </section>
   {/each}
-  <p class="sub">Permanent survives Prestige. This Prestige resets.</p>
 </div>
 
 <style>
