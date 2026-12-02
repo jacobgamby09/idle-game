@@ -1,17 +1,15 @@
 <script lang="ts">
-  // Zones: worlden som en liste med ét kort pr. zone (Jacobs valg 21. nov. 2026 blandt fire bud, se art/world-bud).
-  // Et lukket kort viser det vigtigste: mobs som små felter (figur og drop), bossen og heltene.
-  // Sværhedsgraden vises ikke (Jacobs ønske 24. nov. 2026): skærmene gætter ikke på udfaldet for spilleren.
-  // Et tryk folder zonen ud med mobs, der kan sendes til, og bossen med krav og Challenge. Afløser overworld-kortet.
-  import { tick } from 'svelte';
-  import { WORLDS, bossDef, bossStatus, fmt, heroStats, mobDef, mobOpen, reqProgress, setTarget, zoneDef, zoneOpen, type BossDef, type ZoneDef } from '../core/index';
+  // Zones: worldens zoner som faner øverst og ét samlet kort for den valgte zone (Jacobs valg 2. dec. 2026, version 74:
+  // samme opbygning som Dungeons og Mining). Før var det en liste med ét kort pr. zone, som blev foldet ud (21. nov. 2026).
+  // Kortet har zonens scene som banner, mobs som flade rækker (zones/MobRows.svelte) og bossen nederst.
+  // Heltens tal står ikke her længere: de hører til på Heroes. Sværhedsgraden vises ikke (Jacobs ønske 24. nov. 2026).
+  import { RUNS, WORLDS, bossDef, bossStatus, mobDef, reqProgress, setTarget, zoneDef, zoneOpen, type ZoneDef } from '../core/index';
   import BossBlock from './BossBlock.svelte';
   import BountyStrip from './bounty/BountyStrip.svelte';
   import HeroSwitch from './HeroSwitch.svelte';
-  import Icon, { type IconName } from './Icon.svelte';
-  import SpriteIcon from './SpriteIcon.svelte';
+  import Icon from './Icon.svelte';
   import { game, ui } from './game.svelte';
-  import { tierClass } from './labels';
+  import { HERO_PIPS } from './labels';
   import { toast } from './toasts.svelte';
   import MobRows from './zones/MobRows.svelte';
   import SceneStrip from './zones/SceneStrip.svelte';
@@ -19,35 +17,26 @@
   const world = WORLDS[0]!;
   const warden = world.warden;
   const hero = $derived(game.heroes[Math.min(ui.hero, game.heroes.length - 1)]!);
-  const hs = $derived(heroStats(game, hero));
-  const ICON: Record<string, IconName> = { weapon: 'sword', armor: 'chest', amulet: 'amulet', shield: 'shield' };
-  /** Heltenes farver på prikkerne: de samme som fjeren på deres dragt i banen. */
-  const HERO_COLORS = ['var(--hero)', '#7fb2ff'];
 
-  /** Den zone, der er foldet ud. Fra start den, den valgte helt står i, eller den, et unlock-kort peger på (ui.zone). */
+  /** Den valgte zone. Fra start den, den valgte helt står i, eller den, et unlock-kort peger på (ui.zone). */
   const home = () => mobDef(game.heroes[Math.min(ui.hero, game.heroes.length - 1)]!.target).zone;
-  let openId = $state<string | null>(ui.zone && zoneOpen(game, ui.zone) ? ui.zone : home());
+  let pickId = $state<string>(ui.zone && zoneOpen(game, ui.zone) ? ui.zone : home());
   let seenHero = ui.hero;
-  // Skifter man helt, åbner dens zone.
+  // Skifter man helt, vælges dens zone.
   $effect(() => {
     if (ui.hero === seenHero) return;
     seenHero = ui.hero;
-    openId = home();
+    pickId = home();
   });
-  // Et unlock-kort, der åbnes, mens man står her, folder sin zone ud.
+  // Et unlock-kort, der åbnes, mens man står her, vælger sin zone.
   $effect(() => {
     const want = ui.zone;
     if (!want) return;
-    if (zoneOpen(game, want)) openId = want;
+    if (zoneOpen(game, want)) pickId = want;
     ui.zone = null;
   });
-
-  const cards: Record<string, HTMLElement> = {};
-  async function toggle(id: string) {
-    openId = openId === id ? null : id;
-    await tick();
-    cards[id]?.scrollIntoView({ block: 'nearest' });
-  }
+  const zone = $derived(world.zones.find(z => z.id === pickId && zoneOpen(game, z.id)) ?? world.zones[0]!);
+  const index = $derived(world.zones.indexOf(zone));
 
   function send(mobId: string, name: string) {
     // En helt i minen står ikke på sin mob: et tryk på den sender helten tilbage dertil.
@@ -55,20 +44,26 @@
     if (setTarget(game, hero, mobId)) toast(`<b>${hero.name}</b> is now hunting ${name}`);
   }
 
-  /** Hvor langt bossens kill-krav er, som én andel. */
-  const pct = (b: BossDef) => {
-    const r = reqProgress(game, b.id);
-    return Math.round((r.reduce((sum, x) => sum + Math.min(1, x.kills / x.need), 0) / Math.max(1, r.length)) * 100);
-  };
-  /** Bossens mærke i det lille felt: klaret, klar, i kamp eller andelen af kravet. */
-  const mark = (b: BossDef) => {
-    const st = bossStatus(game, b.id);
-    return st === 'defeated' ? '✓' : st === 'ready' ? '!' : pct(b) + '%';
-  };
-  const fighting = (b: BossDef) => game.heroes.some(h => h.fight.mode === 'boss' && h.fight.boss === b.id);
+  const fighting = (z: ZoneDef) => game.heroes.some(h => h.fight.mode === 'boss' && h.fight.boss === z.boss.id);
   /** Heltene, der står i zonen. En helt i minen står ikke i nogen zone. */
   const heroesIn = (z: ZoneDef) => game.heroes.map((h, i) => ({ h, i })).filter(x => x.h.fight.mode !== 'mine' && mobDef(x.h.target).zone === z.id);
+  /**
+   * Zonens fremgang i ét ord eller tal: klaret, boss i kamp, boss klar, eller hvor mange af zonens mobs der er klaret 20/20 ("1/3").
+   * Uden 20-mobs runs (de ældre modeller) er det andelen af bossens kill-krav.
+   */
+  function progress(z: ZoneDef): { kind: '' | 'ok' | 'ready' | 'fight'; text: string } {
+    const st = bossStatus(game, z.boss.id);
+    if (st === 'defeated') return { kind: 'ok', text: '✓ Cleared' };
+    if (fighting(z)) return { kind: 'fight', text: 'Boss fight' };
+    if (st === 'ready') return { kind: 'ready', text: 'Boss ready' };
+    if (RUNS.on) return { kind: '', text: `${z.mobs.filter(m => (game.runs.clears[m.id] ?? 0) > 0).length}/${z.mobs.length}` };
+    const r = reqProgress(game, z.boss.id);
+    return { kind: '', text: Math.round((r.reduce((sum, x) => sum + Math.min(1, x.kills / x.need), 0) / Math.max(1, r.length)) * 100) + '%' };
+  }
+  const now = $derived(progress(zone));
+
   const wardenSeen = $derived(zoneOpen(game, warden.zone));
+  const wardenStatus = $derived(bossStatus(game, warden.id));
 </script>
 
 <div class="view-in">
@@ -76,142 +71,89 @@
   <BountyStrip screen="zones" />
 
   <HeroSwitch />
-  <div class="you">
-    <span>{hero.name}</span>
-    <span>Hit <b>{fmt(hs.damage)}</b></span>
-    <span><b>{hs.speed.toFixed(2)}</b>/s</span>
-    <span>Health <b>{fmt(hs.maxHp)}</b></span>
-    {#if hs.block > 0}<span>Armor <b>{fmt(hs.block)}</b></span>{/if}
-    {#if hs.critChance > 0}<span>Crit <b>{Math.round(hs.critChance * 100)}%</b> ×<b>{hs.critMult.toFixed(1)}</b></span>{/if}
-    {#if hs.pierce > 0}<span>Pierce <b>{Math.round(hs.pierce * 100)}%</b></span>{/if}
-  </div>
 
-  <div class="list">
+  <!-- Worldens zoner: navn, heltene, der står der, og fremgangen. En zone, der ikke er åben, viser bossen, der åbner den. -->
+  <div class="pick" role="group" aria-label="Choose zone">
     {#each world.zones as z, i (z.id)}
-      {@const open = zoneOpen(game, z.id)}
-      {@const out = open && openId === z.id}
-      {@const st = bossStatus(game, z.boss.id)}
-      <section class="z" class:locked={!open} class:out bind:this={cards[z.id]}>
-        <button type="button" class="head" disabled={!open} aria-expanded={open ? out : undefined} onclick={() => toggle(z.id)}>
-          <span class="top">
-            <span class="thumb"><SceneStrip zone={z.id} dim={!open} /></span>
-            <span class="ttl">
-              <b>{i + 1} · {z.name}</b>
-              {#if !open}<small>Defeat {bossDef(z.unlockedBy!).name}</small>
-              {:else if st === 'defeated'}<small class="ok">Cleared</small>
-              {:else if fighting(z.boss)}<small class="ready">Boss fight</small>
-              {:else if st === 'ready'}<small class="ready">Boss ready</small>
-              {:else}<small>Boss {pct(z.boss)}%</small>{/if}
-            </span>
-            {#if open}
-              <span class="pips">
-                {#each heroesIn(z) as x (x.h.id)}
-                  <i style="background:{HERO_COLORS[x.i % HERO_COLORS.length]}" class:me={x.i === ui.hero} title={x.h.name}>{x.h.name[0]}</i>
-                {/each}
-              </span>
-              <svg class="chev" class:up={out} viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-            {:else}
-              <span class="lk"><Icon name="lock" size={16} /></span>
-            {/if}
-          </span>
-
-          {#if open && !out}
-            <!-- Lukket: zonens mobs som små felter (figur og drop) og bossen på én linje. -->
-            <span class="minis">
-              {#each z.mobs as m (m.id)}
-                {@const shut = !mobOpen(game, m.id)}
-                <!-- En mob, der ikke er åben endnu, er en silhuet i et stiplet felt. -->
-                <span class="mini" class:shut class:here={game.heroes.some(h => h.target === m.id && h.fight.mode !== 'mine')}>
-                  <SpriteIcon id={m.id} scale={1} shape={shut} />
-                  <span class="dp {shut ? 'off' : tierClass(m.drop.tier)}"><Icon name={ICON[m.drop.slot]!} size={12} /><b>T{m.drop.tier}</b></span>
-                </span>
+      {#if zoneOpen(game, z.id)}
+        {@const p = progress(z)}
+        <button type="button" class="zt" aria-pressed={zone.id === z.id} onclick={() => (pickId = z.id)}>
+          <b>{i + 1} · {z.name}</b>
+          <span class="zl">
+            <span class="stt {p.kind}">{p.text}</span>
+            <span class="pips">
+              {#each heroesIn(z) as x (x.h.id)}
+                <i style="background:{HERO_PIPS[x.i % HERO_PIPS.length]}" title={x.h.name}>{x.h.name[0]}</i>
               {/each}
-              <span class="mini bossm" class:done={st === 'defeated'} class:ready={st === 'ready'}>
-                <SpriteIcon id={z.boss.id} scale={1} />
-                <b>{mark(z.boss)}</b>
-              </span>
             </span>
-          {/if}
-        </button>
-
-        {#if out}
-          <div class="body">
-            <MobRows {hero} zone={z} sendLabel="Send {hero.name} ›" onsend={send} />
-            <div class="bossbox"><BossBlock bossId={z.boss.id} compact /></div>
-          </div>
-        {/if}
-      </section>
-    {/each}
-
-    <!-- The Warden står sidst: worldens port. Den viser sig først, når dens zone er åben. -->
-    <section class="z warden" class:locked={!wardenSeen}>
-      {#if wardenSeen}
-        <div class="body">
-          <span class="eyebrow">{world.name} Warden</span>
-          <BossBlock bossId={warden.id} compact />
-        </div>
-      {:else}
-        <div class="head static">
-          <span class="top">
-            <span class="ttl"><b>{warden.name}</b><small>Waits beyond {zoneDef(warden.zone).name}</small></span>
-            <span class="lk"><Icon name="lock" size={16} /></span>
           </span>
+        </button>
+      {:else}
+        <div class="zt locked" role="img" aria-label="{z.name}: locked. Defeat {bossDef(z.unlockedBy!).name}.">
+          <span class="zh"><b>{i + 1} · {z.name}</b><Icon name="lock" size={12} /></span>
+          <span class="zl"><span class="stt one">{bossDef(z.unlockedBy!).name}</span></span>
         </div>
       {/if}
-    </section>
-
-    <section class="z locked">
-      <div class="head static">
-        <span class="top">
-          <span class="ttl"><b>World {world.id + 1}</b><small>{game.defeated[warden.id] ? 'Coming later' : `Defeat ${warden.name}`}</small></span>
-          <span class="lk"><Icon name="lock" size={16} /></span>
-        </span>
-      </div>
-    </section>
+    {/each}
   </div>
+
+  <!-- Den valgte zone som ét kort: scenen som banner, mobs som flade rækker og bossen nederst. -->
+  <section class="zc" aria-label={zone.name}>
+    <div class="banner">
+      <SceneStrip zone={zone.id} h={30} />
+      <div class="cap">
+        <b>{index + 1} · {zone.name}</b>
+        <span class={now.kind}>{now.kind === '' && RUNS.on ? `${now.text} cleared` : now.text}</span>
+      </div>
+    </div>
+    <MobRows {hero} {zone} onsend={send} />
+    <div class="zb"><BossBlock bossId={zone.boss.id} flat /></div>
+  </section>
+
+  <!-- The Warden er worldens port. Den er en rolig linje, til dens zone er åben, og et kort for sig derfra. -->
+  {#if wardenSeen}
+    <section class="wd" class:live={wardenStatus !== 'locked' && wardenStatus !== 'defeated'} aria-label={warden.name}>
+      <BossBlock bossId={warden.id} flat />
+    </section>
+    <p class="next"><Icon name="lock" size={11} />World {world.id + 1} · {game.defeated[warden.id] ? 'Coming later' : `Defeat ${warden.name}`}</p>
+  {:else}
+    <p class="next"><Icon name="lock" size={11} />{warden.name} · Beyond {zoneDef(warden.zone).name}</p>
+  {/if}
 </div>
 
 <style>
-  .you { display: flex; flex-wrap: wrap; gap: 4px 12px; font: 500 11px var(--f-mono); color: var(--muted); }
-  .you span:first-child { font-weight: 700; color: var(--hero); }
-  .you b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  /* Zonerne som faner: samme mønster som dybderne på Mining og de tre Dungeons. */
+  .pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .zt { display: flex; flex-direction: column; gap: 4px; align-items: stretch; min-width: 0; padding: 8px 9px; border: 1.5px solid var(--rule); border-radius: 10px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
+  .zt b { font: 700 12px var(--f-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .zh { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-width: 0; }
+  .zh b { min-width: 0; }
+  .stt.one { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .zl { display: flex; align-items: center; justify-content: space-between; gap: 4px; min-height: 15px; }
+  .stt { display: inline-flex; align-items: center; gap: 4px; font: 600 10px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+  .stt.ok { color: var(--hero); }
+  .stt.ready { color: var(--accent); }
+  .stt.fight { color: var(--enemy); }
+  .zt[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .zt.locked { border-style: dashed; background: transparent; color: var(--muted); cursor: default; }
+  .pips { display: inline-flex; flex: none; }
+  .pips i { width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; font: 700 9px var(--f-mono); font-style: normal; color: var(--on-accent); }
+  .pips i + i { margin-left: -3px; box-shadow: -1.5px 0 0 var(--surface); }
 
-  .list { display: flex; flex-direction: column; gap: 10px; }
-  .z { background: var(--surface); border: 1.5px solid var(--ink); border-radius: 12px; overflow: hidden; scroll-margin: 12px; }
-  .z.locked { border: 1.5px dashed var(--rule); background: transparent; }
-  .head { width: 100%; display: flex; flex-direction: column; gap: 9px; padding: 9px 10px 10px; background: none; border: 0; color: inherit; text-align: left; cursor: pointer; }
-  .head:disabled, .head.static { cursor: default; }
-  .top { display: flex; align-items: center; gap: 10px; }
-  .thumb { flex: none; width: 80px; border-radius: 7px; overflow: hidden; border: 1.5px solid var(--ink); }
-  .locked .thumb { border-color: var(--rule); }
-  .ttl { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-  .ttl b { font: 700 14px var(--f-mono); }
-  .locked .ttl b { color: var(--muted); }
-  .ttl small { font: 600 10px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-  .ttl small.ok { color: var(--hero); }
-  .ttl small.ready { color: var(--accent); }
-  .lk { flex: none; display: grid; color: var(--muted); }
-  .chev { flex: none; color: var(--accent); transition: transform .15s; }
-  .chev.up { transform: rotate(180deg); }
-  @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
+  /* Zonens kort: blød kant, og alt indeni er flade rækker med tynde skillelinjer. */
+  .zc { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+  .banner { position: relative; }
+  .banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(16, 12, 32, .1) 15%, rgba(16, 12, 32, .9)); pointer-events: none; }
+  .cap { position: absolute; z-index: 1; left: 12px; right: 12px; bottom: 7px; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; text-shadow: 0 1px 2px rgba(16, 12, 32, .9); }
+  .cap b { font: 700 15px var(--f-mono); font-stretch: 112.5%; letter-spacing: .03em; color: #fff; }
+  .cap span { font: 600 11px var(--f-mono); color: #d9d2f0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cap span.ok { color: var(--hero); }
+  .cap span.ready { color: #fff; }
+  .cap span.fight { color: var(--enemy); }
+  .zc :global(.mobs) { border-top: 1px solid var(--rule); }
+  .zb { padding: 12px; border-top: 1.5px solid var(--rule); background: color-mix(in srgb, var(--bg) 45%, transparent); }
 
-  .pips { display: inline-flex; gap: 2px; }
-  .pips i { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font: 700 9px var(--f-mono); font-style: normal; color: var(--on-accent); border: 1.5px solid var(--surface); box-sizing: content-box; }
-  .pips i.me { border-color: var(--ink); }
-
-  .minis { display: flex; gap: 6px; }
-  .mini { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 5px 4px; background: var(--bg); border-radius: 8px; }
-  .mini.here { outline: 1.5px solid var(--hero); outline-offset: -1.5px; }
-  .mini.shut { background: none; outline: 1.5px dashed var(--rule); outline-offset: -1.5px; }
-  .dp.off { color: var(--muted); }
-  .dp { display: inline-flex; align-items: center; gap: 2px; font: 700 10px var(--f-mono); white-space: nowrap; }
-  .bossm { color: var(--enemy); }
-  .bossm b { font: 700 10px var(--f-mono); }
-  .bossm.done { color: var(--hero); }
-  .bossm.ready { background: var(--accent); color: var(--on-accent); }
-
-  .body { padding: 0 10px 12px; display: flex; flex-direction: column; gap: 10px; }
-  .warden .body { padding-top: 10px; }
-  .eyebrow { font: 700 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--enemy); }
-  .bossbox { border-top: 1.5px solid var(--rule); padding-top: 10px; }
+  .wd { padding: 10px 12px; border: 1px solid var(--rule); border-radius: 12px; }
+  .wd.live { background: var(--surface); border-color: color-mix(in srgb, var(--enemy) 55%, var(--rule)); }
+  .next { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0; font: 600 11px var(--f-mono); color: var(--muted); }
 </style>

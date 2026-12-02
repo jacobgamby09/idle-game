@@ -5,9 +5,9 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** version 73 (2. dec. 2026): to fejl rettet (send direkte fra minen, og Dungeon-banen fryser efter et run), Battle hedder Overview, menuen har grupperne Modes og Upgrades, og Mining har fanerne Mine og Upgrades.
-- **Online:** version 73 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** seneste commit er "Version 73: send direkte fra minen, frossen Dungeon-bane, Overview, ny menu og Mining med faner" (2. dec. 2026), pushet til GitHub.
+- **Senest tilføjet:** version 74 (2. dec. 2026): Zones er bygget om til faner øverst og ét samlet kort for den valgte zone, med mobs som flade rækker og bossen nederst.
+- **Online:** version 74 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Version 74: Zones som faner og ét samlet kort med flade mob-rækker" (2. dec. 2026), pushet til GitHub.
 - **Tests:** 360 består (30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
 - **Gemmet:** version 17. Et gem fra version 16 regnes om.
 
@@ -26,6 +26,10 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 2. dec. 2026
+- **Zones som faner og ét samlet kort (version 74, Jacobs ønske):** zonerne står som tre faner øverst ("✓ Cleared", "1/3", "Boss ready", eller en lås med bossen, der åbner zonen), og den valgte zone er ét kort med scenen som banner, mobs som flade rækker og bossen nederst. Striben med heltens tal er væk.
+- **Flade mob-rækker** (`zones/MobRows.svelte`, også i mob-arket på Overview): navn og egenskaber som let tekst, "Shield T1 · 5% · Cleared" på én linje, "Here" eller en slank "Send ›", en mint streg ved heltens mob, og en låst mob på én nedtonet linje ("Bear 12/20").
+- **Bossen i Zones** er flad (`BossBlock` med `flat`): Challenge, én krav-linje med en slank streg, eller "✓ Defeated". The Warden er en nedtonet linje, til Caves er åben, og et slankt kort derfra.
+- Lagt online som version 74.
 - **Send direkte fra minen (fejl fra Jacobs playtest af version 72):** en helt, der hakker på årer, kan sendes til en mob fra Zones og mob-arket uden Recall først (`setTarget`). Den kan også udfordre en zone-boss direkte og går tilbage til sin åre bagefter. Kun en boss, en Mine Boss og en Dungeon låser helten.
 - **Dungeon-banen fryser, når et run er slut:** før kæmpede helten videre mod zonens mobs oven på Dungeonens baggrund på tabs- og sejrsskærmen. Nu spilles slut-effekterne færdige, og billedet står stille (`DelveRun.svelte`, `laneMute` i `lane.ts`).
 - **Battle hedder Overview** i bundbaren (med et nyt ikon) og i wikien.

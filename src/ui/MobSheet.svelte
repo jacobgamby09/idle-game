@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Mob-arket: et ark nedefra på Battle, hvor en helt kan sendes til en anden mob uden om Zones (Jacobs ønske 21. nov. 2026).
+  // Mob-arket: et ark nedefra på Overview, hvor en helt kan sendes til en anden mob uden om Zones (Jacobs ønske 21. nov. 2026).
   // Det åbnes fra feltet med zone og mob på heltens kort (ui.mobSheet). Bossen står ikke her, kun i Zones.
   // Rækkerne er de samme som i den åbne zone i Zones (zones/MobRows.svelte).
   import { mobDef, openZones, setTarget } from '../core/index';
@@ -56,7 +56,8 @@
 
     {#if busy}<p class="sub">{hero.name} is {hero.fight.mode === 'dungeon' ? (hero.fight.delve ? 'in a Dungeon' : 'in the Spire') : hero.fight.mode === 'mine' ? 'fighting a Mine Boss' : 'fighting a boss'} and cannot move right now.</p>{/if}
 
-    <MobRows {hero} {zone} onsend={send} />
+    <!-- De samme flade rækker som i Zones, samlet i ét kort med blød kant. -->
+    <div class="rows"><MobRows {hero} {zone} onsend={send} /></div>
 
     <button type="button" class="maplink" onclick={zonesScreen}>All zones and bosses ›</button>
   </div>
@@ -74,5 +75,6 @@
   .eyebrow { font: 700 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--hero); }
   header b { font: 700 17px var(--f-mono); font-stretch: 112.5%; letter-spacing: .03em; }
 
+  .rows { border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; background: color-mix(in srgb, var(--bg) 45%, transparent); }
   .maplink { align-self: center; background: none; border: 0; padding: 6px 8px; font: 600 12px var(--f-mono); color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 </style>

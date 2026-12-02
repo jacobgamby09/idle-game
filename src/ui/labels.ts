@@ -12,6 +12,9 @@ import type { Screen } from './screens';
 
 export const slotDef = (slot: SlotId | string) => SLOTS.find(s => s.id === slot)!;
 
+/** Heltenes farver på de små prikker med forbogstav (Zones og mob-rækkerne): de samme som fjeren på deres dragt i banen. */
+export const HERO_PIPS = ['var(--hero)', '#7fb2ff'];
+
 /** "Sword T2" */
 export const itemName = (slot: SlotId | string, tier: number) => `${slotDef(slot).item} T${tier}`;
 export const itemNameOf = (key: ItemKey) => { const p = parseItem(key); return itemName(p.slot, p.tier); };
