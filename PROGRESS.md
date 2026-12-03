@@ -5,10 +5,10 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** version 75 (3. dec. 2026): Cards & Booster Packs afløser Gold-shoppen. Gold køber Booster Packs, kortene samles og opgraderes i hånden, og kontoens deck bestemmer, hvilke kort der virker fuldt.
-- **Online:** version 75 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** seneste commit er "Version 75: Cards & Booster Packs afløser Gold-shoppen" (3. dec. 2026), pushet til GitHub.
-- **På vej:** Jacob prøver Cards på telefonen. Åbent er bl.a., om 26 Standard Packs den første time er for mange, og om decket skal kunne skiftes frit uden for bossforsøg.
+- **Senest tilføjet:** version 76 (3. dec. 2026): Cards UI & Juice-polish. Hvidt navn og Lv-pille på kortet, et detalje-ark for hvert kort, en ny Pack Opening, og Collection og Deck i tre kolonner med sæt-piller.
+- **Online:** version 76 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Version 76: Cards UI & Juice-polish" (3. dec. 2026), pushet til GitHub.
+- **På vej:** Jacob prøver version 76 på iPhone. Åbent er bl.a. Lv-pillens plads, om packens optakt er for lang ved mange åbninger i træk, og om 26 Standard Packs den første time er for mange.
 - **Tests:** 400 består (40 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
 - **Gemmet:** version 18. Et gem fra version 17 får det Gold tilbage, dets trin i shoppen kostede.
 
@@ -20,7 +20,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 - **Mining og The Forge:** åbner med Meadow Brute. En helt hakker på årer med kontoens Mining-tal, Ore køber opgraderinger og Forge Levels, og tre Mine Bosser står bag barrikader. Copper Crusher giver Hero 2. En helt i minen kan sendes direkte til en mob eller en zone-boss.
 - **Heroes:** to helte, level uden loft, seks skills fra start, og Total Hero Levels som bonus til hele kontoen.
 - **Gear:** fire slots som spor med merge, fælles for alle helte. Loftet er T5, til The Forge løfter det.
-- **Cards:** Booster Packs à tre kort for Gold (Starter Pack, Standard og fire sæts egne), 24 kort i fire sæt med en passiv effekt, en aktiv effekt i decket og sættets bonus, manuel Upgrade, når kopierne er der, og kontoens deck med tre til fem slots og tre gemte decks.
+- **Cards:** Booster Packs à tre kort for Gold (Starter Pack, Standard og fire sæts egne), 24 kort i fire sæt med en passiv effekt, en aktiv effekt i decket og sættets bonus, manuel Upgrade, når kopierne er der, og kontoens deck med tre til fem slots og tre gemte decks. Et tryk på et kort åbner dets ark med næste levels tal, Equip og Upgrade.
 - **Systemer:** ni abilities for Scrolls (loft 20, slot 2 og 3 fra Elder Treant og Cave Wyrm) og Mastery med trophy board.
 - **Rundt om:** gem og offline-tid (op til 24 timer), unlock-kort, Wiki, Stats og Options.
 - **Lagt på hylden:** The Spire, Bounties og Gold-shoppen. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
@@ -28,6 +28,12 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 3. dec. 2026
+- **Version 76: Cards UI & Juice-polish (Jacobs fire punkter efter playtest på iPhone):**
+  - **Kortet:** navnet står i fed hvid tekst med mørk skygge i banneret på alle fire rarities, og level er en lille mørk pille over banneret. Det kompakte kort til tre kolonner har navnet på tekstpladen og level i banneret.
+  - **Kortets detalje-ark** (`cards/CardSheet.svelte`): det store kort, næste levels tal, Equip to Deck eller Remove from Deck, og Upgrade. Åbnes fra Collection, fra deckets slots og kortenes "i" i Deck, og fra de tre kort efter en pack.
+  - **Pack Opening:** packen vugger, ryster og rives op i et glimt, kortene flyver ned, kanten gløder i raritys farve før vendingen, og vendingen er ægte 3D. Epic og Legendary får pause, skærmryst, ringe, gnister, stråler og stjerner.
+  - **Collection og Deck:** sæt-piller øverst (All, Offense, Survival, Fortune, Mining), tre kolonner, så et helt sæt kan være på skærmen, og Deck 1/2/3 og de fem slots bliver stående øverst i Deck.
+  - Geminis rensede rammer og packs (uden hvide kanter) er med. Lagt online som version 76.
 - **Cards & Booster Packs er spillets model (version 75, efter Jacobs grønne lys):** feltet Cards står i menuen, hvor Shop stod, og shoppen findes ikke længere i spillet. Alle har 24 timers offline-tid.
 - **Skærmen Cards** (`CardsScreen.svelte`) har tre faner: Packs (packs med billede, odds og pris, og linjen om en sikret Rare), Deck (tre gemte decks, deckets slots, og et tryk på et kort sætter det i eller tager det ud) og Collection (de fire sæt med sættets bonus og alle kort, også dem, der mangler).
 - **Kortene som pixel art** (`cards/CardView.svelte`): ramme pr. rarity med illustrationen bag rammen, navn og level i banneret, passiv effekt og aktiv effekt med lyn på tekstpladen, og kopier som bjælke eller en lysende UPGRADE under kortet. Alle 34 billeder fra Batch 6A og 6B er koblet på.

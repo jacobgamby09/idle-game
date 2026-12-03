@@ -412,7 +412,7 @@ export const ARTICLES: readonly Article[] = [
           ['Active, with the bolt', 'Works only while the card sits in your deck'],
           ['Set bonus', 'Works when you own all six cards of a set'],
         ] },
-        { p: `**A card never levels by itself.** When enough copies have gathered on it, UPGRADE lights up on the card, and you press it. Both the passive and the active part grow with the level, up to level ${CARDS.maxLevel}.` },
+        { p: `**A card never levels by itself.** When enough copies have gathered on it, UPGRADE lights up under the card, and you press it. A tap on a card shows what the next level gives. Both the passive and the active part grow with the level, up to level ${CARDS.maxLevel}.` },
         { head: 'Copies for the next level', rows: [1, 2, 3, 4, 5].map((lv): [string, string] => [`Lv ${lv} → ${lv + 1}`, `${cardNeed(lv)} copies`]) },
         { head: 'The deck', rows: [
           ['Slots', `${CARDS.deck.base} from the start`],

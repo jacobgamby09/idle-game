@@ -1,5 +1,5 @@
 // Bindeleddet mellem kernen og UI'et: spillets tilstand, game loop, hændelser, gemning og offline-tid.
-import { CARDS, CHEST, LOOP2, RARE, giveCard, type CardId, advance, chestTuning, cloneState, dungeonRunner, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, startOpening, STEP, toSave, type GameEvent, type GameState, type OfflineReport, type PackResult, type ShardId, type ZdId } from '../core/index';
+import { CARDS, CHEST, LOOP2, RARE, giveCard, type CardId, type CardSetId, advance, chestTuning, cloneState, dungeonRunner, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, startOpening, STEP, toSave, type GameEvent, type GameState, type OfflineReport, type PackResult, type ShardId, type ZdId } from '../core/index';
 import { duration } from './labels';
 import { TITLES, type Screen } from './screens';
 import { toast } from './toasts.svelte';
@@ -78,8 +78,10 @@ export const ui = $state({
    * og tallene i HUD'en følger først med, når låget springer (se ChestsScreen.svelte).
    */
   hold: { gold: 0, scrolls: 0 },
-  /** Skærmen Cards: den valgte fane. */
-  cards: { tab: 'packs' as 'packs' | 'deck' | 'collection' },
+  /** Skærmen Cards: den valgte fane, og sættet, som Deck og Collection viser ('all' er alle åbne sæt). */
+  cards: { tab: 'packs' as 'packs' | 'deck' | 'collection', set: 'all' as 'all' | CardSetId },
+  /** Kortet, hvis detalje-ark er åbent (cards/CardSheet.svelte). Det kan åbnes fra Deck, Collection og oversigten efter en pack. */
+  card: null as CardId | null,
   /** En Booster Pack, der er købt og er ved at blive åbnet (se cards/PackOpening.svelte). `n` skifter for hver pack, så åbningen starter forfra. */
   pack: null as { result: PackResult; n: number } | null,
   speed: 1,
@@ -264,8 +266,9 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.depth = 1;
   ui.chest = { sel: 0, shard: null };
   ui.hold = { gold: 0, scrolls: 0 };
-  ui.cards = { tab: 'packs' };
+  ui.cards = { tab: 'packs', set: 'all' };
   ui.pack = null;
+  ui.card = null;
   ui.fresh = {};
   unlocks.queue.length = 0;
   away.report = null;

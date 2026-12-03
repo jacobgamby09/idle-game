@@ -1,22 +1,23 @@
 <script lang="ts">
-  // Cards & Booster Packs (version 75): skærmen, der afløser Gold-shoppen. Tre faner:
+  // Cards & Booster Packs (version 75, strammet op i version 76): skærmen, der afløser Gold-shoppen. Tre faner:
   //  - Packs: de Booster Packs, der kan købes for Gold (det første køb er Starter Pack). Et køb åbner packen på hele skærmen (cards/PackOpening.svelte).
-  //  - Deck: kontoens deck med sine slots og de tre gemte decks, og under dem de kort, man ejer. Et tryk sætter et kort i eller tager det ud.
-  //  - Collection: de fire sæt med sættets bonus og alle kort, også dem, der mangler (som mørke silhuetter).
-  // Et kort stiger aldrig af sig selv: når der er kopier nok, lyser UPGRADE på kortet, både i Deck og i Collection.
+  //  - Deck: kontoens deck med sine slots og de tre gemte decks, som bliver stående øverst, mens man scroller, og under dem de kort, man ejer.
+  //    Et tryk på et kort sætter det i eller tager det ud, og et tryk på et slot (eller på kortets "i") åbner kortets ark.
+  //  - Collection: de fire sæt med sættets bonus og alle kort, også dem, der mangler (som mørke silhuetter). Et tryk på et kort åbner dets ark.
+  // Deck og Collection har de samme piller øverst, som viser ét sæt ad gangen, og kortene står i tre kolonner, så et helt sæt kan være på skærmen.
+  // Et kort stiger aldrig af sig selv: når der er kopier nok, lyser UPGRADE under kortet, både i Deck og i Collection.
   import {
-    BOSSES, CARDS, CARD_LIST, CARD_SETS, PACKS, canBuyPack, canUpgradeCard, cardDef, cardLevel, cardsOwned, cardsReady, deck, deckLocked, deckSlots, equipCard, fmt,
-    packOpen, packPrice, setBonus, setDeckPreset, setOpen, setOwned, setTier, unequipCard, upgradeCard, zdDef,
+    BOSSES, CARDS, CARD_LIST, CARD_SETS, PACKS, canBuyPack, canUpgradeCard, cardDef, cardLevel, cardsOwned, cardsReady, deck, deckLocked, deckSlots, fmt,
+    packOpen, packPrice, setBonus, setDeckPreset, setOpen, setOwned, setTier, zdDef,
     type CardId, type CardSetDef, type PackId,
   } from '../core/index';
   import { CARD_ART, PACK_ART } from './art/cards';
   import CardView from './cards/CardView.svelte';
-  import { PACK_NAME, openPack } from './cards/open';
+  import { PACK_NAME, openPack, toggleDeck, upgrade } from './cards/open';
   import Icon from './Icon.svelte';
   import { game, save, ui } from './game.svelte';
   import { CARD_COLOR, cardStatText } from './labels';
   import { pulse } from './pulse';
-  import { toast } from './toasts.svelte';
 
   const TABS = [['packs', 'Packs'], ['deck', 'Deck'], ['collection', 'Collection']] as const;
   const ready = $derived(cardsReady(game));
@@ -35,22 +36,19 @@
   /** Rare eller bedre er sikret i den næste pack (pity). */
   const pity = $derived(started && game.cards.dry >= CARDS.pity);
 
+  /** Sættene, der er åbne, og det, pillerne viser lige nu ('all' er dem alle). Pillerne er fælles for Deck og Collection. */
+  const openSets = $derived(CARD_SETS.filter(d => setOpen(game, d.id)));
+  const sel = $derived(ui.cards.set !== 'all' && openSets.some(d => d.id === ui.cards.set) ? ui.cards.set : 'all');
+  const inSet = (d: { set: string }): boolean => sel === 'all' || d.set === sel;
+  const setSize = (set: CardSetDef): number => CARD_LIST.filter(d => d.set === set.id).length;
+  const readyIn = (set: CardSetDef): number => ready.filter(id => cardDef(id).set === set.id).length;
+
   let slotsEl: HTMLElement | undefined = $state();
   /** Et tryk på et kort i Deck: sidder det i decket, tages det ud, og ellers sættes det i det første tomme slot. Er decket fuldt, ryster slottene. */
   function toggle(id: CardId) {
-    if (locked) return;
-    if (active.includes(id)) unequipCard(game, id);
-    else if (!equipCard(game, id)) {
-      pulse(slotsEl, 'full', [{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], { duration: 220 });
-      return;
-    }
-    save();
+    if (toggleDeck(id) === 'full') pulse(slotsEl, 'full', [{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], { duration: 220 });
   }
-  function upgrade(id: CardId) {
-    if (!upgradeCard(game, id)) return;
-    save();
-    toast(`<b>${cardDef(id).name}</b> · Lv ${cardLevel(game, id)}`, 2600);
-  }
+  const info = (id: CardId) => { ui.card = id; };
   function preset(i: number) {
     if (setDeckPreset(game, i)) save();
   }
@@ -59,6 +57,21 @@
   /** Hvor mange af sættets kort der står på mindst `lv`. */
   const atLevel = (set: CardSetDef, lv: number): number => CARD_LIST.filter(d => d.set === set.id && cardLevel(game, d.id) >= lv).length;
 </script>
+
+<!-- Pillerne, som viser ét sæt ad gangen i Deck og Collection: sættets navn, hvor mange af dets kort man ejer, og en prik, når et af dem kan opgraderes. -->
+{#snippet pills()}
+  {#if openSets.length > 1}
+    <div class="pills" role="group" aria-label="Show set">
+      <button type="button" aria-pressed={sel === 'all'} onclick={() => (ui.cards.set = 'all')}><b>All</b><small>{cardsOwned(game)}/{openSets.reduce((n, d) => n + setSize(d), 0)}</small></button>
+      {#each openSets as set (set.id)}
+        <button type="button" aria-pressed={sel === set.id} onclick={() => (ui.cards.set = set.id)}>
+          <b>{set.name.split(' ')[0]}</b><small>{setOwned(game, set.id)}/{setSize(set)}</small>
+          {#if readyIn(set) > 0}<i class="dot" aria-label="{readyIn(set)} ready to upgrade"></i>{/if}
+        </button>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
 
 <div class="view-in">
   <div class="shead"><h1>Cards</h1><span class="sub">{cardsOwned(game)}/{CARD_LIST.length} cards</span></div>
@@ -103,69 +116,75 @@
       {/if}
     {/each}
   {:else if ui.cards.tab === 'deck'}
-    <div class="seg presets" role="group" aria-label="Saved decks">
-      {#each game.cards.presets as _, i (i)}
-        <button type="button" aria-pressed={game.cards.preset === i} disabled={locked} onclick={() => preset(i)}>Deck {i + 1}</button>
-      {/each}
+    <!-- Decket bliver stående øverst, mens kortene under det scroller. -->
+    <div class="dock">
+      <div class="seg presets" role="group" aria-label="Saved decks">
+        {#each game.cards.presets as _, i (i)}
+          <button type="button" aria-pressed={game.cards.preset === i} disabled={locked} onclick={() => preset(i)}>Deck {i + 1}</button>
+        {/each}
+      </div>
+      <div class="slots" bind:this={slotsEl}>
+        {#each { length: deckSize } as _, i (i)}
+          {@const id = i < slots ? game.cards.presets[game.cards.preset]![i] ?? null : null}
+          {#if i >= slots}
+            <div class="slot shut"><Icon name="lock" size={14} /><small>{bossFor(i)}</small></div>
+          {:else if id && active.includes(id)}
+            <div class="slot full">
+              <CardView {id} level={cardLevel(game, id)} bare onpick={() => info(id)} label="{cardDef(id).name}: details" />
+              <small style:color={CARD_COLOR[cardDef(id).rarity]}>{cardDef(id).name}</small>
+            </div>
+          {:else}
+            <div class="slot empty" aria-label="Empty slot"><span>{i + 1}</span></div>
+          {/if}
+        {/each}
+      </div>
+      {#if locked}<p class="sub">A boss fight is on. The deck is locked until it ends.</p>{/if}
     </div>
-    <div class="slots" bind:this={slotsEl}>
-      {#each { length: deckSize } as _, i (i)}
-        {@const id = i < slots ? game.cards.presets[game.cards.preset]![i] ?? null : null}
-        {#if i >= slots}
-          <div class="slot shut"><Icon name="lock" size={14} /><small>{bossFor(i)}</small></div>
-        {:else if id && active.includes(id)}
-          <div class="slot full">
-            <CardView {id} level={cardLevel(game, id)} mini onpick={() => toggle(id)} label="Take {cardDef(id).name} out of the deck" />
-            <small style:color={CARD_COLOR[cardDef(id).rarity]}>{cardDef(id).name}</small>
-          </div>
-        {:else}
-          <div class="slot empty" aria-label="Empty slot"><span>{i + 1}</span></div>
-        {/if}
-      {/each}
-    </div>
-    {#if locked}<p class="sub">A boss fight is on. The deck is locked until it ends.</p>{/if}
     {#if owned.length === 0}
       <button type="button" class="ph" onclick={() => (ui.cards.tab = 'packs')}>No cards yet · open a pack</button>
     {:else}
+      {@render pills()}
       <div class="grid">
-        {#each owned as d (d.id)}
-          <CardView id={d.id} level={cardLevel(game, d.id)} copies={game.cards.copies[d.id]} inDeck={active.includes(d.id)} foot ready={canUpgradeCard(game, d.id)}
-            onpick={locked ? undefined : () => toggle(d.id)} onupgrade={() => upgrade(d.id)}
+        {#each owned.filter(inSet) as d (d.id)}
+          <CardView id={d.id} level={cardLevel(game, d.id)} copies={game.cards.copies[d.id]} inDeck={active.includes(d.id)} mini foot ready={canUpgradeCard(game, d.id)}
+            onpick={locked ? undefined : () => toggle(d.id)} oninfo={() => info(d.id)} onupgrade={() => upgrade(d.id)}
             label={active.includes(d.id) ? `Take ${d.name} out of the deck` : `Put ${d.name} in the deck`} />
+        {:else}
+          <div class="ph none">No cards from this set yet</div>
         {/each}
       </div>
     {/if}
   {:else}
+    {@render pills()}
     {#each CARD_SETS as set (set.id)}
       {#if setOpen(game, set.id)}
-        {@const have = setOwned(game, set.id)}
-        {@const tier = setTier(game, set.id)}
-        {@const n = CARD_LIST.filter(d => d.set === set.id).length}
-        <section class="set" class:on={tier > 0}>
-          <div class="sethead">
-            <h2>{set.name}</h2>
-            <span class="have">{have}/{n}</span>
-          </div>
-          <div class="bonus">
-            <span class="bl">Set bonus</span>
-            <b>{cardStatText(set.bonus.stat, tier > 0 ? setBonus(game, set.id) : set.bonus.value)}</b>
-          </div>
-          <div class="steps" role="img" aria-label="Set bonus progress">
-            {#each CARDS.setLevels as lv, k (k)}
-              {@const got = k === 0 ? have : atLevel(set, lv)}
-              <div class="step" class:done={tier > k}>
-                <span class="sbar"><i style:width="{(got / n) * 100}%"></i></span>
-                <span class="sl">{k === 0 ? `${got}/${n} owned` : `Lv ${lv} · ×${CARDS.setTiers[k]}`}</span>
-              </div>
-            {/each}
-          </div>
-          <div class="grid">
-            {#each CARD_LIST.filter(d => d.set === set.id) as d (d.id)}
-              <CardView id={d.id} level={cardLevel(game, d.id)} copies={game.cards.copies[d.id]} inDeck={active.includes(d.id)} foot ready={canUpgradeCard(game, d.id)} onupgrade={() => upgrade(d.id)} />
-            {/each}
-          </div>
-        </section>
-      {:else}
+        {#if sel === 'all' || sel === set.id}
+          {@const have = setOwned(game, set.id)}
+          {@const tier = setTier(game, set.id)}
+          {@const n = setSize(set)}
+          <section class="set" class:on={tier > 0}>
+            <div class="sethead">
+              <h2>{set.name}</h2>
+              <span class="bonus"><small>Set bonus</small><b>{cardStatText(set.bonus.stat, tier > 0 ? setBonus(game, set.id) : set.bonus.value)}</b></span>
+            </div>
+            <div class="steps" role="img" aria-label="Set bonus progress">
+              {#each CARDS.setLevels as lv, k (k)}
+                {@const got = k === 0 ? have : atLevel(set, lv)}
+                <div class="step" class:done={tier > k}>
+                  <span class="sbar"><i style:width="{(got / n) * 100}%"></i></span>
+                  <span class="sl">{k === 0 ? `${got}/${n} owned` : `Lv ${lv} · ×${CARDS.setTiers[k]}`}</span>
+                </div>
+              {/each}
+            </div>
+            <div class="grid">
+              {#each CARD_LIST.filter(d => d.set === set.id) as d (d.id)}
+                <CardView id={d.id} level={cardLevel(game, d.id)} copies={game.cards.copies[d.id]} inDeck={active.includes(d.id)} mini foot ready={canUpgradeCard(game, d.id)}
+                  onpick={() => info(d.id)} onupgrade={() => upgrade(d.id)} label="{d.name}: details" />
+              {/each}
+            </div>
+          </section>
+        {/if}
+      {:else if sel === 'all'}
         <section class="card dashed setshut">
           <img src={CARD_ART[CARD_LIST.find(d => d.set === set.id)!.id]} alt="" />
           <b>{set.name}</b>
@@ -179,7 +198,18 @@
 <style>
   .tabs button { padding: 8px 4px; white-space: nowrap; font-size: 11.5px; }
   .n { margin-left: 5px; display: inline-block; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--gold); color: #181330; font: 700 10px/18px var(--f-mono); text-align: center; vertical-align: 1px; }
-  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+  /* Tre kolonner: et helt sæt på seks kort er to rækker. */
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
+  .ph.none { grid-column: 1 / -1; padding: 22px 16px; }
+
+  /* Sæt-pillerne */
+  .pills { display: flex; gap: 6px; }
+  .pills button { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px 4px; border: 1px solid var(--rule); border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; }
+  .pills b { font: 700 10.5px var(--f-mono); letter-spacing: .02em; color: var(--ink); white-space: nowrap; }
+  .pills small { font: 600 9.5px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .pills button[aria-pressed='true'] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+  .pills button[aria-pressed='true'] b { color: var(--surface); }
+  .dot { position: absolute; right: -2px; top: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 5px var(--gold); }
 
   /* Packs */
   .pity { display: flex; align-items: center; gap: 8px; font: 600 11px var(--f-mono); color: var(--r2); border: 1px solid currentColor; border-radius: 9px; padding: 7px 10px; }
@@ -198,10 +228,12 @@
   .shut b { color: var(--muted); }
 
   /* Deck */
+  .dock { position: sticky; top: 0; z-index: 4; display: flex; flex-direction: column; gap: 8px; margin: -6px calc(-1 * var(--gutter-r)) 0 calc(-1 * var(--gutter-l)); padding: 6px var(--gutter-r) 8px var(--gutter-l); background: var(--bg); border-bottom: 1px solid var(--rule); }
+  .presets button { padding: 6px 10px; }
   .presets button:disabled { opacity: .5; cursor: not-allowed; }
   .slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; align-items: start; }
   .slot { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
-  .slot small { font: 600 8.5px/1.15 var(--f-mono); text-align: center; overflow-wrap: anywhere; }
+  .slot small { font: 600 8.5px/1.15 var(--f-mono); text-align: center; overflow-wrap: anywhere; min-height: 2.3em; }
   .slot.empty, .slot.shut { aspect-ratio: 215 / 320; justify-content: center; border: 1.5px dashed var(--rule); border-radius: 8px; color: var(--muted); }
   .slot.empty span { font: 700 14px var(--f-mono); opacity: .6; }
   .slot.shut { gap: 4px; padding: 0 2px; }
@@ -209,17 +241,15 @@
   button.ph { background: none; cursor: pointer; font-family: inherit; width: 100%; }
 
   /* Collection */
-  .set { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+  .set { display: flex; flex-direction: column; gap: 7px; }
   .set + .set, .setshut + .set, .set + .setshut { margin-top: 8px; }
-  .sethead { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
-  .sethead h2 { margin: 0; color: var(--ink); }
-  .have { font: 700 12px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
-  .on .have { color: var(--hero); }
-  .bonus { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-  .bl { font: 600 10px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-  .bonus b { font: 700 13px var(--f-mono); color: var(--muted); }
+  .sethead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .sethead h2 { margin: 0; color: var(--ink); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .bonus { flex: none; display: inline-flex; align-items: baseline; gap: 6px; }
+  .bonus small { font: 600 8.5px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .bonus b { font: 700 12px var(--f-mono); color: var(--muted); white-space: nowrap; }
   .on .bonus b { color: var(--hero); }
-  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 4px; }
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 2px; }
   .step { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .sbar { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
   .sbar i { display: block; height: 100%; background: var(--muted); }

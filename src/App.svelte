@@ -27,6 +27,7 @@
   import OptionsScreen from './ui/OptionsScreen.svelte';
   import CardsScreen from './ui/CardsScreen.svelte';
   import PackOpening from './ui/cards/PackOpening.svelte';
+  import CardSheet from './ui/cards/CardSheet.svelte';
   import { PACK_NAME, openPack } from './ui/cards/open';
   import ShopScreen from './ui/ShopScreen.svelte';
   import StatsScreen from './ui/StatsScreen.svelte';
@@ -406,9 +407,11 @@
     {#key ui.pack.n}
       {@const next = ui.pack.result.pack === 'starter' ? 'standard' : ui.pack.result.pack}
       <PackOpening result={ui.pack.result} name={PACK_NAME[ui.pack.result.pack]} again={canBuyPack(game, next) ? packPrice(game, next) : null}
-        onagain={() => openPack(next)} onclose={() => (ui.pack = null)} />
+        onagain={() => openPack(next)} onclose={() => { ui.pack = null; ui.card = null; }} />
     {/key}
   {/if}
+  <!-- Kortets detalje-ark ligger over alt andet på Cards, også over åbningen af en pack. -->
+  {#if ui.card && (ui.pack || ui.screen === 'cards')}{#key ui.card}<CardSheet id={ui.card} />{/key}{/if}
 
   {#if away.report}
     <AwaySheet report={away.report} onclose={() => (away.report = null)} />
