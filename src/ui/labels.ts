@@ -376,6 +376,15 @@ export function cardStatText(stat: CardStat, v: number): string {
   if (stat === 'forgeGold') return `−${cardPct(v)} Forge Gold`;
   return `+${cardPct(v)} ${CARD_STAT_NAME[stat] ?? stat}`;
 }
+/** Kun tallet af det, et kort eller et sæt giver ("+20%"), og kun navnet ("Crit damage"): til steder, hvor de står hver for sig. */
+export function cardStatValue(stat: CardStat, v: number): string {
+  const text = cardStatText(stat, v), cut = text.indexOf(' ');
+  return /^[+−]/.test(text) && cut > 0 ? text.slice(0, cut) : text;
+}
+export const cardStatName = (stat: CardStat): string => {
+  const text = cardStatText(stat, 1), cut = text.indexOf(' ');
+  return CARD_STAT_NAME[stat] ?? (/^[+−]/.test(text) && cut > 0 ? text.slice(cut + 1).replace(/^s /, '') : text);
+};
 /** Hvad tallet betyder, skrevet ud (til wikien). */
 export const CARD_STAT_DESC: Record<CardStat, string> = {
   dmg: 'Damage for all heroes', aspd: 'attack speed, multiplied on what the hero has', crit: 'crit chance', critDmg: 'added to the crit multiplier', pierce: 'of enemy Armor ignored',

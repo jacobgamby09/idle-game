@@ -69,9 +69,13 @@
           <span class="bar" class:full={ready} role="img" aria-label="{copies} of {need} copies"><i style:width="{Math.min(100, (copies / need) * 100)}%"></i></span>
           <span class="num" class:full={ready}>{copies}/{need}</span>
         </div>
+        <!-- De samme to zoner som på kortet: Passive (virker altid) og In Deck (virker kun i decket). -->
         {#each rows as r, i (i)}
-          <div class="row" class:act={r.act}>
-            <span class="now">{#if r.act}<svg viewBox="0 0 10 14" aria-hidden="true"><path d="M6.4 0 0 8h4l-1 6 7-8.6H5.8z"/></svg>{/if}{r.now}</span>
+          {#if i === 0 || rows[i - 1]!.act !== r.act}
+            <div class="zh" class:act={r.act} class:in={inDeck}>{#if r.act}<svg viewBox="0 0 10 14" aria-hidden="true"><path d="M6.4 0 0 8h4l-1 6 7-8.6H5.8z"/></svg>In Deck{:else}Passive{/if}</div>
+          {/if}
+          <div class="row" class:act={r.act} class:in={inDeck}>
+            <span class="now">{r.now}</span>
             <span class="arr" aria-hidden="true">→</span>
             <span class="then">{r.then}</span>
           </div>
@@ -120,12 +124,17 @@
   .bar.full i { background: var(--gold); }
   .num { font: 700 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
   .num.full { color: var(--gold); }
-  .row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--rule); font: 600 12.5px var(--f-ui); }
+  .zh { display: flex; align-items: center; gap: 5px; padding: 7px 0 1px; border-top: 1px solid var(--rule); font: 700 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .zh.act { color: var(--gold); }
+  .zh.act.in { color: var(--hero); }
+  .zh svg { width: 6px; height: 9px; fill: currentColor; }
+  .row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 4px 0; font: 600 12.5px var(--f-ui); }
   .now { color: var(--muted); }
   .arr { color: var(--muted); font-size: 11px; }
   .then { color: var(--hero); font-weight: 700; text-align: right; }
   .row.act .now { color: var(--gold); }
-  .row svg { width: 7px; height: 10px; margin-right: 5px; fill: currentColor; vertical-align: -1px; }
+  .row.act.in .now { color: var(--hero); }
+  .row:last-child { padding-bottom: 7px; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
   .acts { display: flex; gap: 10px; }

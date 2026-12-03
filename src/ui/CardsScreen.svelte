@@ -19,7 +19,7 @@
   import { PACK_NAME, openPack, toggleDeck, upgrade } from './cards/open';
   import Icon from './Icon.svelte';
   import { game, save, ui } from './game.svelte';
-  import { CARD_COLOR, cardStatText } from './labels';
+  import { CARD_COLOR, cardStatName, cardStatText, cardStatValue } from './labels';
   import { pulse } from './pulse';
 
   const TABS = [['packs', 'Packs'], ['deck', 'Deck'], ['collection', 'Collection']] as const;
@@ -190,16 +190,28 @@
           {@const tier = setTier(game, set.id)}
           {@const n = setSize(set)}
           <section class="set" class:on={tier > 0}>
+            <!-- Sættets bonus: til højre står det, den giver lige nu (lysende), eller kun hvad den handler om (dæmpet), til sættet er samlet.
+                 Under den står de tre trin som bokse med det udregnede tal: eje alle seks, alle på Lv 3 og alle på Lv 5. -->
             <div class="sethead">
               <h2>{set.name}</h2>
-              <span class="bonus"><small>Set bonus</small><b>{cardStatText(set.bonus.stat, tier > 0 ? setBonus(game, set.id) : set.bonus.value)}</b></span>
+              {#if tier > 0}
+                <b class="sb on">{cardStatText(set.bonus.stat, setBonus(game, set.id))}</b>
+              {:else}
+                <span class="sb">Set Bonus · {cardStatName(set.bonus.stat)}</span>
+              {/if}
             </div>
-            <div class="steps" role="img" aria-label="Set bonus progress">
+            <div class="steps">
               {#each CARDS.setLevels as lv, k (k)}
                 {@const got = k === 0 ? have : atLevel(set, lv)}
-                <div class="step" class:done={tier > k}>
-                  <span class="sbar"><i style:width="{(got / n) * 100}%"></i></span>
-                  <span class="sl">{k === 0 ? `${got}/${n} owned` : `Lv ${lv} · ×${CARDS.setTiers[k]}`}</span>
+                {@const done = tier > k}
+                {@const open = tier === k}
+                {@const what = k === 0 ? `Own ${n}/${n}` : `All Lv ${lv}`}
+                {@const gives = cardStatValue(set.bonus.stat, set.bonus.value * CARDS.setTiers[k]!)}
+                <div class="step" class:done class:open class:now={tier === k + 1} role="img"
+                  aria-label="{what}: {gives} {cardStatName(set.bonus.stat)}. {done ? 'Reached' : open ? `${got} of ${n}` : 'Locked'}">
+                  <span class="st"><span>{what}</span><i>{done ? '✓' : open ? `${got}/${n}` : ''}</i></span>
+                  <b>{gives}</b>
+                  <span class="sbar"><i style:width="{done ? 100 : open ? (got / n) * 100 : 0}%"></i></span>
                 </div>
               {/each}
             </div>
@@ -235,13 +247,13 @@
   .noact { margin: 0; font: 600 11px var(--f-mono); color: var(--muted); }
 
   /* De passive effekter øverst på Collection: en rolig linje på højst to linjer, som åbner arket. */
-  .psum { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 10px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+  .psum { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 10px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
   .pl { font: 700 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
   .pt { font: 600 11.5px/1.3 var(--f-ui); color: #d9d2f5; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .pc { font: 400 17px/1 var(--f-mono); color: var(--muted); }
 
   /* Tre kolonner: et helt sæt på seks kort er to rækker. */
-  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 8px; }
   .ph.none { grid-column: 1 / -1; padding: 22px 16px; }
 
   /* Sæt-pillerne */
@@ -283,21 +295,27 @@
   button.ph { background: none; cursor: pointer; font-family: inherit; width: 100%; }
 
   /* Collection */
-  .set { display: flex; flex-direction: column; gap: 7px; }
+  .set { display: flex; flex-direction: column; gap: 5px; }
   .set + .set, .setshut + .set, .set + .setshut { margin-top: 8px; }
   .sethead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
   .sethead h2 { margin: 0; color: var(--ink); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  .bonus { flex: none; display: inline-flex; align-items: baseline; gap: 6px; }
-  .bonus small { font: 600 8.5px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
-  .bonus b { font: 700 12px var(--f-mono); color: var(--muted); white-space: nowrap; }
-  .on .bonus b { color: var(--hero); }
-  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 2px; }
-  .step { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .sbar { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
+  /* Til højre i sættets hoved: dæmpet, til sættet er samlet ("Set Bonus · Crit damage"), og derefter det, det giver, i mint. */
+  .sb { flex: none; font: 600 10.5px var(--f-mono); color: var(--muted); white-space: nowrap; }
+  .sb.on { font: 700 12.5px var(--f-mono); color: var(--hero); text-shadow: 0 0 10px color-mix(in srgb, var(--hero) 45%, transparent); }
+  /* De tre trin: hvad der skal til, det udregnede tal, og en tynd bjælke i bunden. Et trin er nedtonet, til det forrige er nået. */
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .step { position: relative; display: flex; flex-direction: column; gap: 0; min-width: 0; padding: 3px 7px 6px; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; opacity: .5; }
+  .step.open, .step.done { opacity: 1; }
+  .st { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; font: 700 8.5px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  .st i { font: 700 9.5px var(--f-mono); font-style: normal; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .step b { font: 700 13px/1.1 var(--f-mono); color: var(--ink); font-variant-numeric: tabular-nums; }
+  .sbar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--rule); }
   .sbar i { display: block; height: 100%; background: var(--muted); }
+  .step.done { border-color: color-mix(in srgb, var(--hero) 45%, var(--rule)); }
+  .step.done .st, .step.done b { color: var(--hero); }
   .step.done .sbar i { background: var(--hero); }
-  .sl { font: 600 9.5px var(--f-mono); color: var(--muted); white-space: nowrap; }
-  .step.done .sl { color: var(--hero); }
+  /* Det trin, der gælder lige nu, står stærkest. */
+  .step.now { border-color: var(--hero); background: color-mix(in srgb, var(--hero) 9%, transparent); }
   .setshut { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; }
   .setshut img { width: 30px; height: 30px; image-rendering: pixelated; filter: brightness(0); opacity: .45; border-radius: 4px; }
   .setshut b { font: 700 12px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; }
