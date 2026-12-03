@@ -5,10 +5,10 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** version 76 (3. dec. 2026): Cards UI & Juice-polish. Hvidt navn og Lv-pille på kortet, et detalje-ark for hvert kort, en ny Pack Opening, og Collection og Deck i tre kolonner med sæt-piller.
-- **Online:** version 76 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** seneste commit er "Version 76: Cards UI & Juice-polish" (3. dec. 2026), pushet til GitHub.
-- **På vej:** Jacob prøver version 76 på iPhone. Åbent er bl.a. Lv-pillens plads, om packens optakt er for lang ved mange åbninger i træk, og om 26 Standard Packs den første time er for mange.
+- **Senest tilføjet:** version 77 (3. dec. 2026): to rettelser til Pack Opening (ingen firkantet streg om kortet, og packen åbner kun ved et tryk). Før den version 76: Cards UI & Juice-polish. Hvidt navn og Lv-pille på kortet, et detalje-ark for hvert kort, en ny Pack Opening, og Collection og Deck i tre kolonner med sæt-piller.
+- **Online:** version 77 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Version 77: Pack Opening uden firkantet streg, og packen åbner ved et tryk" (3. dec. 2026), pushet til GitHub.
+- **På vej:** Jacob prøver version 77 på iPhone. Åbent er bl.a. Lv-pillens plads, og om 26 Standard Packs den første time er for mange.
 - **Tests:** 400 består (40 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
 - **Gemmet:** version 18. Et gem fra version 17 får det Gold tilbage, dets trin i shoppen kostede.
 
@@ -28,6 +28,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 3. dec. 2026
+- **Version 77: to rettelser til Pack Opening.** Den firkantede streg om kortet er væk: gløden er en drop-shadow, der følger kortets silhuet (også Legendary-vingerne), og kortet på scenen bruger ikke længere temaets `.card`-klasse, som gav den hvide ramme. Packen åbner ikke længere af sig selv: den vugger, til man trykker på den.
 - **Version 76: Cards UI & Juice-polish (Jacobs fire punkter efter playtest på iPhone):**
   - **Kortet:** navnet står i fed hvid tekst med mørk skygge i banneret på alle fire rarities, og level er en lille mørk pille over banneret. Det kompakte kort til tre kolonner har navnet på tekstpladen og level i banneret.
   - **Kortets detalje-ark** (`cards/CardSheet.svelte`): det store kort, næste levels tal, Equip to Deck eller Remove from Deck, og Upgrade. Åbnes fra Collection, fra deckets slots og kortenes "i" i Deck, og fra de tre kort efter en pack.

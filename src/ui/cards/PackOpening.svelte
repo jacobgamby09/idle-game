@@ -1,13 +1,13 @@
 <script lang="ts">
-  // Åbningen af en Booster Pack (version 76). Kernen har allerede givet kortene (buyPack): her spilles det, der skete.
-  //  1. Packen står stort midt på skærmen og vugger. Et tryk (eller en kort optakt) får den til at ryste, og så rives toppen af
+  // Åbningen af en Booster Pack (version 76 og 77). Kernen har allerede givet kortene (buyPack): her spilles det, der skete.
+  //  1. Packen står stort midt på skærmen og vugger, til spilleren selv trykker på den. Så ryster den, og toppen rives af
   //     i et hvidgyldent glimt med gnister, og de tre kort flyver ned i rækken forneden med bagsiden op.
   //  2. Kortene vendes ét ad gangen midt på skærmen. Bagsiden gløder op langs kanten i kortets rarity-farve, FØR den vender,
   //     så man ved, hvad der er på vej. Selve vendingen er i to halvdele (bagsiden drejer væk, forsiden drejer frem), så den er 3D i alle browsere.
   //  3. Jo sjældnere kortet er, jo mere fylder det: Common er hurtigt, Rare får en lysbølge, Epic en pause, en ring og gnister,
   //     og Legendary lader op i guld, ryster skærmen og beholder sine stråler, stjerner og sin gyldne glød.
   //  4. Til sidst står alle tre kort i en række. Et tryk på et kort åbner dets ark (ui.card), og packen kan købes igen med ét tryk.
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy } from 'svelte';
   import { CARD_RARITIES, canUpgradeCard, cardDef, cardLevel, cardNeed, deck, fmt, type PackResult, type Pull } from '../../core/index';
   import { CARD_BACK, PACK_ART } from '../art/cards';
   import { game, ui } from '../game.svelte';
@@ -101,7 +101,6 @@
     intro = null;
     at = cards.length;
   }
-  onMount(() => { if (intro) wait(1500, rip); });
   onDestroy(() => clearTimeout(timer));
 
   const cur = $derived(at >= 0 && at < cards.length ? cards[at]! : null);
@@ -138,7 +137,7 @@
         aria-label={phase === 'front' ? `${cardDef(cur.id).name}, ${CARD_RARITIES[cur.rarity]}. Next card` : 'Turn the card'}>
         <!-- Alt på scenen hører til ét kort og laves forfra for det næste, så intet fra det forrige kort hænger ved. -->
         {#key at}
-          <span class="card">
+          <span class="pcard">
             <span class="halo" aria-hidden="true"></span>
             {#if phase === 'front' && cur.rarity >= 2}<span class="rays" aria-hidden="true"></span>{/if}
             {#if phase === 'glow' && cur.rarity === 3}<span class="gather" aria-hidden="true"></span>{/if}
@@ -150,7 +149,6 @@
             {#if phase === 'front' && cur.rarity === 3}
               {#each STARS as s, i (i)}<span class="star" aria-hidden="true" style:left="{s.x}%" style:top="{s.y}%" style:--dl="{s.dl}ms" style:--s="{s.s}px"></span>{/each}
             {/if}
-            <span class="edge" aria-hidden="true"></span>
             <span class="side back"><img src={CARD_BACK} alt="" /></span>
             <span class="side front">
               <CardView id={cur.id} level={cur.level} copies={cur.copies} />
@@ -241,7 +239,8 @@
   .bring { position: absolute; left: 50%; top: 50%; width: 46%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; border: 4px solid #ffe9a8; animation: ring .6s ease-out forwards; pointer-events: none; }
 
   /* ---------- 2. Kortet på scenen ---------- */
-  .card { position: relative; width: min(58%, 232px); animation: deal .26s cubic-bezier(.2, .9, .3, 1.2); }
+  /* Klassen hedder ikke .card: det er temaets panel med ramme, og den gav kortet en firkantet hvid streg i version 76. */
+  .pcard { position: relative; width: min(58%, 232px); animation: deal .26s cubic-bezier(.2, .9, .3, 1.2); }
   @keyframes deal { from { transform: translateY(150px) scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
   .side { display: block; }
   .back { position: absolute; inset: 0; z-index: 1; }
@@ -257,22 +256,20 @@
   @keyframes comebig { 0% { transform: perspective(700px) rotateY(-90deg) scale(1.08); } 60% { transform: perspective(700px) rotateY(11deg) scale(1.13); } 100% { transform: perspective(700px) rotateY(0) scale(1); } }
   @keyframes comehuge { 0% { transform: perspective(700px) rotateY(-90deg) scale(1.1); } 55% { transform: perspective(700px) rotateY(14deg) scale(1.2); } 80% { transform: perspective(700px) rotateY(-4deg) scale(1.04); } 100% { transform: perspective(700px) rotateY(0) scale(1); } }
 
-  /* Kanten: en glød i kortets rarity-farve rundt om bagsiden, FØR kortet vender. Den bliver stående bag forsiden. */
-  .edge { position: absolute; inset: 4.6% 1.4% 2% 1.4%; border-radius: 5%; opacity: 0; box-shadow: 0 0 0 2px var(--rc), 0 0 14px 3px var(--rc), 0 0 34px 6px color-mix(in srgb, var(--rc) 55%, transparent); pointer-events: none; }
-  .p-glow .edge { animation: edge var(--gl) ease-in forwards; }
-  @keyframes edge { from { opacity: 0; } to { opacity: 1; } }
-  .p-front .edge { opacity: .5; transition: opacity .3s; }
-  .r0 .edge { box-shadow: 0 0 0 1.5px var(--rc), 0 0 10px 1px color-mix(in srgb, var(--rc) 55%, transparent); }
-  .r0.p-front .edge { opacity: .25; }
-  .r2 .edge { box-shadow: 0 0 0 2.5px var(--rc), 0 0 18px 5px var(--rc), 0 0 46px 10px color-mix(in srgb, var(--rc) 60%, transparent); }
-  .r2.p-glow .edge { animation: edge var(--gl) ease-in forwards, flicker .16s linear infinite; }
-  .r2.p-front .edge { opacity: .7; }
-  .r3 .edge { --rc: var(--gold); box-shadow: 0 0 0 3px var(--gold), 0 0 22px 6px var(--gold), 0 0 60px 16px rgb(255 190 60 / .7); }
-  .r3.p-glow .edge { animation: edge var(--gl) cubic-bezier(.6, 0, .9, .4) forwards, flicker .12s linear 1s infinite; }
+  /* Kanten: en glød i kortets rarity-farve, FØR kortet vender. Den er en drop-shadow på selve billedet (som i CardView), så den følger kortets
+     silhuet pixel for pixel, også Legendary-vingerne, og der er ingen firkantet ramme om kortet. Forsiden beholder gløden på sin ramme. */
+  .stage { --g0: drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent); --g1: drop-shadow(0 0 3px var(--rc)) drop-shadow(0 0 12px var(--rc)); }
+  .stage.r0 { --g1: drop-shadow(0 0 2px var(--rc)) drop-shadow(0 0 7px color-mix(in srgb, var(--rc) 60%, transparent)); }
+  .stage.r2 { --g1: drop-shadow(0 0 4px var(--rc)) drop-shadow(0 0 18px var(--rc)); }
+  .stage.r3 { --g1: drop-shadow(0 0 5px var(--gold)) drop-shadow(0 0 24px rgb(255 190 60 / .95)); --g2: drop-shadow(0 0 3px var(--gold)) drop-shadow(0 0 13px rgb(255 190 60 / .7)); }
+  .back img { filter: var(--g0); }
+  .p-glow .back img { animation: edge var(--gl) ease-in forwards; }
+  @keyframes edge { from { filter: var(--g0); } to { filter: var(--g1); } }
+  .p-front .back img { filter: var(--g1); }
+  .p-front .front :global(.frame) { filter: var(--g1); }
   /* Et Legendary beholder sin gyldne glød, så længe det står på scenen. */
-  .r3.p-front .edge { opacity: 1; animation: gold 1.5s ease-in-out infinite; transition: none; }
-  @keyframes flicker { 0%, 100% { scale: 1; } 50% { scale: 1.018; } }
-  @keyframes gold { 0%, 100% { opacity: .7; scale: 1; } 50% { opacity: 1; scale: 1.025; } }
+  .r3.p-front .front :global(.frame) { animation: gold 1.5s ease-in-out infinite; }
+  @keyframes gold { 0%, 100% { filter: var(--g2); } 50% { filter: var(--g1); } }
 
   /* Mens kanten gløder: et Rare løfter sig, et Epic sitrer i sin pause, og et Legendary lader op og ryster det sidste halve sekund. */
   .r1.p-glow .back { animation: lift var(--gl) ease-out forwards; }
@@ -358,5 +355,5 @@
   .btns .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
   .pr { display: inline-flex; align-items: center; gap: 4px; font: 700 12px var(--f-mono); font-variant-numeric: tabular-nums; color: var(--gold); }
   .skip { flex: none; background: none; border: 0; color: var(--muted); font: 600 11px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; padding: 8px 14px; cursor: pointer; }
-  @media (prefers-reduced-motion: reduce) { .po, .card, .cell.in, .tag, .row.done .cell.r3 :global(.frame) { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .po, .pcard, .cell.in, .tag, .row.done .cell.r3 :global(.frame) { animation: none; } }
 </style>
