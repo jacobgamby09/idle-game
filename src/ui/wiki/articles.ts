@@ -122,6 +122,15 @@ export const ARTICLES: readonly Article[] = [
     body: g => only<Block>(
       { p: `Each hero walks to the right and takes on **one mob as a run of ${RUNS.len} fights on a single life**, again and again, until you send it somewhere else. Hero and enemy both fill an attack bar and strike when it is full.` },
       { p: 'XP, Gold and gear count the moment an enemy dies. There is nothing to collect.' },
+      { head: 'The numbers in the lane', rows: [
+        ['Above a Health bar', 'Health now and at most, like 48/50'],
+        ['White', 'A hit'],
+        ['Gold with !', 'A critical hit'],
+        ['Orange', 'A hit from an ability'],
+        ['Grey', 'A hit that Armor took more than half of'],
+        ['Red, over the hero', 'Damage the hero took'],
+        ['Mint, over the hero', 'Healing'],
+      ] },
       { head: `A run of ${RUNS.len}`, rows: [
         ['The mob gains a level', `Every ${RUNS.per} fights, from Lv 1 to Lv ${runLevel(RUNS.len)}`],
         ['Each level', `+${pct(RUNS.hp - 1)} Health and Damage for the mob, and +${pct(RUNS.reward - 1)} Gold and XP from it`],
@@ -256,7 +265,7 @@ export const ARTICLES: readonly Article[] = [
           [pr.name, `+${pct(pr.step)} crit chance per point, up to ${pct(CRIT.chance + pr.step * pr.max)}`],
           [fe.name, `+${fe.step.toFixed(1)} on the multiplier per point, up to ${times(CRIT.mult + fe.step * fe.max)}. Opens at Ascension ${fe.opens}.`],
         ] },
-        { p: 'A crit is multiplied **before** the enemy\'s Armor is taken off, so a crit gets through where a normal hit is eaten. In the lane a crit is golden.' },
+        { p: 'A crit is multiplied **before** the enemy\'s Armor is taken off, so a crit gets through where a normal hit is eaten. In the lane a crit is a larger, golden number with an exclamation mark.' },
       ];
     },
   },

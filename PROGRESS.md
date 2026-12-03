@@ -5,10 +5,10 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** version 80 (3. dec. 2026): en renere Overview uden "Next boss" og mob-ark, med én linje øverst på heltens kort og runnets tal ved de 20 trin. Før den version 79: Zones som én lodret rute.
-- **Online:** version 80 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** seneste commit er "Version 80: en renere Overview" (3. dec. 2026), pushet til GitHub.
-- **På vej:** Jacob prøver version 80 på iPhone. Åbent er bl.a., om det er for langt at gå til Zones for at flytte en helt, om Challenge direkte på stien er for let at ramme ved et uheld, og om 26 Standard Packs den første time er for mange.
+- **Senest tilføjet:** version 81 (3. dec. 2026): liv som tal ved liv-bjælkerne og flyvende tal for slag og heling i banen. Før den version 80 (en renere Overview) og version 79 (Zones som én lodret rute).
+- **Online:** version 81 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Version 81: HP-tal og flyvende tal i banen" (3. dec. 2026), pushet til GitHub.
+- **På vej:** Jacob prøver version 81 på iPhone. Åbent er bl.a., om tallene dækker for meget af små mobs, om det er for langt at gå til Zones for at flytte en helt, og om 26 Standard Packs den første time er for mange.
 - **Tests:** 400 består (40 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
 - **Gemmet:** version 18. Et gem fra version 17 får det Gold tilbage, dets trin i shoppen kostede.
 
@@ -28,6 +28,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 3. dec. 2026
+- **Version 81: HP-tal og flyvende tal i banen.** Livet står som tal ved både heltens og fjendens liv-bjælke ("48/50", og skjoldet ved siden af i isblå). Hvert slag flyver op som et tal: hvidt, gyldent og større med "!" for et crit, orange for en ability, rødt over helten (isblåt, når Vanguards skjold tog det), og mint for heling (Second Wind, Leech og helingen mellem to kampe). Tallene spredes, lever godt et halvt sekund og stopper under liv-bjælken, så de ikke rammer "Lv 4 Slime". Gælder i zoner, bossforsøg, Dungeons og minen.
 - **Version 80: en renere Overview.** "Next boss" er væk, så Overview kun er heltenes kort. Kortets hoved er én linje: navn, level, de små mærker, og hvor helten er som ren tekst ("Meadow · Slime", "Mine · Copper", "Sunken Crypt · Room 2/5", "Boss · Meadow Brute"). Feltet er ikke længere en knap, og mob-arket er fjernet: en helt sendes fra zonens ark på Zones. Over de 20 trin under banen står "2/20" til venstre og "Best 2/20" eller "Cleared" til højre.
 - **Version 79: Zones som lodret rute (Jacobs håndtegnede skitse):**
   - Hele World 1 står som én rejse: Meadow, Forest og Caves under hinanden med zonens scene som banner (navn, fremgang og heltenes prikker), og The Warden som slutkort nederst.

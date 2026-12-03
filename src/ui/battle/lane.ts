@@ -2,6 +2,8 @@
 // Baggrunde, helte, mounts, bosser og mobs tegnes i fuld skarp opløsning (imageSmoothingEnabled = false).
 // Tekst (skadetal, LEVEL UP) tegnes bagefter i fuld opløsning, så den står skarpt.
 // Effekterne lever kun her: kernen sender hændelser, og banen gør dem synlige.
+// Siden version 81 står liv som tal ved begge liv-bjælker ("48/50"), og hvert slag og hver heling er et tal, der flyver op:
+// hvidt for et slag, gyldent og større for et crit, orange for en ability, rødt over helten (isblåt, når Vanguards skjold tog det) og mint for heling.
 import {
   MINE, ORES, RARITIES, RUNS, runLevel, runStart, vanguardShield, bossDef, dungeonFoe, gemDef, guardDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, isVein, mobDef, mountDef, parseItem, parseVein, walkTime, xpToNext,
   type GameEvent, type GameState, type Hero,
@@ -20,7 +22,14 @@ import { bump, signals } from './signals.svelte';
 const SHIELD = '#8fd3ff';
 preloadHdAssets();
 
-interface Float { text: string; col: string; x: number; y: number; t: number; life: number; big: boolean }
+interface Float {
+  text: string; col: string; x: number; y: number; t: number; life: number; big: boolean;
+  /**
+   * Et flyvende tal (skade eller heling). Dets mål er skærmens pixels, ikke banens interne: det starter midt på figuren, driver `dx` til siden
+   * og stiger `rise`, men aldrig højere end `lim`, så det ikke når op i liv-bjælken, HP-tallet og "Lv 4 Slime" over figuren.
+   */
+  num?: { who: 'foe' | 'hero'; dx: number; rise: number; lim: number; size: number; heavy: boolean };
+}
 interface Particle { x: number; y: number; vx: number; vy: number; t: number; life: number; col: string; size: number }
 /** Noget, der hopper ud af fjenden, ligger et øjeblik og flyver hjem til sin tæller. */
 interface Flyer {
@@ -62,6 +71,15 @@ export interface LaneFx {
   fly: Flyer[];
   // Seneste layout i interne pixels, så hændelser kan placere effekter.
   W: number; hx: number; ex: number; xp: number;
+  /** Hvor de flyvende tal starter og stopper, i skærmens pixels: figurens midte og den laveste linje under dens liv-bjælke. */
+  foeAt: { x: number; y: number; lim: number };
+  heroAt: { x: number; y: number; lim: number };
+  /** Tallene skiftes til tre pladser, så to slag i træk ikke lander oven i hinanden. */
+  slot: number;
+  /** Heling, der venter på at blive vist som ét tal: helingen på turen mellem to kampe og Leech. `healCd` er pausen mellem to tal. */
+  heal: number; healCd: number;
+  /** Heltens liv og fase ved forrige billede, så helingen på turen kan ses. */
+  prevHp: number; prevPhase: string;
   buf: { c: HTMLCanvasElement; x: CanvasRenderingContext2D } | null;
 }
 
@@ -69,7 +87,7 @@ const fxs = new Map<string, LaneFx>();
 export function laneFx(heroId: string): LaneFx {
   let f = fxs.get(heroId);
   if (!f) {
-    f = { id: heroId, dist: 0, t: 0, hit: 0, hurt: 0, armor: 0, glow: 0, rush: 0, chargeCd: 0, ring: 0, flash: 0, fell: 0, dust: 0, banner: null, floats: [], parts: [], fly: [], W: 194, hx: 43, ex: 130, xp: 0, buf: null };
+    f = { id: heroId, dist: 0, t: 0, hit: 0, hurt: 0, armor: 0, glow: 0, rush: 0, chargeCd: 0, ring: 0, flash: 0, fell: 0, dust: 0, banner: null, floats: [], parts: [], fly: [], W: 194, hx: 43, ex: 130, xp: 0, foeAt: { x: 220, y: 84, lim: 62 }, heroAt: { x: 72, y: 84, lim: 62 }, slot: 0, heal: 0, healCd: 0, prevHp: -1, prevPhase: '', buf: null };
     fxs.set(heroId, f);
   }
   return f;
@@ -99,7 +117,9 @@ export function laneBusy(heroId: string): boolean {
 
 const MAX_FLOATS = 14, MAX_PARTS = 70, MAX_FLY = 26;
 const SCROLL = '#ffa45c';
-const WHITE = '#ffffff', MINT = '#4fe0a8', GOLD = '#ffe27a', HURT = '#ff9a8a', DULL = '#a9a4c4', ACCENT = '#b9bfff';
+const WHITE = '#ffffff', MINT = '#4fe0a8', GOLD = '#ffe27a', HURT = '#ff7a66', DULL = '#a9a4c4', ACCENT = '#b9bfff';
+/** Et crit: gyldent med et strejf af orange, så det skiller sig fra mønterne og fra de hvide slag. */
+const CRIT = '#ffc94a';
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 function float(fx: LaneFx, text: string, col: string, x: number, y: number, big = false) {
@@ -107,6 +127,26 @@ function float(fx: LaneFx, text: string, col: string, x: number, y: number, big 
   while (fx.floats.length > MAX_FLOATS) {
     const i = fx.floats.findIndex(f => !f.big);
     fx.floats.splice(i >= 0 ? i : 0, 1);
+  }
+}
+/** Højst så mange flyvende tal ad gangen over fjenden og over helten, så høj fart aldrig bliver en sky af tal. */
+const MAX_NUMS = { foe: 5, hero: 4 };
+/**
+ * Et flyvende tal over fjenden eller helten. Det får en plads (tre skiftende højder og skiftevis venstre og højre), en lille spredning
+ * og en let bue, og det lever godt et halvt sekund. `heavy` er de store tal: et crit og en ability, der rammer hårdt.
+ */
+function num(fx: LaneFx, who: 'foe' | 'hero', text: string, col: string, heavy = false, size = heavy ? 15 : 11) {
+  const a = who === 'foe' ? fx.foeAt : fx.heroAt;
+  const slot = (fx.slot = (fx.slot + 1) % 6), side = slot % 2 ? 1 : -1;
+  fx.floats.push({
+    text, col, t: 0, big: false, life: heavy ? .72 : .64,
+    x: a.x + side * rnd(heavy ? 6 : 3, heavy ? 14 : 11), y: a.y + ((slot >> 1) - 1) * 9,
+    num: { who, dx: side * rnd(3, 9), rise: rnd(18, 26), lim: a.lim + (heavy ? 4 : 0), size, heavy },
+  });
+  let live = fx.floats.filter(f => f.num?.who === who).length;
+  while (live > MAX_NUMS[who]) {
+    fx.floats.splice(fx.floats.findIndex(f => f.num?.who === who), 1);
+    live--;
   }
 }
 function burst(fx: LaneFx, x: number, y: number, cols: readonly string[], n: number, speed: number) {
@@ -130,41 +170,47 @@ export function laneEvent(e: GameEvent): void {
   if (muted.has(e.hero)) return;
   const fx = laneFx(e.hero);
   switch (e.t) {
-    case 'hit':
+    case 'hit': {
       fx.hit = .12;
+      // Leech (Emerald): livet, slaget gav helten, samles og vises som ét mint tal.
+      if (e.leech) fx.heal += e.leech;
+      const txt = fmt(e.dmg) + (e.crit ? '!' : '');
       if (e.charge) {
         fx.rush = .2;
         burst(fx, fx.ex - 7, G - 9, [WHITE, GOLD, GOLD], 10, 70);
         if (fx.chargeCd <= 0) { float(fx, 'CHARGE', GOLD, fx.ex, G - 30, true); fx.chargeCd = 6; }
-        float(fx, fmt(e.dmg) + (e.crit ? '!' : ''), e.weak ? DULL : GOLD, fx.ex, G - 22);
+        num(fx, 'foe', txt, e.weak ? DULL : GOLD, true);
         break;
       }
+      // En ability rammer i orange: Power Strike stort, Flurrys to slag og Shield Bash i almindelig størrelse.
       if (e.ability === 'power') {
-        float(fx, fmt(e.dmg) + (e.crit ? '!' : ''), e.weak ? DULL : SCROLL, fx.ex, G - 25, true);
+        num(fx, 'foe', txt, e.weak ? DULL : SCROLL, true, 16);
         burst(fx, fx.ex - 7, G - 9, [WHITE, SCROLL, SCROLL], 11, 66);
         break;
       }
       if (e.ability === 'flurry') {
-        float(fx, fmt(e.dmg) + (e.crit ? '!' : ''), e.weak ? DULL : SCROLL, fx.ex + rnd(-8, 8), G - 18 - rnd(0, 10));
+        num(fx, 'foe', txt, e.weak ? DULL : SCROLL, !!e.crit);
         burst(fx, fx.ex - 7, G - 9 - rnd(0, 5), [WHITE, SCROLL], 4, 46);
         break;
       }
       if (e.ability === 'bash') {
         fx.rush = .14;
         float(fx, 'STUN', SCROLL, fx.ex, G - 30, true);
-        float(fx, fmt(e.dmg), e.weak ? DULL : WHITE, fx.ex, G - 20);
+        num(fx, 'foe', txt, e.weak ? DULL : SCROLL, !!e.crit);
         burst(fx, fx.ex - 5, G - 10, [WHITE, SCROLL, ACCENT], 9, 60);
         break;
       }
+      // Et crit (også hakkens): større, gyldent og med udråbstegn.
       if (e.crit) {
-        float(fx, fmt(e.dmg) + '!', GOLD, fx.ex, G - 24, true);
+        num(fx, 'foe', txt, e.weak ? DULL : CRIT, true);
         burst(fx, fx.ex - 7, G - 9, [WHITE, GOLD, GOLD], 9, 58);
         break;
       }
-      float(fx, fmt(e.dmg), e.weak ? DULL : WHITE, fx.ex, G - 22);
+      num(fx, 'foe', txt, e.weak ? DULL : WHITE);
       if (!e.weak) burst(fx, fx.ex - 7, G - 9, [WHITE, GOLD], 3, 34);
       else if (fx.armor <= 0) { float(fx, 'ARMOR', DULL, fx.ex, G - 20, true); fx.armor = 2.5; }
       break;
+    }
     case 'chest': {
       const col = RARITY_ART[e.rarity]!.col;
       fx.hit = .12;
@@ -213,12 +259,14 @@ export function laneEvent(e: GameEvent): void {
       float(fx, 'VICTORY', GOLD, fx.ex, G - 34, true);
       break;
     case 'wind':
-      float(fx, '+' + fmt(e.heal), MINT, fx.hx, G - 28, true);
+      // Second Wind: et stort mint tal. Helingen må ikke også tælle med i turens heling.
+      num(fx, 'hero', '+' + fmt(e.heal), MINT, true);
       burst(fx, fx.hx, G - 10, [WHITE, MINT, MINT], 12, 56);
       break;
     case 'hurt':
       fx.hurt = .12;
-      float(fx, '-' + fmt(e.dmg), HURT, fx.hx, G - 22);
+      // Rødt over helten, og isblåt, når Vanguards skjold tog hele slaget.
+      num(fx, 'hero', '-' + fmt(e.dmg), (e.shield ?? 0) >= e.dmg * .999 ? SHIELD : HURT);
       break;
     case 'kill': {
       burst(fx, fx.ex, G - 8, enemyArt(e.mob, e.rare).colors, e.rare ? 20 : 11, e.rare ? 80 : 62);
@@ -341,6 +389,20 @@ export function stepFx(s: GameState, real: number, dt: number): void {
       }
     }
     if (fx.banner && (fx.banner.t -= real) <= 0) fx.banner = null;
+
+    // Helingen på turen mellem to kampe (Campfire Rest og resten) ses på heltens liv fra billede til billede. Den samles, mens helten går,
+    // og vises som ét mint tal, når den næste kamp begynder. Leech samles på samme måde (se 'hit'). Livet efter en død tæller ikke.
+    const hp = Number.isFinite(h.fight.hp) ? h.fight.hp : -1;
+    if (!muted.has(h.id) && h.fight.phase === 'walk' && fx.prevPhase !== 'dead' && fx.prevHp >= 0 && hp > fx.prevHp) fx.heal += hp - fx.prevHp;
+    fx.prevHp = hp;
+    fx.prevPhase = h.fight.phase;
+    fx.healCd = Math.max(0, fx.healCd - real);
+    if (h.fight.phase === 'dead' || muted.has(h.id)) fx.heal = 0;
+    else if (h.fight.phase === 'fight' && fx.healCd <= 0 && fx.heal >= .5) {
+      num(fx, 'hero', '+' + fmt(Math.round(fx.heal)), MINT, false, 10);
+      fx.heal = 0;
+      fx.healCd = .6;
+    }
 
     for (const f of fx.floats) f.t += real;
     fx.floats = fx.floats.filter(f => f.t < f.life);
@@ -614,25 +676,57 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
       }
     }
 
-    // 6. HP- og angrebsbjælker (med dyb #181330 baggrundsramme for maksimal læsbarhed).
+    // 6. HP- og angrebsbjælker (med dyb #181330 baggrundsramme for maksimal læsbarhed), og livet som tal ved begge.
+    c.lineJoin = 'round';
+    c.strokeStyle = '#181330';
+    /** Et lille, skarpt tal med en tynd mørk kant, så det kan læses mod enhver baggrund. */
+    const small = (text: string, x: number, y: number, col: string) => {
+      c.lineWidth = 2.5; c.strokeText(text, x, y);
+      c.fillStyle = col; c.fillText(text, x, y);
+    };
+    const hp = (v: number): string => fmt(Math.max(0, Math.ceil(v)));
     const hBarW = 38;
     const hBarY = Math.max(6, hTop - 9);
     bar(c, HX - hBarW / 2 - 1, hBarY - 1, hBarW + 2, 6, 1, '#181330', '#181330');
     bar(c, HX - hBarW / 2, hBarY, hBarW, 4, dead ? 0 : Number.isFinite(f.hp) ? f.hp / hs.maxHp : 1, '#2a2248', MINT);
     bar(c, HX - hBarW / 2, floorY + 7, hBarW, 3, f.phase === 'fight' ? f.atk : 0, '#181330', WHITE);
     // Vanguard: skjoldet fra runnets start står som en isblå bjælke over heltens liv, til det er slået væk.
-    if (!dead && (f.shield ?? 0) > 0) {
+    const shielded = !dead && (f.shield ?? 0) > 0;
+    if (shielded) {
       const full = hs.maxHp * vanguardShield(s);
       bar(c, HX - hBarW / 2 - 1, hBarY - 5, hBarW + 2, 4, 1, '#181330', '#181330');
       bar(c, HX - hBarW / 2, hBarY - 4, hBarW, 2, full > 0 ? Math.min(1, f.shield! / full) : 1, '#2a2248', SHIELD);
     }
+    // Heltens liv som tal over bjælken ("48/50"), med skjoldet ved siden af i isblå ("+18").
+    if (!dead && Number.isFinite(f.hp)) {
+      c.font = `700 9px ${MONO}`;
+      c.textAlign = 'left';
+      const t1 = `${hp(f.hp)}/${hp(hs.maxHp)}`, t2 = shielded ? ` +${hp(f.shield!)}` : '';
+      const w1 = c.measureText(t1).width, w2 = t2 ? c.measureText(t2).width : 0;
+      const x0 = Math.max(3, Math.min(W - 3 - w1 - w2, HX - (w1 + w2) / 2)), y0 = hBarY - (shielded ? 7 : 3);
+      small(t1, x0, y0, WHITE);
+      if (t2) small(t2, x0 + w1, y0, SHIELD);
+    }
+    fx.heroAt = { x: HX + 3, y: hTop + (floorY - hTop) * .52, lim: hBarY + 17 };
 
+    // Over fjenden står tingene stablet, nedefra og op: liv-bjælken, livet som tal og (i et run) "Lv 4 Slime". Intet af det overlapper.
+    const showLv = RUNS.on && f.mode === 'farm' && !special && tagX > -99 && !dead;
+    const lvY = Math.max(11, enemyTop - 23);
+    const eHpY = Math.max(showLv ? lvY + 11 : 10, enemyTop - 12);
+    const eBarY = eHpY + 3;
     if (f.phase === 'fight' && f.enemy && !special) {
-      const eBarY = Math.max(6, enemyTop - 9);
       bar(c, enemyCenterX - enemyBarW / 2 - 1, eBarY - 1, enemyBarW + 2, 6, 1, '#181330', '#181330');
       bar(c, enemyCenterX - enemyBarW / 2, eBarY, enemyBarW, 4, f.enemy.hp / f.enemy.maxHp, '#2a2248', '#ff6a5a');
       // En åre slår ikke. I et forsøg mod en Mine Boss er bjælken bossens, mens den slår hen over barrikaden.
       if (!vein || f.boss) bar(c, EX - 19, floorY + 7, 38, 3, vein ? f.foeAtk ?? 0 : f.enemy.atk, '#181330', '#ff6a5a');
+      // Fjendens liv som tal over dens bjælke (også en åre og en barrikade i minen).
+      if (!dead && Number.isFinite(f.enemy.hp)) {
+        c.font = `700 9px ${MONO}`;
+        c.textAlign = 'center';
+        const text = `${hp(f.enemy.hp)}/${hp(f.enemy.maxHp)}`, half = c.measureText(text).width / 2 + 3;
+        small(text, Math.max(half, Math.min(W - half, enemyCenterX)), eHpY, WHITE);
+      }
+      fx.foeAt = { x: enemyCenterX - 3, y: enemyTop + (floorY - enemyTop) * .52, lim: eBarY + 17 };
     }
 
     if (dead) { c.fillStyle = '#181330'; c.globalAlpha = .55; c.fillRect(0, 0, W, Hc); c.globalAlpha = 1; }
@@ -644,20 +738,31 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
     c.strokeStyle = '#181330';
     if (rare === 'elite' && tagX > -99 && !dead) {
       c.font = `700 9px ${MONO}`;
-      const y = Math.max(12, enemyTop - 13);
+      const y = Math.max(10, lvY - (showLv ? 11 : 0));
       c.lineWidth = 3; c.strokeText('ELITE', tagX, y);
       c.fillStyle = RARE_COLORS.elite; c.fillText('ELITE', tagX, y);
     }
     // 20-mobs runs: mobbens level står over den ("Lv 4 Slime"), så man ser, at den bliver stærkere gennem runnet.
-    if (RUNS.on && f.mode === 'farm' && !special && tagX > -99 && !dead) {
+    if (showLv) {
       const lv = f.enemy?.lv ?? runLevel(f.run || runStart(s, h.target)), text = `Lv ${lv} ${mobDef(h.target).name}`;
       c.font = `700 10px ${MONO}`;
-      const half = c.measureText(text).width / 2 + 3, x = Math.max(half, Math.min(W - half, tagX)), y = Math.max(11, enemyTop - 14);
+      const half = c.measureText(text).width / 2 + 3, x = Math.max(half, Math.min(W - half, tagX)), y = lvY;
       c.lineWidth = 3; c.strokeText(text, x, y);
       c.fillStyle = lv >= runLevel(RUNS.len) ? GOLD : WHITE; c.fillText(text, x, y);
     }
     for (const flTxt of fx.floats) {
       const u = flTxt.t / flTxt.life;
+      if (flTxt.num) {
+        // Et flyvende tal: det popper, driver lidt til siden i en let bue og fader ud. Det stopper under figurens liv-bjælke.
+        const n = flTxt.num, e = 1 - (1 - u) * (1 - u);
+        const pop = 1 + (n.heavy ? .7 : .4) * Math.max(0, 1 - flTxt.t / (n.heavy ? .16 : .1));
+        c.globalAlpha = Math.min(1, (1 - u) * 2.6);
+        c.font = `${n.heavy ? 800 : 700} ${Math.round(n.size * pop)}px ${MONO}`;
+        const x = Math.max(12, Math.min(W - 12, flTxt.x + n.dx * e)), y = Math.max(n.lim, flTxt.y - n.rise * e);
+        c.lineWidth = n.heavy ? 3.5 : 3; c.strokeText(flTxt.text, x, y);
+        c.fillStyle = flTxt.col; c.fillText(flTxt.text, x, y);
+        continue;
+      }
       const pop = flTxt.big ? 1 : 1 + .55 * Math.max(0, 1 - flTxt.t / .12);
       c.globalAlpha = Math.min(1, (1 - u) * 2.2);
       c.font = `700 ${Math.round((flTxt.big ? 12 : 11) * pop)}px ${MONO}`;

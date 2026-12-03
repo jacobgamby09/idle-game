@@ -28,8 +28,8 @@ import { itemKey, type Fight, type Gem, type GameState, type Hero, type ItemKey 
 /** Hændelser fra kampen. UI'et bruger dem til flydende tal, toasts og lyd. */
 export type GameEvent =
   /** `weak` er sat, når fjendens Armor tog mere end halvdelen af slaget, `crit`, når slaget var kritisk, og `charge`, når det var mountets Charge. */
-  /** `ability` er sat, når slaget kom fra en ability (Power Strike, Flurry eller Shield Bash). */
-  | { t: 'hit'; hero: string; dmg: number; weak?: true; crit?: true; charge?: true; ability?: AbilityId }
+  /** `ability` er sat, når slaget kom fra en ability (Power Strike, Flurry eller Shield Bash), og `leech` er det liv, slaget gav helten (Emerald). */
+  | { t: 'hit'; hero: string; dmg: number; weak?: true; crit?: true; charge?: true; ability?: AbilityId; leech?: number }
   /** En kiste er fundet i banen. `rarity` er rullet nu, `stored` er, om der var plads på lageret, og `first` er sat ved den allerførste. */
   | { t: 'chest'; hero: string; rarity: number; stored: boolean; first?: true }
   /** Et kill gav en Shard (se chest.ts). */
@@ -40,7 +40,8 @@ export type GameEvent =
   | { t: 'mount'; hero: string; mount: string; level: number; from: 'battle' | 'warden' }
   /** En boss med Enrage er blevet stærkere. `stacks` er antallet af gange, det er sket i kampen. */
   | { t: 'enrage'; hero: string; stacks: number }
-  | { t: 'hurt'; hero: string; dmg: number }
+  /** `shield` er den del af slaget, Vanguards skjold tog (hele slaget, når den er lig `dmg`). */
+  | { t: 'hurt'; hero: string; dmg: number; shield?: number }
   /** `xp` er det, helten faktisk fik, efter level-forskellen og XP-boostet fra ascension er regnet med. */
   /** `double` er sat, når droppet blev til to (perken Double drop), og `rare`, når mobben var en Elite eller en Golden Mob. */
   /** 20-mobs runs: `lv` er mobbens level i runnet, og `step` trinnet (1 til 20). */
@@ -341,9 +342,13 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
     if (own) e.hits++;
     const d = soak(raw, armor);
     e.hp -= d;
-    // Leech (Emerald): helten heler en andel af sin skade.
-    if (hs.leech > 0 && f.hp > 0) f.hp = Math.min(hs.maxHp, f.hp + d * hs.leech);
     const hit: GameEvent & { t: 'hit' } = { t: 'hit', hero: h.id, dmg: d };
+    // Leech (Emerald): helten heler en andel af sin skade.
+    if (hs.leech > 0 && f.hp > 0) {
+      const before = f.hp;
+      f.hp = Math.min(hs.maxHp, f.hp + d * hs.leech);
+      if (f.hp > before) hit.leech = f.hp - before;
+    }
     if (charge) hit.charge = true;
     if (d < raw * 0.5) hit.weak = true;
     if (crit) hit.crit = true;
@@ -402,7 +407,7 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
     const shielded = f.shield ? Math.min(f.shield, taken) : 0;
     if (shielded > 0) f.shield! -= shielded;
     f.hp -= taken - shielded;
-    ev?.push({ t: 'hurt', hero: h.id, dmg: taken });
+    ev?.push(shielded > 0 ? { t: 'hurt', hero: h.id, dmg: taken, shield: shielded } : { t: 'hurt', hero: h.id, dmg: taken });
     if (thorns > 0) e.hp -= thorns;
   }
   // Second Wind: under en vis andel af sit liv heler helten. Én gang pr. bossforsøg og pr. blok i dungeonen, og på en cooldown i zonerne.
