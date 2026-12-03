@@ -230,5 +230,25 @@ export function cardFx(s: GameState): CardTotals {
   cache.set(s, { key, fx });
   return fx;
 }
+/**
+ * Kortenes effekter delt op til visning (Bonuses-arket og linjen under deckets slots): de passive fra alle kort, der ejes, de aktive fra
+ * kortene i et deck (det valgte, eller et af de gemte), og sættenes bonus. Hver del er lagt sammen pr. slags, før lofterne i cardFx.
+ */
+export function cardBreakdown(s: GameState, preset = s.cards.preset): { passive: CardTotals; active: CardTotals; sets: { id: CardSetId; stat: CardStat; value: number; tier: number }[] } {
+  const passive = { ...ZERO }, active = { ...ZERO };
+  if (!CARDS.on) return { passive, active, sets: [] };
+  const inDeck = deck(s, preset);
+  for (const d of CARD_LIST) {
+    const lv = s.cards.level[d.id] ?? 0;
+    if (lv <= 0) continue;
+    for (const f of d.passive) passive[f.stat] += fxValue(f, lv);
+    if (inDeck.includes(d.id)) for (const f of d.active) active[f.stat] += fxValue(f, lv);
+  }
+  const sets = CARD_SETS.map(d => ({ id: d.id, stat: d.bonus.stat, value: setBonus(s, d.id), tier: setTier(s, d.id) })).filter(x => x.value > 0);
+  return { passive, active, sets };
+}
+/** En sum som en liste i kortenes faste rækkefølge, uden det, der er 0. */
+export const fxList = (t: CardTotals): { stat: CardStat; value: number }[] => CARD_STATS.filter(k => t[k] !== 0).map(k => ({ stat: k, value: t[k] }));
+
 /** Skal kaldes, når kortenes tilstand er ændret uden om reglerne her (test og udviklerdøren), så effekterne regnes om. */
 export const touchCards = (s: GameState): void => { s.cards.rev = nextCardRev(); };

@@ -6,8 +6,11 @@
   //  - Collection: de fire sæt med sættets bonus og alle kort, også dem, der mangler (som mørke silhuetter). Et tryk på et kort åbner dets ark.
   // Deck og Collection har de samme piller øverst, som viser ét sæt ad gangen, og kortene står i tre kolonner, så et helt sæt kan være på skærmen.
   // Et kort stiger aldrig af sig selv: når der er kopier nok, lyser UPGRADE under kortet, både i Deck og i Collection.
+  // Siden version 82 står kortenes samlede bonusser også som tal: de aktive effekter fra det valgte deck lige under deckets slots,
+  // de passive fra alle ejede kort som en linje øverst på Collection, og det hele i arket Total Card Bonuses (cards/BonusSheet.svelte),
+  // som åbnes fra knappen Bonuses i hovedet og fra linjen på Collection.
   import {
-    BOSSES, CARDS, CARD_LIST, CARD_SETS, PACKS, canBuyPack, canUpgradeCard, cardDef, cardLevel, cardsOwned, cardsReady, deck, deckLocked, deckSlots, fmt,
+    BOSSES, CARDS, CARD_LIST, CARD_SETS, PACKS, canBuyPack, canUpgradeCard, cardBreakdown, cardDef, cardLevel, cardsOwned, cardsReady, deck, fxList, deckLocked, deckSlots, fmt,
     packOpen, packPrice, setBonus, setDeckPreset, setOpen, setOwned, setTier, zdDef,
     type CardId, type CardSetDef, type PackId,
   } from '../core/index';
@@ -49,6 +52,11 @@
     if (toggleDeck(id) === 'full') pulse(slotsEl, 'full', [{ transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'translateX(-2px)' }, { transform: 'none' }], { duration: 220 });
   }
   const info = (id: CardId) => { ui.card = id; };
+
+  /** Kortenes bonusser lagt sammen pr. slags: de aktive fra det valgte deck og de passive fra alle kort, man ejer. */
+  const sums = $derived(cardBreakdown(game));
+  const activeSum = $derived(fxList(sums.active));
+  const passiveSum = $derived(fxList(sums.passive));
   function preset(i: number) {
     if (setDeckPreset(game, i)) save();
   }
@@ -74,7 +82,10 @@
 {/snippet}
 
 <div class="view-in">
-  <div class="shead"><h1>Cards</h1><span class="sub">{cardsOwned(game)}/{CARD_LIST.length} cards</span></div>
+  <div class="shead">
+    <h1>Cards</h1>
+    <span class="hr"><span class="sub">{cardsOwned(game)}/{CARD_LIST.length} cards</span><button type="button" class="btn sm bon" onclick={() => (ui.cardBonuses = true)}>Bonuses</button></span>
+  </div>
 
   <div class="seg tabs" role="group" aria-label="Cards">
     {#each TABS as [id, title] (id)}
@@ -138,6 +149,14 @@
           {/if}
         {/each}
       </div>
+      <!-- Deckets aktive effekter lagt sammen: de skifter med det samme, når et kort sættes i eller tages ud, eller et andet deck vælges. -->
+      {#if activeSum.length}
+        <ul class="acts" aria-label="Active effects of this deck">
+          {#each activeSum as f (f.stat)}<li><svg viewBox="0 0 10 14" aria-hidden="true"><path d="M6.4 0 0 8h4l-1 6 7-8.6H5.8z"/></svg>{cardStatText(f.stat, f.value)}</li>{/each}
+        </ul>
+      {:else}
+        <p class="noact">No active cards</p>
+      {/if}
       {#if locked}<p class="sub">A boss fight is on. The deck is locked until it ends.</p>{/if}
     </div>
     {#if owned.length === 0}
@@ -155,6 +174,14 @@
       </div>
     {/if}
   {:else}
+    <!-- De passive effekter fra alle ejede kort, lagt sammen, på højst to linjer. Et tryk åbner arket med det hele. -->
+    {#if passiveSum.length}
+      <button type="button" class="psum" onclick={() => (ui.cardBonuses = true)} aria-label="Collection passives: {passiveSum.map(f => cardStatText(f.stat, f.value)).join(', ')}. Open all card bonuses">
+        <span class="pl">Passives</span>
+        <span class="pt">{passiveSum.map(f => cardStatText(f.stat, f.value)).join(' · ')}</span>
+        <span class="pc" aria-hidden="true">›</span>
+      </button>
+    {/if}
     {@render pills()}
     {#each CARD_SETS as set (set.id)}
       {#if setOpen(game, set.id)}
@@ -198,6 +225,21 @@
 <style>
   .tabs button { padding: 8px 4px; white-space: nowrap; font-size: 11.5px; }
   .n { margin-left: 5px; display: inline-block; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--gold); color: #181330; font: 700 10px/18px var(--f-mono); text-align: center; vertical-align: 1px; }
+  .hr { display: inline-flex; align-items: center; gap: 10px; }
+  .bon { border-color: var(--rule); font: 700 11px var(--f-mono); letter-spacing: .04em; padding: 5px 10px; }
+
+  /* Deckets aktive effekter: en flad række med lyn, uden rammer. */
+  .acts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 3px 11px; }
+  .acts li { display: inline-flex; align-items: center; gap: 4px; font: 700 11.5px var(--f-ui); color: var(--hero); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .acts svg { width: 7px; height: 10px; fill: var(--gold); flex: none; }
+  .noact { margin: 0; font: 600 11px var(--f-mono); color: var(--muted); }
+
+  /* De passive effekter øverst på Collection: en rolig linje på højst to linjer, som åbner arket. */
+  .psum { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 1px solid var(--rule); border-radius: 10px; background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+  .pl { font: 700 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .pt { font: 600 11.5px/1.3 var(--f-ui); color: #d9d2f5; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .pc { font: 400 17px/1 var(--f-mono); color: var(--muted); }
+
   /* Tre kolonner: et helt sæt på seks kort er to rækker. */
   .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; }
   .ph.none { grid-column: 1 / -1; padding: 22px 16px; }

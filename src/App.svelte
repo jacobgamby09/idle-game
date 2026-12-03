@@ -28,6 +28,7 @@
   import CardsScreen from './ui/CardsScreen.svelte';
   import PackOpening from './ui/cards/PackOpening.svelte';
   import CardSheet from './ui/cards/CardSheet.svelte';
+  import BonusSheet from './ui/cards/BonusSheet.svelte';
   import { PACK_NAME, openPack } from './ui/cards/open';
   import ShopScreen from './ui/ShopScreen.svelte';
   import StatsScreen from './ui/StatsScreen.svelte';
@@ -412,6 +413,7 @@
   {/if}
   <!-- Kortets detalje-ark ligger over alt andet på Cards, også over åbningen af en pack. -->
   {#if ui.card && (ui.pack || ui.screen === 'cards')}{#key ui.card}<CardSheet id={ui.card} />{/key}{/if}
+  {#if ui.cardBonuses && ui.screen === 'cards' && !ui.pack}<BonusSheet />{/if}
 
   {#if away.report}
     <AwaySheet report={away.report} onclose={() => (away.report = null)} />

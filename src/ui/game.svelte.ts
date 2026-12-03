@@ -82,6 +82,8 @@ export const ui = $state({
   cards: { tab: 'packs' as 'packs' | 'deck' | 'collection', set: 'all' as 'all' | CardSetId },
   /** Kortet, hvis detalje-ark er åbent (cards/CardSheet.svelte). Det kan åbnes fra Deck, Collection og oversigten efter en pack. */
   card: null as CardId | null,
+  /** Arket Total Card Bonuses er åbent (cards/BonusSheet.svelte). */
+  cardBonuses: false,
   /** En Booster Pack, der er købt og er ved at blive åbnet (se cards/PackOpening.svelte). `n` skifter for hver pack, så åbningen starter forfra. */
   pack: null as { result: PackResult; n: number } | null,
   speed: 1,
@@ -269,6 +271,7 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.cards = { tab: 'packs', set: 'all' };
   ui.pack = null;
   ui.card = null;
+  ui.cardBonuses = false;
   ui.fresh = {};
   unlocks.queue.length = 0;
   away.report = null;

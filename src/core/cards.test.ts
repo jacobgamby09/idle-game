@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   BOSSES, BURROW, CARDS, CARD_LIST, CARD_SETS, DEPTHS, Decimal, MINE, MOBS, OFFLINE_CAP, RUNS, SHOP, TEMPO, WALK_HEAL, advance, offlineProgress,
-  bossDamageMult, buyPack, buyShop, canBuyPack, canBuyShop, canUpgradeCard, cardActive, cardFx, cardLevel, cardNeed, cardsOwned, cardsReady, cardsUnlocked,
+  bossDamageMult, buyPack, buyShop, canBuyPack, canBuyShop, canUpgradeCard, cardActive, cardBreakdown, cardFx, fxList, cardLevel, cardNeed, cardsOwned, cardsReady, cardsUnlocked,
   cloneState, cooldownSpeed, deck, deckLocked, deckSlots, equipCard, forgeCost, fxValue, gemChance, giveCard, goldMult, heroStats, mineDamage, mineSpeed, mineWalkTime,
   newGame, offlineCap, openSets, oreYield, packOpen, packPrice, packPriceAt, packsOpen, respawnTime, rollFloor, runStart, setBonus, setCards, setDeck, setDeckPreset,
   setOpen, setRuns, setTier, shopCost, toSave, fromSave, touchCards, unequipCard, upgradeCard, vanguardShield, walkHeal, walkTime, cardDef,
@@ -448,6 +448,30 @@ describe('sættenes bonus', () => {
 });
 
 describe('effekterne', () => {
+  it('delt op til visning: passive, aktive i decket og sættenes bonus lægger sig sammen til de samlede effekter', () => {
+    const s = rich();
+    for (const d of CARD_LIST.filter(x => x.set === 'offense')) giveCard(s, d.id);
+    giveCard(s, 'heart');
+    equipCard(s, 'blade');
+    equipCard(s, 'heart');
+    const b = cardBreakdown(s), all = cardFx(s);
+    // Sharpened Blade: +6 % passivt og +15 % i decket. Offense er samlet, så sættets bonus er der også.
+    expect(b.passive.dmg).toBeGreaterThan(0);
+    expect(b.active.dmg).toBeCloseTo(0.15, 9);
+    expect(b.sets.map(x => x.id)).toEqual(['offense']);
+    expect(b.sets[0]!.tier).toBe(1);
+    for (const k of Object.keys(all) as (keyof typeof all)[]) {
+      const sets = b.sets.filter(x => x.stat === k).reduce((n, x) => n + x.value, 0);
+      expect(b.passive[k] + b.active[k] + sets).toBeCloseTo(all[k], 9);
+    }
+    // Et andet gemt deck har sine egne aktive effekter, og et tomt har ingen.
+    expect(fxList(cardBreakdown(s, 1).active)).toEqual([]);
+    expect(fxList(b.active).map(x => x.stat)).toContain('hp');
+    // Uden kontakten er alt tomt.
+    setCards(false);
+    expect(fxList(cardBreakdown(s).passive)).toEqual([]);
+    expect(cardBreakdown(s).sets).toEqual([]);
+  });
   it('alle 24 kort har fire sæt à seks: to Common, to Rare, et Epic og et Legendary', () => {
     expect(CARD_LIST).toHaveLength(24);
     for (const set of CARD_SETS) {

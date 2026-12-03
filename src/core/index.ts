@@ -62,7 +62,7 @@ export {
   abilityDef, abilityList, executeDmg, plunderDrops, plunderGold, rushWalk, skinArmor,
 } from './ability';
 export {
-  buyPack, canBuyPack, canUpgradeCard, cardActive, cardEffects, cardFx, cardLevel, cardNeed, cardOwned, cardsOwned, cardsReady, cardsUnlocked, deck, deckLocked, deckSlots,
+  buyPack, canBuyPack, canUpgradeCard, cardActive, cardBreakdown, cardEffects, cardFx, fxList, cardLevel, cardNeed, cardOwned, cardsOwned, cardsReady, cardsUnlocked, deck, deckLocked, deckSlots,
   equipCard, fxValue, giveCard, openSets, packOpen, packPrice, packPriceAt, packsAffordable, packsOpen, setBonus, setDeck, setDeckPreset, setOpen, setOwned, setTier,
   touchCards, unequipCard, upgradeCard, type CardTotals, type PackResult, type Pull,
 } from './cards';
