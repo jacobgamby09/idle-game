@@ -5,10 +5,10 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** version 77 (3. dec. 2026): to rettelser til Pack Opening (ingen firkantet streg om kortet, og packen åbner kun ved et tryk). Før den version 76: Cards UI & Juice-polish. Hvidt navn og Lv-pille på kortet, et detalje-ark for hvert kort, en ny Pack Opening, og Collection og Deck i tre kolonner med sæt-piller.
-- **Online:** version 78 (version 77 med Geminis rensede kortbilleder) på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** seneste commit er "Version 78: rensede kortbilleder fra Gemini" (3. dec. 2026), pushet til GitHub.
-- **På vej:** Jacob prøver version 77 på iPhone. Åbent er bl.a. Lv-pillens plads, og om 26 Standard Packs den første time er for mange.
+- **Senest tilføjet:** version 79 (3. dec. 2026): Zones er bygget om til én lodret rute gennem World 1 med Dungeon-fliser til højre, bosserne som porte på stien og et ark pr. zone. Før den version 76 til 78: polish af Cards og Pack Opening.
+- **Online:** version 79 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Version 79: Zones som lodret rute" (3. dec. 2026), pushet til GitHub.
+- **På vej:** Jacob prøver version 79 på iPhone. Åbent er bl.a., om Challenge direkte på stien er for let at ramme ved et uheld, Lv-pillens plads på kortene, og om 26 Standard Packs den første time er for mange.
 - **Tests:** 400 består (40 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
 - **Gemmet:** version 18. Et gem fra version 17 får det Gold tilbage, dets trin i shoppen kostede.
 
@@ -28,6 +28,12 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 3. dec. 2026
+- **Version 79: Zones som lodret rute (Jacobs håndtegnede skitse):**
+  - Hele World 1 står som én rejse: Meadow, Forest og Caves under hinanden med zonens scene som banner (navn, fremgang og heltenes prikker), og The Warden som slutkort nederst.
+  - **Dungeon-fliser til højre:** Mossy Burrow (til Sunken Crypt åbner) og Sunken Crypt ved Meadow, Hollow Grove ved Forest og Wyrm's Vault ved Caves, med lås, Keys eller en lysende kant, når et run kan startes. Et tryk fører til Dungeons med den Dungeon valgt.
+  - **Bosserne som porte på stien:** kravet ("Boar 0/20"), en rød Challenge-pille, når bossen er klar, eller et mint flueben på en mint sti.
+  - **Zonens ark** (`zones/ZoneSheet.svelte`): et tryk på en zone åbner et ark med zonens mobs og boss. Et tryk på en mob sender helten og lukker arket.
+  - Lagt online som version 79 (Jacob bad om den som version 78, men det nummer var brugt af de rensede kortbilleder).
 - **Rensede kortbilleder (version 78):** Gemini har fjernet en sidste 1 × 35 px grå streg i venstre kant af `card-back.webp` og finrenset rammerne og packs. Samme mål som før, så intet i koden er ændret.
 - **Version 77: to rettelser til Pack Opening.** Den firkantede streg om kortet er væk: gløden er en drop-shadow, der følger kortets silhuet (også Legendary-vingerne), og kortet på scenen bruger ikke længere temaets `.card`-klasse, som gav den hvide ramme. Packen åbner ikke længere af sig selv: den vugger, til man trykker på den.
 - **Version 76: Cards UI & Juice-polish (Jacobs fire punkter efter playtest på iPhone):**

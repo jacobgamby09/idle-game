@@ -2,33 +2,21 @@
   // En boss med kill-krav som bjælker og en knap til at udfordre den. Bruges på Overview (næste boss) og i Zones.
   // `flat` er udgaven i Zones (version 74): figur, navn og egenskaber som let tekst, og så ét af tre: en ren Challenge-knap,
   // én kompakt krav-linje med en slank streg ("Treant 0/20"), eller "Defeated".
-  import { RUNS, bossDef, bossStatus, canChallenge, challenge, estimate, fmt, mobDef, reqProgress } from '../core/index';
+  import { RUNS, bossDef, bossStatus, fmt, mobDef, reqProgress } from '../core/index';
   import EnemyTags from './EnemyTags.svelte';
   import SpriteIcon from './SpriteIcon.svelte';
   import { game } from './game.svelte';
-  import { toast } from './toasts.svelte';
+  import { bossChampion, bossFighter, challengeBoss } from './zones/zone';
 
   let { bossId, compact = false, flat = false }: { bossId: string; compact?: boolean; flat?: boolean } = $props();
 
   const boss = $derived(bossDef(bossId));
   const status = $derived(bossStatus(game, bossId));
   const reqs = $derived(reqProgress(game, bossId));
-  const fighter = $derived(game.heroes.find(h => h.fight.mode === 'boss' && h.fight.boss === bossId));
-
-  /** Den helt, der har bedst chance: en, der kan vinde, ellers den med mest skade pr. sekund. */
-  const champion = $derived.by(() => {
-    const ready = game.heroes.filter(h => canChallenge(game, h, bossId));
-    if (!ready.length) return null;
-    const scored = ready.map(h => ({ h, e: estimate(game, h, bossId) }));
-    scored.sort((a, b) => Number(b.e.wins) - Number(a.e.wins) || a.e.timeToKill - b.e.timeToKill);
-    return scored[0]!;
-  });
-
-  function start() {
-    // Gem helten først: `champion` skifter, så snart forsøget er startet.
-    const h = champion?.h;
-    if (h && challenge(game, h, bossId)) toast(`<b>${h.name}</b> challenges ${boss.name}`);
-  }
+  const fighter = $derived(bossFighter(bossId));
+  /** Den helt, der har bedst chance (se zones/zone.ts). */
+  const champion = $derived(bossChampion(bossId));
+  const start = () => { challengeBoss(bossId); };
 </script>
 
 {#if flat}
@@ -51,7 +39,7 @@
       {#if fighter}
         <button type="button" class="btn block" disabled>{fighter.name} is fighting…</button>
       {:else if status === 'ready' && champion}
-        <button type="button" class="btn primary block" onclick={start}>Challenge{game.heroes.length > 1 ? ` with ${champion.h.name}` : ''}</button>
+        <button type="button" class="btn primary block" onclick={start}>Challenge{game.heroes.length > 1 ? ` with ${champion.name}` : ''}</button>
       {:else if status === 'ready'}
         <button type="button" class="btn block" disabled>Waiting for a hero</button>
       {:else}
@@ -96,7 +84,7 @@
       {#if fighter}
         <button type="button" class="btn block" disabled>{fighter.name} is fighting…</button>
       {:else if status === 'ready' && champion}
-        <button type="button" class="btn primary block" onclick={start}>Challenge with {champion.h.name}</button>
+        <button type="button" class="btn primary block" onclick={start}>Challenge with {champion.name}</button>
       {:else if status === 'ready'}
         <button type="button" class="btn block" disabled>Waiting for a hero</button>
       {/if}

@@ -56,8 +56,10 @@ export const ui = $state({
   hero: 0,
   /** Nummeret på helten, mob-arket på Battle er åbent for (se MobSheet.svelte), eller null. */
   mobSheet: null as number | null,
-  /** En zone, Zones skal folde ud næste gang (sat af unlock-kortet for en ny zone). Zones nulstiller den. */
+  /** En zone, Zones skal åbne arket for næste gang (sat af unlock-kortet for en ny zone). Zones nulstiller den. */
   zone: null as string | null,
+  /** Zonen, hvis ark er åbent på Zones (zones/ZoneSheet.svelte), eller null. */
+  zoneSheet: null as string | null,
   /**
    * Et forsøg i Endless Dungeon, der fylder skærmen (se DungeonRun.svelte): helten, det Floor, den gik ind på, og rekorden før.
    * Sat, når helten sendes ind, og nulstillet, når spilleren har set, hvordan det gik. Imens er resten af UI'et væk.
@@ -261,6 +263,7 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.hero = 0;
   ui.mobSheet = null;
   ui.zone = null;
+  ui.zoneSheet = null;
   ui.run = null;
   ui.delve = null;
   ui.depth = 1;

@@ -22,6 +22,7 @@
   import Icon from './ui/Icon.svelte';
   import Menu from './ui/Menu.svelte';
   import MobSheet from './ui/MobSheet.svelte';
+  import ZoneSheet from './ui/zones/ZoneSheet.svelte';
   import MountsScreen from './ui/MountsScreen.svelte';
   import Opening from './ui/Opening.svelte';
   import OptionsScreen from './ui/OptionsScreen.svelte';
@@ -400,6 +401,7 @@
   </div>
 
   {#if ui.mobSheet !== null}<MobSheet />{/if}
+  {#if ui.zoneSheet !== null && ui.screen === 'zones'}<ZoneSheet />{/if}
   {#if ui.chest.shard !== null && ui.screen === 'chests'}<ShardSheet />{/if}
 
   <!-- En Booster Pack, der er ved at blive åbnet, fylder skærmen, til kortene er vendt. -->
