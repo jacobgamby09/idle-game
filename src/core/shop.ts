@@ -2,7 +2,8 @@
 // Tempoet i Battle (tid mellem fjender, ventetid efter død, heling) starter langsomt og købes hurtigere her.
 // Shoppen nulstilles ved prestige. Tallene ligger i SHOP i data.ts.
 import { abilitiesUnlocked } from './ability';
-import { BOSSES, LOOP2, RARE, RUNS, SHOP, TEMPO, WALK_HEAL, ZDUNGEONS, unlockFloor, type RareKind, type ShopDef, type ShopId } from './data';
+import { cardFx } from './cards';
+import { BOSSES, CARDS, LOOP2, RARE, RUNS, SHOP, TEMPO, WALK_HEAL, ZDUNGEONS, unlockFloor, type RareKind, type ShopDef, type ShopId } from './data';
 import { gemBonus, mineOpen } from './forge';
 import { mountWalkMult } from './mount';
 import { bossSeen } from './perks';
@@ -19,12 +20,14 @@ export function shopDef(id: ShopId): ShopDef {
 
 /** Den samlede effekt af en upgrade på et bestemt level, fx 0,6 (sekunder) for Stride på level 3. */
 export const shopEffect = (id: ShopId, level: number): number => shopDef(id).step * level;
-const effect = (s: GameState, id: ShopId): number => shopEffect(id, s.shop[id]);
+// Cards & Booster Packs afløser shoppen: med kontakten tændt giver shoppens levels intet, og kortene lægger deres tal ind i funktionerne nederst.
+const effect = (s: GameState, id: ShopId): number => (CARDS.on ? 0 : shopEffect(id, s.shop[id]));
 
 /** Prisen for det næste level. */
-export const shopCost = (s: GameState, id: ShopId): number => {
+export const shopCost = (s: GameState, id: ShopId): number => shopCostAt(id, s.shop[id]);
+/** Prisen for level `n` + 1 af en upgrade (til gemmets omregning, når kortene afløser shoppen). */
+export const shopCostAt = (id: ShopId, n: number): number => {
   const d = shopDef(id);
-  const n = s.shop[id];
   // To-trins priskurve (20-mobs runs, version 72): blid vækst de første trin, og derefter den stejle.
   const soft = d.soft ?? (RUNS.on && d.max >= RUNS.soft.min ? RUNS.soft.steps : 0);
   if (RUNS.on && soft > 0) return Math.round(d.cost * Math.pow(d.ease ?? RUNS.soft.ease, Math.min(n, soft)) * Math.pow(d.late ?? d.growth, Math.max(0, n - soft)));
@@ -68,7 +71,7 @@ export function shopShown(s: GameState, id: ShopId): boolean {
   return true;
 }
 export const canBuyShop = (s: GameState, id: ShopId): boolean =>
-  shopSectionOpen(s, shopDef(id).section) && shopShown(s, id) && !shopMaxed(s, id) && s.gold.gte(shopCost(s, id));
+  !CARDS.on && shopSectionOpen(s, shopDef(id).section) && shopShown(s, id) && !shopMaxed(s, id) && s.gold.gte(shopCost(s, id));
 
 export function buyShop(s: GameState, id: ShopId): boolean {
   if (!canBuyShop(s, id)) return false;
@@ -95,49 +98,53 @@ export const rareUnlocked = (s: GameState, kind: RareKind): boolean => s.shop[RA
 /** Chancen for, at det næste møde i en zone er en Elite eller en Golden Mob. 0, til den er købt. */
 export const rareChance = (s: GameState, kind: RareKind): number => (!RUNS.on && rareUnlocked(s, kind) ? RARE[kind].chance : 0);
 /** Sekunder, helten går mellem to kampe. Stride trækker fra, og heltens mount ganger turen kortere. */
-export const walkTime = (s: GameState, h: Hero): number => (TEMPO.walk - effect(s, 'stride')) * (RUNS.on ? 1 : mountWalkMult(s, h));
+// Kort: Swift Stride trækker fra, ned til et gulv (CARDS.floor).
+export const walkTime = (s: GameState, h: Hero): number =>
+  (CARDS.on ? Math.max(CARDS.floor.walk, TEMPO.walk - cardFx(s).walk) : TEMPO.walk - effect(s, 'stride')) * (RUNS.on ? 1 : mountWalkMult(s, h));
 /** Ventetiden efter død uden upgrades. Simulatoren kan flytte den (--oldtempo). */
 export const tempoTuning = TEMPO;
 /** Sekunder, før en død helt starter igen. */
-export const respawnTime = (s: GameState): number => tempoTuning.respawn - effect(s, 'recovery');
+export const respawnTime = (s: GameState): number =>
+  (CARDS.on ? Math.max(CARDS.floor.respawn, tempoTuning.respawn - cardFx(s).respawn) : tempoTuning.respawn - effect(s, 'recovery'));
 /** Andel af max-liv, helten heler på én tur mellem to kampe, uanset hvor lang turen er. */
 // 20-mobs runs: Grove Dew ganger helingen op (den gjorde kisterne hyppigere, før de blev sat på pause).
-export const walkHeal = (s: GameState): number => (WALK_HEAL + effect(s, 'rest')) * (RUNS.on ? 1 + relicValue(s, 'dew') : 1);
+export const walkHeal = (s: GameState): number => (WALK_HEAL + effect(s, 'rest') + cardFx(s).rest) * (RUNS.on ? 1 + relicValue(s, 'dew') : 1);
 /** Hvad Gold fra kills ganges med. */
-export const goldMult = (s: GameState): number => (1 + effect(s, 'bounty')) * (1 + gemBonus(s, 'amethyst'));
+export const goldMult = (s: GameState): number => (1 + effect(s, 'bounty') + cardFx(s).gold) * (1 + gemBonus(s, 'amethyst'));
 /** Hvad heltenes Damage og Health ganges med. */
-export const damageMult = (s: GameState): number => 1 + effect(s, 'sharpen');
-export const healthMult = (s: GameState): number => 1 + effect(s, 'toughen');
+export const damageMult = (s: GameState): number => 1 + effect(s, 'sharpen') + cardFx(s).dmg;
+export const healthMult = (s: GameState): number => 1 + effect(s, 'toughen') + cardFx(s).hp;
 // Core Loop 2.0: de nye upgrades. Uden køb er de alle 1 (eller 0).
 /** Fortify: hvad heltenes Armor ganges med. */
-export const armorMult = (s: GameState): number => 1 + effect(s, 'fortify');
+export const armorMult = (s: GameState): number => 1 + effect(s, 'fortify') + cardFx(s).armor;
 /** Keen Edge: tillæg til heltenes crit chance. */
-export const critBonus = (s: GameState): number => effect(s, 'keen');
+export const critBonus = (s: GameState): number => effect(s, 'keen') + cardFx(s).crit;
 /** Lucky Find: tillæg til det, mobbens dropchance ganges med. */
 export const lootBonus = (s: GameState): number => effect(s, 'lucky');
 /** Keysmith: hvad chancen for en Key ganges med. */
-export const keyMult = (s: GameState): number => 1 + effect(s, 'keysmith');
+export const keyMult = (s: GameState): number => 1 + effect(s, 'keysmith') + cardFx(s).keys;
 /** Shard Hunter: hvad chancen for en Shard ganges med. */
 export const shardMult = (s: GameState): number => 1 + effect(s, 'shardhunter');
 /** Chest Stash: ekstra pladser på kiste-lageret. */
 export const stashSlots = (s: GameState): number => effect(s, 'stash');
 /** Quick Study: hvad heltenes XP ganges med. */
-export const studyMult = (s: GameState): number => 1 + effect(s, 'study');
+export const studyMult = (s: GameState): number => 1 + effect(s, 'study') + cardFx(s).xp;
 // Gold Shop 2.0 (20-mobs runs). Uden køb er de alle 0.
 /** Quickness: tillæg til heltenes angreb pr. sekund. */
 export const quickness = (s: GameState): number => effect(s, 'quickness');
 /** Armor Piercing: andel af fjendens Armor, heltene ignorerer (oven i den fra mastery). */
-export const pierceBonus = (s: GameState): number => effect(s, 'pierce');
+export const pierceBonus = (s: GameState): number => effect(s, 'pierce') + cardFx(s).pierce;
 /** Vanguard: skjoldet ved starten af et run, som en andel af heltens max-liv. */
-export const vanguardShield = (s: GameState): number => effect(s, 'vanguard');
+export const vanguardShield = (s: GameState): number => effect(s, 'vanguard') + cardFx(s).shield;
 /** Clear Spoils: tillæg til Gold fra et 20/20 clear. */
-export const clearSpoils = (s: GameState): number => effect(s, 'spoils');
+export const clearSpoils = (s: GameState): number => effect(s, 'spoils') + cardFx(s).spoils;
 /** Dungeon Greed: tillæg til Scrolls fra et run i en Dungeon. */
-export const dungeonGreed = (s: GameState): number => effect(s, 'greed');
+export const dungeonGreed = (s: GameState): number => effect(s, 'greed') + cardFx(s).scrolls;
 /** Scroll Scavenger: chancen for en Scroll fra et 20/20 clear. */
-export const scavengerChance = (s: GameState): number => Math.min(1, effect(s, 'scavenger'));
+export const scavengerChance = (s: GameState): number => Math.min(1, effect(s, 'scavenger') + cardFx(s).scav);
 /** Mastery Tempo: chancen for, at et kill tæller dobbelt mod trofæerne. */
-export const masteryTempo = (s: GameState): number => Math.min(1, effect(s, 'tempo'));
+export const masteryTempo = (s: GameState): number => Math.min(1, effect(s, 'tempo') + cardFx(s).tempo);
 /** Det trin, et run på en mob starter på: 1/20, eller længere inde med Fast Track på en mob, der er klaret 20/20. */
 export const runStart = (s: GameState, mobId: string): number =>
-  ((s.runs.clears[mobId] ?? 0) > 0 ? Math.min(RUNS.len, 1 + effect(s, 'fasttrack')) : 1);
+  // Kort: Fast Track i decket lader et run på en klaret mob starte på sit eget trin (3/20 og et mere pr. level).
+  ((s.runs.clears[mobId] ?? 0) > 0 ? Math.min(RUNS.len, Math.max(1 + effect(s, 'fasttrack'), cardFx(s).fast)) : 1);

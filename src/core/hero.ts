@@ -1,6 +1,7 @@
 import { fillSlots } from './ability';
 import { ASCENSION, CRIT, HERO_BASE, HERO_NAMES, RUNS, SKILLS, STAR, levelCap, levelMult, xpToNext, type SkillId } from './data';
 import { ascensionPower } from './ascension';
+import { cardFx } from './cards';
 import { accountPower, gemBonus } from './forge';
 import { slotStat } from './gear';
 import { masteryBonus } from './mastery';
@@ -46,22 +47,24 @@ export function heroStats(s: GameState, h: Hero): HeroStats {
   const asc = ascensionPower(h);
   // Total Ascensions (Core Loop 2.0) er kontoens: alle heltes ascensions tilsammen løfter alle heltes Damage og Health.
   const acct = accountPower(s);
+  // Kort (Cards & Booster Packs): Quickstep ganger farten, og crit-skade og Ability power lægges til. Resten kommer gennem shoppens funktioner.
+  const cf = cardFx(s);
   return {
     damage: (HERO_BASE.damage + slotStat(s, 'weapon')) * mult * (1 + STEP.might * t.might + STAR.might.value * st.might) * asc * (1 + m.damage + m.power) * damageMult(s) * mount * acct,
     maxHp: (HERO_BASE.health + slotStat(s, 'armor')) * mult * (1 + STEP.vigor * t.vigor + STAR.vigor.value * st.vigor) * asc * (1 + m.health + m.power) * healthMult(s) * mount * acct,
     // Level giver ikke attack speed. Den kommer fra amuletten, Haste og mastery som faste tillæg.
-    speed: HERO_BASE.speed + slotStat(s, 'amulet') + STEP.haste * t.haste + STAR.haste.value * st.haste + m.speed + quickness(s),
+    speed: (HERO_BASE.speed + slotStat(s, 'amulet') + STEP.haste * t.haste + STAR.haste.value * st.haste + m.speed + quickness(s)) * (1 + cf.aspd),
     lootMult: 1 + STEP.fortune * t.fortune + STAR.fortune.value * st.fortune + m.loot + lootBonus(s),
     // Heltens Armor: Shield ganget op af level, heltens ascension og mastery. Skill points og mount rører den ikke, og i shoppen kun Fortify (Core Loop 2.0).
     block: slotStat(s, 'shield') * mult * (ASCENSION.armor ? asc : 1) * (1 + m.block) * armorMult(s),
     // Gems fra minen (Core Loop 2.0) lægger til crit og giver Leech og Ability power. Uden et Socket er de 0.
     critChance: CRIT.chance + STEP.precision * t.precision + STAR.precision.value * st.precision + gemBonus(s, 'topaz') + critBonus(s),
-    critMult: CRIT.mult + STEP.ferocity * t.ferocity + STAR.ferocity.value * st.ferocity + gemBonus(s, 'ruby'),
+    critMult: CRIT.mult + STEP.ferocity * t.ferocity + STAR.ferocity.value * st.ferocity + gemBonus(s, 'ruby') + cf.critDmg,
     pierce: Math.min(1, m.pierce + pierceBonus(s)),
     // Mounts er sat på pause i 20-mobs runs.
     charge: RUNS.on ? 1 : mountCharge(s, h),
     leech: gemBonus(s, 'emerald'),
-    ap: gemBonus(s, 'sapphire'),
+    ap: gemBonus(s, 'sapphire') + cf.ap,
   };
 }
 

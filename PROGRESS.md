@@ -5,11 +5,12 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** version 74 (2. dec. 2026): Zones er bygget om til faner øverst og ét samlet kort for den valgte zone, med mobs som flade rækker og bossen nederst.
-- **Online:** version 74 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** seneste commit er "Version 74: Zones som faner og ét samlet kort med flade mob-rækker" (2. dec. 2026), pushet til GitHub.
-- **Tests:** 360 består (30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
-- **Gemmet:** version 17. Et gem fra version 16 regnes om.
+- **Senest tilføjet:** version 75 (3. dec. 2026): Cards & Booster Packs afløser Gold-shoppen. Gold køber Booster Packs, kortene samles og opgraderes i hånden, og kontoens deck bestemmer, hvilke kort der virker fuldt.
+- **Online:** version 75 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Version 75: Cards & Booster Packs afløser Gold-shoppen" (3. dec. 2026), pushet til GitHub.
+- **På vej:** Jacob prøver Cards på telefonen. Åbent er bl.a., om 26 Standard Packs den første time er for mange, og om decket skal kunne skiftes frit uden for bossforsøg.
+- **Tests:** 400 består (40 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
+- **Gemmet:** version 18. Et gem fra version 17 får det Gold tilbage, dets trin i shoppen kostede.
 
 ## Det kan spilles i dag
 
@@ -19,13 +20,25 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 - **Mining og The Forge:** åbner med Meadow Brute. En helt hakker på årer med kontoens Mining-tal, Ore køber opgraderinger og Forge Levels, og tre Mine Bosser står bag barrikader. Copper Crusher giver Hero 2. En helt i minen kan sendes direkte til en mob eller en zone-boss.
 - **Heroes:** to helte, level uden loft, seks skills fra start, og Total Hero Levels som bonus til hele kontoen.
 - **Gear:** fire slots som spor med merge, fælles for alle helte. Loftet er T5, til The Forge løfter det.
-- **Systemer:** Gold-shop med fire sektioner og 27 upgrades (billige første trin, derefter stejle priser), ni abilities for Scrolls (loft 20, slot 2 og 3 fra Elder Treant og Cave Wyrm) og Mastery med trophy board.
-- **Rundt om:** gem og offline-tid, unlock-kort, Wiki, Stats og Options.
-- **Lagt på hylden:** The Spire og Bounties. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
+- **Cards:** Booster Packs à tre kort for Gold (Starter Pack, Standard og fire sæts egne), 24 kort i fire sæt med en passiv effekt, en aktiv effekt i decket og sættets bonus, manuel Upgrade, når kopierne er der, og kontoens deck med tre til fem slots og tre gemte decks.
+- **Systemer:** ni abilities for Scrolls (loft 20, slot 2 og 3 fra Elder Treant og Cave Wyrm) og Mastery med trophy board.
+- **Rundt om:** gem og offline-tid (op til 24 timer), unlock-kort, Wiki, Stats og Options.
+- **Lagt på hylden:** The Spire, Bounties og Gold-shoppen. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
 
 ## Log
 
+### 3. dec. 2026
+- **Cards & Booster Packs er spillets model (version 75, efter Jacobs grønne lys):** feltet Cards står i menuen, hvor Shop stod, og shoppen findes ikke længere i spillet. Alle har 24 timers offline-tid.
+- **Skærmen Cards** (`CardsScreen.svelte`) har tre faner: Packs (packs med billede, odds og pris, og linjen om en sikret Rare), Deck (tre gemte decks, deckets slots, og et tryk på et kort sætter det i eller tager det ud) og Collection (de fire sæt med sættets bonus og alle kort, også dem, der mangler).
+- **Kortene som pixel art** (`cards/CardView.svelte`): ramme pr. rarity med illustrationen bag rammen, navn og level i banneret, passiv effekt og aktiv effekt med lyn på tekstpladen, og kopier som bjælke eller en lysende UPGRADE under kortet. Alle 34 billeder fra Batch 6A og 6B er koblet på.
+- **Åbningen af en pack** (`cards/PackOpening.svelte`): kortene vender sig ét ad gangen med NEW!, +1 eller READY!, og et Epic eller Legendary lader op og kommer med glimt, stråler og en ring. "Open another" køber den samme pack igen.
+- **Gemmets version 18:** kortene gemmes. Et gem fra version 17 får det Gold tilbage, dets trin i shoppen kostede, og starter med Starter Pack klar.
+- **Wikien** har artiklen Cards and Booster Packs i stedet for Shop, og otte andre artikler følger med. Simulatoren har kort som standard (`--nocards` giver shoppen).
+- Lagt online som version 75.
+
 ### 2. dec. 2026
+- **Cards & Booster Packs i kernen (ikke i spillet endnu):** packs à tre kort for Gold (starter-pack, Standard og fire Focused), 24 kort i fire sæt med passiv og aktiv effekt og sættets bonus, pity på Rare, kopier og manuel Upgrade, kontoens deck med tre til fem slots og tre gemte decks, og 24 timers offline-tid (`src/core/cards.ts`, `CARDS` i `data.ts`). Kontakten er slukket, så version 74 er uændret.
+- **Simulatoren kan spille med kort** (`--cards`): botten køber packs, opgraderer kort og vælger deck til hverdagen og til hver boss. Målt på 12 seeds à 24 timer: The Warden falder efter ca. 19 timer med ca. 110 packs og 0 til 6 Legendaries, og intet kan klares ved ankomst.
 - **Zones som faner og ét samlet kort (version 74, Jacobs ønske):** zonerne står som tre faner øverst ("✓ Cleared", "1/3", "Boss ready", eller en lås med bossen, der åbner zonen), og den valgte zone er ét kort med scenen som banner, mobs som flade rækker og bossen nederst. Striben med heltens tal er væk.
 - **Flade mob-rækker** (`zones/MobRows.svelte`, også i mob-arket på Overview): navn og egenskaber som let tekst, "Shield T1 · 5% · Cleared" på én linje, "Here" eller en slank "Send ›", en mint streg ved heltens mob, og en låst mob på én nedtonet linje ("Bear 12/20").
 - **Bossen i Zones** er flad (`BossBlock` med `flat`): Challenge, én krav-linje med en slank streg, eller "✓ Defeated". The Warden er en nedtonet linje, til Caves er åben, og et slankt kort derfra.

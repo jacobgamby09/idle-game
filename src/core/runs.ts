@@ -4,7 +4,7 @@
 // Selve runnet ligger i kampen (combat.ts: onKill og zoneClear), det, der er åbent, i zones.ts, og Gold Shop 2.0 i shop.ts.
 import { loadout, plunderGold, rushWalk, windHeal } from './ability';
 import { estimate } from './combat';
-import { ABILITY, BOSSES, BURROW, CHARM, DEPTHS, HERO_BASE, LOOP2, RELICS, RUNS, SKILLS, TEMPO, ZONES, mobDef, resetMineBosses, runLevel, runReward, type RelicDef, type SkillDef } from './data';
+import { ABILITY, BOSSES, BURROW, CARDS, CHARM, DEPTHS, HERO_BASE, LOOP2, RELICS, RUNS, SKILLS, TEMPO, ZONES, mobDef, resetMineBosses, runLevel, runReward, type RelicDef, type SkillDef } from './data';
 import { heroStats, type HeroStats } from './hero';
 import { setLoop2 } from './loop2';
 import { masteryBonus } from './mastery';
@@ -53,14 +53,16 @@ export function setRuns(on: boolean): void {
   };
   // En boss står RUNS.boss over zonens sidste mob. Core Loop 2.0 lægger sit tillæg oven i den afstand, spillets egne tal har, så den trækkes fra her.
   const gap = (i: number): number => { const b = BOSSES[i]!; return b.power - ZONES.find(z => z.id === b.zone)!.mobs.at(-1)!.power; };
-  LOOP2.mobs = [...RUNS.mobs];
-  LOOP2.boss = BOSSES.map((_, i) => (RUNS.boss[i] ?? 0) - gap(i));
-  LOOP2.zd = Object.fromEntries(Object.entries(RUNS.zd).filter(([id]) => id !== BURROW.id)) as typeof LOOP2.zd;
+  // Cards & Booster Packs kan have sin egen kurve (CARDS.curve), hvor kortene gør helten stærkere eller svagere, end shoppen gjorde.
+  const cc = CARDS.on ? CARDS.curve : {}, mobsP = cc.mobs ?? RUNS.mobs, bossP = cc.boss ?? RUNS.boss, zdP = { ...RUNS.zd, ...cc.zd }, mineP = cc.mine ?? RUNS.mine;
+  LOOP2.mobs = [...mobsP];
+  LOOP2.boss = BOSSES.map((_, i) => (bossP[i] ?? 0) - gap(i));
+  LOOP2.zd = Object.fromEntries(Object.entries(zdP).filter(([id]) => id !== BURROW.id)) as typeof LOOP2.zd;
   LOOP2.shop = { ...LOOP2.shop, ...RUNS.shop };
-  LOOP2.gold.growth = RUNS.gold;
-  const b = RUNS.zd.burrow;
+  LOOP2.gold.growth = cc.gold ?? RUNS.gold;
+  const b = zdP.burrow;
   if (b) { BURROW.rooms = [b[0], b[1]]; BURROW.boss = b[2]; }
-  DEPTHS.forEach((d, i) => { d.boss.power = RUNS.mine[i] ?? d.boss.power; });
+  DEPTHS.forEach((d, i) => { d.boss.power = mineP[i] ?? d.boss.power; });
   for (const r of relics) { const range = RUNS.relics[r.id]!; r.range = [range[0], range[1]]; }
   // Early-Game Tempo & Punch: hurtigere grundtempo og skill points, der kan mærkes.
   Object.assign(TEMPO, { walk: RUNS.tempo.walk, respawn: RUNS.tempo.respawn });
@@ -69,6 +71,16 @@ export function setRuns(on: boolean): void {
   resetMineBosses();
   RUNS.on = true;
   setLoop2(true);
+}
+
+/**
+ * Tænder eller slukker Cards & Booster Packs (Jacobs plan 2. dec. 2026, se CARDS i data.ts og cards.ts): kortene afløser Gold-shoppen.
+ * Modellen bygger oven på 20-mobs runs, så kontakten tænder dem også (og lægger kortenes kurve ind, hvis den har sin egen).
+ * Slukkes den, står 20-mobs runs, som de stod: de slukkes for sig (setRuns).
+ */
+export function setCards(on: boolean): void {
+  CARDS.on = on;
+  if (on || RUNS.on) setRuns(true);
 }
 
 /** Skønnet over ét run på en mob, regnet uden tilfældighed. */

@@ -19,9 +19,10 @@ import {
   BURROW, DEPTHS, FORGE, GEMS, LOOP2, MINE, MINE_UPS, abilityList, abilityMaxLevel, chestChance, gemChance, mineBossStatus, mineDamage, mineOpen, mineSpeed, oreYield, richChance,
   rollOf, shopMiningOpen, totalAscensions, veinHp, zdRoomCount, depthOpen,
   RUNS, accountOpen, keyMult, runLevel, totalHeroLevels,
+  CARDS, CARD_LIST, CARD_RARITIES, CARD_SETS, cardEffects, cardLevel, cardNeed, cardOwned, cardsUnlocked, scavengerChance, setOpen, vanguardShield, walkTime,
 } from '../../core/index';
 import type { IconName } from '../Icon.svelte';
-import { ABILITY_DESC, MINE_UP_DESC, abilitySource, abilityText, gemRange, keystoneRange, keystoneRollText, keystoneText, masteryBonusText, relicRange, relicRollText, relicText, rollPct, shardSource, slotDef } from '../labels';
+import { ABILITY_DESC, MINE_UP_DESC, cardStatText, abilitySource, abilityText, gemRange, keystoneRange, keystoneRollText, keystoneText, masteryBonusText, relicRange, relicRollText, relicText, rollPct, shardSource, slotDef } from '../labels';
 import type { Screen } from '../screens';
 
 /** En blok i en artikel: et afsnit, en lille tabel (med valgfri overskrift) eller en punktliste. */
@@ -116,7 +117,7 @@ function perkStep(p: PerkDef): string {
 export const ARTICLES: readonly Article[] = [
   // ---------- Basics ----------
   {
-    id: 'fights', title: 'How fights work', group: 'Basics', icon: 'battle', screen: 'battle', see: ['zones', 'numbers', 'xp'],
+    id: 'fights', title: 'How fights work', group: 'Basics', icon: 'battle', screen: 'battle', see: ['zones', 'numbers', 'xp', 'cards'],
     blurb: 'Runs of 20, attack bars, dying and what a clear gives.',
     body: g => only<Block>(
       { p: `Each hero walks to the right and takes on **one mob as a run of ${RUNS.len} fights on a single life**, again and again, until you send it somewhere else. Hero and enemy both fill an attack bar and strike when it is full.` },
@@ -128,13 +129,13 @@ export const ARTICLES: readonly Article[] = [
         [`${RUNS.len}/${RUNS.len}`, 'Full Health, a Clear Bonus and a new run'],
       ] },
       { head: 'Between fights', rows: [
-        ['Walk to the next enemy', `${(TEMPO.walk - shopEffect('stride', g.shop.stride)).toFixed(1)} s`],
+        ['Walk to the next enemy', `${walkTime(g, g.heroes[0]!).toFixed(1)} s`],
         ['Health restored on the way', pct(walkHeal(g))],
       ] },
       { p: `**Milestones.** The first time a run on a mob reaches ${RUNS.milestones.at.map(a => `${a}/${RUNS.len}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}, it pays Gold worth ${RUNS.milestones.gold.join(', ').replace(/, ([^,]*)$/, ' and $1')} kills on that mob and one sure gear drop from it. Each mob pays each milestone once. The small diamonds under the run bar on Overview fill in as they are collected.` },
       { p: `**Clear Bonus.** Every ${RUNS.len}/${RUNS.len} gives Gold worth ${RUNS.clear.gold} kills on the mob at its highest level, and one sure gear drop from the mob.${ZDUNGEONS.some(d => !d.free && zdOpen(g, d.id)) ? ` While a Dungeon that costs a Key is open, it also has a ${pct(RUNS.clear.key * keyMult(g))} chance of a Key.` : ''}` },
       { p: `The furthest a mob has been taken in one run is remembered, for example "Best 12/${RUNS.len}". A hero sent to another mob starts a new run there with the Health it has: only a clear and a death give full Health. Every hit lands within ${pct(DAMAGE_SPREAD)} above or below its number.` },
-      when(g.shop.vanguard > 0, { p: `**Vanguard** gives a shield of ${pct(shopEffect('vanguard', g.shop.vanguard))} of the hero's Health at the start of a run. It takes the hits first.` }),
+      when(vanguardShield(g) > 0, { p: `**Vanguard${CARDS.on ? ' Shield' : ''}** gives a shield of ${pct(vanguardShield(g))} of the hero's Health at the start of a run. It takes the hits first.` }),
     ),
   },
   {
@@ -184,18 +185,18 @@ export const ARTICLES: readonly Article[] = [
     },
   },
   {
-    id: 'numbers', title: 'Your numbers', group: 'Combat', icon: 'stats', screen: 'hero', see: ['gear', 'xp', 'skills', 'ascension', 'armor'],
+    id: 'numbers', title: 'Your numbers', group: 'Combat', icon: 'stats', screen: 'hero', see: ['gear', 'xp', 'skills', 'ascension', 'armor', 'cards'],
     blurb: 'How Damage, Health, attack speed and Armor are built.',
     body: g => {
-      const asc = ascensionUnlocked(g), tr = masteryUnlocked(g), shop = shopUnlocked(g), mount = !RUNS.on && mountsUnlocked(g), shield = slotOpen(g, 'shield'), thl = accountOpen(g);
+      const asc = ascensionUnlocked(g), tr = masteryUnlocked(g), shop = !CARDS.on && shopUnlocked(g), cards = cardsUnlocked(g), mount = !RUNS.on && mountsUnlocked(g), shield = slotOpen(g, 'shield'), thl = accountOpen(g);
       const build = (...parts: (string | false)[]) => only(...parts).join(' × ');
       return only<Block>(
         { p: 'Gear gives fixed numbers. Everything else multiplies them, so every source keeps mattering.' },
         { rows: only<[string, string]>(
-          ['Damage', build(`(${HERO_BASE.damage} + Weapon)`, 'level', 'Might', asc && 'ascension', tr && 'trophies', shop && 'Sharpen', mount && 'mount', thl && 'Total Hero Levels')],
-          ['Health', build(`(${HERO_BASE.health} + Chest)`, 'level', 'Vigor', asc && 'ascension', tr && 'trophies', shop && 'Toughen', mount && 'mount', thl && 'Total Hero Levels')],
-          ['Attack speed', `${HERO_BASE.speed} + Amulet + Haste. Added, never multiplied.`],
-          when(shield, ['Armor', build('Shield', 'level', asc && 'ascension', tr && 'trophies')]),
+          ['Damage', build(`(${HERO_BASE.damage} + Weapon)`, 'level', 'Might', asc && 'ascension', tr && 'trophies', shop && 'Sharpen', cards && 'cards', mount && 'mount', thl && 'Total Hero Levels')],
+          ['Health', build(`(${HERO_BASE.health} + Chest)`, 'level', 'Vigor', asc && 'ascension', tr && 'trophies', shop && 'Toughen', cards && 'cards', mount && 'mount', thl && 'Total Hero Levels')],
+          ['Attack speed', `${HERO_BASE.speed} + Amulet + Haste${cards ? ', and cards multiply the sum' : '. Added, never multiplied.'}`],
+          when(shield, ['Armor', build('Shield', 'level', asc && 'ascension', tr && 'trophies', cards && 'cards')]),
         ) },
         { p: `**Level** adds +${pct(LEVEL_BONUS)} per level above 1, so a hero at level 11 has +${pct(LEVEL_BONUS * 10)}.` },
       );
@@ -237,7 +238,8 @@ export const ARTICLES: readonly Article[] = [
           when(asc && ASCENSION.armor, ['Ascension', `${times(ASCENSION.power)} per ascension level`]),
           when(tr && own.length > 0, ['Trophies', `${join(own.map(d => d.name))}: ${masteryBonusText('block', own[0]?.step ?? 0)} per tier`]),
         ) }),
-        when(shield, { p: 'The Shop, skill points and mounts do not change Armor.' }),
+        when(shield && !CARDS.on, { p: 'The Shop, skill points and mounts do not change Armor.' }),
+        when(shield && CARDS.on, { p: `Skill points do not change Armor.${cardOwned(g, 'guard') ? ' The Steel Guard card raises it.' : ''}` }),
         { p: `A hit always does at least ${pct(MIN_HIT)} of its damage, whoever has the Armor.` },
       );
     },
@@ -344,7 +346,7 @@ export const ARTICLES: readonly Article[] = [
     body: g => only<Block>(
       { p: 'What you own is shared. What a hero is, is its own.' },
       { rows: [
-        ['Shared', `Gear, Gold, the Shop, trophies, cleared mobs${abilitiesUnlocked(g) ? ', Scrolls, ability levels and slots' : ''}${mineOpen(g) ? ', Ore, mining upgrades, the Forge, Gems' : ''} and Total Hero Levels.`],
+        ['Shared', `Gear, Gold, ${CARDS.on ? 'your cards and deck' : 'the Shop'}, trophies, cleared mobs${abilitiesUnlocked(g) ? ', Scrolls, ability levels and slots' : ''}${mineOpen(g) ? ', Ore, mining upgrades, the Forge, Gems' : ''} and Total Hero Levels.`],
         ['Each hero\'s own', `Level and XP, skill points${abilitiesUnlocked(g) ? ', what sits in its ability slots' : ''} and where it stands.`],
       ] },
       { p: `The second hero joined when ${DEPTHS[0]!.boss.name} fell in the mine. Either hero can be sent into the mine: mining uses the account's numbers, so it is your choice who farms and who digs.` },
@@ -387,9 +389,52 @@ export const ARTICLES: readonly Article[] = [
   },
   // ---------- Systems ----------
   {
+    id: 'cards', title: 'Cards and Booster Packs', group: 'Systems', icon: 'cards', screen: 'cards', see: ['fights', 'numbers', 'dungeons', 'mining', 'offline'],
+    blurb: 'Packs for Gold, the cards in them, your deck and the sets.',
+    open: cardsUnlocked,
+    body: g => {
+      const P = CARDS.price, odds = (o: readonly number[]): string => o.map((v, i) => `${CARD_RARITIES[i]} ${pct(v)}`).join(' · ');
+      const sets = CARD_SETS.filter(d => setOpen(g, d.id)), shut = CARD_SETS.length - sets.length;
+      const mine = CARD_LIST.filter(d => cardOwned(g, d.id));
+      const fx = (list: { stat: Parameters<typeof cardStatText>[0]; value: number }[]): string => list.map(f => cardStatText(f.stat, f.value)).join(', ');
+      return only<Block>(
+        { p: `Gold buys **Booster Packs**, and a pack holds ${CARDS.size} cards. The first copy of a card unlocks it at level 1. Every copy after that is kept on the card.` },
+        { head: 'Packs', rows: [
+          ['Starter Pack', `Your first pack: ${join(CARDS.starter.cards.map(id => CARD_LIST.find(d => d.id === id)!.name))}. ${CARDS.starter.cost} Gold`],
+          ['Standard Pack', 'Cards from every set that is open'],
+          ['A set\'s own pack', `Only cards from that set, with better odds, for ${P.focus} times the price of a Standard Pack`],
+        ] },
+        { head: 'Odds for each card', rows: [['Standard Pack', odds(CARDS.odds.standard)], ['A set\'s own pack', odds(CARDS.odds.focused)]] },
+        { p: `After ${CARDS.pity} packs in a row with nothing but Commons, the last card of the next pack is **a Rare or better**. Nothing ever raises the chance of an Epic or a Legendary.` },
+        { p: `**Prices.** Each Standard Pack you buy makes the next one ${pct(P.growth - 1)} dearer for the first ${P.soft} packs, and ${pct(P.late - 1)} dearer after that. A set's own pack always costs ${P.focus} times the Standard Pack of the moment, plus ${pct(P.focusGrowth - 1)} for every pack of that set you have bought.` },
+        { head: 'A card has three layers', rows: [
+          ['Passive', 'Works all the time, for every card you own'],
+          ['Active, with the bolt', 'Works only while the card sits in your deck'],
+          ['Set bonus', 'Works when you own all six cards of a set'],
+        ] },
+        { p: `**A card never levels by itself.** When enough copies have gathered on it, UPGRADE lights up on the card, and you press it. Both the passive and the active part grow with the level, up to level ${CARDS.maxLevel}.` },
+        { head: 'Copies for the next level', rows: [1, 2, 3, 4, 5].map((lv): [string, string] => [`Lv ${lv} → ${lv + 1}`, `${cardNeed(lv)} copies`]) },
+        { head: 'The deck', rows: [
+          ['Slots', `${CARDS.deck.base} from the start`],
+          ...CARDS.deck.bosses.map((b, i): [string, string] => [`Slot ${CARDS.deck.base + i + 1}`, `When ${BOSSES[b]!.name} has fallen`]),
+          ['Saved decks', `${CARDS.deck.presets}, to switch between`],
+        ] },
+        { p: 'The deck belongs to the account and works for all heroes. Change it whenever you like, except while a hero is in a boss attempt.' },
+        { head: 'Sets', rows: sets.map((d): [string, string] => [d.name, `${cardStatText(d.bonus.stat, d.bonus.value)} with all six. ×${CARDS.setTiers[1]} when all six are level ${CARDS.setLevels[1]}, ×${CARDS.setTiers[2]} at level ${CARDS.setLevels[2]}`]) },
+        when(shut > 0, { p: `${shut === 1 ? 'One more set opens' : `${shut} more sets open`} as you play.` }),
+        when(mine.length > 0, { head: 'Your cards now', rows: mine.map((d): [string, string] => {
+          const e = cardEffects(d, cardLevel(g, d.id));
+          return [`${d.name} · Lv ${cardLevel(g, d.id)}`, `${fx(e.passive)}. In the deck: ${fx(e.active)}`];
+        }) }),
+        { p: `A few numbers have limits: the walk between fights never goes below ${CARDS.floor.walk} s, and the wait after a death never below ${CARDS.floor.respawn} s.` },
+        { p: 'Every world has its own cards and packs.' },
+      );
+    },
+  },
+  {
     id: 'shop', title: 'Shop', group: 'Systems', icon: 'coin', screen: 'shop', see: ['fights', 'rare', 'chests', 'mounts', 'mining', 'dungeons'],
     blurb: 'Upgrades for Gold, for all heroes.',
-    open: shopUnlocked,
+    open: g => !CARDS.on && shopUnlocked(g),
     body: g => only<Block>(
       { p: 'Gold buys upgrades that apply to all heroes. The first two levels of an upgrade are cheap, and from the third each one is something to save for. There is far more here than you can afford, so buy what helps you most right now.' },
       when(SHOP.some(d => d.section === 'unlocks' && shopShown(g, d.id)), { head: 'Unlocks, bought once', rows: SHOP.filter(d => d.section === 'unlocks' && shopShown(g, d.id)).map((d): [string, string] => [d.name, `${d.desc}. ${fmt(d.cost)} Gold`]) }),
@@ -443,7 +488,7 @@ export const ARTICLES: readonly Article[] = [
     },
   },
   {
-    id: 'abilities', title: 'Abilities', group: 'Systems', icon: 'ability', screen: 'abilities', see: ['traits', 'dungeons', 'shop'],
+    id: 'abilities', title: 'Abilities', group: 'Systems', icon: 'ability', screen: 'abilities', see: ['traits', 'dungeons', 'shop', 'cards'],
     blurb: 'Skills that fire on their own in a fight, and the Scrolls that level them.',
     open: abilitiesUnlocked,
     body: g => {
@@ -468,7 +513,7 @@ export const ARTICLES: readonly Article[] = [
         { head: 'Slots', rows: ABILITY.slots.map((_, i): [string, string] => [`Slot ${i + 1}`, i === 0 ? 'From the start' : `${BOSSES[RUNS.slots[i - 1] ?? 0]!.name}, for all heroes`]) },
         { p: 'What sits in the slots is each hero\'s own, and each hero has **two setups**: one for the zones and bosses and one for the Dungeons. The second one **follows the first** until you change it on its own tab, and it can be set to follow again. Abilities can be swapped freely while the hero is farming, and two heroes can use the same one.' },
         { head: 'Scrolls', rows: only<[string, string]>(
-          when(g.shop.scavenger > 0, [`A ${RUNS.len}/${RUNS.len} clear in a zone`, `${pct(shopEffect('scavenger', g.shop.scavenger))} chance of 1 (Scroll Scavenger)`]),
+          when(scavengerChance(g) > 0, [`A ${RUNS.len}/${RUNS.len} clear in a zone`, `${pct(scavengerChance(g))} chance of 1 (Scroll Scavenger)`]),
           ['A boss, the first time', SCROLLS.boss.slice(0, Math.max(1, openZones(g).length)).join(', ')],
           when(mineOpen(g), ['A Mine Boss, the first time', LOOP2.scrolls.mine.slice(0, g.mine.depth).join(', ')]),
           when(zdAnyOpen(g), ['A run in a Dungeon', ZDUNGEONS.filter(d => zdOpen(g, d.id)).map(d => `${d.name} ${d.scrolls}`).join(', ')]),
@@ -498,7 +543,7 @@ export const ARTICLES: readonly Article[] = [
     },
   },
   {
-    id: 'dungeons', title: 'Dungeons', group: 'Systems', icon: 'key', screen: 'dungeons', see: ['abilities', 'mining', 'rare', 'traits', 'heroes'],
+    id: 'dungeons', title: 'Dungeons', group: 'Systems', icon: 'key', screen: 'dungeons', see: ['abilities', 'mining', 'rare', 'traits', 'heroes', 'cards'],
     blurb: 'Rooms and a boss on one life. Relics and Keystones wait inside.',
     open: g => zdAnyOpen(g),
     body: g => {
@@ -525,7 +570,7 @@ export const ARTICLES: readonly Article[] = [
           ...KEYSTONES.filter(k => k.id === d.keystone).map((k): [string, string] => [`${k.name} · ${pct(k.chance)}`, `Keystone (${keystoneRange(k.id)}). ${keystoneRollText(g, k.id, found(k.id))}${found(k.id) ? ` Yours rolled ${rollPct(rollOf(g, k.id))}.` : ''}`]),
         ] })),
         { p: `Relics and Keystones have a **roll**: every find lands somewhere in its range, and high rolls are rare. **Only your best find is kept.** A find that is not better turns into ${LOOP2.salvage.relic} Scrolls (${LOOP2.salvage.keystone} for a Keystone), so both can be found again and again.` },
-        { p: `The colour shows how good a roll is: grey below ${pct(LOOP2.grades[0]!)}, blue from ${pct(LOOP2.grades[0]!)}, purple from ${pct(LOOP2.grades[1]!)} and gold from ${pct(LOOP2.grades[2]!)}.${shopSectionOpen(g, 'dungeons') ? ' Relic Polish in the Shop sets a floor under every roll, also the ones you already have.' : ''}` },
+        { p: `The colour shows how good a roll is: grey below ${pct(LOOP2.grades[0]!)}, blue from ${pct(LOOP2.grades[0]!)}, purple from ${pct(LOOP2.grades[1]!)} and gold from ${pct(LOOP2.grades[2]!)}.${CARDS.on ? (cardOwned(g, 'polish') ? ' The Relic Polish card sets a floor under every roll, also the ones you already have.' : '') : shopSectionOpen(g, 'dungeons') ? ' Relic Polish in the Shop sets a floor under every roll, also the ones you already have.' : ''}` },
         { p: 'A **Relic** works for all heroes, all the time.' },
         when(keyed, { p: `A **Keystone** changes a rule of the fight. Each hero has **one Keystone slot**${keystoneSlot(g) ? '' : ', which appears when the first Keystone is found'}, and a Keystone sits with one hero at a time. Swap it on the Dungeons screen while the hero is farming.` }),
         when(keyed, { p: `The Dungeons screen keeps a **collection** for each Dungeon. With every unique drop of a zone's Dungeon found, ${pct(ZD.collection)} more Keys drop in that zone.` }),
@@ -536,7 +581,7 @@ export const ARTICLES: readonly Article[] = [
     },
   },
   {
-    id: 'mining', title: 'Mining', group: 'Systems', icon: 'pick', screen: 'mining', see: ['forge', 'heroes', 'shop', 'dungeons'],
+    id: 'mining', title: 'Mining', group: 'Systems', icon: 'pick', screen: 'mining', see: ['forge', 'heroes', 'shop', 'cards', 'dungeons'],
     blurb: 'A hero in the mine, Ore, upgrades and the Mine Bosses.',
     open: mineOpen,
     body: g => {
@@ -558,7 +603,7 @@ export const ARTICLES: readonly Article[] = [
           ['Crystal Geode', 'Rare. Always holds a Gem'],
         ] },
         { head: 'Upgrades for Ore', rows: MINE_UPS.filter(u => u.pay === 'ore').map((u): [string, string] => [u.name, `${MINE_UP_DESC[u.stat]}, max ${u.max}`]) },
-        { p: 'The levels of an upgrade come in bands: the first cost Copper, the next Iron and the last Deepstone. Four more mining upgrades cost Gold and stand in the Shop.' },
+        { p: 'The levels of an upgrade come in bands: the first cost Copper, the next Iron and the last Deepstone.' + (CARDS.on ? (setOpen(g, 'mining') ? ' The Mining cards add to your mining numbers too.' : '') : ' Four more mining upgrades cost Gold and stand in the Shop.') },
         { p: `Every depth has a **Mine Boss**, which can be challenged when enough veins are mined there. The fight has **two parts on one Health bar**: first a barricade of ${MINE.wall.veins} veins, which only your mining numbers can break while the boss hits your hero, and then the boss itself, fought with the hero's own Damage and abilities.` },
         { head: 'Mine Bosses', rows: depths.map((d): [string, string] => [d.boss.name, `${whole(d.veins)} ${d.name} veins${mineBossStatus(g, d.depth) === 'defeated' ? ' · defeated' : ''}`]) },
         { p: `A Mine Boss opens the next depth and gives a Gem and Scrolls the first time.${g.heroes.length > 1 ? ` ${DEPTHS[0]!.boss.name} also brought your second hero.` : ''} Trying again is free.` },
@@ -636,7 +681,7 @@ export const ARTICLES: readonly Article[] = [
       { p: 'When you come back, the game plays the time you were away with the same rules as always. Heroes only farm: nothing you decide yourself happens by itself.' },
       { p: `That means no merges, no boss attempts${ascensionUnlocked(g) ? ' and no ascending' : ''} while you are gone. An attempt that was already running is played to its end.${zdAnyOpen(g) ? ' Auto-Repeat is the exception: a hero with that order keeps running its Dungeon for as long as it can.' : ''}${mineOpen(g) ? ' A hero in the mine keeps mining.' : ''}` },
       { rows: [['Time that counts', `Up to ${+(offlineCap(g) / 3600).toFixed(1)} hours`]] },
-      when(shopUnlocked(g), { p: 'Offline Cap in the Shop raises it.' }),
+      when(!CARDS.on && shopUnlocked(g), { p: 'Offline Cap in the Shop raises it.' }),
       { p: 'A hidden tab stands still and counts as being away, so a hidden tab and a closed page give the same.' },
       when(bountiesUnlocked(g), { p: 'Bounties keep counting, but each slot can only finish one bounty while you are gone, because it has to be claimed before the next one comes.' }),
       { p: 'After five minutes away you get a summary of what happened.' },
@@ -654,11 +699,15 @@ export const ARTICLES: readonly Article[] = [
   },
 ];
 
-/** Artikler om det, Core Loop 2.0 har lagt på hylden. De viser sig aldrig og tælles ikke blandt dem, der venter. */
-const SHELVED = new Set(['dungeon', 'bounties']);
+/**
+ * Artikler om det, spillets model har lagt på hylden: The Spire og Bounties i Core Loop 2.0, Elites, kister, mounts og Ascension i 20-mobs runs,
+ * og Gold-shoppen, når kortene har afløst den. De viser sig aldrig og tælles ikke blandt dem, der venter.
+ */
+const shelved = (id: string): boolean =>
+  (LOOP2.on && (id === 'dungeon' || id === 'bounties')) || (RUNS.on && (id === 'rare' || id === 'chests' || id === 'mounts' || id === 'ascension')) || (CARDS.on && id === 'shop');
 /** Artiklerne, der er åbne nu, og hvor mange der venter. */
 export function wikiState(g: GameState): { open: Article[]; hidden: number } {
-  const all = ARTICLES.filter(a => !(LOOP2.on && SHELVED.has(a.id)));
+  const all = ARTICLES.filter(a => !shelved(a.id));
   const open = all.filter(a => !a.open || a.open(g));
   return { open, hidden: all.length - open.length };
 }

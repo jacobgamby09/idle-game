@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
+  import { CARDS, canBuyPack, cardsReady, cardsUnlocked, packPrice, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AwaySheet from './ui/AwaySheet.svelte';
@@ -25,13 +25,16 @@
   import MountsScreen from './ui/MountsScreen.svelte';
   import Opening from './ui/Opening.svelte';
   import OptionsScreen from './ui/OptionsScreen.svelte';
+  import CardsScreen from './ui/CardsScreen.svelte';
+  import PackOpening from './ui/cards/PackOpening.svelte';
+  import { PACK_NAME, openPack } from './ui/cards/open';
   import ShopScreen from './ui/ShopScreen.svelte';
   import StatsScreen from './ui/StatsScreen.svelte';
   import UnlockCard from './ui/UnlockCard.svelte';
   import WikiScreen from './ui/WikiScreen.svelte';
   import { UNLOCKS, announce, announceEvent, unlocks } from './ui/unlocks.svelte';
   import ZonesScreen from './ui/ZonesScreen.svelte';
-  import { SPEEDS, away, game, go, onEvent, onFrame, onJump, startLoop, toggleMenu, ui } from './ui/game.svelte';
+  import { SPEEDS, away, freshScreen, game, go, onEvent, onFrame, onJump, startLoop, toggleMenu, ui } from './ui/game.svelte';
   import { bonusText, bountyGoto, itemName, masteryBonusText, masteryTierName, rollPct } from './ui/labels';
   import MasteryScreen from './ui/mastery/MasteryScreen.svelte';
   import TrophyScreen from './ui/mastery/TrophyScreen.svelte';
@@ -60,7 +63,11 @@
   const ascendReady = $derived(ascensionOpen && game.heroes.some(h => canAscend(h)));
   // I Core Loop 2.0 viser Mastery sig ved det første trofæ.
   const masteryOpen = $derived(LOOP2.on ? game.mastery.open : masteryUnlocked(game));
-  const shopOpen = $derived(shopUnlocked(game));
+  // Cards & Booster Packs afløser shoppen: feltet åbner samme sted. Mærket viser kort, der er klar til en opgradering, eller at der er råd til Starter Pack.
+  const shopOpen = $derived(!CARDS.on && shopUnlocked(game));
+  const cardsOpen = $derived(cardsUnlocked(game));
+  const cardsUp = $derived(cardsOpen ? cardsReady(game).length : 0);
+  const starter = $derived(cardsOpen && canBuyPack(game, 'starter'));
   /** Mining og The Forge åbner med den første sejr i Mossy Burrow. Mærkerne viser en Mine Boss, der kan udfordres, og køb, der er råd til. */
   const miningOpen = $derived(mineOpen(game));
   const mineReady = $derived(miningOpen && DEPTHS.some(d => mineBossStatus(game, d.depth) === 'ready') && !game.heroes.some(h => h.fight.mode === 'mine' && h.fight.boss));
@@ -86,7 +93,7 @@
   const keysShown = $derived(game.zd.keys > 0 || ZDUNGEONS.some(d => !d.free && zdOpen(game, d.id)));
   /** Felter, der ikke findes i modellen: The Spire og Bounties i Core Loop 2.0, og Mining og The Forge uden den. */
   // 20-mobs runs: Ascension, Mounts og Chests er sat på pause og står ikke i menuen.
-  const hidden: Screen[] = RUNS.on ? ['dungeon', 'bounties', 'ascension', 'mounts', 'chests'] : LOOP2.on ? ['dungeon', 'bounties'] : ['mining', 'forge'];
+  const hidden: Screen[] = [...(RUNS.on ? ['dungeon', 'bounties', 'ascension', 'mounts', 'chests'] : LOOP2.on ? ['dungeon', 'bounties'] : ['mining', 'forge']) as Screen[], CARDS.on ? 'shop' : 'cards'];
   /** Det, der åbner Mossy Burrow (og dermed skærmen Dungeons): mobben før dens egen er klaret 20/20. */
   const burrowGate = `${mobBefore(BURROW.mob!)?.name ?? ''} ${RUNS.len}/${RUNS.len}`;
   const locked = $derived<Partial<Record<Screen, string>>>(RUNS.on ? {
@@ -94,6 +101,7 @@
     ...(miningOpen ? {} : { mining: BOSSES[0]!.name, forge: BOSSES[0]!.name }),
     ...(masteryOpen ? {} : { mastery: `${ZONES[0]!.mobs[0]!.name} ${RUNS.len}/${RUNS.len}` }),
     ...(shopOpen ? {} : { shop: `${RUNS.shopKills} kills` }),
+    ...(cardsOpen ? {} : { cards: `${RUNS.shopKills} kills` }),
     ...(dungeonsOpen ? {} : { dungeons: burrowGate }),
   } : LOOP2.on ? {
     ...(abilitiesOpen ? {} : { abilities: BURROW.name }),
@@ -127,10 +135,11 @@
     mining: ui.fresh.mining ? 'NEW' : mineReady ? '!' : oreBuys ? String(oreBuys) : undefined,
     forge: ui.fresh.forge ? 'NEW' : forgeBuys ? String(forgeBuys) : undefined,
     shop: ui.fresh.shop ? 'NEW' : buys ? String(buys) : undefined,
+    cards: cardsUp ? String(cardsUp) : ui.fresh.cards ? 'NEW' : starter ? '!' : undefined,
     gear: merges ? String(merges) : undefined,
     zones: bossReady ? '!' : undefined,
   });
-  const waiting = $derived(dungeonCall || merges > 0 || bossReady || points > 0 || ascendReady || buys > 0 || ready > 0 || perks > 0 || slotFree || scrollBuys > 0 || stored > 0 || mineReady || oreBuys > 0 || forgeBuys > 0 || Object.keys(ui.fresh).length > 0);
+  const waiting = $derived(dungeonCall || merges > 0 || bossReady || points > 0 || ascendReady || buys > 0 || ready > 0 || perks > 0 || slotFree || scrollBuys > 0 || stored > 0 || mineReady || oreBuys > 0 || forgeBuys > 0 || cardsUp > 0 || starter || Object.keys(ui.fresh).length > 0);
 
   // En bounty, der bliver klar, mens man står et andet sted end Battle og Bounties, får en besked. Den hentes kun på Bounties.
   // Det første tal er udgangspunktet (fx efter en genindlæsning) og giver ingen besked.
@@ -177,7 +186,7 @@
     // Mærkerne i menuen sættes stadig, så "Later" ikke mister noget.
     const carded = announceEvent(game, e, shieldOpen);
     shieldOpen = slotOpen(game, 'shield');
-    if (e.t === 'unlock' && e.feature !== 'mounts') ui.fresh[e.feature] = true;
+    if (e.t === 'unlock' && e.feature !== 'mounts') ui.fresh[freshScreen(e.feature)] = true;
     if (e.t === 'trophy') {
       const d = masteryDef(e.id);
       if (ui.screen !== 'mastery' && ui.screen !== 'trophies') ui.fresh.mastery = true;
@@ -359,6 +368,8 @@
       <MountsScreen />
     {:else if ui.screen === 'shop' && shopOpen}
       <ShopScreen />
+    {:else if ui.screen === 'cards' && cardsOpen}
+      <CardsScreen />
     {:else if ui.screen === 'ascension' && ascensionOpen}
       <AscensionScreen />
     {:else if ui.screen === 'zones'}
@@ -389,6 +400,15 @@
 
   {#if ui.mobSheet !== null}<MobSheet />{/if}
   {#if ui.chest.shard !== null && ui.screen === 'chests'}<ShardSheet />{/if}
+
+  <!-- En Booster Pack, der er ved at blive åbnet, fylder skærmen, til kortene er vendt. -->
+  {#if ui.pack}
+    {#key ui.pack.n}
+      {@const next = ui.pack.result.pack === 'starter' ? 'standard' : ui.pack.result.pack}
+      <PackOpening result={ui.pack.result} name={PACK_NAME[ui.pack.result.pack]} again={canBuyPack(game, next) ? packPrice(game, next) : null}
+        onagain={() => openPack(next)} onclose={() => (ui.pack = null)} />
+    {/key}
+  {/if}
 
   {#if away.report}
     <AwaySheet report={away.report} onclose={() => (away.report = null)} />

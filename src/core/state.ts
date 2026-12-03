@@ -1,5 +1,5 @@
 import Decimal from 'break_eternity.js';
-import { ABILITIES, CHEST, DEPTHS, HERO_NAMES, MAX_TIER, MINE_UPS, MOBS, ORES, PERKS, RARITIES, KEYSTONES, RELICS, SHARDS, SHOP, SKILLS, SLOTS, ZDUNGEONS, type GemId, type KeystoneId, type MineUpId, type RelicId, type ZdId, type AbilityId, type BountyGoal, type PerkId, type RareKind, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
+import { ABILITIES, CARDS, CARD_LIST, CHEST, DEPTHS, HERO_NAMES, MAX_TIER, MINE_UPS, MOBS, ORES, PACKS, PERKS, RARITIES, KEYSTONES, RELICS, SHARDS, SHOP, SKILLS, SLOTS, ZDUNGEONS, type CardId, type GemId, type PackId, type KeystoneId, type MineUpId, type RelicId, type ZdId, type AbilityId, type BountyGoal, type PerkId, type RareKind, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
 
 // Hele spillets tilstand. Kernen kender ikke til DOM'en, så den kan køre i både browser og Node.
 // Gold er Decimal, fordi den kan vokse sig stor. Kamptal er almindelige tal indtil videre.
@@ -334,6 +334,39 @@ export interface RunState {
   total: number;
 }
 
+/**
+ * Cards & Booster Packs (se cards.ts og CARDS i data.ts). Alt er fælles for kontoen.
+ * Et kort, der er trukket første gang, står på Lv 1. Flere kopier samles på kortet, til spilleren selv opgraderer det.
+ */
+export interface CardState {
+  /** Kortets level (0 er ikke fundet), de kopier, der ligger på kortet mod det næste level, og hvor mange kopier der er trukket i alt. */
+  level: Record<CardId, number>;
+  copies: Record<CardId, number>;
+  got: Record<CardId, number>;
+  /** Packs købt pr. slags. Prisen vokser pr. slags. */
+  packs: Record<PackId, number>;
+  /** Packs i træk, der kun gav Commons (til pity på Rare og op). */
+  dry: number;
+  /** De gemte decks og det, der er valgt. Et deck har plads til alle slots, også dem, der ikke er åbne endnu. */
+  presets: (CardId | null)[][];
+  preset: number;
+  /** Tæller op, hver gang noget ændres, så de samlede effekter kun regnes om, når det er nødvendigt. */
+  rev: number;
+}
+let cardRev = 0;
+/** Et nyt nummer til CardState.rev. Numrene er fælles for alle tilstande, så en kopi eller et indlæst gem aldrig kan ligne en ældre udgave af de samme kort. */
+export const nextCardRev = (): number => ++cardRev;
+export const newCards = (): CardState => ({
+  level: Object.fromEntries(CARD_LIST.map(c => [c.id, 0])) as Record<CardId, number>,
+  copies: Object.fromEntries(CARD_LIST.map(c => [c.id, 0])) as Record<CardId, number>,
+  got: Object.fromEntries(CARD_LIST.map(c => [c.id, 0])) as Record<CardId, number>,
+  packs: Object.fromEntries(PACKS.map(p => [p, 0])) as Record<PackId, number>,
+  dry: 0,
+  presets: Array.from({ length: CARDS.deck.presets }, () => new Array<CardId | null>(CARDS.deck.base + CARDS.deck.bosses.length).fill(null)),
+  preset: 0,
+  rev: 0,
+});
+
 export interface GameState {
   version: 1;
   /** Simuleret tid i sekunder. */
@@ -361,6 +394,7 @@ export interface GameState {
   zd: ZdState;
   mine: MineState;
   runs: RunState;
+  cards: CardState;
   lifetime: Lifetime;
 }
 
@@ -419,6 +453,7 @@ export function newGame(seed = 1): GameState {
     zd: newZd(),
     mine: newMine(),
     runs: { best: {}, clears: {}, total: 0 },
+    cards: newCards(),
     lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0, gold: 0, chests: 0, elites: 0, goldens: 0, eliteDrops: 0, goldenGold: 0, chestGold: 0, maxLevel: 1, levels: 0 },
   };
 }

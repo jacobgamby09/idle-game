@@ -103,6 +103,7 @@ import veinDeepstone from './assets/mining/vein-deepstone.webp';
 import veinGeode from './assets/mining/vein-geode.webp';
 import veinIron from './assets/mining/vein-iron.webp';
 import veinRich from './assets/mining/vein-rich.webp';
+import { PACK_ART } from './cards';
 
 export type HdBgId = 'meadow' | 'forest' | 'caves' | 'crypt' | 'grove' | 'vault' | 'spire' | 'mine';
 
@@ -200,6 +201,8 @@ const BOSS_IDS = new Set([
 ]);
 
 export const ICON_URLS: Record<string, string> = {
+  // Cards & Booster Packs: menuens felt er en Standard Pack.
+  cards: PACK_ART.standard,
   // Chests
   'chest-normal': iconChestNormal,
   'chest-rare': iconChestRare,

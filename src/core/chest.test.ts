@@ -438,7 +438,7 @@ describe('kister: gem og offline', () => {
     file.state.bounties.slots[1] = { kind: 'chests', need: 40, base: 400, marks: 6 };
     file.state.bounties.slots[2] = { kind: 'kills', need: 500, base: 0, marks: 40 };
     const back = fromSave(file)!.state;
-    expect(SAVE_VERSION).toBe(17);
+    expect(SAVE_VERSION).toBe(18);
     expect(back.chests.timer).toBe(0);
     // Version 13 regner rekorden om til Floors (det gamle floor 34 er Floor 8) og giver de Floors' belønninger: en Rare og en Epic kiste
     // og to Scroll Shards. Det er gemmets første kister, så startpakken (3 Chest XP og 3 Gold Shards) er med.

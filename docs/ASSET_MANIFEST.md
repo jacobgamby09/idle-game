@@ -127,7 +127,25 @@ Placering: `public/assets/vertical-slice/`
 | `icon-ability-iron-skin` | Iron Skin | Armor Buff Ability | `icons/icon-ability-iron-skin.webp` (`4.9 KB`) | ✅ Klar |
 | `icon-ability-plunder` | Plunder | Gold/Loot Utility Ability | `icons/icon-ability-plunder.webp` (`5.2 KB`) | ✅ Klar |
 
-### Batch 5C — Fremtidige Sprints
-- **Booster Pack Cards + Collection:** 30 World 1-kort (3 sæt à 10 kort) + Booster Pack-emballage
+### Batch 6A — World 1 Booster Packs (5 stk.) ✅ Færdig (2. dec. 2026) → `public/assets/cards/` & `src/ui/art/assets/cards/`
+| ID | Navn | Kategori | Sti (WebP bundle) | Status |
+|---|---|---|---|---|
+| `pack-standard` | Standard Pack | Alle åbne World 1-sæt | `cards/pack-standard.webp` (`13.7 KB`) | ✅ Klar |
+| `pack-offense` | Offense Pack | Offense Set Pack | `cards/pack-offense.webp` (`15.8 KB`) | ✅ Klar |
+| `pack-survival` | Survival Pack | Survival & Tempo Set Pack | `cards/pack-survival.webp` (`14.4 KB`) | ✅ Klar |
+| `pack-fortune` | Fortune Pack | Fortune & Loot Set Pack | `cards/pack-fortune.webp` (`15.7 KB`) | ✅ Klar |
+| `pack-mining` | Mining Pack | Mining Set Pack | `cards/pack-mining.webp` (`15.4 KB`) | ✅ Klar |
+
+### Batch 6B — Pixel-Art TCG Kortrammer (5 stk.) & Alle 24 World 1 Kort-illustrationer ✅ Færdig (2. dec. 2026) → `public/assets/cards/` & `src/ui/art/assets/cards/`
+- **4 modulære TCG-rammer med transparent billedvindue + 1 kortbagside** (`215×320` master PNG/WebP, `129×192` bundle WebP — **25,9 KB samlet**):
+  - `card-frame-common` (`cards/card-frame-common.webp`), `card-frame-rare` (`cards/card-frame-rare.webp`), `card-frame-epic` (`cards/card-frame-epic.webp`), `card-frame-legendary` (`cards/card-frame-legendary.webp`), `card-back` (`cards/card-back.webp`).
+  - **CSS-komposition i `<CardView>`:** Billedvinduet i alle 4 rammer er **100 % transparent**, så kortets illustration (`cards/art/card-*.webp`, `object-fit: cover`) placeres **BAG** rammen på **`left: 9.8%; top: 11.6%; width: 79.5%; height: 41.6%;`** — så hjørnenitter, banner-kant og de gyldne Legendary-vinger automatisk ligger knivskarpt *foran* motivet!
+- **Alle 24 World 1 kort-illustrationer** (`160×160` master PNG/WebP, `96×96` bundle WebP i `cards/art/` — **102,9 KB samlet for alle 24!**):
+  - **Offense Set:** `card-sharpened-blade`, `card-quickstep`, `card-keen-eye`, `card-armor-breaker`, `card-boss-slayer`, `card-arcane-focus`
+  - **Survival & Tempo Set:** `card-iron-heart`, `card-campfire-rest`, `card-swift-stride`, `card-steel-guard`, `card-vanguard-shield`, `card-fast-track`
+  - **Fortune & Loot Set:** `card-gold-pouch`, `card-quick-study`, `card-clear-spoils`, `card-dungeon-greed`, `card-scroll-scavenger`, `card-relic-polish`
+  - **Mining Set:** `card-ore-cart`, `card-heavy-pick`, `card-miners-stride`, `card-vein-radar`, `card-forge-craft`, `card-motherlode`
+
+### Batch 7 — Fremtidige Sprints
 - **Fishing & Hero 3:** Fiskesø-baggrund, fisk, fiskestang, Hero 3 sprite
 - **Companions (Pets):** Fysiske ledsager-sprites til kamp/mining

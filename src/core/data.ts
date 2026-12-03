@@ -1436,3 +1436,138 @@ export const GEMS: readonly GemDef[] = [
   { id: 'amethyst', name: 'Amethyst', desc: 'Gold', tiers: [[0.03, 0.08], [0.06, 0.14], [0.10, 0.22]] },
 ];
 export const gemDef = (id: GemId): GemDef => GEMS.find(g => g.id === id)!;
+
+// ---------- Cards & Booster Packs ----------
+// Jacobs plan med Gemini 2. dec. 2026 (docs/gemini-brainstorm.md, afsnit 13): Gold-shoppen afløses af Booster Packs, en kortsamling og et Account Deck.
+// Gold køber packs à tre kort. Den første kopi låser kortet op på Lv 1, og flere kopier samles på kortet, til spilleren selv opgraderer det.
+// Et kort har tre lag: en passiv effekt (altid, når kortet ejes), en aktiv effekt (kun når kortet sidder i kontoens deck) og sættets bonus
+// (når alle seks kort i sættet ejes). Hver world har sin egen pulje af kort og packs.
+// `on` er kontakten: spillet har den slukket, til tallene er målt og godkendt, og simulatoren tænder den (setCards i runs.ts).
+// Modellen bygger oven på 20-mobs runs. Reglerne ligger i cards.ts, og effekterne lægges ind samme steder som shoppens (shop.ts, forge.ts, relics.ts og perks.ts).
+export type CardSetId = 'offense' | 'survival' | 'fortune' | 'mining';
+export type CardId =
+  | 'blade' | 'quickstep' | 'keeneye' | 'breaker' | 'slayer' | 'arcane'
+  | 'heart' | 'campfire' | 'swift' | 'guard' | 'vanguard' | 'fasttrack'
+  | 'pouch' | 'study' | 'spoils' | 'greed' | 'scavenger' | 'polish'
+  | 'cart' | 'pick' | 'mstride' | 'radar' | 'craft' | 'motherlode';
+/** En pack: starter-packen (det allerførste køb), Standard (alle åbne sæt) eller et sæts egen Focused Pack. */
+export type PackId = 'starter' | 'standard' | CardSetId;
+/** Det, et kort kan give. Andele er tillæg (0,06 er +6 %), `walk`, `respawn` og `veinWalk` er sekunder, og `fast` er det trin, et run starter på. */
+export type CardStat =
+  | 'dmg' | 'aspd' | 'crit' | 'critDmg' | 'pierce' | 'boss' | 'cdr' | 'ap'
+  | 'hp' | 'rest' | 'walk' | 'respawn' | 'armor' | 'shield' | 'xp' | 'fast'
+  | 'gold' | 'spoils' | 'tempo' | 'scrolls' | 'keys' | 'scav' | 'ddrop' | 'polish' | 'freeRun'
+  | 'ore' | 'mdmg' | 'veinWalk' | 'swing' | 'rich' | 'geode' | 'forgeOre' | 'forgeGold' | 'dblOre' | 'gemFloor' | 'pcrit' | 'wall' | 'gemFind';
+export const CARD_STATS: readonly CardStat[] = [
+  'dmg', 'aspd', 'crit', 'critDmg', 'pierce', 'boss', 'cdr', 'ap', 'hp', 'rest', 'walk', 'respawn', 'armor', 'shield', 'xp', 'fast',
+  'gold', 'spoils', 'tempo', 'scrolls', 'keys', 'scav', 'ddrop', 'polish', 'freeRun',
+  'ore', 'mdmg', 'veinWalk', 'swing', 'rich', 'geode', 'forgeOre', 'forgeGold', 'dblOre', 'gemFloor', 'pcrit', 'wall', 'gemFind',
+];
+/** En effekt: `base` på Lv 1 og `per` mere for hvert level derover. */
+export interface CardFx { stat: CardStat; base: number; per: number }
+export interface CardDef {
+  id: CardId; name: string; set: CardSetId;
+  /** 0 Common, 1 Rare, 2 Epic, 3 Legendary. */
+  rarity: number;
+  passive: CardFx[];
+  active: CardFx[];
+}
+/** Passiv effekt: det samme for hvert level ("+6 % pr. level"). */
+const pas = (stat: CardStat, per: number): CardFx => ({ stat, base: per, per });
+/** Aktiv effekt: et grundtal på Lv 1 og et tillæg pr. level derover ("+15 % (+5 % pr. level)"). */
+const act = (stat: CardStat, base: number, per = 0): CardFx => ({ stat, base, per });
+export const CARD_RARITIES: readonly string[] = ['Common', 'Rare', 'Epic', 'Legendary'];
+/**
+ * World 1's 24 kort: fire sæt à seks kort (to Common, to Rare, et Epic og et Legendary). Tallene er Jacobs og Geminis fra afsnit 13.
+ * Hvor planen ikke siger, hvor meget en aktiv effekt vokser pr. level, er tillægget Claudes valg (ca. en femtedel af grundtallet pr. level),
+ * og tempoet (Swift Stride og Miner's Strides pause) vokser ikke: det har gulve i CARDS.floor.
+ * "Rest healing" er procentpoint af heltens max-liv pr. tur mellem to kampe, som Rest var i shoppen.
+ */
+export const CARD_LIST: readonly CardDef[] = [
+  // Offense
+  { id: 'blade', name: 'Sharpened Blade', set: 'offense', rarity: 0, passive: [pas('dmg', 0.06)], active: [act('dmg', 0.15, 0.05)] },
+  { id: 'quickstep', name: 'Quickstep', set: 'offense', rarity: 0, passive: [pas('aspd', 0.03)], active: [act('aspd', 0.10, 0.03)] },
+  { id: 'keeneye', name: 'Keen Eye', set: 'offense', rarity: 1, passive: [pas('crit', 0.01)], active: [act('crit', 0.04, 0.005), act('critDmg', 0.15, 0.03)] },
+  { id: 'breaker', name: 'Armor Breaker', set: 'offense', rarity: 1, passive: [pas('pierce', 0.04)], active: [act('pierce', 0.20, 0.06)] },
+  { id: 'slayer', name: 'Boss Slayer', set: 'offense', rarity: 2, passive: [pas('dmg', 0.05)], active: [act('boss', 0.30, 0.08)] },
+  { id: 'arcane', name: 'Arcane Focus', set: 'offense', rarity: 3, passive: [pas('cdr', 0.04)], active: [act('cdr', 0.20, 0.03), act('ap', 0.15, 0.03)] },
+  // Survival & Tempo
+  { id: 'heart', name: 'Iron Heart', set: 'survival', rarity: 0, passive: [pas('hp', 0.06)], active: [act('hp', 0.18, 0.05)] },
+  { id: 'campfire', name: 'Campfire Rest', set: 'survival', rarity: 0, passive: [pas('rest', 0.02)], active: [act('rest', 0.08, 0.02)] },
+  { id: 'swift', name: 'Swift Stride', set: 'survival', rarity: 1, passive: [pas('walk', 0.15), pas('respawn', 0.15)], active: [act('walk', 0.5), act('respawn', 0.5)] },
+  { id: 'guard', name: 'Steel Guard', set: 'survival', rarity: 1, passive: [pas('armor', 0.05)], active: [act('armor', 0.20, 0.06)] },
+  { id: 'vanguard', name: 'Vanguard Shield', set: 'survival', rarity: 2, passive: [pas('hp', 0.05)], active: [act('shield', 0.20, 0.05)] },
+  { id: 'fasttrack', name: 'Fast Track', set: 'survival', rarity: 3, passive: [pas('xp', 0.05)], active: [act('fast', 3, 1)] },
+  // Fortune & Loot
+  { id: 'pouch', name: 'Gold Pouch', set: 'fortune', rarity: 0, passive: [pas('gold', 0.06)], active: [act('gold', 0.20, 0.06)] },
+  { id: 'study', name: 'Quick Study', set: 'fortune', rarity: 0, passive: [pas('xp', 0.05)], active: [act('xp', 0.15, 0.05)] },
+  { id: 'spoils', name: 'Clear Spoils', set: 'fortune', rarity: 1, passive: [pas('spoils', 0.08)], active: [act('spoils', 0.30, 0.08), act('tempo', 0.20, 0.03)] },
+  { id: 'greed', name: 'Dungeon Greed', set: 'fortune', rarity: 1, passive: [pas('scrolls', 0.06)], active: [act('scrolls', 0.25, 0.05), act('keys', 0.15, 0.03)] },
+  { id: 'scavenger', name: 'Scroll Scavenger', set: 'fortune', rarity: 2, passive: [pas('scav', 0.03)], active: [act('scav', 0.15, 0.03), act('ddrop', 0.12, 0.02)] },
+  { id: 'polish', name: 'Relic Polish', set: 'fortune', rarity: 3, passive: [pas('polish', 0.04)], active: [act('polish', 0.15, 0.02), act('freeRun', 0.15, 0.02)] },
+  // Mining
+  { id: 'cart', name: 'Ore Cart', set: 'mining', rarity: 0, passive: [pas('ore', 0.06)], active: [act('ore', 0.20, 0.06)] },
+  { id: 'pick', name: 'Heavy Pick', set: 'mining', rarity: 0, passive: [pas('mdmg', 0.06)], active: [act('mdmg', 0.20, 0.06)] },
+  { id: 'mstride', name: "Miner's Stride", set: 'mining', rarity: 1, passive: [pas('veinWalk', 0.1), pas('swing', 0.03)], active: [act('veinWalk', 0.35), act('swing', 0.15, 0.03)] },
+  { id: 'radar', name: 'Vein Radar', set: 'mining', rarity: 1, passive: [pas('rich', 0.01)], active: [act('rich', 0.04, 0.01), act('geode', 0.15, 0.05)] },
+  { id: 'craft', name: 'Forge Craft', set: 'mining', rarity: 2, passive: [pas('forgeOre', 0.03)], active: [act('forgeOre', 0.15, 0.02), act('forgeGold', 0.15, 0.02)] },
+  { id: 'motherlode', name: 'Motherlode', set: 'mining', rarity: 3, passive: [pas('dblOre', 0.04), pas('gemFloor', 0.03)], active: [act('dblOre', 0.20, 0.03), act('pcrit', 0.15, 0.03), act('wall', 0.25, 0.05)] },
+];
+export const cardDef = (id: CardId): CardDef => CARD_LIST.find(c => c.id === id)!;
+export interface CardSetDef {
+  id: CardSetId; name: string;
+  /** Hvornår sættet åbner: fra start, når en Dungeon er åben (dens id), eller når en boss er faldet (dens nummer i BOSSES). */
+  opens: { start: true } | { dungeon: ZdId } | { boss: number };
+  /** Sættets bonus, når alle seks kort ejes. Den ganges med CARDS.setTiers, når hele sættet står på Lv 3 og Lv 5. */
+  bonus: { stat: CardStat; value: number };
+}
+export const CARD_SETS: readonly CardSetDef[] = [
+  { id: 'offense', name: 'Offense', opens: { start: true }, bonus: { stat: 'critDmg', value: 0.20 } },
+  { id: 'survival', name: 'Survival & Tempo', opens: { start: true }, bonus: { stat: 'rest', value: 0.10 } },
+  { id: 'fortune', name: 'Fortune & Loot', opens: { dungeon: 'burrow' }, bonus: { stat: 'keys', value: 0.15 } },
+  { id: 'mining', name: 'Mining', opens: { boss: 0 }, bonus: { stat: 'gemFind', value: 0.20 } },
+];
+export const cardSetDef = (id: CardSetId): CardSetDef => CARD_SETS.find(d => d.id === id)!;
+export const PACKS: readonly PackId[] = ['starter', 'standard', 'offense', 'survival', 'fortune', 'mining'];
+export const CARDS = {
+  on: false,
+  /** Offline-tid: 24 timer for alle. Offline Cap findes ikke længere som køb. */
+  offline: 24 * 3600,
+  /** Kort pr. pack, og det højeste level et kort kan nå (Claudes valg: listen af kopier rækker til Lv 10). */
+  size: 3,
+  maxLevel: 10,
+  /** Kopier, der skal samles på kortet for det næste level: Lv 1 → 2 koster 2, Lv 2 → 3 koster 3, og så videre. */
+  dupes: [2, 3, 5, 8, 13, 21, 34, 55, 89],
+  /** Chancen pr. kort for Common, Rare, Epic og Legendary. */
+  odds: { standard: [0.76, 0.20, 0.035, 0.005], focused: [0.60, 0.31, 0.075, 0.015] },
+  /** Pity: efter så mange packs i træk med kun Commons er det sidste kort i den næste pack mindst Rare. Chancen for Epic og Legendary er uændret. */
+  pity: 2,
+  /** Starter-packen: det allerførste køb, med tre faste kort. */
+  starter: { cost: 15, cards: ['blade', 'heart', 'campfire'] as CardId[] },
+  /**
+   * Prisen. En Standard Pack koster `standard` og vokser med `growth` for hver Standard Pack, der er købt, de første `soft` gange, og derefter med `late`:
+   * starten er en byge af billige packs, og resten af worlden er et jævnt dryp.
+   * En Focused Pack koster `focus` gange den aktuelle pris på en Standard Pack, og `focusGrowth` oveni for hver Focused Pack af samme sæt, der er købt (`tied`).
+   * Uden `tied` har hvert sæt sit eget prisspor fra `standard` × `focus`, som vokser som Standard: det er planens første udgave, som simulatoren kan måle mod.
+   */
+  price: { standard: 20, growth: 1.15, soft: 40, late: 1.04, focus: 2.5, focusGrowth: 1.15, tied: true },
+  /** Kontoens deck: slots fra start, og de bosser (deres nummer i BOSSES), der åbner et slot mere. `presets` er antal gemte decks. */
+  deck: { base: 3, bosses: [0, 1], presets: 3 },
+  /** Hvad sættets bonus ganges med: alle seks ejet, alle på Lv 3 og alle på Lv 5 (faktorerne er Claudes tal). */
+  setTiers: [1, 1.5, 2], setLevels: [1, 3, 5],
+  /** Gulve og lofter: turen mellem kampe, ventetiden efter død og pausen mellem årer (sekunder), Relic Polish, Forge Craft, Fast Track og Gems' gulv. */
+  floor: { walk: 0.5, respawn: 0.4, veinWalk: 0.4 },
+  cap: { polish: 0.6, forge: 0.5, fast: 8, gemFloor: 0.6 },
+  /**
+   * Kurven med kort i stedet for shoppen, hvor den er en anden end 20-mobs runs' egen (RUNS.mobs, boss, zd, mine og gold).
+   * Målt i simulatoren 2. dec. 2026 (12 seeds à 24 timer): kortene gør helten stærkere end shoppen i de første timer (starter-packen og de første packs
+   * giver Damage, Health og heling med det samme), så Meadow og Forest er hævet lidt, og Mossy Burrow og Copper Crusher mere, fordi de ellers kunne klares ved ankomst.
+   * Cave Wyrm og The Warden er stemt af mod hinanden, så ingen af dem kan slås, når de åbner. The Warden falder efter ca. 19 timer (16 til 23).
+   */
+  curve: {
+    mobs: [0, 3.3, 4.8, 6.2, 8.2, 10.3, 11.4, 13.4, 14.2],
+    boss: [2.6, 1.9, 2.25, 1.7],
+    zd: { burrow: [5, 6, 6.5], crypt: [6.5, 7.5, 8], grove: [10.9, 11.9, 12.4], vault: [14.7, 15.7, 16.2] },
+    mine: [8.3, 14.6, 17.7],
+  } as { mobs?: number[]; boss?: number[]; zd?: Partial<Record<ZdId, [number, number, number]>>; mine?: number[]; gold?: number },
+};

@@ -51,6 +51,8 @@
     aplunder: '<path d="M6 9h12l-1.5 10h-9z"/><path d="M9 9a3 3 0 0 1 6 0"/><circle cx="12" cy="14" r="1.6"/>',
     pick: '<path d="M4 9c4-4.5 12-4.5 16 0"/><path d="M12 6.5V21"/>',
     anvil: '<path d="M4 8h13a3 3 0 0 0 3-2v3a4 4 0 0 1-4 4h-1l1 5H8l1-5a5 5 0 0 1-5-5z"/><path d="M7 21h10"/>',
+    // Cards & Booster Packs: to kort oven på hinanden.
+    cards: '<rect x="3.5" y="6" width="10" height="14" rx="1.5" transform="rotate(-8 8.5 13)"/><rect x="10.5" y="4" width="10" height="14" rx="1.5" transform="rotate(8 15.5 11)"/>',
     gem: '<path d="M7 4h10l4 5-9 11L3 9z"/><path d="M3 9h18M9 4l-2 5 5 11 5-11-2-5"/>',
   } as const;
   export type IconName = keyof typeof PATHS;

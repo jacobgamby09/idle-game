@@ -16,6 +16,7 @@ import { xpBoost } from './ascension';
 import { addHero, gainXp, heroStats, type HeroStats } from './hero';
 import { addMastery, masteryBonus } from './mastery';
 import { autoFill } from './skills';
+import { cardFx } from './cards';
 import { bossDamageMult, doubleDropChance } from './perks';
 import { gainMount, isMountEnemy, mountChance, mountDef, mountEnemyId, mountFor, mountsUnlocked, wardenMount } from './mount';
 import { rand, randRange } from './rng';
@@ -835,7 +836,8 @@ function delveWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
   }
   const z = s.zd, def = zdDef(id), boss = zdEnemy(zdEnemyId(id, room)), firstWin = (z.wins[id] ?? 0) === 0;
   const done: GameEvent & { t: 'delve' } = { t: 'delve', hero: h.id, id, room, won: true, gold: 0, scrolls: 0, relics: [] };
-  const spare = relicValue(s, 'keyring');
+  // Kort: Relic Polish i decket lægger til chancen for et run uden Key.
+  const spare = relicValue(s, 'keyring') + cardFx(s).freeRun;
   // Intro-dungeonen koster aldrig en Key. Efter en sejr har den i stedet en pause.
   if (def.free) done.free = true;
   else if (spare > 0 && rand(s) < spare) done.free = true;

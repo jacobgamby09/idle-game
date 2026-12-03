@@ -1,12 +1,13 @@
 // Relics fra Zone Dungeons (Jacobs plan 27. nov. 2026, runde 2: kun i simulatoren, se ZD i data.ts). En Relic er fælles for kontoen og virker altid:
 // den har et level (1 til 5, et genfund løfter den), og hvert level lægger lidt til det, den giver. Her ligger kun, hvad en Relic giver lige nu,
 // så kampen, kisterne og Dungeons kan spørge uden at kende hinanden. Hvor de findes, står i zonedungeon.ts og combat.ts.
+import { cardFx, shopLevel } from './cards';
 import { LOOP2, RUNS, ZD, keystoneDef, mobBefore, mobDef, relicDef, rollValue, shopStep, zdDef, type KeystoneId, type RelicId, type ZdDef, type ZdId } from './data';
 import { rand } from './rng';
 import type { GameState } from './state';
 
 /** Relic Polish (shoppen): gulvet under et roll på Relics og Keystones. Det gælder både nye fund og dem, man har. */
-export const rollFloor = (s: GameState): number => (LOOP2.on ? Math.min(1, shopStep('polish') * (s.shop.polish ?? 0)) : 0);
+export const rollFloor = (s: GameState): number => (LOOP2.on ? Math.min(1, shopStep('polish') * shopLevel(s, 'polish') + cardFx(s).polish) : 0);
 /** Det roll, en Relic eller Keystone står på lige nu: det bedste fund, løftet til gulvet. */
 export const rollOf = (s: GameState, id: RelicId | KeystoneId): number => Math.max(s.zd.roll[id] ?? 0, rollFloor(s));
 /** Det, en Relic giver på sit nuværende level (fx 0,14 for +14 %). 0, når den ikke er fundet. */
@@ -61,6 +62,6 @@ export const zdUniques = (id: ZdId): number => zdDef(id).relics.length + (zdDef(
 export const boneMult = (s: GameState, armor: number): number => (armor > 0 ? 1 + relicValue(s, 'bone') : 1);
 /** Wyrmscale Cloak: hvor hurtigt abilities' cooldowns går (1 er som altid). */
 // Focus (Gold Shop 2.0) lægger til. Uden køb er tillægget 0.
-export const cooldownSpeed = (s: GameState): number => 1 + relicValue(s, 'cloak') + shopStep('focus') * (s.shop.focus ?? 0);
+export const cooldownSpeed = (s: GameState): number => 1 + relicValue(s, 'cloak') + shopStep('focus') * shopLevel(s, 'focus') + cardFx(s).cdr;
 /** Grove Dew: hvor hurtigt kiste-timeren går (i Core Loop 2.0: hvad chancen for en kiste pr. møde ganges med). */
 export const chestSpeed = (s: GameState): number => 1 + relicValue(s, 'dew');

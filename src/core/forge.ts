@@ -1,7 +1,8 @@
 // Mining-tallene, The Forge og Gems (Core Loop 2.0, Jacobs plan 30. nov. 2026). Alt her er fælles for kontoen og regnes uden at kende kampen,
 // så gear, helte og shoppen kan spørge uden at kende minen. Selve minen (årer, dybder og Mine Bosser) ligger i mining.ts, og tallene i data.ts
 // (MINE, MINE_UPS, FORGE og GEMS). Intet af det virker, før LOOP2 er tændt og Mining er åben.
-import { DEPTHS, FORGE, GEMS, LOOP2, MAX_TIER, MINE, MINE_UPS, RUNS, forgeOre, gemDef, mineUpDef, rollValue, shopStep, type GemId, type MineStat, type MineUpDef, type MineUpId, type SlotId } from './data';
+import { cardFx, shopLevel } from './cards';
+import { CARDS, DEPTHS, FORGE, GEMS, LOOP2, MAX_TIER, MINE, MINE_UPS, RUNS, forgeOre, gemDef, mineUpDef, rollValue, shopStep, type GemId, type MineStat, type MineUpDef, type MineUpId, type SlotId } from './data';
 import { rand } from './rng';
 import type { Gem, GameState } from './state';
 
@@ -30,30 +31,32 @@ const accountLevels = (s: GameState): number => (accountOpen(s) ? totalHeroLevel
 export function mineDamage(s: GameState): number {
   let m = MINE.base.damage * (RUNS.on ? 1 + RUNS.thl.mining * accountLevels(s) : 1 + LOOP2.ta.mining * totalAscensions(s));
   for (const d of MINE_UPS) if (d.stat === 'power') m *= Math.pow(1 + d.step, s.mine.up[d.id] ?? 0);
-  return m;
+  // Kort: Heavy Pick ganger skaden.
+  return m * (1 + cardFx(s).mdmg);
 }
 /** Hug pr. sekund. */
-export const mineSpeed = (s: GameState): number => MINE.base.speed + added(s, 'speed');
+export const mineSpeed = (s: GameState): number => (MINE.base.speed + added(s, 'speed')) * (1 + cardFx(s).swing);
 /** Hvad en åres Ore ganges med. */
 // Gold Shop 2.0: Ore Cart lægger til Ore Yield, og Vein Radar til chancen for Rich Veins og Geodes. Uden køb er tillæggene 0.
-export const oreYield = (s: GameState): number => 1 + added(s, 'yield') + shopStep('cart') * (s.shop.cart ?? 0);
+export const oreYield = (s: GameState): number => 1 + added(s, 'yield') + shopStep('cart') * shopLevel(s, 'cart') + cardFx(s).ore;
 /** Chancen for, at den næste åre er en Rich Vein. */
-export const richChance = (s: GameState): number => MINE.rich.chance + added(s, 'rich') + shopStep('radar') * (s.shop.radar ?? 0);
+export const richChance = (s: GameState): number => MINE.rich.chance + added(s, 'rich') + shopStep('radar') * shopLevel(s, 'radar') + cardFx(s).rich;
 /** Chancen for, at den næste åre er en Crystal Geode. */
-export const geodeChance = (s: GameState): number => MINE.geode.chance + shopStep('radar') * RUNS.radarGeode * (s.shop.radar ?? 0);
+export const geodeChance = (s: GameState): number => (MINE.geode.chance + shopStep('radar') * RUNS.radarGeode * shopLevel(s, 'radar')) * (1 + cardFx(s).geode);
 /** Sekunder mellem to årer. Miner's Stride gør turen kortere. */
-export const mineWalkTime = (s: GameState): number => Math.max(0.1, MINE.walk - shopStep('mstride') * (s.shop.mstride ?? 0));
+export const mineWalkTime = (s: GameState): number =>
+  (CARDS.on ? Math.max(CARDS.floor.veinWalk, MINE.walk - cardFx(s).veinWalk) : Math.max(0.1, MINE.walk - shopStep('mstride') * (s.shop.mstride ?? 0)));
 /** Chancen for en Gem fra en almindelig åre. */
-export const gemChance = (s: GameState): number => MINE.gem * (1 + added(s, 'gem'));
+export const gemChance = (s: GameState): number => MINE.gem * (1 + added(s, 'gem')) * (1 + cardFx(s).gemFind);
 /** Pickaxe Crit: chancen for et kritisk hug, og hvad det ganger med (faktoren vokser med opgraderingens level). */
 export const mineCrit = (s: GameState): { chance: number; mult: number } =>
-  ({ chance: Math.min(1, added(s, 'crit')), mult: MINE.crit.mult + MINE.crit.step * (s.mine.up.pcrit ?? 0) });
+  ({ chance: Math.min(1, added(s, 'crit') + cardFx(s).pcrit), mult: MINE.crit.mult + MINE.crit.step * (s.mine.up.pcrit ?? 0) });
 /** Double Ore: chancen for, at en åre giver dobbelt Ore. */
-export const doubleOre = (s: GameState): number => Math.min(1, added(s, 'double'));
+export const doubleOre = (s: GameState): number => Math.min(1, added(s, 'double') + cardFx(s).dblOre);
 /** Barricade Breaker: hvad skaden ganges med mod årerne i en Mine Boss' barrikade. */
-export const wallMult = (s: GameState): number => 1 + added(s, 'breaker');
+export const wallMult = (s: GameState): number => 1 + added(s, 'breaker') + cardFx(s).wall;
 /** Gem Polish: gulvet under en Gems roll. Det gælder både nye fund og dem, man har. */
-export const gemFloor = (s: GameState): number => Math.min(1, added(s, 'polish'));
+export const gemFloor = (s: GameState): number => Math.min(1, added(s, 'polish') + cardFx(s).gemFloor);
 /** Skaden pr. hug i snit, med kritiske hug regnet ind. `wall` er mod en barrikade. */
 export function mineHit(s: GameState, wall = false): number {
   const c = mineCrit(s);
@@ -107,7 +110,9 @@ export function forgeCost(s: GameState, slot: SlotId): { ore: number; amount: nu
   const lv = forgeLevel(s, slot);
   if (lv >= FORGE.max) return null;
   // Forge Craft (Gold Shop 2.0) gør Ore-prisen lavere.
-  return { ore: forgeOre(lv + 1), amount: Math.ceil(FORGE.ore[lv]! * (1 - shopStep('craft') * (s.shop.craft ?? 0))), gold: FORGE.gold[lv]! };
+  // Kort: Forge Craft tager en andel af Ore-prisen, og i decket også af Gold-prisen (med et loft, CARDS.cap.forge).
+  const fx = cardFx(s);
+  return { ore: forgeOre(lv + 1), amount: Math.ceil(FORGE.ore[lv]! * (1 - shopStep('craft') * shopLevel(s, 'craft') - fx.forgeOre)), gold: Math.ceil(FORGE.gold[lv]! * (1 - fx.forgeGold)) };
 }
 export function canForge(s: GameState, slot: SlotId): boolean {
   const c = mineOpen(s) ? forgeCost(s, slot) : null;

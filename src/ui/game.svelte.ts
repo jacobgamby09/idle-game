@@ -1,5 +1,5 @@
 // Bindeleddet mellem kernen og UI'et: spillets tilstand, game loop, hændelser, gemning og offline-tid.
-import { CHEST, LOOP2, RARE, advance, chestTuning, cloneState, dungeonRunner, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, startOpening, STEP, toSave, type GameEvent, type GameState, type OfflineReport, type ShardId, type ZdId } from '../core/index';
+import { CARDS, CHEST, LOOP2, RARE, giveCard, type CardId, advance, chestTuning, cloneState, dungeonRunner, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, startOpening, STEP, toSave, type GameEvent, type GameState, type OfflineReport, type PackResult, type ShardId, type ZdId } from '../core/index';
 import { duration } from './labels';
 import { TITLES, type Screen } from './screens';
 import { toast } from './toasts.svelte';
@@ -78,6 +78,10 @@ export const ui = $state({
    * og tallene i HUD'en følger først med, når låget springer (se ChestsScreen.svelte).
    */
   hold: { gold: 0, scrolls: 0 },
+  /** Skærmen Cards: den valgte fane. */
+  cards: { tab: 'packs' as 'packs' | 'deck' | 'collection' },
+  /** En Booster Pack, der er købt og er ved at blive åbnet (se cards/PackOpening.svelte). `n` skifter for hver pack, så åbningen starter forfra. */
+  pack: null as { result: PackResult; n: number } | null,
   speed: 1,
   /** Skærme, der lige er låst op og ikke er åbnet endnu. De får et NEW-mærke i menuen. */
   fresh: Object.fromEntries((boot?.fresh ?? []).filter(k => k in TITLES).map(k => [k, true])) as Partial<Record<Screen, true>>,
@@ -90,8 +94,9 @@ export const saveInfo = $state({ at: 0, ok: true });
 export const away = $state({ report: null as OfflineReport | null });
 
 // Kun på udviklingsserveren: en dør ind til tilstanden, så sjældne ting (fx et mount) kan prøves i browseren.
+// `__warden.giveCard('arcane', 3)` giver kopier af et kort, og `__warden.ui` er UI'ets tilstand (fx `ui.cards.tab`).
 // `away.report` kan sættes for at se oversigten "While you were away" uden at vente, og `__warden.preview()` viser den for en time på en kopi af spillet.
-if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (globalThis as Record<string, unknown>).__warden = { game, mountTuning, chestTuning, chest: CHEST, rare: RARE, away, preview: () => { away.report = offlineProgress(cloneState(game), 3600); } };
+if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (globalThis as Record<string, unknown>).__warden = { game, ui, mountTuning, chestTuning, chest: CHEST, rare: RARE, away, giveCard: (id: CardId, n = 1) => giveCard(game, id, n), preview: () => { away.report = offlineProgress(cloneState(game), 3600); } };
 
 export const SPEEDS = [1, 4, 16] as const;
 
@@ -153,18 +158,21 @@ export function save(): boolean {
   return ok;
 }
 
+/** Skærmen, der får NEW-mærket, når en mekanik låses op: kernen kalder stadig Cards for 'shop', fordi den åbner samme sted, som shoppen gjorde. */
+export const freshScreen = <T extends string>(feature: T): T | 'cards' => (feature === 'shop' && CARDS.on ? 'cards' : feature);
+
 /** Spiller den tid, spilleren var væk (en lukket side, en skjult fane eller en computer i dvale), og fortæller om det. */
 function catchUp(seconds: number): void {
   // Der regnes på en almindelig kopi, fordi den reaktive tilstand er langsom at fremskrive så mange skridt.
   const copy = cloneState(game), hadShield = slotOpen(game, 'shield');
   const r = offlineProgress(copy, seconds);
   Object.assign(game, copy);
-  for (const f of r.unlocked) ui.fresh[f] = true;
+  for (const f of r.unlocked) ui.fresh[freshScreen(f)] = true;
   if (r.unlocked.includes('mining')) ui.fresh.forge = true;
   if (r.recruits.length && ui.screen !== 'hero') ui.fresh.hero = true;
   if (r.trophies.length && ui.screen !== 'mastery' && ui.screen !== 'trophies') ui.fresh.mastery = true;
   if (r.mounts.length && ui.screen !== 'mounts') ui.fresh.mounts = true;
-  if (r.firstChest && ui.screen !== 'shop') ui.fresh.shop = true;
+  if (r.firstChest && !CARDS.on && ui.screen !== 'shop') ui.fresh.shop = true;
   for (const fn of jumpHooks) guard(fn);
   save();
 
@@ -256,6 +264,8 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.depth = 1;
   ui.chest = { sel: 0, shard: null };
   ui.hold = { gold: 0, scrolls: 0 };
+  ui.cards = { tab: 'packs' };
+  ui.pack = null;
   ui.fresh = {};
   unlocks.queue.length = 0;
   away.report = null;

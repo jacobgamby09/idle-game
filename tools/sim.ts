@@ -70,6 +70,14 @@
 //             Hero 2 kommer fra Copper Crusher. Før det deler den ene helt sin tid: --solomine=0.4 er andelen i minen (og den miner, når den står på loftet uden Ascension).
 //             --miner=rotate lader helten med flest ascensions mine, mens den anden indhenter (flest Total Ascensions), og --burrowcd=1200 er Mossy Burrows pause.
 //             20-mobs runs og Gold Shop 2.0 (1. dec. 2026): spillets model siden version 71 og simulatorens standard (--noruns giver Core Loop 2.0 fra før). Flagene står ved blokken "20-mobs runs" længere nede.
+//   Cards & Booster Packs (Jacobs plan 2. dec. 2026, CARDS i data.ts): spillets model siden version 75 og simulatorens standard (--nocards giver Gold Shop 2.0 fra før; --cards er ikke længere nødvendigt). Booster Packs, en kortsamling og kontoens deck afløser Gold-shoppen
+//             (kernen selv har kontakten slukket, og UI'et og simulatoren tænder den). Botten køber packs for sit Gold (en Focused Pack tæller som --pfocus=2 Standard, når den vælger),
+//             opgraderer kort, så snart de har kopier nok, og vælger deck: et til farming (XP, Gold og Ore, og det, der lader helten klare den næste mob),
+//             og et til hvert forsøg mod en boss, en Mine Boss og det første run i en Dungeon. --pprice=20,2.5 (Standard og faktoren for en Focused Pack),
+//             --pgrow=1.15, --psoft=40 og --plate=1.04 (Standard: væksten de første packs, hvor mange, og væksten derefter), --pfgrow=1.15 (tillægget pr. Focused Pack af samme sæt),
+//             --pevery=5 (hver femte pack, botten køber, er en Focused Pack; 0 er aldrig), --ploose (planens første udgave: hvert sæt har sit eget prisspor, og botten køber det billigste),
+//             --pstarter=15, --podds=0.76,0.2,0.035,0.005 og --pfodds=0.6,0.31,0.075,0.015 (odds), --ppity=2, --pbot=std|focus (kun den ene slags packs),
+//             --nodeck (ingen kort i decket), --deckfix (ét deck, der aldrig skiftes til bosser), --noupgrade (botten opgraderer aldrig) og --cfx=blade:0.5 (ganger et korts tal).
 // Botten spiller åbningen i dungeonen og sender derefter en helt ind, når den står til at slå rekorden (dungeonReach).
 // Loggen viser, hvad hver mur krævede: heltens level, gear og ascensions, når en boss bliver klar, og når den falder,
 // og hvor svære mobs i den næste zone er, når zonen åbner.
@@ -90,6 +98,8 @@ import {
   shopStep, mineUpPrice, type ShopDef, type ShopId, type SlotId,
   canChallengeMineBoss, challengeMineBoss, leaveMine, mineBossClear, mineBossStatus, sendToMine, chestChance, masteryUnlocked, relicValue, stoneValue, type GemId, totalAscensions, zdWait,
   RUNS, accountPower, runEstimate, setRuns, shopSteps, totalHeroLevels, type RunEstimate,
+  CARDS, CARD_LIST, CARD_RARITIES, CARD_SETS, buyPack, canBuyPack, cardDef, cardFx, cardLevel, cardOwned, cardsReady, cardsUnlocked, deck, deckLocked, deckSlots, doubleOre, mineHit,
+  mineWalkTime, packPrice, packsOpen, richChance, setCards, setDeck, setTier, upgradeCard, veinHp, type CardId, type PackId,
 } from '../src/core/index';
 
 // ---------- argumenter ----------
@@ -578,9 +588,10 @@ function tryBosses(s: GameState) {
     if (bossStatus(s, b.id) !== 'ready') continue;
     const hero = s.heroes
       .filter(h => h.fight.mode !== 'boss' && h.fight.phase !== 'dead')
-      .find(h => { setLoadout(s, h, bossScore(s, h, b.id)); return estimate(s, h, b.id).wins; });
+      .find(h => { bossDeck(s, bossScore(s, h, b.id)); setLoadout(s, h, bossScore(s, h, b.id)); bossDeck(s, bossScore(s, h, b.id)); return estimate(s, h, b.id).wins; });
     if (hero?.fight.mode === 'mine' && !hero.fight.boss) leaveMine(s, hero);
     if (hero && challenge(s, hero, b.id) && aOn) aLog.bossWith.push(`${b.name}: ${hero.abilities.filter(Boolean).join(', ') || 'ingen'}`);
+    if (hero && cardsOn && hero.fight.mode === 'boss') cLog.bossDecks.push(`${b.name}: ${deckNote(s)}`);
   }
 }
 
@@ -765,6 +776,7 @@ if (loop2) {
 // --rprobe regner hvert 10. minut ud, hvor stærk hver mob højst måtte være (dens power på Lv 1), for at helten, der fører an, lige kunne klare den 20/20.
 // Modellen er spillets egen siden version 71 (1. dec. 2026). --noruns giver Core Loop 2.0 fra før til sammenligning (--runs er ikke længere nødvendigt).
 const runsOn = !args.includes('--noruns') && !args.includes('--oldloop');
+const cardsOn = runsOn && !args.includes('--nocards');
 if (runsOn) {
   RUNS.mobs = numList('rmobs') ?? RUNS.mobs;
   RUNS.boss = numList('rboss') ?? RUNS.boss;
@@ -782,7 +794,27 @@ if (runsOn) {
   { const x = numList('rsoft'); if (x?.length === 2) Object.assign(RUNS.soft, { ease: x[0]!, steps: x[1]! }); }
   { const x = numList('rms'); if (x?.length === 3) RUNS.milestones.gold = x; }
   for (const part of strArg('rskill')?.split(',') ?? []) { const [id, v] = part.split(':'); (RUNS.skillStep as Record<string, number>)[id!] = Number(v); }
-  setRuns(true);
+  // Cards & Booster Packs er modellen oven på 20-mobs runs (setCards tænder dem også). --nocards giver Gold-shoppen fra før.
+  if (cardsOn) {
+    const P = CARDS.price;
+    // Kortene har deres egen kurve (CARDS.curve). Flagene, der flytter kurven (--rmobs, --rboss, --rmine, --rzd og --rgold), flytter den, når kortene er tændt.
+    const cv = CARDS.curve;
+    cv.mobs = numList('rmobs') ?? cv.mobs;
+    cv.boss = numList('rboss') ?? cv.boss;
+    cv.mine = numList('rmine') ?? cv.mine;
+    for (const part of strArg('rzd')?.split(',') ?? []) { const [name, r0, r1, boss] = part.split(':'); cv.zd = { ...cv.zd, [name as ZdId]: [Number(r0), Number(r1), Number(boss)] }; }
+    if (strArg('rgold')) cv.gold = flag('rgold', RUNS.gold);
+    { const x = numList('pprice'); if (x?.length === 2) Object.assign(P, { standard: x[0]!, focus: x[1]! }); }
+    Object.assign(P, { growth: flag('pgrow', P.growth), soft: flag('psoft', P.soft), late: flag('plate', P.late), focusGrowth: flag('pfgrow', P.focusGrowth) });
+    // --ploose: planens første udgave, hvor hvert sæts Focused Pack har sit eget prisspor.
+    if (args.includes('--ploose')) P.tied = false;
+    CARDS.starter.cost = flag('pstarter', CARDS.starter.cost);
+    CARDS.pity = flag('ppity', CARDS.pity);
+    CARDS.odds.standard = numList('podds') ?? CARDS.odds.standard;
+    CARDS.odds.focused = numList('pfodds') ?? CARDS.odds.focused;
+    for (const part of strArg('cfx')?.split(',') ?? []) { const [id, k] = part.split(':'); const d = cardDef(id as CardId); for (const f of [...d.passive, ...d.active]) { f.base *= Number(k); f.per *= Number(k); } }
+    setCards(true);
+  } else setRuns(true);
   const sd = (id: string): ShopDef => SHOP.find(d => d.id === id) as ShopDef;
   for (const part of strArg('rshop')?.split(',') ?? []) { const [id, c, g, l] = part.split(':'); Object.assign(sd(id!), { cost: Number(c), growth: Number(g), late: Number(l ?? g) }); }
   // --rmax=quickness:20 flytter et loft, og --rease=stride:1.7:1 en upgrades egen blide vækst og antal trin.
@@ -912,6 +944,7 @@ function tryMineBosses(s: GameState): void {
     let best: { h: Hero; left: number; wall: number } | null = null;
     for (const h of s.heroes) {
       if (h.fight.phase === 'dead' || h.fight.mode === 'boss' || h.fight.mode === 'dungeon') continue;
+      bossDeck(s, () => mineBossClear(s, h, d.depth).left);
       setLoadout(s, h, () => mineBossClear(s, h, d.depth).left);
       const c = mineBossClear(s, h, d.depth);
       if (!best || c.left > best.left) best = { h, ...c };
@@ -919,7 +952,9 @@ function tryMineBosses(s: GameState): void {
     if (!(`mready${d.depth}` in T) && best) { tset(`mready${d.depth}`); mLog.est.push(`${d.depth}:${best.left.toFixed(2)}:${Math.round(best.wall)}s`); mark(s, `⛏ ${d.boss.name} kan udfordres: skøn ${(best.left * 100).toFixed(0)} % liv tilbage, barrikaden ${Math.round(best.wall)} s`); }
     if (!best || best.left < MINE.margin || !canChallengeMineBoss(s, best.h, d.depth)) continue;
     const who = best.h, wall = best.wall;
+    bossDeck(s, () => mineBossClear(s, who, d.depth).left);
     if (!challengeMineBoss(s, who, d.depth)) continue;
+    if (cardsOn) cLog.bossDecks.push(`${d.boss.name}: ${deckNote(s)}`);
     mLog.tries[d.depth - 1]!++;
     const at = s.time;
     watch(() => who.fight.mode === 'mine' && !!who.fight.boss);
@@ -1030,6 +1065,7 @@ function doDelves(s: GameState): void {
     const t = zOf(d.id);
     if (t.open >= 0 || !zdOpen(s, d.id)) continue;
     t.open = s.time;
+    bossDeck(s, () => zBest(s, d.id)?.left ?? -9);
     t.est = zBest(s, d.id)?.left ?? -9;
     mark(s, `◆ ${d.name} åbner: skøn ${(t.est * 100).toFixed(0)} % liv tilbage${t.est > 0 ? ' · KAN KLARES VED ANKOMST' : ''}`);
   }
@@ -1040,6 +1076,7 @@ function doDelves(s: GameState): void {
     const replay = zdWins(s, d.id) > 0;
     if (replay && !(zdFree(d.id) && zdWait(s, d.id) <= 0 && d.relics.some(r => !((s.zd.relics[r] ?? 0) > 0) || (s.zd.roll[r] ?? 0) < 0.9))) continue;
     // Det første run må gerne hente en helt op fra minen.
+    if (!replay) bossDeck(s, () => zBest(s, d.id, h => h.fight.phase !== 'dead' && (h.fight.mode === 'farm' || (h.fight.mode === 'mine' && !h.fight.boss)), true)?.left ?? -9);
     const b = zBest(s, d.id, h => h.fight.phase !== 'dead' && (h.fight.mode === 'farm' || (!replay && h.fight.mode === 'mine' && !h.fight.boss)), !replay);
     if (!b || b.left < ZD.margin) continue;
     if (b.h.fight.mode === 'mine') leaveMine(s, b.h);
@@ -1170,6 +1207,157 @@ function openChests(): void {
   // De sjældne kister først, så de gode Shards havner dér, hvor de ganges mest.
   for (let ri = RARITIES.length - 1; ri >= 0; ri--) while (s.chests.stock[ri]! > 0) openOne(ri);
   chestLevels();
+}
+
+// ---------- Cards & Booster Packs ----------
+const pFocus = flag('pfocus', 2), pBot = strArg('pbot') ?? 'mix', pEvery = flag('pevery', 5);
+const noDeck = args.includes('--nodeck'), deckFix = args.includes('--deckfix'), noUpgrade = args.includes('--noupgrade');
+const cLog = {
+  /** Hvert køb: tidspunkt, slags og pris. */
+  packs: [] as { t: number; pack: PackId; price: number }[],
+  /** Kort trukket pr. rarity, og hvornår hvert Epic og Legendary faldt. */
+  pulls: [0, 0, 0, 0], rare: [] as string[], pity: 0, upgrades: 0, spent: 0, forgeGold: 0, focusSpent: 0,
+  /** Hvor mange forskellige kort der ejes pr. rarity på faste tidspunkter. */
+  snaps: {} as Record<string, string>,
+  swaps: 0, bossDecks: [] as string[],
+};
+const C_SHORT: Record<CardId, string> = {
+  blade: 'Bla', quickstep: 'Qui', keeneye: 'Kee', breaker: 'Brk', slayer: 'Sla', arcane: 'Arc', heart: 'Hea', campfire: 'Cmp', swift: 'Swi', guard: 'Grd', vanguard: 'Van', fasttrack: 'Fas',
+  pouch: 'Pou', study: 'Stu', spoils: 'Spo', greed: 'Gre', scavenger: 'Sca', polish: 'Pol', cart: 'Crt', pick: 'Pic', mstride: 'MSt', radar: 'Rad', craft: 'Crf', motherlode: 'Mot',
+};
+const deckNote = (s: GameState): string => deck(s).map(id => C_SHORT[id] + cardLevel(s, id)).join(' ') || 'tomt';
+/** Forskellige kort, der ejes, pr. rarity: "4/2/1/0". */
+const ownedBy = (s: GameState): string => CARD_RARITIES.map((_, r) => CARD_LIST.filter(d => d.rarity === r && cardOwned(s, d.id)).length).join('/');
+function snapCards(s: GameState): void {
+  for (const [key, at] of [['15m', 900], ['1h', 3600], ['2h', 7200], ['6h', 21600], ['12h', 43200], ['24h', 86400]] as const)
+    if (!(key in cLog.snaps) && s.time >= at - 1e-6) cLog.snaps[key] = `${ownedBy(s)}:${CARD_LIST.reduce((n, d) => n + s.cards.got[d.id], 0)}`;
+}
+function openPack(s: GameState, pack: PackId): void {
+  const r = buyPack(s, pack);
+  if (!r) return;
+  cLog.packs.push({ t: Math.round(s.time), pack, price: r.price });
+  cLog.spent += r.price;
+  if (pack !== 'standard' && pack !== 'starter') cLog.focusSpent += r.price;
+  shopBuys.push(Math.round(s.time));
+  if (r.pity) cLog.pity++;
+  for (const c of r.cards) {
+    cLog.pulls[c.rarity]!++;
+    if (c.rarity >= 2) {
+      cLog.rare.push(`${c.id}:${Math.round(s.time)}`);
+      mark(s, `✧ ${CARD_RARITIES[c.rarity]}: ${cardDef(c.id).name}${c.isNew ? ' (nyt)' : ' (kopi)'} fra ${pack}`);
+    }
+    if (c.isNew) tset('card:' + c.id);
+  }
+  for (const set of CARD_SETS) if (setTier(s, set.id) > 0 && !(('set:' + set.id) in T)) { tset('set:' + set.id); mark(s, `✧ Sættet ${set.name} er samlet`); }
+}
+/** Opgraderer alle kort, der har kopier nok. Kort stiger ikke af sig selv, så det er bottens tryk på Upgrade. */
+function upgradeCards(s: GameState): void {
+  if (noUpgrade) return;
+  for (let n = 0; n < 200; n++) {
+    const ready = cardsReady(s);
+    if (!ready.length) break;
+    for (const id of ready) if (upgradeCard(s, id)) cLog.upgrades++;
+  }
+}
+/**
+ * Bruger Gold på packs, igen og igen. Standard er hverdagens pack. En Focused Pack koster 2,5 gange så meget, så botten køber den som en jagt:
+ * hver femte pack er en Focused Pack (--pevery=5, 0 er aldrig) fra det sæt, der er billigst (de går på skift).
+ * Med --ploose (hvert sæt sit eget prisspor) køber den det, der giver mest for pengene, hvor en Focused Pack tæller som --pfocus Standard.
+ * The Forge koster også Gold og står i samme kø efter sin pris, som den gjorde med shoppen.
+ */
+function buyCards(s: GameState): void {
+  if (noShop || !cardsUnlocked(s)) return;
+  const focused = (p: PackId): boolean => p !== 'standard' && p !== 'starter';
+  for (let n = 0; n < 500; n++) {
+    const open = packsOpen(s).filter(p => p === 'starter' || !((pBot === 'std' && focused(p)) || (pBot === 'focus' && !focused(p))));
+    const options: { rank: number; buy: () => void }[] = [];
+    let saving = Infinity;
+    if (CARDS.price.tied) {
+      // Hver --pevery'ende pack er en Focused Pack (det billigste sæt, så de går på skift). Botten sparer op til den og køber ikke Standard imens.
+      const bought = cLog.packs.length, foc = cLog.packs.filter(x => focused(x.pack)).length;
+      const due = pEvery > 0 && bought > 0 && (foc + 1) * pEvery <= bought + 1 ? open.filter(focused).sort((x, y) => packPrice(s, x) - packPrice(s, y))[0] : undefined;
+      if (due && canBuyPack(s, due)) { openPack(s, due); continue; }
+      if (due) saving = packPrice(s, due);
+      else for (const p of open) if (!focused(p) && canBuyPack(s, p)) options.push({ rank: packPrice(s, p), buy: () => openPack(s, p) });
+    } else for (const p of open) if (canBuyPack(s, p)) options.push({ rank: packPrice(s, p) / (focused(p) ? pFocus : 1), buy: () => openPack(s, p) });
+    // The Forge står i samme kø efter sin pris i Gold. Mens botten sparer op til en Focused Pack, købes kun et Forge Level, der er billigere end den.
+    if (!noForge) for (const sl of SLOTS) if (canForge(s, sl.id)) { const gold = forgeCost(s, sl.id)!.gold; if (gold < saving) options.push({ rank: gold, buy: () => { cLog.forgeGold += gold; forgeSlot(s, sl.id); shopBuys.push(Math.round(s.time)); } }); }
+    if (!options.length) break;
+    options.sort((x, y) => x.rank - y.rank);
+    options[0]!.buy();
+  }
+  upgradeCards(s);
+}
+/** Fylder decket ét kort ad gangen: hver gang det kort, der løfter scoren mest. */
+function greedyDeck(s: GameState, score: () => number): void {
+  if (noDeck || !cardsOn || deckLocked(s)) return;
+  const owned = CARD_LIST.filter(d => cardOwned(s, d.id)).map(d => d.id), n = Math.min(deckSlots(s), owned.length), picked: CardId[] = [];
+  for (let k = 0; k < n; k++) {
+    let best: CardId | undefined, top = -Infinity;
+    for (const id of owned) {
+      if (picked.includes(id)) continue;
+      setDeck(s, [...picked, id]);
+      const v = score();
+      if (v > top) { top = v; best = id; }
+    }
+    if (!best) break;
+    picked.push(best);
+  }
+  setDeck(s, picked);
+}
+/** Ore pr. sekund for en helt på en dybde, med kontoens Mining-tal lige nu. */
+function oreRate(s: GameState, depth: number): number {
+  const rich = richChance(s), hp = veinHp(depth) * (1 + rich * (MINE.rich.hp - 1));
+  return (oreYield(s) * (1 + doubleOre(s)) * (1 + rich * (MINE.rich.ore - 1))) / (hp / (mineHit(s) * mineSpeed(s)) + mineWalkTime(s));
+}
+let deckSig = '', deckVisit = 0, farmNow = '';
+/**
+ * Decket til hverdagen: det, der giver mest XP og Gold pr. sekund for heltene i zonerne og mest Ore for dem i minen, hver målt mod et tomt deck.
+ * Et deck, der lader helten, der fører an, klare den næste mob 20/20, vinder over alt andet. De effekter, skønnet over et run ikke kender
+ * (Keys, Scrolls, drops, rolls og The Forges pris), tæller med en fast vægt.
+ */
+function farmDeck(s: GameState): void {
+  if (noDeck || !cardsOn || deckLocked(s) || !cardsUnlocked(s)) return;
+  const frontier = openMobs(s).filter(m => !((s.runs.clears[m.id] ?? 0) > 0)).at(-1), top = lead(s);
+  const sig = [s.cards.rev, deckSlots(s), frontier?.id, ...s.heroes.map(h => h.fight.mode + ':' + h.target + ':' + h.mine)].join('|');
+  deckVisit++;
+  // Decket vælges om, når noget er ændret (kort, slots, mål), og ellers hvert tredje besøg.
+  if (deckFix && deck(s).length >= Math.min(deckSlots(s), CARD_LIST.filter(d => cardOwned(s, d.id)).length)) return;
+  if (sig === deckSig && deckVisit % 3 !== 0) return;
+  setDeck(s, []);
+  const zdKeys = ZDUNGEONS.some(d => zdOpen(s, d.id) && !zdFree(d.id)), zdAny = ZDUNGEONS.some(d => zdOpen(s, d.id));
+  const base = s.heroes.map(h => {
+    if (h.fight.mode === 'mine') return { xp: 0, gold: 0, ore: oreRate(s, Math.max(1, h.mine)) };
+    const e = runEstimate(s, h, h.target);
+    return { xp: e.xp / e.time, gold: e.gold / e.time, ore: 0 };
+  });
+  const score = (): number => {
+    let v = 0;
+    s.heroes.forEach((h, i) => {
+      const b = base[i]!;
+      if (h.fight.mode === 'mine') { if (!h.fight.boss && b.ore > 0) v += oreRate(s, Math.max(1, h.mine)) / b.ore; return; }
+      const e = runEstimate(s, h, h.target);
+      if (b.xp > 0) v += e.xp / e.time / b.xp;
+      if (b.gold > 0) v += e.gold / e.time / b.gold;
+      // Et deck, der lader helten klare sin egen mob, går forud for mere Gold og XP: ellers vælger botten et deck, helten dør med.
+      v += (e.clears ? 20 : 0) + (4 * e.kills) / RUNS.len;
+    });
+    if (frontier) { const e = runEstimate(s, top, frontier.id); v += (e.clears ? 1000 + e.left : 0) + e.kills / RUNS.len; }
+    const fx = cardFx(s);
+    v += fx.scav * 1 + fx.ddrop * 0.5 + fx.tempo * 0.2 + fx.forgeOre * 0.5 + fx.forgeGold * 0.5 + fx.rich * 2 + fx.geode * 0.1;
+    if (zdKeys) v += fx.keys * 0.6 + fx.freeRun * 0.6;
+    if (zdAny) v += fx.scrolls * 0.5 + fx.polish * 0.3;
+    return v;
+  };
+  greedyDeck(s, score);
+  const now = [...deck(s)].sort().join(',');
+  if (now !== farmNow) { if (farmNow) cLog.swaps++; farmNow = now; }
+  deckSig = [s.cards.rev, deckSlots(s), frontier?.id, ...s.heroes.map(h => h.fight.mode + ':' + h.target + ':' + h.mine)].join('|');
+}
+/** Decket til et forsøg mod en boss (eller en Mine Boss eller et første run i en Dungeon): det, der giver den bedste score i skønnet. */
+function bossDeck(s: GameState, score: () => number): void {
+  if (deckFix) return;
+  greedyDeck(s, score);
 }
 
 // ---------- kørsel ----------
@@ -1323,7 +1511,9 @@ while (s.time < end - 1e-6) {
     if (seenReady.has(b.id) || bossStatus(s, b.id) !== 'ready') continue;
     seenReady.add(b.id);
     const h = lead(s);
+    bossDeck(s, bossScore(s, h, b.id));
     setLoadout(s, h, bossScore(s, h, b.id));
+    bossDeck(s, bossScore(s, h, b.id));
     tset('ready:' + b.id);
     if (estimate(s, h, b.id).wins) T['atopen:' + b.id] = 1;
     mark(s, `${b.name} er klar: ${estimate(s, h, b.id).wins ? 'kan slås med det samme' : 'for stærk endnu'} (${describe(s, h)})`);
@@ -1336,7 +1526,8 @@ while (s.time < end - 1e-6) {
   seatMount(s);
   // Et besøg som en spiller ville gøre det: brug points og Gold, tag bossen, tag et forsøg i dungeonen på toppen, og ascend til sidst.
   placePoints(s);
-  if (shopUnlocked(s)) buyShopUpgrades(s);
+  if (cardsOn) buyCards(s); else if (shopUnlocked(s)) buyShopUpgrades(s);
+  snapCards(s);
   spendOre(s);
   spendScrolls(s);
   tryBosses(s);
@@ -1355,13 +1546,15 @@ while (s.time < end - 1e-6) {
   doDelves(s);
   // Det, forsøget åbnede, bruges med det samme.
   doBounties(s);
-  if (shopUnlocked(s)) buyShopUpgrades(s);
+  if (cardsOn) buyCards(s); else if (shopUnlocked(s)) buyShopUpgrades(s);
   if (ascensionUnlocked(s)) tryAscend(s);
   placeStars(s);
   placePoints(s);
   // Abilities: de, der giver flest kills på heltens mob, før og efter valget af mob. Og Scrolls fra forsøget bruges.
+  farmDeck(s);
   for (const h of s.heroes) setLoadout(s, h, farmScore(s, h));
   chooseTargets(s);
+  farmDeck(s);
   for (const h of s.heroes) setLoadout(s, h, farmScore(s, h));
   placeKeystones(s);
   spendScrolls(s);
@@ -1497,6 +1690,26 @@ console.log('T ' + Object.entries(T).map(([k, v]) => `${k}=${v}`).join(' '));
     console.log(`RUNS buys10=${shopBuys.filter(x => x <= 600).length} buys15=${shopBuys.filter(x => x <= 900).length} buys20=${shopBuys.filter(x => x <= 1200).length} buys60=${shopBuys.filter(x => x <= 3600).length} clears=${r.total} thl=${totalHeroLevels(s)} szone=${s.abilities.from.zone} ckeys=${rLog.keys} best=${MOBS.map(m => ((r.clears[m.id] ?? 0) > 0 ? RUNS.len : r.best[m.id] ?? 0)).join('/')} nclear=${MOBS.map(m => r.clears[m.id] ?? 0).join('/')} points=${s.heroes.map(h => SKILLS.map(k => h.build.points[k.id]).join('.')).join('/')}`);
     for (const line of rLog.probe) console.log(line);
   }
+}
+if (cardsOn) {
+  const c = s.cards, P = CARDS.price, n = (from: number, to: number, f: (p: PackId) => boolean) => cLog.packs.filter(x => x.t > from && x.t <= to && f(x.pack)).length;
+  const std = (p: PackId) => p === 'standard' || p === 'starter', foc = (p: PackId) => !std(p);
+  snapCards(s);
+  console.log(`\nCards & Booster Packs · Standard ${P.standard} Gold ×${P.growth} de første ${P.soft} og ×${P.late} derefter · Focused ${P.tied ? '×' + P.focus + ' af Standard-prisen og ×' + P.focusGrowth + ' pr. sæt' : 'eget spor fra ×' + P.focus} · hver ${pEvery}. pack er Focused · odds ${CARDS.odds.standard.join('/')} og ${CARDS.odds.focused.join('/')} · pity ${CARDS.pity} · bot: Focused tæller som ${pFocus} (${pBot})`);
+  console.log(`  Packs: ${cLog.packs.length} (Standard ${n(-1, 1e9, std)}, Focused ${n(-1, 1e9, foc)}: ${CARD_SETS.map(d => `${d.name} ${c.packs[d.id]}`).join(' · ')}) · pity ${cLog.pity} · Gold brugt på packs ${fmt(cLog.spent)} og på The Forge ${fmt(cLog.forgeGold)}`);
+  console.log(`  Næste pris: Standard ${fmt(packPrice(s, 'standard'))} · ${CARD_SETS.map(d => `${d.name} ${fmt(packPrice(s, d.id))}`).join(' · ')}`);
+  console.log(`  Kort trukket: ${CARD_RARITIES.map((r, i) => `${r} ${cLog.pulls[i]}`).join(' · ')} · opgraderinger ${cLog.upgrades} · klar til Upgrade nu ${cardsReady(s).length}`);
+  for (const set of CARD_SETS) console.log(`  ${set.name.padEnd(17)} ${CARD_LIST.filter(d => d.set === set.id).map(d => `${d.name} ${cardLevel(s, d.id) ? 'Lv ' + cardLevel(s, d.id) + ' (+' + c.copies[d.id] + ')' : '—'}`).join(' · ')}${setTier(s, set.id) ? ' · SÆT ' + setTier(s, set.id) : ''}`);
+  console.log(`  Epic og Legendary: ${cLog.rare.map(x => { const [id, at] = x.split(':'); return `${cardDef(id as CardId).name} ${fmtTime(Number(at)).trim()}`; }).join(' · ') || 'ingen'}`);
+  console.log(`  Deck nu: ${deckNote(s)} · skift ${cLog.swaps} · slots ${deckSlots(s)}`);
+  console.log(`  Deck mod bosserne: ${cLog.bossDecks.join(' · ') || 'ingen'}`);
+  console.log('HPACK ' + Array.from({ length: Math.ceil(hours) }, (_, i) => `${n(i * 3600, (i + 1) * 3600, std) + (i === 0 ? n(-1, 0, std) : 0)}+${n(i * 3600, (i + 1) * 3600, foc)}`).join(' '));
+  const legs = CARD_LIST.filter(d => d.rarity === 3), epics = CARD_LIST.filter(d => d.rarity === 2);
+  console.log(`CARDS packs=${cLog.packs.length} std15=${n(-1, 900, std)} foc15=${n(-1, 900, foc)} std60=${n(-1, 3600, std)} foc60=${n(-1, 3600, foc)} std120=${n(-1, 7200, std)} foc120=${n(-1, 7200, foc)} std=${n(-1, 1e9, std)} foc=${n(-1, 1e9, foc)}`
+    + ` pulls=${cLog.pulls.join('/')} legs=${cLog.pulls[3]} epics=${cLog.pulls[2]} legown=${legs.filter(d => cardOwned(s, d.id)).length} epicown=${epics.filter(d => cardOwned(s, d.id)).length}`
+    + ` ${Object.entries(cLog.snaps).map(([k, v]) => `own${k}=${v}`).join(' ')} lv=${CARD_LIST.map(d => cardLevel(s, d.id)).join('.')} avglv=${CARD_RARITIES.map((_, r) => { const l = CARD_LIST.filter(d => d.rarity === r).map(d => cardLevel(s, d.id)); return (l.reduce((a, b) => a + b, 0) / l.length).toFixed(2); }).join('/')}`
+    + ` sets=${CARD_SETS.map(d => setTier(s, d.id)).join('/')} pity=${cLog.pity} upgrades=${cLog.upgrades} spent=${Math.round(cLog.spent)} forgegold=${Math.round(cLog.forgeGold)} swaps=${cLog.swaps} deck=${deck(s).join('.')}`
+    + ` price=${packPrice(s, 'standard')}/${CARD_SETS.map(d => packPrice(s, d.id)).join('/')}`);
 }
 console.log(`  Shopkøb (s): ${shopBuys.join(',')}`);
 console.log(`  Gold tjent hvert 5. min: ${goldSeries.join(',')}`);

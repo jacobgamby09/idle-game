@@ -461,3 +461,35 @@ Giver følelsen af klasser og specialiserede builds, men fungerer som **frit ski
 2. **To-trins priskurve i Gold Shop:** Billige startpriser (`5–15` Gold på tidlige kerne-upgrades inkl. `Sharpen`, `Toughen`, `Bounty`, `Rest`, `Vanguard`, `Quickness`, `Stride`, `Recovery`) med **blid vækst på trin 1–4** (`×1,5–×1,7`), og derefter den stejle `×2,5–×3,5` kurve mod mid/late game (giver 15–25 køb i de første 10–15 min, men stadig kun ~25–35 % købt over 24 t).
 3. **Mærkbare upgrades pr. klik:** Hæv tidlig slagkraft på `Sharpen`/`Toughen` (`+8 %`), `Might`/`Vigor` Skill Points (`+8 %`), `Haste` (`+5 %`), og gør `Vanguard` og `Rest` billige nok til at blive købt allerede på Slime.
 4. **Engangs Mini-Milestones ved `5/20`, `10/20` og `15/20` på hver mob:** Første gang spilleren rammer `5/20`, `10/20` og `15/20` på en mob, gives en sprød Gold-bunke + **1 garanteret Gear drop** fra den mob (vist med banner i banen og små markeringer på 20-trins bjælken).
+
+## 13. Cards & Booster Packs — Erstatter Gold Shop (2. dec. 2026)
+
+*Besluttet efter gennemspil af v72–v74: Gold Shoppen med 27 ens kort føles for uoverskuelig, uinteressant og regnearks-agtig. Vi erstatter hele Gold Shoppen med en **Booster Pack Shop + Card Collection + Account Deck** — spillets signatur-identitet!*
+
+### A. Kerne-design & Regler
+* **Erstatter Gold Shop helt** (skærmen `Cards` under `Upgrades` med 3 faner: **`Packs` | `Deck` | `Collection`**).
+* **Offline Cap fjernes som upgrade** → **24 timers offline-tid som standard** for alle spillere.
+* **World-isolerede puljer:** Hver World har sine egne kort og Booster Packs, så World 1's kortpulje aldrig bliver udvandet af senere Worlds.
+* **3 kort pr. Booster Pack:**
+  * **Starter Pack** (første køb, ~15 Gold): 3 faste starter-kort (*Sharpened Blade*, *Iron Heart*, *Campfire Rest*), så minut 1 aldrig blokeres af dårlig RNG.
+  * **Standard Pack** (billigst, alle åbne sæt): Common `76 %`, Rare `20 %`, Epic `3,5 %`, **Legendary `0,5 %`**.
+  * **Focused Set Packs** (*Offense*, *Survival*, *Fortune*, *Mining* — ca. `2,5×` pris, kun kort fra sættet): Common `60 %`, Rare `31 %`, Epic `7,5 %`, **Legendary `1,5 %`**.
+  * **Pity kun på `Rare+`:** Hvis 2 packs i træk kun gav Commons, garanterer næste pack mindst én `Rare+` — **aldrig** pity på Epic eller Legendary (de skal føles ægte sjældne!).
+  * **Pack-pris:** Blid eksponentiel stigning pr. købt pack pr. type (`×1,14–×1,16`), så man åbner mange packs tidligt og ~3–6 spændende packs i timen gennem World 1.
+* **Hvert kort har 3 lag:**
+  1. **Passiv effekt** *(altid aktiv, når du ejer ≥ 1 kopi — stiger med kortets Level)*.
+  2. **Aktiv effekt** *(kun aktiv i dit **Account Deck** — kraftig taktisk/QoL-effekt, skalerer med Level)*.
+  3. **Collection Set Bonus** *(permanent passiv bonus, når alle 6 kort i sættet ejes — stiger yderligere ved hele sættet på Lv 3 og Lv 5)*.
+* **Duplicates & manuel opgradering:** Duplicates samles op på kortet med stigende antal pr. level (`2, 3, 5, 8, 13, 21, 34…`), og **spilleren opgraderer selv kortet aktivt** med et klik på `Upgrade` (tydeligt badge når kort er klar!).
+* **Account Deck:** **3 slots fra start** → **4. slot** ved `Meadow Brute` → **5. slot** ved `Elder Treant` (+ gemte Deck Presets til hurtigt skift mellem Push / Boss / Farm / Mining).
+* **QoL-kort i puljen:** Sjove QoL-effekter (*Fast Track*, *Relic Polish*, *Forge Craft*, *Motherlode*, *Vanguard Shield*) lever som sjældne Epic/Legendary chase-kort!
+
+### B. World 1 Kortpulje — 4 Sæt × 6 Kort = 24 Kort (2 Common, 2 Rare, 1 Epic, 1 Legendary pr. sæt)
+1. **Offense Set** *(åben fra start — Set Bonus: `+20 %` Crit Damage)*:
+   * *Sharpened Blade* (C), *Quickstep* (C), *Keen Eye* (R), *Armor Breaker* (R), *Boss Slayer* (E), *Arcane Focus* (L).
+2. **Survival & Tempo Set** *(åben fra start — Set Bonus: `+10 %` Rest healing)*:
+   * *Iron Heart* (C), *Campfire Rest* (C), *Swift Stride* (R), *Steel Guard* (R), *Vanguard Shield* (E), *Fast Track* (L).
+3. **Fortune & Loot Set** *(åbner med `Mossy Burrow` — Set Bonus: `+15 %` Key drops)*:
+   * *Gold Pouch* (C), *Quick Study* (C), *Clear Spoils* (R), *Dungeon Greed* (R), *Scroll Scavenger* (E), *Relic Polish* (L).
+4. **Mining Set** *(åbner efter `Meadow Brute` — Set Bonus: `+20 %` Gem Find)*:
+   * *Ore Cart* (C), *Heavy Pick* (C), *Miner's Stride* (R), *Vein Radar* (R), *Forge Craft* (E), *Motherlode* (L).

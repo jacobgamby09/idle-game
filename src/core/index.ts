@@ -14,7 +14,7 @@ export { tickHero, dungeonEnemyId, dungeonFoe, enemyStats, estimate, floorOf, so
 export { autoOpen, canEnterDelve, enterDelve, equipKeystone, keystoneSlot, leaveDelve, setAuto, setZoneDungeons, zdAnyOpen, zdClear, zdFree, zdGateName, zdOpen, zdRooms, zdWait, zdWins } from './zonedungeon';
 export { boneMult, chestSpeed, cooldownSpeed, keepRoll, relicValue, rollFloor, rollOf, rollQuality, stoneValue, zdCollected, zdOpenFor, zdUniques } from './relics';
 export { setLoop2 } from './loop2';
-export { runEstimate, runMilestones, setRuns, type RunEstimate } from './runs';
+export { runEstimate, runMilestones, setCards, setRuns, type RunEstimate } from './runs';
 export {
   accountPower, addGem, buyMineUp, canBuyMineUp, canForge, forge, forgeCost, forgeLevel, forgeMult, gemBonus, gemChance, gemValue, mergeCap, mineDamage, mineOpen, mineSpeed,
   accountOpen, doubleOre, gemFloor, geodeChance, mineCrit, mineHit, mineUpCost, mineWalkTime, totalHeroLevels, mineUpPrice, mineUpMaxed, oreYield, richChance, rollGem, socketGem, socketOpen, totalAscensions, wallMult,
@@ -35,7 +35,7 @@ export {
   type BonusKind, type MasteryDef, type MasteryGroup,
 } from './mastery';
 export {
-  buyShop, canBuyShop, goldMult, rareChance, rareUnlocked, respawnTime, shopAffordable, shopCost, shopDef, shopEffect, shopMaxed, shopSectionOpen, shopShown, shopUnlocked,
+  buyShop, canBuyShop, goldMult, rareChance, rareUnlocked, respawnTime, shopAffordable, shopCost, shopCostAt, shopDef, shopEffect, shopMaxed, shopSectionOpen, shopShown, shopUnlocked,
   tempoTuning, walkHeal, walkTime, armorMult, critBonus, keyMult, lootBonus, shardMult, shopMiningOpen, shopSteps, stashSlots, studyMult,
   clearSpoils, dungeonGreed, masteryTempo, pierceBonus, quickness, runStart, scavengerChance, vanguardShield,
 } from './shop';
@@ -61,6 +61,11 @@ export {
   grantAbility, guardScrolls, bossScrolls, abilityRun, loadout, lustDmg, powerMult, syncAbilities, upgradeAbility, windHeal, activeSet, slotsOf, setsLinked, linkSets, type AbilitySet,
   abilityDef, abilityList, executeDmg, plunderDrops, plunderGold, rushWalk, skinArmor,
 } from './ability';
+export {
+  buyPack, canBuyPack, canUpgradeCard, cardActive, cardEffects, cardFx, cardLevel, cardNeed, cardOwned, cardsOwned, cardsReady, cardsUnlocked, deck, deckLocked, deckSlots,
+  equipCard, fxValue, giveCard, openSets, packOpen, packPrice, packPriceAt, packsAffordable, packsOpen, setBonus, setDeck, setDeckPreset, setOpen, setOwned, setTier,
+  touchCards, unequipCard, upgradeCard, type CardTotals, type PackResult, type Pull,
+} from './cards';
 export { tick, advance, STEP } from './tick';
 export { SAVE_VERSION, cloneState, fromSave, toSave, type SaveFile } from './save';
 export { offlineProgress, type OfflineReport } from './offline';

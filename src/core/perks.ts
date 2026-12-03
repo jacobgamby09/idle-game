@@ -2,7 +2,8 @@
 // og level n koster grundprisen gange n² (som traits).
 // En perk viser sig, når den kan bruges (PerkDef.opens). Perks og Marks er permanente.
 // Her ligger køb og effekter, så kampen kan bruge dem uden at kende tavlen (bounty.ts). Tallene ligger i PERKS og BOUNTY i data.ts.
-import { BOSSES, BOUNTY, BOUNTY_CHAIN, LOOP2, OFFLINE_CAP, PERKS, RUNS, shopStep, unlockFloor, zoneDef, type PerkDef, type PerkId } from './data';
+import { cardFx, shopLevel } from './cards';
+import { BOSSES, BOUNTY, CARDS, BOUNTY_CHAIN, LOOP2, OFFLINE_CAP, PERKS, RUNS, shopStep, unlockFloor, zoneDef, type PerkDef, type PerkId } from './data';
 import type { GameState } from './state';
 
 const BY = new Map(PERKS.map(p => [p.id, p]));
@@ -62,13 +63,15 @@ export const perkEffect = (id: PerkId, level: number): number => perkDef(id).ste
 const effect = (s: GameState, id: PerkId): number => (LOOP2.on ? 0 : perkEffect(id, perkLevel(s, id)));
 
 /** Hvad heltens slag ganges med i et bossforsøg. */
-export const bossDamageMult = (s: GameState): number => 1 + effect(s, 'boss') + shopStep('slayer') * (s.shop.slayer ?? 0);
+export const bossDamageMult = (s: GameState): number => 1 + effect(s, 'boss') + shopStep('slayer') * shopLevel(s, 'slayer') + cardFx(s).boss;
 /** Loftet på offline-tid i sekunder. */
-export const offlineCap = (s: GameState): number => OFFLINE_CAP + effect(s, 'offline') + shopStep('offline') * (s.shop.offline ?? 0);
+// Cards & Booster Packs: Offline Cap findes ikke som køb, og alle har 24 timer (CARDS.offline).
+export const offlineCap = (s: GameState): number =>
+  (CARDS.on ? CARDS.offline : OFFLINE_CAP + effect(s, 'offline') + shopStep('offline') * (s.shop.offline ?? 0));
 /** Chancen for, at en bounty giver dobbelt. */
 export const gildedChance = (s: GameState): number => effect(s, 'gilded');
 /** Chancen for, at et drop bliver til to. */
-export const doubleDropChance = (s: GameState): number => effect(s, 'double') + shopStep('ddrop') * (s.shop.ddrop ?? 0);
+export const doubleDropChance = (s: GameState): number => effect(s, 'double') + shopStep('ddrop') * shopLevel(s, 'ddrop') + cardFx(s).ddrop;
 /** Tillæg til chancen for at møde et mount. */
 export const lureChance = (s: GameState): number => effect(s, 'lure');
 /** Pladser på tavlen. */

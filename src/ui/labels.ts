@@ -5,6 +5,7 @@ import { RUNS, keystoneDef, relicDef, type KeystoneId, type RelicId,
   BOUNTY, BOUNTY_CHAIN, CHEST, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RARE, SLOTS, STAR, TEMPO, TIER_NAMES, WALK_HEAL, ZONES, bountyDone, chestHero, fmt, gearStat, mobDef, shardValue,
   lureChance, mountChance, parseItem, perkDef, perkEffect, rareUnlocked, shopEffect, skillDef,
   RARITIES, SHARDS, type FloorReward,
+  type CardStat,
   type Bounty, type BonusKind, type EnemyStats, type GameState, type ItemKey, type MasteryDef, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId,
 } from '../core/index';
 import type { IconName } from './Icon.svelte';
@@ -353,3 +354,36 @@ export function mineUpValue(d: MineUpDef, level: number): string {
     default: return `+${Math.round(v * 100)}%`;
   }
 }
+
+// ---------- Cards & Booster Packs ----------
+/** Kortenes rarity-farver: Common grå, Rare blå, Epic lilla og Legendary orange (de samme som kisternes). */
+export const CARD_COLOR = ['var(--r1)', 'var(--r2)', 'var(--r3)', 'var(--r4)'] as const;
+const cardPct = (v: number): string => `${+(v * 100).toFixed(1)}%`;
+const CARD_STAT_NAME: Partial<Record<CardStat, string>> = {
+  dmg: 'Damage', aspd: 'Attack speed', crit: 'Crit chance', critDmg: 'Crit damage', pierce: 'Pierce', boss: 'Boss damage', cdr: 'Cooldown speed', ap: 'Ability power',
+  hp: 'Health', rest: 'Rest healing', armor: 'Armor', xp: 'Hero XP', gold: 'Gold', spoils: 'Clear Bonus', tempo: 'Trophy kills', scrolls: 'Dungeon Scrolls', keys: 'Keys',
+  scav: 'Clear Scrolls', ddrop: 'Double drop', polish: 'Roll floor', freeRun: 'Free runs', ore: 'Ore', mdmg: 'Mining damage', swing: 'Swing speed', rich: 'Rich Veins',
+  geode: 'Geodes', dblOre: 'Double Ore', gemFloor: 'Gem floor', pcrit: 'Pick crit', wall: 'Barricade dmg', gemFind: 'Gems',
+};
+/** Det, et kort giver, som en kort linje til selve kortet: "+6% Damage", "−0.15 s Walk" eller "Runs start 3/20". */
+export function cardStatText(stat: CardStat, v: number): string {
+  if (stat === 'walk') return `−${+v.toFixed(2)} s Walk`;
+  if (stat === 'respawn') return `−${+v.toFixed(2)} s Respawn`;
+  if (stat === 'veinWalk') return `−${+v.toFixed(2)} s Vein walk`;
+  if (stat === 'fast') return `Runs start ${Math.round(v)}/${RUNS.len}`;
+  if (stat === 'shield') return `${cardPct(v)} Run shield`;
+  if (stat === 'forgeOre') return `−${cardPct(v)} Forge Ore`;
+  if (stat === 'forgeGold') return `−${cardPct(v)} Forge Gold`;
+  return `+${cardPct(v)} ${CARD_STAT_NAME[stat] ?? stat}`;
+}
+/** Hvad tallet betyder, skrevet ud (til wikien). */
+export const CARD_STAT_DESC: Record<CardStat, string> = {
+  dmg: 'Damage for all heroes', aspd: 'attack speed, multiplied on what the hero has', crit: 'crit chance', critDmg: 'added to the crit multiplier', pierce: 'of enemy Armor ignored',
+  boss: 'Damage against bosses', cdr: 'faster ability cooldowns', ap: 'Ability power', hp: 'Health for all heroes', rest: 'of Health restored between fights',
+  walk: 'seconds off the walk between fights', respawn: 'seconds off the wait after a death', armor: 'Armor', shield: 'of Health as a shield at the start of a run',
+  xp: 'Hero XP', fast: 'the step a run on a cleared mob starts on', gold: 'Gold from kills', spoils: 'Gold from a clear', tempo: 'chance that a kill counts twice for trophies',
+  scrolls: 'Scrolls from Dungeon runs', keys: 'Keys', scav: 'chance of a Scroll from a clear', ddrop: 'chance that a gear drop is two', polish: 'on the lowest roll of Relics and Keystones',
+  freeRun: 'chance that a Dungeon run costs no Key', ore: 'Ore from veins', mdmg: 'mining damage', veinWalk: 'seconds off the walk between veins', swing: 'swings per second',
+  rich: 'chance of a Rich Vein', geode: 'more Crystal Geodes', forgeOre: 'off the Ore cost in The Forge', forgeGold: 'off the Gold cost in The Forge', dblOre: 'chance of double Ore',
+  gemFloor: 'on the lowest roll of Gems', pcrit: 'pickaxe crit chance', wall: 'damage against a Mine Boss barricade', gemFind: 'more Gems in veins',
+};

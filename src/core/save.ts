@@ -1,10 +1,11 @@
 import Decimal from 'break_eternity.js';
 import { bossScrolls, fillSlots, guardScrolls, syncAbilities } from './ability';
-import { RUNS, ABILITIES, ABILITY, BOSSES, FORGE, BOUNTY_CHAIN, CHEST, DUNGEON, KEYSTONES, MAX_TIER, RELICS, ZD, ZDUNGEONS, type KeystoneId, type ZdId, MOBS, MOUNTS, OLD_UNLOCK_FLOORS, PERKS, RARITIES, SHARDS, SHOP, SKILLS, SLOTS, STAR_MAX, ZONES, DEPTHS, GEMS, LOOP2, MINE, MINE_UPS, ORES, abilityMaxLevel, levelCap, rollValue, shopStep, unlockFloor, xpToNext, type GemId, type MineUpId, type AbilityId, type BountyKind, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
+import { RUNS, CARDS, CARD_LIST, PACKS, type CardId, ABILITIES, ABILITY, BOSSES, FORGE, BOUNTY_CHAIN, CHEST, DUNGEON, KEYSTONES, MAX_TIER, RELICS, ZD, ZDUNGEONS, type KeystoneId, type ZdId, MOBS, MOUNTS, OLD_UNLOCK_FLOORS, PERKS, RARITIES, SHARDS, SHOP, SKILLS, SLOTS, STAR_MAX, ZONES, DEPTHS, GEMS, LOOP2, MINE, MINE_UPS, ORES, abilityMaxLevel, levelCap, rollValue, shopStep, unlockFloor, xpToNext, type GemId, type MineUpId, type AbilityId, type BountyKind, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
 import { floorFromOld, rewardChests, syncRecruits } from './dungeon';
 import { seatMounts, wardenMount } from './mount';
+import { shopCostAt } from './shop';
 import { addPoint } from './skills';
-import { newBounties, newGame, newHero, newZd, type Bounty, type BountyState, type GameState, type GearTrack, type Hero } from './state';
+import { newBounties, newGame, newHero, newZd, nextCardRev, type Bounty, type BountyState, type GameState, type GearTrack, type Hero } from './state';
 import { mobOpen } from './zones';
 
 // Gemning. Kernen laver tilstanden om til almindelig JSON og tilbage igen. Hvor den gemmes (fx localStorage), er UI'ets sag.
@@ -13,7 +14,7 @@ import { mobOpen } from './zones';
 // Kampen gemmes ikke. Helten starter på vej mod sin mob med fuldt liv, og et bossforsøg eller et forsøg i dungeonen i gang er afbrudt (det er gratis at prøve igen).
 
 /** Hæves, når formatet ændres på en måde, der kræver en omskrivning i `migrate`. */
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 
 export interface SavedHero {
   id: string;
@@ -69,6 +70,8 @@ export interface SaveFile {
     dungeon?: { record: number; seen: boolean; attempts: number; last: number; best?: number; bossLeft?: number };
     /** 20-mobs runs: det bedste trin og antal clears pr. mob. */
     runs?: { best: Record<string, number>; clears: Record<string, number>; total: number };
+    /** Cards & Booster Packs (fra version 18, se CardState i state.ts). */
+    cards?: { level: Record<string, number>; copies: Record<string, number>; got: Record<string, number>; packs: Record<string, number>; dry: number; presets: (string | null)[][]; preset: number };
     zd?: {
       keys: number; found: number; used: number; won: number; lost: number; scrolls: number; wins: Record<string, number>; relics: Record<string, number>; keystones: Record<string, boolean>;
       /** Core Loop 2.0 (fra version 15): det bedste roll pr. Relic og Keystone, og hvornår intro-dungeonen kan køres igen. */
@@ -126,6 +129,7 @@ export function toSave(s: GameState, at: number, fresh: string[] = []): SaveFile
         sockets: { ...s.mine.sockets }, found: { ...s.mine.found }, attempts: s.mine.attempts,
       },
       runs: { best: { ...s.runs.best }, clears: { ...s.runs.clears }, total: s.runs.total },
+      cards: { level: { ...s.cards.level }, copies: { ...s.cards.copies }, got: { ...s.cards.got }, packs: { ...s.cards.packs }, dry: s.cards.dry, presets: s.cards.presets.map(p => [...p]), preset: s.cards.preset },
       lifetime: { ...s.lifetime },
     },
     fresh,
@@ -406,6 +410,13 @@ function migrate(file: Obj): Obj {
     if (RUNS.on && isObj(file.state)) punchMigrate(file.state);
     file.v = 17;
   }
+  if (file.v === 17) {
+    // Cards & Booster Packs (version 75, 2. dec. 2026): Gold-shoppen er afløst af Booster Packs, en kortsamling og kontoens deck. Gemmet har fået kortene
+    // (level, kopier, købte packs og de gemte decks). Et gammelt gem får det Gold tilbage, dets trin i shoppen kostede, så det kan købe packs for det:
+    // samme Gold giver omtrent samme styrke i de to modeller. Omregningen gælder kun spillets egen model (CARDS.on): uden den er feltet bare nyt.
+    if (CARDS.on && isObj(file.state)) cardsMigrate(file.state);
+    file.v = 18;
+  }
   return file;
 }
 
@@ -442,6 +453,27 @@ function runsMigrate(st: Obj): void {
   for (const id of Object.keys(OLD)) shop[id] = Math.round((int(shop[id], 0) * OLD[id]!) / V16);
   shop.ddrop = int(shop.lucky, 0);
   st.shop = shop;
+}
+
+/**
+ * Version 17 → 18: kortene afløser shoppen. Det Gold, de købte trin kostede (til dagens priser), betales tilbage, og trinene nulstilles,
+ * så intet betales tilbage to gange. Kun de upgrades, der kunne købes i Gold Shop 2.0, tæller: resten har ligget på pause siden version 71.
+ */
+function cardsMigrate(st: Obj): void {
+  const shop = isObj(st.shop) ? { ...st.shop } : {};
+  let refund = 0;
+  for (const d of SHOP) {
+    if ((d.loop2 && !LOOP2.on) || (d.runs && !RUNS.on) || RUNS.hidden.includes(d.id)) continue;
+    const n = Math.min(d.max, int(shop[d.id], 0));
+    for (let i = 0; i < n; i++) refund += shopCostAt(d.id, i);
+    shop[d.id] = 0;
+  }
+  st.shop = shop;
+  if (refund > 0) {
+    let gold = new Decimal(0);
+    try { gold = new Decimal(str(st.gold, '0')); } catch { /* guldet er 0 */ }
+    st.gold = (gold.gte(0) && Decimal.isFinite(gold) ? gold : new Decimal(0)).add(refund).toString();
+  }
 }
 
 /** Version 16 → 17: shoppens trin regnes om til det, der giver mindst det samme, hvor et trin har fået en ny størrelse. */
@@ -691,6 +723,30 @@ function loadGear(raw: unknown): Record<SlotId, GearTrack> {
   return gear;
 }
 
+/** Kortene (fra version 18): level, kopier, købte packs, pity-tælleren og de gemte decks. Et kort, der ikke ejes, kan ikke sidde i et deck. */
+function loadCards(raw: unknown, s: GameState): void {
+  const c = isObj(raw) ? raw : {}, level = counts(c.level), copies = counts(c.copies), got = counts(c.got), packs = counts(c.packs);
+  for (const d of CARD_LIST) {
+    s.cards.level[d.id] = Math.min(CARDS.maxLevel, level[d.id] ?? 0);
+    s.cards.copies[d.id] = s.cards.level[d.id] > 0 ? copies[d.id] ?? 0 : 0;
+    s.cards.got[d.id] = Math.max(got[d.id] ?? 0, s.cards.level[d.id] > 0 ? 1 : 0);
+  }
+  for (const p of PACKS) s.cards.packs[p] = packs[p] ?? 0;
+  s.cards.dry = int(c.dry, 0);
+  const presets = Array.isArray(c.presets) ? c.presets : [];
+  s.cards.presets = s.cards.presets.map((slots, i) => {
+    const list = Array.isArray(presets[i]) ? presets[i] as unknown[] : [], seen = new Set<string>();
+    return slots.map((_, k) => {
+      const id = list[k];
+      if (typeof id !== 'string' || seen.has(id) || !CARD_LIST.some(d => d.id === id) || s.cards.level[id as CardId] <= 0) return null;
+      seen.add(id);
+      return id as CardId;
+    });
+  });
+  s.cards.preset = Math.min(s.cards.presets.length - 1, int(c.preset, 0));
+  s.cards.rev = nextCardRev();
+}
+
 /**
  * Læser et gem, som tekst eller som objekt. Returnerer null, hvis det ikke er et gem, eller hvis det kommer fra en nyere version.
  * Felter, der mangler, får værdien fra et nyt spil.
@@ -752,6 +808,7 @@ export function fromSave(raw: unknown): { state: GameState; at: number; fresh: s
   s.dungeon = { record: int(dn.record, 0), seen: dn.seen === true, attempts: int(dn.attempts, 0), last: int(dn.last, 0), best: int(dn.best, 0), bossLeft: Math.max(0, Math.min(1, num(dn.bossLeft, 1))) };
   loadZd(st.zd, s);
   loadMine(st.mine, s);
+  loadCards(st.cards, s);
   // Et gem med rekorden til Hero 2 får helten, og et mount uden rytter (fra før mounts fik en rytter) går til den første helt til fods.
   syncRecruits(s);
   seatMounts(s);
