@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Arket for én Shard på Chest-skærmen, i samme stil som mob-arket: hvad den gør i den valgte raritys kiste, hvor den findes,
+  // Arket for én Shard på Chest-skærmen, i samme stil som zonens ark: hvad den gør i den valgte raritys kiste, hvor den findes,
   // og én knap, der sætter den i (Equip) eller tager den ud (Unequip). Slot-vælgeren viser sig kun, når alle slots er fyldt.
   // Gear og Hero XP Shards følger én helt, som vælges her, når der er flere.
   import { RARITIES, SHARDS, chestHero, chestSlots, equipShard, mobDef, setChestHero, shardSlot, unequipShard, type ShardId } from '../../core/index';

@@ -4,7 +4,7 @@
   // Rækken, helten står på, har en mint streg til venstre og et svagt mint skær.
   // En mob, der ikke er åben endnu, står på én nedtonet linje: silhuet, navn, drop, lås og kravet ("Bear 0/20").
   // Dens egenskaber vises først, når den er åben, som hos en låst boss.
-  // Bruges i Zones (zonens kort) og i mob-arket på Overview, så en mob står ens begge steder.
+  // Bruges i zonens ark på Zones (zones/ZoneSheet.svelte). Til version 79 stod rækkerne også i mob-arket på Overview.
   import { RUNS, fmt, heroStats, mobDef, mobGate, mobOpen, type Hero, type ZoneDef } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
   import { game } from '../game.svelte';

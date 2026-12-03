@@ -21,7 +21,6 @@
   import HeroScreen from './ui/HeroScreen.svelte';
   import Icon from './ui/Icon.svelte';
   import Menu from './ui/Menu.svelte';
-  import MobSheet from './ui/MobSheet.svelte';
   import ZoneSheet from './ui/zones/ZoneSheet.svelte';
   import MountsScreen from './ui/MountsScreen.svelte';
   import Opening from './ui/Opening.svelte';
@@ -400,7 +399,6 @@
     {/each}
   </div>
 
-  {#if ui.mobSheet !== null}<MobSheet />{/if}
   {#if ui.zoneSheet !== null && ui.screen === 'zones'}<ZoneSheet />{/if}
   {#if ui.chest.shard !== null && ui.screen === 'chests'}<ShardSheet />{/if}
 

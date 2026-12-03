@@ -1,8 +1,9 @@
 <script lang="ts">
   // Zonens ark på Zones (version 79): et ark nedefra, som åbnes af et tryk på en zone på ruten (ui.zoneSheet).
   // Øverst zonens scene som banner med navn og fremgang, så heltevælgeren (når der er flere helte), zonens mobs som flade rækker
-  // (zones/MobRows.svelte, de samme som i mob-arket på Overview) og zonens boss nederst med egenskaber, krav og Challenge.
-  // Et tryk på en mob sender den valgte helt derhen og lukker arket, som mob-arket gør.
+  // (zones/MobRows.svelte) og zonens boss nederst med egenskaber, krav og Challenge.
+  // Et tryk på en mob sender den valgte helt derhen og lukker arket. Siden version 80 er det her, en helt sendes til en anden mob:
+  // mob-arket på Overview er væk.
   import { WORLDS, setTarget, zoneOpen } from '../../core/index';
   import BossBlock from '../BossBlock.svelte';
   import { game, ui } from '../game.svelte';

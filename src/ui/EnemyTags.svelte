@@ -1,6 +1,6 @@
 <script lang="ts">
   // En fjendes egenskaber som små mærker: "Armor 12", "Swift" og "Regen 3%/s". Forklaringen ligger i title.
-  // `plain` er mærkerne som let, farvet tekst uden rammer, adskilt af prikker (Zones og mob-arket siden version 74).
+  // `plain` er mærkerne som let, farvet tekst uden rammer, adskilt af prikker (zonens ark på Zones, siden version 74).
   import type { EnemyStats } from '../core/index';
   import { enemyTags } from './labels';
 

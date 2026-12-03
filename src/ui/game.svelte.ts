@@ -49,13 +49,11 @@ function begin(s: GameState): void {
 begin(game);
 
 
-/** UI-tilstand: aktuel skærm, skærmen menuen blev åbnet fra, valgt helt (deles af Hero, Gear og Zones), mob-arket og test-hastighed. */
+/** UI-tilstand: aktuel skærm, skærmen menuen blev åbnet fra, valgt helt (deles af Hero, Gear og Zones), arkene og test-hastighed. */
 export const ui = $state({
   screen: 'battle' as Screen,
   back: 'battle' as Screen,
   hero: 0,
-  /** Nummeret på helten, mob-arket på Battle er åbent for (se MobSheet.svelte), eller null. */
-  mobSheet: null as number | null,
   /** En zone, Zones skal åbne arket for næste gang (sat af unlock-kortet for en ny zone). Zones nulstiller den. */
   zone: null as string | null,
   /** Zonen, hvis ark er åbent på Zones (zones/ZoneSheet.svelte), eller null. */
@@ -261,7 +259,6 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.screen = 'battle';
   ui.back = 'battle';
   ui.hero = 0;
-  ui.mobSheet = null;
   ui.zone = null;
   ui.zoneSheet = null;
   ui.run = null;
