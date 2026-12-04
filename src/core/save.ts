@@ -1,6 +1,7 @@
 import Decimal from 'break_eternity.js';
 import { bossScrolls, fillSlots, guardScrolls, syncAbilities } from './ability';
-import { RUNS, CARDS, CARD_LIST, PACKS, type CardId, ABILITIES, ABILITY, BOSSES, FORGE, BOUNTY_CHAIN, CHEST, DUNGEON, KEYSTONES, MAX_TIER, RELICS, ZD, ZDUNGEONS, type KeystoneId, type ZdId, MOBS, MOUNTS, OLD_UNLOCK_FLOORS, PERKS, RARITIES, SHARDS, SHOP, SKILLS, SLOTS, STAR_MAX, ZONES, DEPTHS, GEMS, LOOP2, MINE, MINE_UPS, ORES, abilityMaxLevel, levelCap, rollValue, shopStep, unlockFloor, xpToNext, type GemId, type MineUpId, type AbilityId, type BountyKind, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
+import { ATLAS, ATLAS_NODES, atlasBossId, runLen, RUNS, CARDS, CARD_LIST, PACKS, type CardId, ABILITIES, ABILITY, BOSSES, FORGE, BOUNTY_CHAIN, CHEST, DUNGEON, KEYSTONES, MAX_TIER, RELICS, ZD, ZDUNGEONS, type KeystoneId, type ZdId, MOBS, MOUNTS, OLD_UNLOCK_FLOORS, PERKS, RARITIES, SHARDS, SHOP, SKILLS, SLOTS, STAR_MAX, ZONES, DEPTHS, GEMS, LOOP2, MINE, MINE_UPS, ORES, abilityMaxLevel, levelCap, rollValue, shopStep, unlockFloor, xpToNext, type GemId, type MineUpId, type AbilityId, type BountyKind, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
+import { atlasNode, conquered, isAtlasNode } from './atlas';
 import { floorFromOld, rewardChests, syncRecruits } from './dungeon';
 import { seatMounts, wardenMount } from './mount';
 import { shopCostAt } from './shop';
@@ -14,7 +15,7 @@ import { mobOpen } from './zones';
 // Kampen gemmes ikke. Helten starter på vej mod sin mob med fuldt liv, og et bossforsøg eller et forsøg i dungeonen i gang er afbrudt (det er gratis at prøve igen).
 
 /** Hæves, når formatet ændres på en måde, der kræver en omskrivning i `migrate`. */
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 
 export interface SavedHero {
   id: string;
@@ -38,6 +39,8 @@ export interface SavedHero {
   ownDungeonSet?: boolean;
   /** Dybden, helten er sendt i minen på (0 er zonerne). Fra version 15. */
   mine?: number;
+  /** Atlas: heltens rute-kø (node-id'er). Fra version 19. */
+  queue?: string[];
   /** Heltens skill points som rækkefølgen, de er sat i. Tallene pr. skill regnes ud fra den ved indlæsning. */
   build: { order: string[]; last: string[]; queue: string[]; repeat: boolean };
 }
@@ -71,7 +74,9 @@ export interface SaveFile {
     /** 20-mobs runs: det bedste trin og antal clears pr. mob. */
     runs?: { best: Record<string, number>; clears: Record<string, number>; total: number };
     /** Cards & Booster Packs (fra version 18, se CardState i state.ts). */
-    cards?: { level: Record<string, number>; copies: Record<string, number>; got: Record<string, number>; packs: Record<string, number>; dry: number; presets: (string | null)[][]; preset: number };
+    cards?: { level: Record<string, number>; copies: Record<string, number>; got: Record<string, number>; packs: Record<string, number>; dry: number; presets: (string | null)[][]; preset: number; stock?: Record<string, number>; found?: number };
+    /** Atlas (bag en slukket kontakt indtil videre): nodernes trin og det Gold, der er brugt på dem. */
+    atlas?: { rank: Record<string, number>; spent: number };
     zd?: {
       keys: number; found: number; used: number; won: number; lost: number; scrolls: number; wins: Record<string, number>; relics: Record<string, number>; keystones: Record<string, boolean>;
       /** Core Loop 2.0 (fra version 15): det bedste roll pr. Relic og Keystone, og hvornår intro-dungeonen kan køres igen. */
@@ -102,7 +107,7 @@ export function toSave(s: GameState, at: number, fresh: string[] = []): SaveFile
       gold: s.gold.toString(),
       heroes: s.heroes.map(h => ({
         id: h.id, name: h.name, level: h.level, xp: h.xp, target: h.target,
-        ascensions: h.ascensions, ascXp: h.ascXp, mount: h.mount, stars: { ...h.stars }, abilities: [...h.abilities], dungeonAbilities: [...h.dungeonAbilities], ownDungeonSet: h.ownDungeonSet, auto: h.auto, keystone: h.keystone, mine: h.mine,
+        ascensions: h.ascensions, ascXp: h.ascXp, mount: h.mount, stars: { ...h.stars }, abilities: [...h.abilities], dungeonAbilities: [...h.dungeonAbilities], ownDungeonSet: h.ownDungeonSet, auto: h.auto, keystone: h.keystone, mine: h.mine, queue: [...h.queue],
         build: { order: [...h.build.order], last: [...h.build.last], queue: [...h.build.queue], repeat: h.build.repeat },
       })),
       gear: Object.fromEntries(SLOTS.map(sl => [sl.id, { best: s.gear[sl.id].best, stash: [...s.gear[sl.id].stash] }])),
@@ -129,7 +134,8 @@ export function toSave(s: GameState, at: number, fresh: string[] = []): SaveFile
         sockets: { ...s.mine.sockets }, found: { ...s.mine.found }, attempts: s.mine.attempts,
       },
       runs: { best: { ...s.runs.best }, clears: { ...s.runs.clears }, total: s.runs.total },
-      cards: { level: { ...s.cards.level }, copies: { ...s.cards.copies }, got: { ...s.cards.got }, packs: { ...s.cards.packs }, dry: s.cards.dry, presets: s.cards.presets.map(p => [...p]), preset: s.cards.preset },
+      cards: { level: { ...s.cards.level }, copies: { ...s.cards.copies }, got: { ...s.cards.got }, packs: { ...s.cards.packs }, dry: s.cards.dry, presets: s.cards.presets.map(p => [...p]), preset: s.cards.preset, stock: { ...s.cards.stock }, found: s.cards.found },
+      atlas: { rank: { ...s.atlas.rank }, spent: s.atlas.spent },
       lifetime: { ...s.lifetime },
     },
     fresh,
@@ -417,7 +423,62 @@ function migrate(file: Obj): Obj {
     if (CARDS.on && isObj(file.state)) cardsMigrate(file.state);
     file.v = 18;
   }
+  if (file.v === 18) {
+    // Atlas (version 84, 4. dec. 2026): World Map = Talent Tree. Zonernes mobs er afløst af kortets noder, og Booster Packs dropper i stedet for at
+    // blive købt. Gemmet har fået nodernes trin, packs på lager og heltenes rute-kø. Et gammelt gem får de noder, der svarer til det, det har åbnet,
+    // så intet lukker igen. Omregningen gælder kun spillets egen model (ATLAS.on): uden den er felterne bare nye.
+    if (ATLAS.on && isObj(file.state)) atlasMigrate(file.state);
+    file.v = 19;
+  }
   return file;
+}
+
+/**
+ * Version 18 → 19: et gem fra før Atlas får de noder, der svarer til det, det har åbnet. En boss, der er faldet, giver hele sit bånd og alle bånd
+ * før det (Meadow Brute bånd 1, Elder Treant bånd 2, Cave Wyrm bånd 3 og The Warden hele kortet). Før Meadow Brute følger noderne de mobs, der er
+ * klaret 20/20. Det, en boss åbnede før (Mining, en Dungeon, et slot i decket eller til abilities), åbner nu på en Landmark-node, så den node og
+ * vejen hen til den er også erobret, og det samme gælder Cards, Mossy Burrow og Hero 2. Noderne står på trin 1: resten købes for Gold.
+ * Heltene står på den sidste lille node, gemmet har, i det bånd, der svarer til deres gamle zone. Kort, gear, levels og alt andet er urørt.
+ */
+function atlasMigrate(st: Obj): void {
+  const done = new Set(Array.isArray(st.defeated) ? st.defeated.filter((x): x is string => typeof x === 'string') : []);
+  const runs = isObj(st.runs) ? st.runs : {}, cleared = counts(runs.clears), life = isObj(st.lifetime) ? st.lifetime : {};
+  const cards = isObj(st.cards) ? st.cards : {}, packs = counts(cards.packs), zd = isObj(st.zd) ? st.zd : {}, wins = counts(zd.wins);
+  const got = new Set<string>(), take = (...ids: string[]): void => { for (const id of ids) got.add(id); };
+  const band = (most: number): void => { for (const n of ATLAS_NODES) if (n.band <= most) got.add(n.id); };
+  const brute = done.has('meadow-boss'), elder = done.has('forest-boss'), wyrm = done.has('caves-boss'), warden = done.has('warden-1');
+  if ((cleared.slime ?? 0) > 0) take('glade', 'brook', 'wolfrun', 'sunny');
+  if ((cleared.wolf ?? 0) > 0) take('glade', 'hollow', 'glen', 'wolfden', 'mouth', 'bramble', 'burrow');
+  if ((cleared.boar ?? 0) > 0) take('wallow', 'thicket', 'nook');
+  if (int(life.kills, 0) >= RUNS.shopKills || (packs.starter ?? 0) > 0) take('glade', 'brook', 'sunny', 'cards');
+  if ((wins.burrow ?? 0) > 0) take('glade', 'hollow', 'bramble', 'burrow');
+  if (brute) { band(1); take('spiderhollow', 'mine', 'skeletonroad', 'crypt', 'ghoulmarsh', 'bearridge', 'webcanyon', 'deck4'); }
+  if (Array.isArray(st.heroes) && st.heroes.length > 1) { band(1); take('spiderhollow', 'bearwoods', 'thornglade', 'hornetnest', 'treantstand', 'hero2'); }
+  if (elder) { band(2); take('batroost', 'grove', 'hornetfen', 'slot2', 'golemquarry', 'emberflats', 'wraithhollow', 'deck5'); }
+  if (wyrm) { band(3); take('vaultapproach', 'vault', 'frozenhollow', 'slot3'); }
+  if (warden) band(4);
+  const rank: Record<string, number> = {}, best: Record<string, number> = {}, clears: Record<string, number> = {};
+  for (const n of ATLAS_NODES) {
+    if (!got.has(n.id)) continue;
+    rank[n.id] = 1;
+    if (n.size === 'landmark') done.add(atlasBossId(n));
+    else { clears[n.id] = 1; best[n.id] = runLen(n.id); }
+  }
+  st.atlas = { rank, spent: 0 };
+  st.defeated = [...done];
+  st.runs = { best, clears, total: int(runs.total, 0) };
+  // Mastery åbner ved den første erobrede node, så et gem med noget erobret har den åben.
+  if (got.size > 0) st.mastery = { ...(isObj(st.mastery) ? st.mastery : {}), open: true };
+  // Cards er åben, men Starter Pack er aldrig købt: den ligger på lageret.
+  if (got.has('cards') && (packs.starter ?? 0) === 0) st.cards = { ...cards, stock: { ...counts(cards.stock), starter: 1 } };
+  // Heltene: den seneste lille node, gemmet har, i det bånd, der svarer til heltens gamle zone (ellers startnoden).
+  const zoneOf = (mob: unknown): number => Math.max(0, ZONES.findIndex(z => z.mobs.some(m => m.id === mob)));
+  if (Array.isArray(st.heroes)) for (const h of st.heroes) {
+    if (!isObj(h)) continue;
+    const most = zoneOf(h.target) + 1;
+    const home = ATLAS_NODES.filter(n => n.size === 'small' && got.has(n.id) && n.band <= most).sort((a, b) => b.at - a.at)[0];
+    h.target = home?.id ?? ATLAS.start;
+  }
 }
 
 /**
@@ -631,7 +692,13 @@ function loadHero(raw: unknown, i: number, s: GameState): Hero {
   const o = isObj(raw) ? raw : {};
   const want = str(o.target, MOBS[0]!.id);
   const mob = MOBS.find(m => m.id === want);
-  const h = newHero(str(o.id, 'hero-' + (i + 1)), str(o.name, 'Hero ' + (i + 1)), mob && mobOpen(s, mob.id) ? mob.id : MOBS[0]!.id);
+  // Atlas: helten står på en node på kortet (erobret, eller en, der kan angribes), ellers på startnoden.
+  const home = ATLAS.on ? (isAtlasNode(want) && mobOpen(s, want) ? want : ATLAS.start) : mob && mobOpen(s, mob.id) ? mob.id : MOBS[0]!.id;
+  const h = newHero(str(o.id, 'hero-' + (i + 1)), str(o.name, 'Hero ' + (i + 1)), home);
+  // Rute-køen: kun noder, der stadig kan erobres (en Landmark-node kan ikke stå i kø).
+  if (ATLAS.on && Array.isArray(o.queue)) {
+    h.queue = [...new Set(o.queue.filter((x): x is string => typeof x === 'string' && isAtlasNode(x) && atlasNode(x).size !== 'landmark' && !conquered(s, x) && x !== home))].slice(0, ATLAS.queue);
+  }
   h.ascensions = int(o.ascensions, 0);
   // Helten kan ikke stå over sit loft, og ved loftet har den ingen XP mod det næste level.
   h.level = Math.min(int(o.level, 1, 1), levelCap(h.ascensions));
@@ -732,6 +799,9 @@ function loadCards(raw: unknown, s: GameState): void {
     s.cards.got[d.id] = Math.max(got[d.id] ?? 0, s.cards.level[d.id] > 0 ? 1 : 0);
   }
   for (const p of PACKS) s.cards.packs[p] = packs[p] ?? 0;
+  const stock = counts(c.stock);
+  for (const p of PACKS) s.cards.stock[p] = stock[p] ?? 0;
+  s.cards.found = int(c.found, 0);
   s.cards.dry = int(c.dry, 0);
   const presets = Array.isArray(c.presets) ? c.presets : [];
   s.cards.presets = s.cards.presets.map((slots, i) => {
@@ -772,10 +842,18 @@ export function fromSave(raw: unknown): { state: GameState; at: number; fresh: s
   // 20-mobs runs: det bedste trin og antal clears pr. mob. De læses før heltene, for de afgør, hvilke mobs der er åbne.
   {
     const rn = isObj(st.runs) ? st.runs : {}, known = (raw: unknown, top: number): Record<string, number> =>
-      Object.fromEntries(Object.entries(counts(raw)).filter(([id]) => MOBS.some(m => m.id === id)).map(([id, n]) => [id, Math.min(top, n)]));
+      Object.fromEntries(Object.entries(counts(raw)).filter(([id]) => MOBS.some(m => m.id === id) || (ATLAS.on && isAtlasNode(id))).map(([id, n]) => [id, Math.min(top, n)]));
     const clears = known(rn.clears, Infinity), best = known(rn.best, RUNS.len);
-    for (const id of Object.keys(clears)) if (clears[id]! > 0) best[id] = RUNS.len; else delete clears[id];
+    for (const id of Object.keys(best)) best[id] = Math.min(best[id]!, runLen(id));
+    for (const id of Object.keys(clears)) if (clears[id]! > 0) best[id] = runLen(id); else delete clears[id];
     s.runs = { best, clears, total: Math.max(int(rn.total, 0), Object.values(clears).reduce((a, b) => a + b, 0)) };
+  }
+  // Atlas: nodernes trin. Feltet mangler i gem fra før, og så er intet erobret. De læses før heltene, for de afgør, hvor en helt kan stå.
+  if (isObj(st.atlas)) {
+    const rank = counts(st.atlas.rank);
+    for (const n of ATLAS_NODES) if ((rank[n.id] ?? 0) > 0) s.atlas.rank[n.id] = Math.min(n.talent?.max ?? 1, rank[n.id]!);
+    s.atlas.spent = typeof st.atlas.spent === 'number' && Number.isFinite(st.atlas.spent) ? Math.max(0, st.atlas.spent) : 0;
+    s.atlas.rev = nextCardRev();
   }
   s.gear = loadGear(st.gear);
   // Heltene læses efter de klarede bosser, kills og åbne mobs, så en helt kun kan stå på en mob, der er åben.

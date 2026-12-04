@@ -1,5 +1,5 @@
 import Decimal from 'break_eternity.js';
-import { ABILITIES, CARDS, CARD_LIST, CHEST, DEPTHS, HERO_NAMES, MAX_TIER, MINE_UPS, MOBS, ORES, PACKS, PERKS, RARITIES, KEYSTONES, RELICS, SHARDS, SHOP, SKILLS, SLOTS, ZDUNGEONS, type CardId, type GemId, type PackId, type KeystoneId, type MineUpId, type RelicId, type ZdId, type AbilityId, type BountyGoal, type PerkId, type RareKind, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
+import { ABILITIES, ATLAS, CARDS, CARD_LIST, CHEST, DEPTHS, HERO_NAMES, MAX_TIER, MINE_UPS, MOBS, ORES, PACKS, PERKS, RARITIES, KEYSTONES, RELICS, SHARDS, SHOP, SKILLS, SLOTS, ZDUNGEONS, type CardId, type GemId, type PackId, type KeystoneId, type MineUpId, type RelicId, type ZdId, type AbilityId, type BountyGoal, type PerkId, type RareKind, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
 
 // Hele spillets tilstand. Kernen kender ikke til DOM'en, så den kan køre i både browser og Node.
 // Gold er Decimal, fordi den kan vokse sig stor. Kamptal er almindelige tal indtil videre.
@@ -128,6 +128,8 @@ export interface Hero {
   keystone: KeystoneId | null;
   /** Dybden, helten er sendt i minen på (Core Loop 2.0, se mining.ts), eller 0, når den står i zonerne. */
   mine: number;
+  /** Atlas, rute-køen: de noder (id), helten selv går videre til, efter den har klaret den, den står på (højst ATLAS.queue, se atlas.ts). */
+  queue: string[];
   fight: Fight;
 }
 
@@ -352,7 +354,18 @@ export interface CardState {
   preset: number;
   /** Tæller op, hver gang noget ændres, så de samlede effekter kun regnes om, når det er nødvendigt. */
   rev: number;
+  /** Atlas: packs på lager pr. slags (de dropper og åbnes af spilleren selv), og hvor mange der er fundet i alt. */
+  stock: Record<PackId, number>;
+  found: number;
 }
+/** Atlas (se atlas.ts og ATLAS i data.ts): nodernes trin (0 er ikke erobret, 1 er erobret, og resten er købt for Gold) og det Gold, der er brugt på dem. */
+export interface AtlasState {
+  rank: Record<string, number>;
+  spent: number;
+  /** Tæller op, hver gang noget ændres, så talenternes samlede effekter kun regnes om, når det er nødvendigt. */
+  rev: number;
+}
+export const newAtlas = (): AtlasState => ({ rank: {}, spent: 0, rev: 0 });
 let cardRev = 0;
 /** Et nyt nummer til CardState.rev. Numrene er fælles for alle tilstande, så en kopi eller et indlæst gem aldrig kan ligne en ældre udgave af de samme kort. */
 export const nextCardRev = (): number => ++cardRev;
@@ -365,6 +378,8 @@ export const newCards = (): CardState => ({
   presets: Array.from({ length: CARDS.deck.presets }, () => new Array<CardId | null>(CARDS.deck.base + CARDS.deck.bosses.length).fill(null)),
   preset: 0,
   rev: 0,
+  stock: Object.fromEntries(PACKS.map(p => [p, 0])) as Record<PackId, number>,
+  found: 0,
 });
 
 export interface GameState {
@@ -395,10 +410,11 @@ export interface GameState {
   mine: MineState;
   runs: RunState;
   cards: CardState;
+  atlas: AtlasState;
   lifetime: Lifetime;
 }
 
-export function newHero(id: string, name: string, target = MOBS[0]!.id): Hero {
+export function newHero(id: string, name: string, target = ATLAS.on ? ATLAS.start : MOBS[0]!.id): Hero {
   return {
     id, name,
     level: 1, xp: 0,
@@ -413,6 +429,7 @@ export function newHero(id: string, name: string, target = MOBS[0]!.id): Hero {
     auto: null,
     keystone: null,
     mine: 0,
+    queue: [],
     // hp sættes til max-liv ved første tick.
     fight: { mode: 'farm', boss: null, floor: 0, phase: 'walk', timer: 0, hp: Infinity, atk: 0, enemy: null, next: null },
   };
@@ -454,6 +471,7 @@ export function newGame(seed = 1): GameState {
     mine: newMine(),
     runs: { best: {}, clears: {}, total: 0 },
     cards: newCards(),
+    atlas: newAtlas(),
     lifetime: { kills: 0, deaths: 0, drops: 0, bossAttempts: 0, gold: 0, chests: 0, elites: 0, goldens: 0, eliteDrops: 0, goldenGold: 0, chestGold: 0, maxLevel: 1, levels: 0 },
   };
 }

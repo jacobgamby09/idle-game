@@ -3,7 +3,7 @@
 // Shoppen nulstilles ved prestige. Tallene ligger i SHOP i data.ts.
 import { abilitiesUnlocked } from './ability';
 import { cardFx } from './cards';
-import { BOSSES, CARDS, LOOP2, RARE, RUNS, SHOP, TEMPO, WALK_HEAL, ZDUNGEONS, unlockFloor, type RareKind, type ShopDef, type ShopId } from './data';
+import { ATLAS, BOSSES, CARDS, LOOP2, RARE, RUNS, SHOP, TEMPO, WALK_HEAL, ZDUNGEONS, runLen, unlockFloor, type RareKind, type ShopDef, type ShopId } from './data';
 import { gemBonus, mineOpen } from './forge';
 import { mountWalkMult } from './mount';
 import { bossSeen } from './perks';
@@ -145,6 +145,10 @@ export const scavengerChance = (s: GameState): number => Math.min(1, effect(s, '
 /** Mastery Tempo: chancen for, at et kill tæller dobbelt mod trofæerne. */
 export const masteryTempo = (s: GameState): number => Math.min(1, effect(s, 'tempo') + cardFx(s).tempo);
 /** Det trin, et run på en mob starter på: 1/20, eller længere inde med Fast Track på en mob, der er klaret 20/20. */
-export const runStart = (s: GameState, mobId: string): number =>
+export function runStart(s: GameState, mobId: string): number {
+  if (!((s.runs.clears[mobId] ?? 0) > 0)) return 1;
   // Kort: Fast Track i decket lader et run på en klaret mob starte på sit eget trin (3/20 og et mere pr. level).
-  ((s.runs.clears[mobId] ?? 0) > 0 ? Math.min(RUNS.len, Math.max(1 + effect(s, 'fasttrack'), cardFx(s).fast)) : 1);
+  // Atlas: et run starter højst en andel inde (ATLAS.fast), så Fast Track ikke springer et 10/10 run over.
+  const len = runLen(mobId), most = ATLAS.on ? Math.max(1, Math.round(len * ATLAS.fast)) : len;
+  return Math.min(most, Math.max(1 + effect(s, 'fasttrack'), cardFx(s).fast));
+}

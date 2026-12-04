@@ -5,27 +5,43 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** version 83 (3. dec. 2026): Set Bonus som tre trin-bokse med udregnede tal, og zonerne PASSIVE og ⚡ IN DECK på det fulde kort. Før den version 82 (kortenes samlede bonusser), 81 (HP-tal og flyvende tal i banen), 80 (en renere Overview) og 79 (Zones som én lodret rute).
-- **Online:** version 83 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** seneste commit er "Version 83: klar Set Bonus og PASSIVE / IN DECK på kortet" (3. dec. 2026), pushet til GitHub.
-- **På vej:** Jacob prøver version 81 på iPhone. Åbent er bl.a., om tallene dækker for meget af små mobs, om det er for langt at gå til Zones for at flytte en helt, og om 26 Standard Packs den første time er for mange.
-- **Tests:** 401 består (41 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
-- **Gemmet:** version 18. Et gem fra version 17 får det Gold tilbage, dets trin i shoppen kostede.
+- **Senest tilføjet:** version 84 (4. dec. 2026): Atlas. World 1 er ét kort på 71 noder, der kan trækkes rundt og zoomes, Booster Packs dropper og ligger på et lager, og hver helt har en rute-kø på tre noder. Før den version 83 (Set Bonus og PASSIVE / IN DECK på kortet), 82 (kortenes samlede bonusser) og 81 (HP-tal og flyvende tal i banen).
+- **Online:** version 84 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Version 84: Atlas" (4. dec. 2026), pushet til GitHub.
+- **På vej:** Jacob spiller Atlas fra minut 0. Åbent: om 26 timer til The Warden ved besøg hver halve time er tæt nok på målet, og om en helt skal gå tilbage, når en node i køen er for stærk.
+- **Tests:** 451 består (50 for Atlas, 41 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
+- **Gemmet:** version 19. Et gem fra version 18 regnes om, så det, det har åbnet, er erobret på kortet.
 
 ## Det kan spilles i dag
 
-- **Overview (hed Battle til version 73):** spillet starter i Meadow. Hver mob er et run på 20 mobs på ét liv: mobben stiger fra Lv 1 til Lv 10 ("Lv 4 Slime" i banen), og kortet viser "7/20 · Best 12/20". 20/20 giver fuldt liv og en Clear Bonus, og første gang et run når 5/20, 10/20 og 15/20 på en mob, giver det Gold og et gear-drop.
-- **World 1:** Meadow, Forest og Caves med ni mobs, tre bosser og The Warden. En mob, der klares 20/20, åbner den næste, og zonens sidste gør bossen klar. Slime klares efter ca. 7 min, Meadow Brute falder efter ca. 40, og The Warden efter ca. 18 timer i simulatoren.
+- **Overview (hed Battle til version 73):** spillet starter på Slime Glade. Hver node er et run på ét liv: 10 møder på en lille node (mobben stiger fra Lv 1 til 5) og 20 på en Notable (Lv 1 til 10), og kortet viser "Atlas · Mossy Brook", "6/10 · Best 8/10" og "+2 queued". Et clear giver fuldt liv og en Clear Bonus.
+- **Atlas (World 1):** ét kort på 71 noder (42 små, 14 Notables og 15 Landmarks) i fire bånd med Fog of War. Det første clear erobrer en node som et talent på trin 1, og Gold løfter det til 4/4. Landmarks åbner Cards, Mossy Burrow, The Deep Mine, Hero 2, Dungeons, slots og det næste bånd, og bosserne er portene mellem båndene. Hver helt kan have tre noder i kø og går selv videre. Slime Glade er erobret efter ca. 2,5 min, Meadow Brute falder efter ca. 46 min og The Warden efter ca. 19 timer i simulatoren.
 - **Dungeons:** Mossy Burrow (gratis, med pause) åbner Abilities. Sunken Crypt, Hollow Grove og Wyrm's Vault koster Keys, som dropper fra kills og clears. Relics og Keystones har et roll, og kun det bedste gemmes.
-- **Mining og The Forge:** åbner med Meadow Brute. En helt hakker på årer med kontoens Mining-tal, Ore køber opgraderinger og Forge Levels, og tre Mine Bosser står bag barrikader. Copper Crusher giver Hero 2. En helt i minen kan sendes direkte til en mob eller en zone-boss.
-- **Heroes:** to helte, level uden loft, seks skills fra start, og Total Hero Levels som bonus til hele kontoen.
+- **Mining og The Forge:** åbner med Landmark-noden The Deep Mine. En helt hakker på årer med kontoens Mining-tal, Ore køber opgraderinger og Forge Levels, og tre Mine Bosser står bag barrikader. En helt i minen kan sendes direkte til en node eller et Landmark.
+- **Heroes:** to helte (Hero 2 er sin egen Landmark-node), level uden loft, seks skills fra start, og Total Hero Levels som bonus til hele kontoen.
 - **Gear:** fire slots som spor med merge, fælles for alle helte. Loftet er T5, til The Forge løfter det.
-- **Cards:** Booster Packs à tre kort for Gold (Starter Pack, Standard og fire sæts egne), 24 kort i fire sæt med en passiv effekt, en aktiv effekt i decket og sættets bonus, manuel Upgrade, når kopierne er der, og kontoens deck med tre til fem slots og tre gemte decks. Et tryk på et kort åbner dets ark med næste levels tal, Equip og Upgrade.
+- **Cards:** Booster Packs à tre kort, som dropper fra clears, Dungeons og Landmarks og ligger på et lager, til man åbner dem (Starter Pack, Standard og fire sæts egne), 24 kort i fire sæt med en passiv effekt, en aktiv effekt i decket og sættets bonus, manuel Upgrade, når kopierne er der, og kontoens deck med tre til fem slots og tre gemte decks. Et tryk på et kort åbner dets ark med næste levels tal, Equip og Upgrade.
 - **Systemer:** ni abilities for Scrolls (loft 20, slot 2 og 3 fra Elder Treant og Cave Wyrm) og Mastery med trophy board.
 - **Rundt om:** gem og offline-tid (op til 24 timer), unlock-kort, Wiki, Stats og Options.
-- **Lagt på hylden:** The Spire, Bounties og Gold-shoppen. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
+- **Lagt på hylden:** The Spire, Bounties, Gold-shoppen og skærmen Zones. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
 
 ## Log
+
+### 4. dec. 2026
+- **Version 84: Atlas er spillets model.** Zones er afløst af Atlas under Modes, og gemmet er version 19.
+  - **Atlas-skærmen** (stilen Astral Constellation): et kort, der trækkes rundt og zoomes, med mint tråde mellem erobrede noder, røde noder, der kan angribes, gyldne Landmarks, der lyser i tågen, og kun bonus-ikon og trin ("1/4", "6/10") på kortet. Et tryk åbner nodens ark med fjende, drops, talent, Upgrade for Gold, Send, Queue og Challenge.
+  - **Tre justeringer i kernen:** en rute-kø på tre noder pr. helt (helten går selv videre, også offline), en blødere Slime Glade (erobret efter ca. 2,5 min i stedet for 6,5, med samme minut 0) og Notables som farm-noder (1,2 % pack-chance og mere Gold og flere Keys i Clear Bonus).
+  - **Cards → Packs er et lager** af fundne packs med Open, og der er ingen Gold-priser. Overview viser heltens node, 10 eller 20 trin og køen. "While you were away" viser erobrede noder, køens skift og fundne packs.
+  - **Gemmets version 19:** kortet, køen og lageret gemmes, og et gem fra version 18 regnes om, så intet lukker igen.
+  - **Wikien** har artiklen Atlas, og Cards and Booster Packs forklarer drops og lageret.
+  - **Målt** på 12 seeds à 24 timer: The Warden efter 18 t 56 (alle seeds), 2,13 mio. Gold, 49 % af Gold-trinene købt, 43 packs og 0 til 2 Legendaries. Ved besøg hver halve time falder The Warden efter 26 timer (32 uden kø).
+  - 13 nye tests (451 i alt).
+- **Atlas i kernen og simulatoren (ikke i spillet):** World Map = Talent Tree bag en slukket kontakt (`ATLAS.on`, `setAtlas`).
+  - **Kortet:** 71 noder (42 små med 10/10 runs, 14 Notables med 20/20 og 15 Landmarks med en boss eller en vogter) i fire bånd med to arme, Fog of War, talenter, der løftes for Gold fra 1/4 til 4/4, og gear T1 til T4 efter afstand.
+  - **Booster Packs dropper** (clears, Dungeons og Landmarks) og lægges på et lager. De kan ikke købes for Gold i Atlas.
+  - **Simulatoren** `tools/atlas-sim.ts` (`npm run atlas`) har en Atlas-bot og en kalibrering (`--pace`), der lægger nodernes styrke efter kortets tidsplan.
+  - **Målt** på 12 seeds à 24 timer: The Warden efter 18 t 40 (alle seeds), 1,62 mio. Gold, 46 % af Gold-trinene købt, 46 packs og 0 til 2 Legendaries. Ingen boss eller Dungeon kan klares ved ankomst. Ved besøg hver halve time tager det 32 timer (24 med en rute-kø).
+  - 37 nye tests. Skønnet over en kamp mod Enrage regner ikke længere en håbløs kamp slag for slag.
 
 ### 3. dec. 2026
 - **Version 83: klar Set Bonus og to zoner på kortet.** På Collection står sættets bonus dæmpet ("Set Bonus · Crit damage"), til sættet er samlet, og derefter lysende ("+20% Crit damage"), og de tre trin er bokse med det udregnede tal: "Own 6/6 · +20%", "All Lv 3 · +30%" og "All Lv 5 · +40%". Det fulde kort har overskrifterne PASSIVE og ⚡ IN DECK på tekstpladen, med en svag toning og en farvet streg om den aktive del (guld, og mint i decket). Alle 24 kort er målt ved 360 px, også på Lv 10, uden tekst uden for tekstpladen.

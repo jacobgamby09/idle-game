@@ -331,6 +331,13 @@ export interface MobDef extends EnemyStats {
   unlock: number;
   /** Egenskaberne, som de er skrevet (Armor i fair slag). Dungeonens floors låner dem. */
   props: EnemyProps;
+  /** Atlas: figuren, mobben låner (en af de ni mobs eller en af Dungeons' seks), og hvor mange møder et run på den har (10 på en lille node, ellers RUNS.len). */
+  look?: string;
+  len?: number;
+  /** Atlas: hvor mange møder mobben står på hvert level i et run (ellers RUNS.per). Startnoden stiger langsommere, så den første erobring kommer hurtigt. */
+  per?: number;
+  /** Atlas: hvad mobbens XP ganges med, til noden er erobret første gang (kun startnoden). Bagefter giver den almindelig XP, så den ikke er stedet, man bliver stående. */
+  boost?: number;
 }
 export interface Requirement { mob: string; kills: number }
 export interface BossDef extends EnemyStats {
@@ -344,6 +351,8 @@ export interface BossDef extends EnemyStats {
   after?: string;
   /** Egenskaberne, som de er skrevet (Armor i fair slag). Dungeonens vogtere låner dem. */
   props: EnemyProps;
+  /** Atlas: figuren, en Landmark-nodes vogter låner. */
+  look?: string;
 }
 export interface ZoneDef {
   id: string; name: string; world: number;
@@ -857,6 +866,24 @@ export function bossDef(id: string): BossDef {
   if (!b) throw new Error('Unknown boss: ' + id);
   return b;
 }
+/** Om et id er en boss: zonernes bosser og The Warden, og i Atlas også Landmark-nodernes vogtere. */
+export const isBossId = (id: string): boolean => BOSS_BY.has(id);
+/** Figuren, en fjende tegnes med: en node i Atlas og en vogter låner en af de kendte figurer (`look`), og alle andre er deres egen. */
+export const foeLook = (id: string): string => MOB_BY.get(id)?.look ?? BOSS_BY.get(id)?.look ?? id;
+/** Møder i et run på en mob: RUNS.len, eller mobbens egen længde (Atlas: 10 på en lille node). */
+export const runLen = (mobId: string): number => MOB_BY.get(mobId)?.len ?? RUNS.len;
+/** Atlas: nodernes mobs og vogtere lægges ind i opslagene, mens kontakten er tændt (setAtlas i runs.ts), og tages ud igen bagefter. */
+export function registerFoes(mobs: readonly MobDef[], bosses: readonly BossDef[]): void {
+  for (const m of mobs) MOB_BY.set(m.id, m);
+  for (const b of bosses) BOSS_BY.set(b.id, b);
+}
+export function unregisterFoes(mobs: readonly MobDef[], bosses: readonly BossDef[]): void {
+  for (const m of mobs) MOB_BY.delete(m.id);
+  for (const b of bosses) BOSS_BY.delete(b.id);
+}
+/** En mob og en boss med fjendernes kurve, som den står lige nu (Gold følger CURVE.goldGrowth). Til Atlas' noder. */
+export const makeMob = (id: string, name: string, zone: string, power: number, slot: SlotId, tier: number, props: EnemyProps = {}): MobDef => mob(id, name, zone, 1, power, 1, slot, tier, 0, props);
+export const makeBoss = (id: string, name: string, zone: string, power: number, props: EnemyProps = {}): BossDef => boss(id, name, zone, power, [], props);
 
 // ---------- mounts ----------
 // Et mount er en sjælden mob i banen, ét pr. world. Det fanges med ét slag, og hver ny fangst løfter dets level.
@@ -1275,7 +1302,10 @@ export const RUNS = {
   } as Partial<Record<ShopId, Partial<Pick<ShopDef, 'step' | 'max' | 'cost' | 'growth' | 'late' | 'desc' | 'ease' | 'soft'>>>>,
 };
 /** Mobbens level på et trin i et run: 1–2/20 er Lv 1, 3–4/20 er Lv 2, og 19–20/20 er Lv 10. */
-export const runLevel = (step: number): number => Math.max(1, Math.min(Math.ceil(RUNS.len / RUNS.per), Math.ceil(step / RUNS.per)));
+export const runLevel = (step: number, mobId?: string): number => {
+  const per = (mobId ? MOB_BY.get(mobId)?.per : undefined) ?? RUNS.per;
+  return Math.max(1, Math.min(Math.ceil(RUNS.len / RUNS.per), Math.ceil(step / per)));
+};
 /** Hvad en mobs liv (og Armor), skade og belønning ganges med på et level i et run. */
 export const runHp = (lv: number): number => RUNS.zone.hp * Math.pow(RUNS.hp, lv - 1);
 export const runDmg = (lv: number): number => RUNS.zone.dmg * Math.pow(RUNS.dmg, lv - 1);
@@ -1457,11 +1487,14 @@ export type CardStat =
   | 'dmg' | 'aspd' | 'crit' | 'critDmg' | 'pierce' | 'boss' | 'cdr' | 'ap'
   | 'hp' | 'rest' | 'walk' | 'respawn' | 'armor' | 'shield' | 'xp' | 'fast'
   | 'gold' | 'spoils' | 'tempo' | 'scrolls' | 'keys' | 'scav' | 'ddrop' | 'polish' | 'freeRun'
-  | 'ore' | 'mdmg' | 'veinWalk' | 'swing' | 'rich' | 'geode' | 'forgeOre' | 'forgeGold' | 'dblOre' | 'gemFloor' | 'pcrit' | 'wall' | 'gemFind';
+  | 'ore' | 'mdmg' | 'veinWalk' | 'swing' | 'rich' | 'geode' | 'forgeOre' | 'forgeGold' | 'dblOre' | 'gemFloor' | 'pcrit' | 'wall' | 'gemFind'
+  // Atlas: tillæg til chancen for, at en Booster Pack dropper (kun talenter giver det).
+  | 'pack';
 export const CARD_STATS: readonly CardStat[] = [
   'dmg', 'aspd', 'crit', 'critDmg', 'pierce', 'boss', 'cdr', 'ap', 'hp', 'rest', 'walk', 'respawn', 'armor', 'shield', 'xp', 'fast',
   'gold', 'spoils', 'tempo', 'scrolls', 'keys', 'scav', 'ddrop', 'polish', 'freeRun',
   'ore', 'mdmg', 'veinWalk', 'swing', 'rich', 'geode', 'forgeOre', 'forgeGold', 'dblOre', 'gemFloor', 'pcrit', 'wall', 'gemFind',
+  'pack',
 ];
 /** En effekt: `base` på Lv 1 og `per` mere for hvert level derover. */
 export interface CardFx { stat: CardStat; base: number; per: number }
@@ -1571,3 +1604,223 @@ export const CARDS = {
     mine: [8.3, 14.6, 17.7],
   } as { mobs?: number[]; boss?: number[]; zd?: Partial<Record<ZdId, [number, number, number]>>; mine?: number[]; gold?: number },
 };
+
+// ---------- Atlas ----------
+// Jacobs plan med Gemini 4. dec. 2026 (docs/gemini-brainstorm.md, afsnit 14): World Map = Talent Tree. World 1 er én graf af noder på et kort med tåge.
+// Hver node er en kamp, som ved sejr bliver et permanent talent: en lille node er et 10/10 run (Lv 1 til 5), en Notable et 20/20 run (Lv 1 til 10),
+// og en Landmark er en 1v1-kamp mod en boss eller en vogter, som åbner et system. En erobret node står på 1/4 (en Notable 1/3 eller 1/4),
+// og resten købes for Gold. Booster Packs købes ikke længere: de dropper (ATLAS.packs) og lægges på lager.
+// `on` er kontakten: spillet har den slukket, til tallene er målt og godkendt, og simulatoren tænder den (setAtlas i runs.ts).
+// Modellen bygger oven på Cards & Booster Packs og 20-mobs runs. Reglerne ligger i atlas.ts, og kampens del i combat.ts.
+export type AtlasSize = 'small' | 'notable' | 'landmark';
+/** Det, en Landmark-node åbner: Cards, Mining, Hero 2, et slot mere i decket eller til abilities, eller en Dungeon. */
+export type AtlasOpens = 'cards' | 'mine' | 'hero2' | 'deck' | 'slot' | ZdId;
+export interface AtlasNode {
+  id: string; name: string; size: AtlasSize;
+  /** Båndet: 1 er inderst (før Meadow Brute), 2 mellem Meadow Brute og Elder Treant, 3 mellem Elder Treant og Cave Wyrm, og 4 er randen før The Warden. */
+  band: number;
+  /** Nodens plads på kortet (ca. 100 px pr. enhed, centrum i 0,0, nord er negativ y). */
+  x: number; y: number;
+  /** Det tidspunkt (minutter inde i spillet), noden er lagt efter: dens power og priser læses af ATLAS' kurver. `adj` flytter power for den ene node. */
+  at: number;
+  adj?: number;
+  /** Fjenden: figuren, zonen (baggrunden og den Dungeon, hvis samling giver flere Keys) og egenskaberne. */
+  look: string; zone: string; props: EnemyProps;
+  /** Små noder og Notables: det gear, noden dropper, og talentet (det, hvert trin giver, og hvor mange trin det har). */
+  drop?: { slot: SlotId; tier: number };
+  talent?: { fx: [CardStat, number][]; max: number };
+  /** Landmarks: zonens boss eller The Warden (dens id), eller en vogter med sit eget navn, og det, sejren åbner. `label` er det ene ord på kortet. */
+  boss?: string;
+  guard?: string;
+  opens?: AtlasOpens;
+  label?: string;
+  /** Hvor mange møder nodens mob står på hvert level (ellers RUNS.per: 2), og hvad dens XP ganges med, til noden er erobret. Kun startnoden har sine egne tal: den er blød, så den første erobring kommer hurtigt. */
+  per?: number;
+  xp?: number;
+}
+const sm = (id: string, name: string, band: number, x: number, y: number, at: number, look: string, zone: string, props: EnemyProps, slot: SlotId, tier: number, stat: CardStat, value: number): AtlasNode =>
+  ({ id, name, size: 'small', band, x, y, at, look, zone, props, drop: { slot, tier }, talent: { fx: [[stat, value]], max: 4 } });
+const nt = (id: string, name: string, band: number, x: number, y: number, at: number, look: string, zone: string, props: EnemyProps, slot: SlotId, tier: number, fx: [CardStat, number][], max = 3): AtlasNode =>
+  ({ id, name, size: 'notable', band, x, y, at, look, zone, props, drop: { slot, tier }, talent: { fx, max } });
+const lm = (id: string, name: string, band: number, x: number, y: number, at: number, look: string, zone: string, props: EnemyProps, label: string, o: { boss?: string; guard?: string; opens?: AtlasOpens; adj?: number }): AtlasNode =>
+  ({ id, name, size: 'landmark', band, x, y, at, look, zone, props, label, ...o });
+/**
+ * World 1's Atlas: 71 noder (42 små, 14 Notables og 15 Landmarks). Kortet er en spiral: fra Slime Glade i centrum mod nord til Meadow Brute,
+ * derfra rundt om centrum ad en østlig og en vestlig arm til Elder Treant i syd, igen rundt ad to arme til Cave Wyrm i nord, og ud til The Warden.
+ * Bosserne er portene mellem båndene. Inde i et bånd er talenter, gear og egenskaber blandet, så en mur på den ene arm har sit svar på den anden.
+ * Navne, pladser og tal er pladsholdere.
+ */
+export const ATLAS_NODES: readonly AtlasNode[] = [
+  // ----- Bånd 1: omkring Slime Glade -----
+  // Startnoden er blød: dens Slimes stiger kun et level midtvejs (Lv 1 og 2) og giver tredobbelt XP, til noden er erobret, så den første erobring kommer efter 2 til 3 minutter.
+  // Minut 0 er uændret: det første kill giver et T1 Weapon, og helten falder på 2/10.
+  { ...sm('glade', 'Slime Glade', 1, 0, 0, 0, 'slime', 'meadow', {}, 'weapon', 1, 'dmg', 0.03), per: 5, xp: 3 },
+  sm('brook', 'Mossy Brook', 1, 1.2, -0.2, 8, 'slime', 'meadow', {}, 'amulet', 1, 'gold', 0.04),
+  sm('wolfrun', 'Wolf Run', 1, 0.2, -1.2, 10, 'wolf', 'meadow', {}, 'armor', 1, 'hp', 0.03),
+  sm('hollow', 'Dewy Hollow', 1, -0.2, 1.2, 14, 'slime', 'meadow', {}, 'armor', 1, 'rest', 0.01),
+  sm('glen', 'Quiet Glen', 1, -1.2, 0.1, 16, 'wolf', 'meadow', {}, 'weapon', 1, 'aspd', 0.02),
+  sm('sunny', 'Sunny Meadow', 1, 2.2, -0.9, 12, 'wolf', 'meadow', {}, 'weapon', 1, 'xp', 0.03),
+  sm('wolfden', 'Wolf Den', 1, -2.2, -0.6, 18, 'wolf', 'meadow', {}, 'armor', 1, 'crit', 0.01),
+  sm('bramble', 'Bramble Path', 1, 0.6, 2.2, 20, 'boar', 'meadow', { armor: 0.25 }, 'amulet', 1, 'dmg', 0.03),
+  sm('wallow', 'Stony Wallow', 1, -2.2, 0.9, 22, 'boar', 'meadow', { armor: 0.25 }, 'amulet', 1, 'gold', 0.04),
+  sm('mouth', 'Burrow Mouth', 1, -0.8, 2.4, 24, 'wolf', 'meadow', {}, 'armor', 1, 'hp', 0.03),
+  lm('cards', 'Cards & Packs', 1, 3.3, -0.3, 14, 'slime', 'meadow', {}, 'CARDS', { guard: 'The Dealer', opens: 'cards' }),
+  sm('thicket', 'Boar Thicket', 1, 0.7, -2.4, 26, 'boar', 'meadow', { armor: 0.25 }, 'weapon', 1, 'pierce', 0.02),
+  sm('nook', 'Spider Nook', 1, 1.6, 3.1, 28, 'spider', 'meadow', { swift: true }, 'shield', 1, 'armor', 0.05),
+  lm('burrow', 'Mossy Burrow', 1, -0.2, 3.6, 27, 'boar', 'meadow', { armor: 0.25 }, 'MOSSY BURROW', { guard: 'Mossback', opens: 'burrow' }),
+  nt('lodge', "Scout's Lodge", 1, -3.4, 0.2, 30, 'wolf', 'meadow', {}, 'weapon', 1, [['walk', 0.1]]),
+  nt('gilded', 'Gilded Hollow', 1, 3.2, 1.2, 33, 'slime', 'meadow', { regen: 0.02 }, 'amulet', 1, [['spoils', 0.1]]),
+  nt('battlefield', 'Old Battlefield', 1, -0.9, -2.9, 36, 'boar', 'meadow', { armor: 0.3 }, 'armor', 1, [['shield', 0.04]]),
+  lm('brute', 'Meadow Brute', 1, 0, -4.3, 48, 'meadow-boss', 'meadow', {}, 'MEADOW BRUTE', { boss: 'meadow-boss' }),
+  // ----- Bånd 2: to arme fra Meadow Brute (nord) til Elder Treant (syd) -----
+  sm('spiderhollow', 'Spider Hollow', 2, 1.6, -5.3, 54, 'spider', 'forest', { swift: true }, 'shield', 1, 'armor', 0.06),
+  sm('skeletonroad', 'Skeleton Road', 2, -1.6, -5.3, 58, 'crypt-skeleton', 'forest', { armor: 0.3 }, 'armor', 2, 'pierce', 0.03),
+  lm('mine', 'The Deep Mine', 2, 3.5, -5.4, 66, 'golem', 'caves', { armor: 0.3 }, 'DEEP MINE', { guard: 'Mine Overseer', opens: 'mine' }),
+  lm('crypt', 'Sunken Crypt', 2, -3.5, -5.4, 76, 'crypt-boss', 'forest', { armor: 0.3, regen: 0.01 }, 'SUNKEN CRYPT', { guard: 'Crypt Keeper', opens: 'crypt' }),
+  sm('bearwoods', 'Bear Woods', 2, 4.3, -3.6, 80, 'bear', 'forest', {}, 'weapon', 2, 'dmg', 0.04),
+  sm('ghoulmarsh', 'Ghoul Marsh', 2, -4.3, -3.6, 85, 'crypt-ghoul', 'forest', { regen: 0.02 }, 'amulet', 2, 'gold', 0.05),
+  sm('thornglade', 'Thorn Glade', 2, 5.5, -2.2, 90, 'thorn-spriggan', 'forest', { regen: 0.03 }, 'amulet', 2, 'aspd', 0.025),
+  nt('lode', "Miner's Lode", 2, 4.9, -5.8, 95, 'golem', 'caves', { armor: 0.4 }, 'armor', 2, [['ore', 0.06], ['mdmg', 0.06]]),
+  sm('bearridge', 'Bear Ridge', 2, -5.5, -2.2, 100, 'bear', 'forest', {}, 'weapon', 2, 'xp', 0.04),
+  sm('hornetnest', 'Hornet Nest', 2, 5.7, 0.2, 110, 'grove-hornet', 'forest', { swift: true }, 'shield', 2, 'crit', 0.01),
+  sm('webcanyon', 'Web Canyon', 2, -5.7, 0.2, 115, 'spider', 'forest', { swift: true }, 'shield', 2, 'hp', 0.04),
+  sm('treantstand', 'Treant Stand', 2, 5.1, 1.8, 125, 'treant', 'forest', { regen: 0.03 }, 'amulet', 2, 'rest', 0.01),
+  nt('slayer', "Slayer's Rest", 2, 7.0, -1.5, 130, 'bear', 'forest', {}, 'weapon', 2, [['boss', 0.06]], 4),
+  nt('cardsharp', "Card Sharp's Table", 2, -7.0, -1.5, 135, 'wolf', 'forest', {}, 'amulet', 2, [['pack', 0.15]]),
+  lm('deck4', 'Deck Slot 4', 2, -6.8, 1.7, 140, 'forest-boss', 'forest', { regen: 0.01 }, 'DECK 4', { guard: 'Card Shark', opens: 'deck' }),
+  lm('hero2', 'Hero 2', 2, 6.8, 1.7, 150, 'meadow-boss', 'forest', { swift: true }, 'HERO 2', { guard: 'Bandit Chief', opens: 'hero2' }),
+  sm('boarbarrens', 'Boar Barrens', 2, -4.75, 3.3, 150, 'boar', 'forest', { armor: 0.35 }, 'armor', 2, 'dmg', 0.04),
+  sm('oldgrowth', 'Old Growth', 2, 4.75, 3.3, 160, 'bear', 'forest', {}, 'armor', 2, 'hp', 0.04),
+  nt('poacher', "Poacher's Cache", 2, 4.5, 5.4, 185, 'wolf', 'forest', { swift: true }, 'weapon', 2, [['ddrop', 0.04]]),
+  nt('prospector', "Prospector's Vein", 2, -4.5, 5.4, 190, 'golem', 'caves', { armor: 0.4 }, 'armor', 2, [['pcrit', 0.05]]),
+  sm('deepthicket', 'Deep Thicket', 2, 2.6, 5.6, 195, 'treant', 'forest', { regen: 0.03 }, 'weapon', 2, 'dmg', 0.04),
+  sm('rotwood', 'Rotwood', 2, -2.6, 5.6, 200, 'treant', 'forest', { regen: 0.03 }, 'amulet', 2, 'keys', 0.06),
+  lm('elder', 'Elder Treant', 2, 0, 7.0, 225, 'forest-boss', 'forest', {}, 'ELDER TREANT', { boss: 'forest-boss' }),
+  // ----- Bånd 3: to arme fra Elder Treant (syd) til Cave Wyrm (nord) -----
+  sm('batroost', 'Bat Roost', 3, 3.4, 8.3, 250, 'bat', 'caves', { swift: true }, 'shield', 2, 'armor', 0.08),
+  sm('hornetfen', 'Hornet Fen', 3, -3.4, 8.3, 260, 'grove-hornet', 'forest', { swift: true }, 'shield', 2, 'aspd', 0.03),
+  lm('grove', 'Hollow Grove', 3, 6.0, 9.0, 300, 'grove-boss', 'forest', { swift: true, regen: 0.01 }, 'HOLLOW GROVE', { guard: 'Grove Guardian', opens: 'grove' }),
+  sm('golemquarry', 'Golem Quarry', 3, 6.4, 6.2, 320, 'golem', 'caves', { armor: 0.5 }, 'armor', 3, 'hp', 0.05),
+  lm('slot2', 'Ability Slot 2', 3, -6.0, 9.0, 330, 'wraith', 'caves', { armor: 0.4 }, 'ABILITY 2', { guard: 'Spellbinder', opens: 'slot' }),
+  sm('sprigganwilds', 'Spriggan Wilds', 3, -6.4, 6.2, 340, 'thorn-spriggan', 'forest', { regen: 0.03 }, 'amulet', 3, 'rest', 0.015),
+  sm('emberflats', 'Ember Flats', 3, 8.5, 3.1, 390, 'ember-drake', 'caves', { armor: 0.3 }, 'weapon', 3, 'dmg', 0.05),
+  sm('bonefields', 'Bone Fields', 3, -8.5, 3.1, 410, 'crypt-skeleton', 'caves', { armor: 0.4 }, 'armor', 3, 'gold', 0.06),
+  nt('smith', "Smith's Ruin", 3, 10.7, 1.3, 470, 'golem', 'caves', { armor: 0.5 }, 'armor', 3, [['forgeOre', 0.05], ['forgeGold', 0.05]]),
+  nt('arcane', 'Arcane Spire', 3, -10.7, 1.3, 480, 'wraith', 'caves', { swift: true, regen: 0.02 }, 'weapon', 3, [['ap', 0.06]]),
+  sm('wraithhollow', 'Wraith Hollow', 3, 9.0, -0.9, 500, 'wraith', 'caves', { swift: true, regen: 0.03 }, 'weapon', 3, 'crit', 0.015),
+  sm('golempass', 'Golem Pass', 3, -9.0, -0.9, 520, 'golem', 'caves', { armor: 0.5 }, 'weapon', 3, 'critDmg', 0.08),
+  lm('deck5', 'Deck Slot 5', 3, 10.1, -3.7, 560, 'caves-boss', 'caves', { swift: true, enrage: true }, 'DECK 5', { guard: 'High Roller', opens: 'deck' }),
+  sm('sentinelpass', 'Sentinel Pass', 3, 7.2, -5.7, 600, 'vault-sentinel', 'caves', { armor: 0.5 }, 'armor', 3, 'pierce', 0.03),
+  sm('ghoulwarrens', 'Ghoul Warrens', 3, -7.2, -5.7, 620, 'crypt-ghoul', 'caves', { swift: true, regen: 0.02 }, 'amulet', 3, 'xp', 0.05),
+  nt('keymaster', "Keymaster's Vault", 3, -6.5, -8.4, 690, 'vault-sentinel', 'caves', { armor: 0.4 }, 'shield', 3, [['keys', 0.1]]),
+  nt('fasttrack', 'Fast Track', 3, 6.5, -8.4, 710, 'bat', 'caves', { swift: true }, 'shield', 3, [['fast', 2]]),
+  sm('wyrmshadow', "Wyrm's Shadow", 3, 3.6, -8.9, 760, 'ember-drake', 'caves', { armor: 0.4 }, 'weapon', 3, 'dmg', 0.05),
+  sm('blackchasm', 'Black Chasm', 3, -3.6, -8.9, 780, 'wraith', 'caves', { swift: true, regen: 0.03 }, 'shield', 3, 'hp', 0.05),
+  lm('wyrm', 'Cave Wyrm', 3, 0, -10.6, 870, 'caves-boss', 'caves', {}, 'CAVE WYRM', { boss: 'caves-boss' }),
+  // ----- Bånd 4: randen, fra Cave Wyrm ud til The Warden -----
+  sm('vaultapproach', 'Vault Approach', 4, 1.9, -12.0, 900, 'ember-drake', 'caves', { armor: 0.5 }, 'weapon', 4, 'dmg', 0.06),
+  sm('frozenhollow', 'Frozen Hollow', 4, -1.9, -12.0, 905, 'wraith', 'caves', { swift: true, regen: 0.03 }, 'armor', 4, 'hp', 0.06),
+  lm('slot3', 'Ability Slot 3', 4, -4.0, -12.6, 930, 'wraith', 'caves', { regen: 0.01, enrage: true }, 'ABILITY 3', { guard: 'Archmage', opens: 'slot' }),
+  lm('vault', "Wyrm's Vault", 4, 4.0, -12.6, 960, 'vault-boss', 'caves', { armor: 0.5, enrage: true }, "WYRM'S VAULT", { guard: 'Vault Guardian', opens: 'vault' }),
+  sm('wardensgate', "Warden's Gate", 4, 0, -13.3, 975, 'golem', 'caves', { armor: 0.5, regen: 0.02 }, 'amulet', 4, 'pierce', 0.04),
+  nt('executioner', "Executioner's Field", 4, 2.3, -14.2, 1000, 'vault-sentinel', 'caves', { armor: 0.5 }, 'weapon', 4, [['critDmg', 0.15]]),
+  nt('hoard', "Warden's Hoard", 4, -2.3, -14.2, 1010, 'ember-drake', 'caves', { armor: 0.4, swift: true }, 'amulet', 4, [['pack', 0.15]]),
+  sm('sentinelruins', 'Sentinel Ruins', 4, 4.6, -14.6, 1030, 'vault-sentinel', 'caves', { armor: 0.5, swift: true }, 'shield', 4, 'armor', 0.1),
+  sm('ashenreach', 'Ashen Reach', 4, -4.6, -14.6, 1040, 'ember-drake', 'caves', { armor: 0.4 }, 'amulet', 4, 'aspd', 0.03),
+  lm('warden', 'The Warden', 4, 0, -15.6, 1080, 'warden-1', 'caves', {}, 'THE WARDEN', { boss: 'warden-1' }),
+];
+/** Forbindelserne på kortet. En node kan angribes, når en af dens naboer er erobret. */
+export const ATLAS_LINKS: readonly [string, string][] = [
+  ['glade', 'brook'], ['glade', 'wolfrun'], ['glade', 'hollow'], ['glade', 'glen'],
+  ['brook', 'sunny'], ['sunny', 'cards'], ['sunny', 'thicket'], ['wolfrun', 'thicket'], ['thicket', 'brute'],
+  ['wolfrun', 'battlefield'], ['thicket', 'battlefield'], ['battlefield', 'wolfden'], ['glen', 'wolfden'], ['glen', 'wallow'],
+  ['wolfden', 'lodge'], ['wallow', 'lodge'], ['wallow', 'mouth'], ['hollow', 'mouth'], ['hollow', 'bramble'],
+  ['bramble', 'nook'], ['bramble', 'burrow'], ['mouth', 'burrow'], ['brook', 'gilded'], ['nook', 'gilded'],
+  ['brute', 'spiderhollow'], ['brute', 'skeletonroad'],
+  ['spiderhollow', 'mine'], ['spiderhollow', 'bearwoods'], ['mine', 'bearwoods'], ['mine', 'lode'], ['bearwoods', 'thornglade'],
+  ['thornglade', 'slayer'], ['thornglade', 'hornetnest'], ['slayer', 'hornetnest'], ['hornetnest', 'treantstand'], ['treantstand', 'hero2'],
+  ['treantstand', 'oldgrowth'], ['oldgrowth', 'poacher'], ['oldgrowth', 'deepthicket'], ['poacher', 'deepthicket'], ['deepthicket', 'elder'],
+  ['skeletonroad', 'crypt'], ['skeletonroad', 'ghoulmarsh'], ['crypt', 'ghoulmarsh'], ['ghoulmarsh', 'bearridge'], ['bearridge', 'cardsharp'],
+  ['bearridge', 'webcanyon'], ['cardsharp', 'webcanyon'], ['webcanyon', 'deck4'], ['webcanyon', 'boarbarrens'], ['boarbarrens', 'prospector'],
+  ['boarbarrens', 'rotwood'], ['prospector', 'rotwood'], ['rotwood', 'elder'],
+  ['elder', 'batroost'], ['elder', 'hornetfen'],
+  ['batroost', 'grove'], ['batroost', 'golemquarry'], ['golemquarry', 'emberflats'], ['emberflats', 'smith'], ['emberflats', 'wraithhollow'],
+  ['smith', 'wraithhollow'], ['wraithhollow', 'deck5'], ['wraithhollow', 'sentinelpass'], ['sentinelpass', 'fasttrack'], ['sentinelpass', 'wyrmshadow'],
+  ['fasttrack', 'wyrmshadow'], ['wyrmshadow', 'wyrm'],
+  ['hornetfen', 'slot2'], ['hornetfen', 'sprigganwilds'], ['sprigganwilds', 'bonefields'], ['bonefields', 'arcane'], ['bonefields', 'golempass'],
+  ['arcane', 'golempass'], ['golempass', 'ghoulwarrens'], ['ghoulwarrens', 'keymaster'], ['ghoulwarrens', 'blackchasm'], ['keymaster', 'blackchasm'],
+  ['blackchasm', 'wyrm'],
+  ['wyrm', 'vaultapproach'], ['wyrm', 'frozenhollow'], ['vaultapproach', 'vault'], ['frozenhollow', 'slot3'], ['vaultapproach', 'wardensgate'],
+  ['frozenhollow', 'wardensgate'], ['vaultapproach', 'executioner'], ['wardensgate', 'executioner'], ['frozenhollow', 'hoard'], ['wardensgate', 'hoard'],
+  ['executioner', 'sentinelruins'], ['hoard', 'ashenreach'], ['wardensgate', 'warden'],
+];
+/** Hvor en Booster Pack kom fra: et 10/10 clear, et 20/20 clear, et run i en Dungeon eller den første sejr på en Landmark-node. */
+export type PackSource = 'small' | 'notable' | 'dungeon' | 'landmark';
+export const ATLAS = {
+  on: false,
+  /** Startnoden, og møder i et run på en lille node (en Notable har RUNS.len). */
+  start: 'glade',
+  small: 10,
+  /** Rute-køen: så mange noder kan en helt have i kø efter den, den står på. Efter et clear går helten selv videre til den næste. */
+  queue: 3,
+  /** En Notable (20/20) er bedre at farme end en lille node: dens Clear Bonus giver mere Gold og en højere chance for en Key (og packs.notable er højere). */
+  notable: { gold: 1.25, key: 1.5 },
+  /**
+   * Kurverne, nodernes power læses af: [minutter, power] for en lille node, en Notable og en Landmark-nodes vogter (uden egenskaber).
+   * En node er lagt efter det tidspunkt, den skal kunne erobres (`at`), så balancen flyttes her og ikke på 71 noder.
+   * Kurverne er målt med `npm run atlas -- 24 --pace --seeds=12`: det, en helt, der følger kortet, lige kan klare på tidspunktet (medianen af 12 seeds).
+   */
+  curve: {
+    small: [[0, 0], [6, 0.2], [8, 0.54], [10, 1.26], [12, 2.25], [14, 2.59], [16, 3.18], [18, 4.33], [20, 4.56], [22, 4.69], [24, 4.82], [26, 5.45], [28, 5.52], [30, 5.79], [33, 5.93], [36, 6.1], [42, 6.47], [48, 6.59], [54, 6.68], [60, 6.76], [70, 6.84], [80, 7.07], [90, 7.48], [100, 7.82], [110, 8.07], [120, 8.34], [135, 8.6], [150, 8.85], [170, 10.66], [190, 10.98], [210, 11.56], [225, 11.75], [250, 11.87], [280, 12.51], [310, 12.78], [340, 13.59], [380, 14.19], [420, 14.59], [470, 14.73], [520, 14.99], [560, 15.19], [600, 15.45], [660, 15.54], [720, 15.75], [780, 16.22], [840, 16.63], [870, 16.7], [900, 16.73], [930, 17.05], [960, 17.7], [990, 18], [1020, 18.16], [1050, 18.26], [1080, 18.53], [1140, 18.61], [1200, 18.73], [1320, 18.93], [1440, 19.05]],
+    notable: [[0, -1.8], [6, -0.8], [8, -0.39], [10, -0.04], [12, 1.42], [14, 1.76], [16, 2.35], [18, 3.49], [20, 3.72], [22, 3.86], [24, 3.99], [26, 4.57], [28, 4.68], [30, 4.93], [33, 5.07], [36, 5.26], [42, 5.6], [48, 5.72], [54, 5.79], [60, 5.92], [70, 5.99], [80, 6.23], [90, 6.56], [100, 6.82], [110, 7.15], [120, 7.5], [135, 7.77], [150, 8.02], [170, 9.73], [190, 10.13], [210, 10.71], [225, 10.88], [250, 10.97], [280, 11.56], [310, 11.83], [340, 12.7], [380, 13.31], [420, 13.69], [470, 13.88], [520, 14.12], [560, 14.35], [600, 14.57], [660, 14.69], [720, 14.89], [780, 15.37], [840, 15.78], [870, 15.87], [900, 15.9], [930, 16.22], [960, 16.87], [990, 17.14], [1020, 17.29], [1050, 17.4], [1080, 17.65], [1140, 17.77], [1200, 17.88], [1320, 18.07], [1440, 18.2]],
+    landmark: [[0, 0.25], [6, 1.25], [8, 1.49], [10, 1.97], [12, 3.12], [14, 3.46], [16, 4.19], [18, 4.78], [20, 4.94], [22, 5.02], [24, 5.23], [26, 5.77], [28, 5.85], [30, 6.22], [33, 6.61], [36, 6.73], [42, 7.06], [48, 7.25], [54, 7.34], [60, 7.42], [70, 7.54], [80, 7.8], [90, 8.1], [100, 8.5], [110, 8.58], [120, 9.07], [135, 9.32], [150, 9.66], [170, 11.44], [190, 11.82], [210, 12.2], [225, 12.31], [250, 12.58], [280, 13.2], [310, 13.55], [340, 14.09], [380, 14.65], [420, 15.11], [470, 15.23], [520, 15.46], [560, 15.63], [600, 15.92], [660, 16.16], [720, 16.38], [780, 16.67], [840, 17.07], [870, 17.35], [900, 17.66], [930, 17.87], [960, 18.15], [990, 18.62], [1020, 18.82], [1050, 18.91], [1080, 19.09], [1140, 19.33], [1200, 19.42], [1320, 19.82], [1440, 20.07]],
+  } as Record<AtlasSize, [number, number][]>,
+  /**
+   * Den enkelte nodes tillæg til kurven. En node med egenskaber (Armor, Swift, Regen, Enrage) er lagt, så en helt, der har fulgt kortet i nodernes rækkefølge,
+   * lige kan klare den på dens tidspunkt. Mangler helten svaret på egenskaben (Pierce, Armor, tempo), er noden en mur. Målt med `npm run atlas -- --pace`.
+   */
+  adj: {
+    arcane: -0.94, batroost: -0.83, battlefield: -0.33, blackchasm: -1.27, boarbarrens: -0.3, bonefields: -0.54, bramble: -0.34, brute: -0.21,
+    burrow: -0.16, cards: 0.35, crypt: -0.33, deck4: -0.11, deck5: -0.5, deepthicket: -0.12, elder: -0.16, emberflats: -0.41, executioner: -0.01,
+    fasttrack: -0.59, frozenhollow: -0.38, ghoulmarsh: -0.01, ghoulwarrens: -0.82, gilded: -0.3, golempass: -0.52, golemquarry: -0.18, grove: -0.83,
+    hero2: -0.67, hoard: -0.61, hornetfen: -1.02, hornetnest: -1.03, keymaster: 0.07, lode: -0.22, mine: -0.15, nook: -0.84,
+    poacher: -0.77, prospector: -0.17, rotwood: -0.34, sentinelpass: -0.4, sentinelruins: -0.64, skeletonroad: -0.43, slot2: -0.07, slot3: 0.2,
+    smith: -0.52, spiderhollow: -0.8, sprigganwilds: 0.03, thicket: -0.27, thornglade: -0.03, treantstand: -0.11, vault: -0.1, vaultapproach: 0.02,
+    wallow: -0.26, warden: -1.19, wardensgate: -0.32, webcanyon: -0.87, wraithhollow: -0.96, wyrm: -0.1, wyrmshadow: -0.33,
+  } as Record<string, number>,
+  /**
+   * Prisen for et trin: det Gold, spilleren tjener pr. minut på nodens tidspunkt (`rate`, [minutter, Gold pr. minut]), gange de minutter, trinnet koster
+   * (trin 2, 3 og 4). De første trin er billige og det sidste dyrt, og en node fra tidligt i spillet er billig at fylde ud senere.
+   */
+  cost: {
+    rate: [[0, 3], [6, 20], [10, 37], [14, 59], [20, 72], [30, 82], [40, 165], [60, 165], [90, 169], [120, 173], [180, 354], [240, 394], [300, 552], [360, 626], [480, 806], [600, 840], [720, 1053], [840, 1519], [960, 2318], [1080, 2748], [1260, 3320], [1440, 3448]] as [number, number][],
+    minutes: { small: [5, 750, 4000], notable: [20, 900, 4000] } as Record<'small' | 'notable', number[]>,
+    /** Den laveste pris pr. trin, uanset hvor tidligt noden ligger: ellers bliver de tidlige noders sidste trin gratis sent i spillet. */
+    floor: { small: [0, 3000, 300000], notable: [0, 10000, 500000] } as Record<'small' | 'notable', number[]>,
+  },
+  /**
+   * Booster Packs dropper: chancen pr. clear på en lille node og på en Notable og pr. sejr i en Dungeon. Den første sejr på en Landmark-node giver altid én.
+   * `focused` er chancen for, at packen er en Focused Pack fra et tilfældigt åbent sæt (ellers Standard).
+   */
+  packs: { small: 0.0014, notable: 0.012, dungeon: 0.04, focused: 0.25 } as Record<'small' | 'notable' | 'dungeon' | 'focused', number>,
+  /** Scrolls, første gang en vogter falder (zonernes bosser og The Warden giver deres egne, LOOP2.scrolls.boss). */
+  scrolls: 15,
+  /** Fast Track lader højst et run starte denne andel inde (trin 4 af 10 og trin 8 af 20). */
+  fast: 0.4,
+  /** Dungeons' power (første rum, sidste rum, boss) og Mine Bossernes, når Atlas er spillets model. */
+  zd: { burrow: [5.73, 6.73, 7.23], crypt: [6.84, 7.84, 8.34], grove: [12.55, 13.55, 14.05], vault: [16.66, 17.66, 18.16] } as Partial<Record<ZdId, [number, number, number]>>,
+  mine: [8.2, 15.04, 18.8],
+};
+/** Læser en kurve af punkter [x, y] ved x, med rette linjer imellem og flad uden for enderne. */
+export function curveAt(points: readonly [number, number][], x: number): number {
+  if (x <= points[0]![0]) return points[0]![1];
+  for (let i = 1; i < points.length; i++) {
+    const [x1, y1] = points[i]!, [x0, y0] = points[i - 1]!;
+    if (x <= x1) return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+  }
+  return points[points.length - 1]![1];
+}
+/** En nodes power: kurven for dens størrelse på nodens tidspunkt, plus nodens eget tillæg. */
+export const atlasPower = (n: AtlasNode): number => curveAt(ATLAS.curve[n.size], n.at) + (n.adj ?? ATLAS.adj[n.id] ?? 0);
+/** Id'et på den vogter, en Landmark-node har (zonens boss, The Warden eller nodens egen vogter). */
+export const atlasBossId = (n: AtlasNode): string => n.boss ?? 'guard:' + n.id;

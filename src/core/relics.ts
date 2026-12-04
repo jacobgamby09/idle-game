@@ -1,8 +1,9 @@
 // Relics fra Zone Dungeons (Jacobs plan 27. nov. 2026, runde 2: kun i simulatoren, se ZD i data.ts). En Relic er fælles for kontoen og virker altid:
 // den har et level (1 til 5, et genfund løfter den), og hvert level lægger lidt til det, den giver. Her ligger kun, hvad en Relic giver lige nu,
 // så kampen, kisterne og Dungeons kan spørge uden at kende hinanden. Hvor de findes, står i zonedungeon.ts og combat.ts.
+import { atlasOpened } from './atlas';
 import { cardFx, shopLevel } from './cards';
-import { LOOP2, RUNS, ZD, keystoneDef, mobBefore, mobDef, relicDef, rollValue, shopStep, zdDef, type KeystoneId, type RelicId, type ZdDef, type ZdId } from './data';
+import { ATLAS, LOOP2, RUNS, ZD, keystoneDef, mobBefore, mobDef, relicDef, rollValue, shopStep, zdDef, type KeystoneId, type RelicId, type ZdDef, type ZdId } from './data';
 import { rand } from './rng';
 import type { GameState } from './state';
 
@@ -42,6 +43,8 @@ export function keepRoll(s: GameState, id: RelicId | KeystoneId, q: number, had:
 /** Om en Dungeon er åben: zonens boss er faldet, eller (intro-dungeonen i Core Loop 2.0) dens mob er åben. */
 export function zdOpenFor(s: GameState, d: ZdDef): boolean {
   if (!ZD.on) return false;
+  // Atlas: en Dungeon åbner, når dens Landmark-node er erobret.
+  if (ATLAS.on) return atlasOpened(s, d.id) > 0;
   if (d.mob) {
     if (!LOOP2.on) return false;
     const m = mobDef(d.mob), prev = mobBefore(d.mob);

@@ -1,6 +1,7 @@
 <script lang="ts">
   // Cards & Booster Packs (version 75, strammet op i version 76): skærmen, der afløser Gold-shoppen. Tre faner:
-  //  - Packs: de Booster Packs, der kan købes for Gold (det første køb er Starter Pack). Et køb åbner packen på hele skærmen (cards/PackOpening.svelte).
+  //  - Packs: lageret af Booster Packs (siden version 84, Atlas): packs dropper, mens man spiller, og ligger her pr. slags, til man selv åbner dem.
+  //    Open åbner packen på hele skærmen (cards/PackOpening.svelte). Før Atlas blev de købt for Gold (den udgave ligger stadig i koden).
   //  - Deck: kontoens deck med sine slots og de tre gemte decks, som bliver stående øverst, mens man scroller, og under dem de kort, man ejer.
   //    Et tryk på et kort sætter det i eller tager det ud, og et tryk på et slot (eller på kortets "i") åbner kortets ark.
   //  - Collection: de fire sæt med sættets bonus og alle kort, også dem, der mangler (som mørke silhuetter). Et tryk på et kort åbner dets ark.
@@ -10,7 +11,7 @@
   // de passive fra alle ejede kort som en linje øverst på Collection, og det hele i arket Total Card Bonuses (cards/BonusSheet.svelte),
   // som åbnes fra knappen Bonuses i hovedet og fra linjen på Collection.
   import {
-    BOSSES, CARDS, CARD_LIST, CARD_SETS, PACKS, canBuyPack, canUpgradeCard, cardBreakdown, cardDef, cardLevel, cardsOwned, cardsReady, deck, fxList, deckLocked, deckSlots, fmt,
+    ATLAS, atlasNode, canOpenPack, packsStored, BOSSES, CARDS, CARD_LIST, CARD_SETS, PACKS, canBuyPack, canUpgradeCard, cardBreakdown, cardDef, cardLevel, cardsOwned, cardsReady, deck, fxList, deckLocked, deckSlots, fmt,
     packOpen, packPrice, setBonus, setDeckPreset, setOpen, setOwned, setTier, zdDef,
     type CardId, type CardSetDef, type PackId,
   } from '../core/index';
@@ -32,7 +33,11 @@
   /** Packs i butikken: først kun Starter Pack, og derefter Standard og de fire sæts egne (dem, der ikke er åbne endnu, står med deres krav). */
   const shelf = $derived<PackId[]>(started ? PACKS.filter(p => p !== 'starter') : ['starter']);
   /** Det, der åbner et sæt (og dets pack). */
-  const gate = (d: CardSetDef): string => ('dungeon' in d.opens ? zdDef(d.opens.dungeon).name : 'boss' in d.opens ? BOSSES[d.opens.boss]!.name : '');
+  // Atlas: Mining-sættet åbner med minen (The Deep Mine), ikke med en boss.
+  const gate = (d: CardSetDef): string => ('dungeon' in d.opens ? zdDef(d.opens.dungeon).name : 'boss' in d.opens ? (ATLAS.on ? atlasNode('mine').name : BOSSES[d.opens.boss]!.name) : '');
+  /** Atlas: lageret. Starter Pack står der kun, mens den venter, og derefter Standard og de fire sæts egne. */
+  const stock = $derived(packsStored(game));
+  const stockShelf = $derived<PackId[]>([...(game.cards.stock.starter > 0 ? ['starter' as PackId] : []), ...PACKS.filter(p => p !== 'starter')]);
   const setOf = (p: PackId): CardSetDef | undefined => CARD_SETS.find(d => d.id === p);
   const odds = (p: PackId): readonly number[] => (p === 'standard' ? CARDS.odds.standard : CARDS.odds.focused);
   const pct = (v: number): string => `${+(v * 100).toFixed(1)}%`;
@@ -60,7 +65,8 @@
   function preset(i: number) {
     if (setDeckPreset(game, i)) save();
   }
-  const bossFor = (i: number): string => BOSSES[CARDS.deck.bosses[i - CARDS.deck.base] ?? 0]!.name;
+  // Atlas: deckets fjerde og femte slot åbner på deres egne Landmark-noder.
+  const bossFor = (i: number): string => (ATLAS.on ? `Deck Slot ${i + 1}` : BOSSES[CARDS.deck.bosses[i - CARDS.deck.base] ?? 0]!.name);
   const deckSize = CARDS.deck.base + CARDS.deck.bosses.length;
   /** Hvor mange af sættets kort der står på mindst `lv`. */
   const atLevel = (set: CardSetDef, lv: number): number => CARD_LIST.filter(d => d.set === set.id && cardLevel(game, d.id) >= lv).length;
@@ -95,7 +101,38 @@
     {/each}
   </div>
 
-  {#if ui.cards.tab === 'packs'}
+  {#if ui.cards.tab === 'packs' && ATLAS.on}
+    <!-- Lageret: uåbnede packs pr. slags. Starter Pack åbnes først. En slags uden packs står dæmpet, og et sæt, der ikke er åbent, med sit krav. -->
+    <div class="stock"><b>{stock}</b> unopened<span>{game.cards.found} found</span></div>
+    {#if pity}<div class="pity"><i></i>Next pack holds a Rare or better</div>{/if}
+    {#each stockShelf as p (p)}
+      {@const set = setOf(p)}
+      {@const n = game.cards.stock[p]}
+      {@const can = canOpenPack(game, p)}
+      {#if !set || setOpen(game, set.id)}
+        <section class="card soft pack" class:can class:none={n === 0}>
+          <span class="pwrap"><img class="pimg" src={PACK_ART[p]} alt="" />{#if n > 0}<i class="cnt" aria-label="{n} in storage">×{n}</i>{/if}</span>
+          <div class="pbody">
+            <b>{PACK_NAME[p]}</b>
+            {#if p === 'starter'}
+              <span class="what">{CARDS.starter.cards.map(id => cardDef(id).name).join(' · ')}</span>
+            {:else}
+              <span class="what">{CARDS.size} cards · {set ? `${set.name} only` : 'all open sets'}</span>
+              <span class="odds" aria-label="Odds per card">
+                {#each odds(p) as o, i (i)}<span style:color={CARD_COLOR[i]}>{pct(o)}</span>{/each}
+              </span>
+            {/if}
+          </div>
+          <button type="button" class="btn sm buy open" class:primary={can} disabled={!can} aria-label="Open {PACK_NAME[p]}" onclick={() => openPack(p)}>Open</button>
+        </section>
+      {:else}
+        <section class="card dashed pack shut">
+          <img class="pimg" src={PACK_ART[p]} alt="" />
+          <div class="pbody"><b>{PACK_NAME[p]}</b><span class="what"><Icon name="lock" size={12} /> {gate(set)}</span></div>
+        </section>
+      {/if}
+    {/each}
+  {:else if ui.cards.tab === 'packs'}
     {#if pity}<div class="pity"><i></i>Next pack holds a Rare or better</div>{/if}
     {#each shelf as p (p)}
       {@const set = setOf(p)}
@@ -279,6 +316,15 @@
   .buy:not(.primary) { border-color: var(--rule); color: var(--muted); opacity: 1; }
   .buy.primary { background: var(--gold); border-color: var(--gold); color: #181330; }
   .shut .pimg { filter: grayscale(1) brightness(.6); opacity: .7; }
+  /* Lageret (Atlas): antallet står på packen, og en slags uden packs er dæmpet. */
+  .stock { display: flex; align-items: baseline; gap: 6px; font: 600 12px var(--f-mono); color: var(--muted); }
+  .stock b { font: 700 18px var(--f-mono); color: var(--gold); font-variant-numeric: tabular-nums; }
+  .stock span { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .pwrap { position: relative; display: block; }
+  .cnt { position: absolute; right: -8px; bottom: -4px; min-width: 24px; padding: 2px 5px; border-radius: 999px; background: var(--gold); color: #181330; font: 700 11px/1.2 var(--f-mono); font-style: normal; text-align: center; font-variant-numeric: tabular-nums; border: 2px solid var(--surface); }
+  .pack.none .pimg { filter: grayscale(.85) brightness(.7); opacity: .6; }
+  .pack.none b { color: var(--muted); }
+  .buy.open { min-width: 68px; }
   .shut b { color: var(--muted); }
 
   /* Deck */

@@ -67,6 +67,8 @@ export const MASTERY: readonly MasteryDef[] = [
 ];
 
 const BY_ID = new Map(MASTERY.map(d => [d.id, d]));
+/** Om der findes et trofæ med dette id (Atlas: en node kan låne en figur, der ikke har sit eget trofæ). */
+export const hasMastery = (id: string): boolean => BY_ID.has(id);
 export function masteryDef(id: string): MasteryDef {
   const d = BY_ID.get(id);
   if (!d) throw new Error('Unknown mastery: ' + id);

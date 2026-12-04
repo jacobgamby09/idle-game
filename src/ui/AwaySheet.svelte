@@ -2,9 +2,10 @@
   // "While you were away": oversigten over, hvad heltene nåede, mens spillet var lukket eller skjult.
   // Den vises efter mindst fem minutters fravær og ligger over skærmen, til den lukkes.
   // Linjerne med det nye er links: et tryk lukker oversigten og åbner skærmen, hvor det bor (i stedet for et unlock-kort pr. linje).
-  import { CARDS, KEYSTONES, LOOP2, ORES, RUNS, RARITIES, RELICS, SHARDS, ZDUNGEONS, bossDef, fmt, masteryDef, mobDef, mountDef, offlineCap, zoneDef, type OfflineReport } from '../core/index';
+  import { ATLAS, atlasNode, CARDS, KEYSTONES, LOOP2, ORES, RUNS, RARITIES, RELICS, SHARDS, ZDUNGEONS, bossDef, fmt, masteryDef, mobDef, mountDef, offlineCap, zoneDef, type OfflineReport } from '../core/index';
   import { freshScreen, game, go } from './game.svelte';
   import Icon from './Icon.svelte';
+  import { PACK_NAME } from './cards/open';
   import { RARITY_COLOR, duration, itemName, masteryTierName, rollPct, slotDef, tierClass } from './labels';
   import { TITLES, type Screen } from './screens';
 
@@ -28,7 +29,9 @@
     ...report.mounts.map(m => ({ kind: 'trophy', label: m.from ? 'Mount' : 'Mount found', text: m.from ? `${mountDef(m.id).name} · Lv ${m.from} → ${m.to}` : mountDef(m.id).name + (m.to > 1 ? ` · Lv ${m.to}` : ''), to: 'mounts' as const })),
     // Kisterne har deres eget felt herover. Den første åbner skærmen Chests (som står under Unlocked) og Treasure i shoppen.
     ...(report.firstChest && !CARDS.on ? [{ kind: 'trophy', label: 'First chest', text: 'Treasure unlocked in the Shop', to: 'shop' as const }] : []),
-    ...report.bosses.map(id => ({ kind: 'boss', label: 'Defeated', text: bossDef(id).name, to: 'zones' as const })),
+    // Atlas: en Landmark-node, der blev erobret imens (kun hvis et forsøg var i gang, da spilleren gik). De små noder står i feltet Atlas herover.
+    ...report.atlas.conquered.filter(id => atlasNode(id).size === 'landmark').map(id => ({ kind: 'boss', label: 'Conquered', text: atlasNode(id).name, to: 'atlas' as const })),
+    ...(ATLAS.on ? [] : report.bosses).map(id => ({ kind: 'boss', label: 'Defeated', text: bossDef(id).name, to: 'zones' as const })),
     // 20-mobs runs: en mob, der blev klaret 20/20 for første gang (den næste mob, den åbnede, står på sin egen linje).
     ...report.runs.first.map(id => ({ kind: 'best', label: 'Cleared', text: `${mobDef(id).name} ${RUNS.len}/${RUNS.len}`, to: 'zones' as const })),
     ...report.mobs.map(id => ({ kind: 'new', label: 'New mob', text: `${mobDef(id).name} · ${zoneDef(mobDef(id).zone).name}`, to: 'zones' as const })),
@@ -47,11 +50,24 @@
     // Kisterne ligger på lageret med deres rarity, før noget er åbnet. Det, der ikke var plads til, blev til et dryp af Chest XP.
     const stored = report.chestsBy.map((n, i) => ({ text: `${n} ${RARITIES[i]!.name}`, color: RARITY_COLOR[i] as string, n })).filter(x => x.n > 0);
     const shards = SHARDS.map(d => [report.shards[d.id], d.name] as [number, string]), shardsTotal = shards.reduce((n, x) => n + x[0], 0);
+    // Atlas: noder erobret imens (i den rækkefølge, de faldt på kortet), rute-køens skift pr. helt, og Booster Packs, der ligger på lageret.
+    const few = (names: string[], n = 3): string => names.slice(0, n).join(' · ') + (names.length > n ? ` · +${names.length - n} more` : '');
+    const got = report.atlas.conquered, moved = report.atlas.route.reduce((n, q) => n + q.moved, 0), packs = report.atlas.packs.reduce((n, p) => n + p.n, 0);
+    const atlas: Find[] = [
+      ...(got.length > 0 ? [{ kind: 'atlas', label: 'Atlas', main: `+${got.length} ${got.length === 1 ? 'node' : 'nodes'}`, sub: few(got.map(id => atlasNode(id).name)), to: 'atlas' as Screen }] : []),
+      ...(moved > 0 ? [{
+        kind: 'route', label: 'Route Queue', main: `${moved} ${moved === 1 ? 'move' : 'moves'}`,
+        sub: report.atlas.route.map(q => `${game.heroes.find(h => h.id === q.hero)?.name ?? 'Hero'} ${q.moved}${q.left ? ` · ${q.left} left` : ' · done'}`).join(' · '), to: 'atlas' as Screen,
+      }] : []),
+      ...(packs > 0 ? [{ kind: 'pack', label: 'Booster Packs', main: '+' + fmt(packs), sub: parts(report.atlas.packs.map(p => [p.n, PACK_NAME[p.pack].replace(' Pack', '')] as [number, string])), to: 'cards' as Screen }] : []),
+    ];
     const list: Find[] = [
+      ...atlas,
       ...(sc.total > 0 ? [{ kind: 'scroll', label: 'Scrolls', main: '+' + fmt(sc.total), sub: parts([[sc.elite, 'Elites'], [sc.chest, 'Chests'], [sc.dungeon, 'Dungeons'], [sc.guard, 'The Spire'], [sc.boss, 'Bosses'], [sc.zone, 'Zones']]), to: 'abilities' as Screen }] : []),
       // 20-mobs runs: runs klaret 20/20 imens, pr. mob.
       ...(report.runs.clears > 0 ? [{
-        kind: 'clear', label: `${RUNS.len}/${RUNS.len} clears`, main: fmt(report.runs.clears), sub: parts(report.runs.by.map(x => [x.n, mobDef(x.mob).name] as [number, string])), to: 'zones' as Screen,
+        kind: 'clear', label: ATLAS.on ? 'Clears' : `${RUNS.len}/${RUNS.len} clears`, main: fmt(report.runs.clears),
+        sub: parts([...report.runs.by].sort((a, b) => b.n - a.n).slice(0, ATLAS.on ? 3 : 99).map(x => [x.n, mobDef(x.mob).name] as [number, string])), to: 'zones' as Screen,
       }] : []),
       // Mini-milestones (5/20, 10/20 og 15/20), der blev nået for første gang imens.
       ...(report.runs.milestones > 0 ? [{ kind: 'clear', label: 'Milestones', main: fmt(report.runs.milestones), sub: 'Gold and a gear drop each', to: 'zones' as Screen }] : []),
@@ -193,6 +209,11 @@
   .find.golden span { color: var(--gold); }
   .find.golden small { color: var(--gold); }
   .find.chest span, .find.shard span { color: var(--accent); }
+  .find.atlas { border-color: var(--hero); }
+  .find.atlas span, .find.atlas b { color: var(--hero); }
+  .find.route span { color: var(--accent); }
+  .find.pack { border-color: var(--gold); }
+  .find.pack span, .find.pack b { color: var(--gold); }
   .find small em { font-style: normal; }
   .heroes { display: flex; flex-direction: column; }
   .hero { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-top: 1px solid var(--rule); font: 600 12px var(--f-mono); font-variant-numeric: tabular-nums; }

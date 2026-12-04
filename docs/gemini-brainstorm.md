@@ -493,3 +493,44 @@ Giver følelsen af klasser og specialiserede builds, men fungerer som **frit ski
    * *Gold Pouch* (C), *Quick Study* (C), *Clear Spoils* (R), *Dungeon Greed* (R), *Scroll Scavenger* (E), *Relic Polish* (L).
 4. **Mining Set** *(åbner efter `Meadow Brute` — Set Bonus: `+20 %` Gem Find)*:
    * *Ore Cart* (C), *Heavy Pick* (C), *Miner's Stride* (R), *Vein Radar* (R), *Forge Craft* (E), *Motherlode* (L).
+
+## 14. World Map = Talent Tree ("Atlas") & Booster Packs som Drops (4. dec. 2026)
+
+*Besluttet efter gennemspil af v75–v79: Cards & Booster Packs er super sjove, men holder ikke som primær Gold-motor på tværs af flere Worlds (for mange kort + umulig pack-prisbalancering). Vi løfter spillet til dets sande signatur-idé: **World Map = Talent Tree (`Atlas`)**, hvor hver node på et stort, tågedækket stjernekort er en kamp, der ved sejr bliver et permanent talent (som kan opgraderes `1/4 → 4/4` med Gold!) — og **Booster Packs** skifter til sjældne, helt random drops!*
+
+### A. Kerne-arkitektur for `Atlas` (erstatter `Zones` i `Modes`-menuen)
+* **~65–70 noder i World 1 Atlas** på et panorerbart og zoombart mørkt kort med **Fog of War**:
+  * **Nabo-noder** til erobrede noder er synlige og klar til kamp (rød kant).
+  * **Fjerne noder** ligger i tåge, mens store **Landmark-noder** gløder som fyrtårne ude i horisonten, så man kan planlægge sin ekspedition!
+  * **Blandet og spredt opbygning (IKKE 4 stive ensfarvede kvadranter):** Fjender, traits (`Armor`, `Swift`, `Regen`, `Enrage`), gear-drops og talent-bonuser er blandet organisk ud over kortet med krydsforbindelser, så man aldrig ved hvad der venter bag næste tågeslør — men møder naturlige taktiske mure (fx en hård Armor- eller Regen-node), der opmuntrer til at udforske en anden sti for at finde `Pierce`, `Hero Armor`, `Speed` eller nyt Gear!
+* **3 node-størrelser (konstant fremdrift + store milepæle):**
+  1. **Små talent-noder (~45 stk.):** **`10/10`** run (Lv 1–5, hurtige, sprøde erobringer!). Ved sejr erobres noden på **`1/4`** og kan opgraderes til **`4/4`** med **Gold** direkte på kortet.
+  2. **Mellemstore Notable-noder (~15 stk.):** **`20/20`** run (Lv 1–10 — større power-spikes og specielle nøgle-talenter som `Vanguard Shield`, `Double Drop`, `Boss Slayer`, `Forge Discount`, `Fast Track`, `+Pack Drop Chance`, `+Ability Power` m.fl. Kan opgraderes **`1/3` eller `1/4`** med Gold).
+  3. **Store Landmark / Boss-noder (~10–12 stk.):** **1v1 Bosser & System-unlocks** — lyser som gyldne fyrtårne ude i tågen (*Cards & Packs*, *Mossy Burrow / Abilities*, *Meadow Brute*, *The Deep Mine*, *Sunken Crypt*, *Copper Crusher / Hero 2*, *Deck Slots 4 & 5*, *Elder Treant*, *Hollow Grove*, *Ability Slots 2 & 3*, *Iron Colossus*, *Cave Wyrm*, *Wyrm's Vault*, og helt ude i udkanten: **`THE WARDEN`**!).
+* **Erobr i kamp → Opgradér med Gold (`1/4 → 4/4`):**
+  * Gold bruges nu udelukkende på at **opgradere erobrede Atlas-noder** + **The Forge** (ingen Gold Shop og ingen Pack-køb for Gold!).
+  * Enhver erobret node kan stadig **AFK-farmes** af Aric/Bryn (for dens Gear-slot, Gold, XP, Keys og random Booster Pack-drops).
+* **Ultrakompakt kort-UI (nul tekst-rod på kortet!):**
+  * Inde i hver node: **Bonus-ikonet** (⚔️ Damage, ❤️ Health, 🛡️ Armor, 🗡️ Pierce, ⚡ Speed, 🪙 Gold, ⛏️ Mining, 🃏 Pack, 🗝️ Dungeon, 👑 Boss).
+  * Under noden: kun **`1/4`** (guld `4/4` ved max) eller **`7/20`** på aktive frontier-noder — kun store Landmarks har et kort 1-ords navn (`MINING`, `CARDS`, `HERO 2`, `WARDEN`).
+  * Alle detaljer (fjende-sprite, traits, gear-drop, fuld talent-tekst, `Upgrade med Gold` og `Send Aric/Bryn`) vises i et rent **Bottom Sheet** ved klik på noden.
+
+### B. Booster Packs & Cards som sjældne random drops (beholder alle 34 Batch 6A/6B assets!)
+* **Låses op via en tidlig Landmark-node på Atlas** (fx 2–3 noder fra centrum, ~10–15 min inde): første sejr åbner `Cards`-skærmen og giver **1 gratis Starter Pack** (3 grundkort + 3 Account Deck-slots).
+* **Helt random drops overalt (ikke låst til specifikke noder!) — skaleret med node-størrelse:**
+  * **Lille node (`10/10` Clear):** lav chance (fx **`~0,6 %`**).
+  * **Notable-node (`20/20` Clear):** ca. 3× højere chance (fx **`~1,8 %`**).
+  * **Dungeon Clear:** forhøjet chance (fx **`~10–15 %`**).
+  * **Første sejr på store Boss/Landmark-noder:** **`100 %`** garanteret 1 Booster Pack!
+  * Dropper typisk en **Standard Pack** (eller med lille chance en af de åbne **Focused Packs** — fx 75 % Standard / 25 % random åben Focused Pack!).
+* **Pack-lager på `Cards → Packs`:** Fundne pakker lægges på lager (med antal-badge på `Cards` i menuen) og åbnes manuelt med vores eksisterende juicy Pack Opening-animation! Alt vedr. de 24 kort, Passiv/Aktiv Deck, manuel `Upgrade` og Set Bonuses forbliver 100 % intakt!
+
+### C. Godkendte sim-valg & Valgt Visuel Stil: `#1 · Astral Constellation` (4. dec. 2026)
+*Efter 71-noders Atlas sim-rapporten (18 t 40 til The Warden, 46 packs, 46 % af node-trin købt, 22 sti-skift pr. gennemspil):*
+
+1. **Valgt visuel stil:** **`#1 · Astral Constellation`** — dybt midnats-indigo stjernefelt (`#0c0b19`), bløde nebula-skær, fine koncentriske astrolabium-ringe omkring de 4 bånd, blinkende stjerner, lysende mint energitråde på erobrede stier, cirkulære små/Notable-noder, roterede gyldne diamant-Landmarks (`◇`) ude i tågen, og kun **Bonus-ikon + `1/4` / `4/4` / `6/10`** (samt korte navne på Landmarks) direkte på kortet.
+2. **Sim-justeringer godkendt til byg:**
+   * **Rute-kø (op til 3 noder i kø pr. helt):** Bygges direkte ind i kernen og Atlas-UI'et (kører også offline!), så 30-min besøg lander omkring ~24 t i stedet for ~32 t.
+   * **Pack-chancer:** Behold det lave, spændende ~46 packs / 24 t niveau (0–2 Legendaries) — men giv erobrede **Notables (`20/20`)** en tydelig AFK-farmbonus (fx `~1,2–1,5 %` Booster Pack-chance + ekstra Clear Bonus Gold/Key-chance), så de er værd at farme.
+   * **Hurtigere `Slime Glade` (~2–3 min i stedet for 6,5 min):** Bevar minut 0-hooket (1. kill → T1 Weapon → dør på `2/10`), men gør første erobring hurtigere, så man allerede efter 2–3 min åbner 4 stier og laver sit første Gold-køb (`2/4`).
+   * **`Hero 2` som eget Landmark på østarmen** (`~2 t 28`) og **T6 slut-gear** godkendt.

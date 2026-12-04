@@ -79,7 +79,7 @@ describe('åbningen', () => {
 
 describe('et run', () => {
   it('mobben stiger et level for hvert andet møde, med mere liv, skade, Gold og XP', () => {
-    expect([1, 2, 3, 4, 19, 20].map(runLevel)).toEqual([1, 1, 2, 2, 10, 10]);
+    expect([1, 2, 3, 4, 19, 20].map(k => runLevel(k))).toEqual([1, 1, 2, 2, 10, 10]);
     expect(runHp(10) / runHp(1)).toBeCloseTo(RUNS.hp ** 9, 6);
     expect(runDmg(10) / runDmg(1)).toBeCloseTo(RUNS.dmg ** 9, 6);
     const { s } = strong();

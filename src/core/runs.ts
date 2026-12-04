@@ -4,7 +4,11 @@
 // Selve runnet ligger i kampen (combat.ts: onKill og zoneClear), det, der er åbent, i zones.ts, og Gold Shop 2.0 i shop.ts.
 import { loadout, plunderGold, rushWalk, windHeal } from './ability';
 import { estimate } from './combat';
-import { ABILITY, BOSSES, BURROW, CARDS, CHARM, DEPTHS, HERO_BASE, LOOP2, RELICS, RUNS, SKILLS, TEMPO, ZONES, mobDef, resetMineBosses, runLevel, runReward, type RelicDef, type SkillDef } from './data';
+import {
+  ABILITY, ATLAS, ATLAS_NODES, BOSSES, BURROW, CARDS, CHARM, DEPTHS, HERO_BASE, LOOP2, RELICS, RUNS, SKILLS, TEMPO, ZONES,
+  atlasBossId, atlasPower, makeBoss, makeMob, mobDef, registerFoes, resetMineBosses, runLen, runLevel, runReward, unregisterFoes,
+  type BossDef, type MobDef, type RelicDef, type SkillDef,
+} from './data';
 import { heroStats, type HeroStats } from './hero';
 import { setLoop2 } from './loop2';
 import { masteryBonus } from './mastery';
@@ -54,7 +58,8 @@ export function setRuns(on: boolean): void {
   // En boss står RUNS.boss over zonens sidste mob. Core Loop 2.0 lægger sit tillæg oven i den afstand, spillets egne tal har, så den trækkes fra her.
   const gap = (i: number): number => { const b = BOSSES[i]!; return b.power - ZONES.find(z => z.id === b.zone)!.mobs.at(-1)!.power; };
   // Cards & Booster Packs kan have sin egen kurve (CARDS.curve), hvor kortene gør helten stærkere eller svagere, end shoppen gjorde.
-  const cc = CARDS.on ? CARDS.curve : {}, mobsP = cc.mobs ?? RUNS.mobs, bossP = cc.boss ?? RUNS.boss, zdP = { ...RUNS.zd, ...cc.zd }, mineP = cc.mine ?? RUNS.mine;
+  // Atlas har sine egne noder i stedet for zonernes mobs, og bosserne står på deres Landmark-noders power (atlasCurve).
+  const cc = ATLAS.on ? atlasCurve() : CARDS.on ? CARDS.curve : {}, mobsP = cc.mobs ?? RUNS.mobs, bossP = cc.boss ?? RUNS.boss, zdP = { ...RUNS.zd, ...cc.zd }, mineP = cc.mine ?? RUNS.mine;
   LOOP2.mobs = [...mobsP];
   LOOP2.boss = BOSSES.map((_, i) => (bossP[i] ?? 0) - gap(i));
   LOOP2.zd = Object.fromEntries(Object.entries(zdP).filter(([id]) => id !== BURROW.id)) as typeof LOOP2.zd;
@@ -83,6 +88,39 @@ export function setCards(on: boolean): void {
   if (on || RUNS.on) setRuns(true);
 }
 
+/**
+ * Atlas: kurven, mens Atlas er tændt. Zonernes ni mobs bruges ikke (noderne har deres egne), men zonernes bosser og The Warden står på deres
+ * Landmark-noders power: tillægget er afstanden fra zonens sidste mob, som setRuns regner med. Dungeons og Mine Bosserne har Atlas' egne tal.
+ */
+function atlasCurve(): typeof CARDS.curve {
+  const mobs = CARDS.curve.mobs ?? RUNS.mobs;
+  const boss = BOSSES.map((b, i) => {
+    const n = ATLAS_NODES.find(x => x.boss === b.id), z = ZONES.findIndex(x => x.id === b.zone), last = mobs[z * 3 + 2] ?? 0;
+    return n ? atlasPower(n) - last : CARDS.curve.boss?.[i] ?? RUNS.boss[i] ?? 0;
+  });
+  return { mobs, boss, zd: ATLAS.zd, mine: ATLAS.mine };
+}
+/** Nodernes mobs og vogtere, mens Atlas er tændt (de står i opslagene i data.ts). */
+let atlasFoes: { mobs: MobDef[]; bosses: BossDef[] } | null = null;
+/**
+ * Tænder eller slukker Atlas (Jacobs plan 4. dec. 2026, se ATLAS i data.ts og atlas.ts): World Map = Talent Tree, og Booster Packs som drops.
+ * Modellen bygger oven på Cards & Booster Packs, så kontakten tænder dem også, lægger Atlas' kurve ind og bygger nodernes mobs og vogtere
+ * af kurverne, som de står lige nu. Kaldes før et spil oprettes, og igen, når tallene i ATLAS er flyttet.
+ * Slukkes den, står Cards & Booster Packs, som de stod: de slukkes for sig (setCards og setRuns).
+ */
+export function setAtlas(on: boolean): void {
+  if (atlasFoes) { unregisterFoes(atlasFoes.mobs, atlasFoes.bosses); atlasFoes = null; }
+  ATLAS.on = on;
+  if (!on) { if (RUNS.on) setRuns(true); return; }
+  setCards(true);
+  const mobs = ATLAS_NODES.filter(n => n.size !== 'landmark').map((n): MobDef =>
+    ({ ...makeMob(n.id, n.name, n.zone, atlasPower(n), n.drop!.slot, n.drop!.tier, n.props), look: n.look, len: n.size === 'small' ? ATLAS.small : RUNS.len, ...(n.per ? { per: n.per } : {}) })).map(m => { const k = ATLAS_NODES.find(n => n.id === m.id)?.xp; return k ? { ...m, boost: k } : m; });
+  const bosses = ATLAS_NODES.filter(n => n.size === 'landmark' && !n.boss).map((n): BossDef =>
+    ({ ...makeBoss(atlasBossId(n), n.guard ?? n.name, n.zone, atlasPower(n), n.props), look: n.look }));
+  registerFoes(mobs, bosses);
+  atlasFoes = { mobs, bosses };
+}
+
 /** Skønnet over ét run på en mob, regnet uden tilfældighed. */
 export interface RunEstimate {
   /** Kills i runnet, og om det klares 20/20. */
@@ -104,14 +142,14 @@ export interface RunEstimate {
  * Vanguards skjold fra start og Second Wind på sin cooldown. Bruges af simulatorens bot (og senere af skærmene) til at vælge mob.
  */
 export function runEstimate(s: GameState, h: Hero, mobId: string, hs: HeroStats = heroStats(s, h)): RunEstimate {
-  const m = mobDef(mobId), start = runStart(s, mobId), mb = masteryBonus(s), ab = loadout(s, h, 'zones'), ap = 1 + hs.ap;
+  const m = mobDef(mobId), start = runStart(s, mobId), mb = masteryBonus(s), ab = loadout(s, h, 'zones'), ap = 1 + hs.ap, len = runLen(mobId);
   const walkT = walkTime(s, h), stepT = walkT * (ab?.rush ? 1 - Math.min(ABILITY.rush.most, rushWalk(ab.rush) * ap) : 1), heal = hs.maxHp * walkHeal(s);
   const wind = ab?.wind ? hs.maxHp * windHeal(ab.wind) * ap : 0, windCd = ABILITY.wind.cd / cooldownSpeed(s);
   const goldK = (1 + mb.gold) * goldMult(s), plunder = ab?.plunder ? 1 + plunderGold(ab.plunder) * ap : 1;
-  const xpK = RUNS.xp * (1 + mb.xp) * (1 + relicValue(s, 'charm')) * studyMult(s);
+  const xpK = RUNS.xp * (1 + mb.xp) * (1 + relicValue(s, 'charm')) * studyMult(s) * (m.boost && !((s.runs.clears[mobId] ?? 0) > 0) ? m.boost : 1);
   let hp = hs.maxHp, shield = hs.maxHp * vanguardShield(s), t = walkT, windAt = 0, kills = 0, gold = 0, xp = 0, fallsAt = 0;
-  for (let k = start; k <= RUNS.len; k++) {
-    const lv = runLevel(k), e = estimate(s, h, mobId, hs, lv);
+  for (let k = start; k <= len; k++) {
+    const lv = runLevel(k, mobId), e = estimate(s, h, mobId, hs, lv);
     // En mob, helten ikke kan fælde (den heler hurtigere, end helten slår), ender runnet.
     if (!Number.isFinite(e.damageTaken)) { fallsAt = k; t += 20; hp = 0; break; }
     const absorbed = Math.min(shield, e.damageTaken), dmg = e.damageTaken - absorbed, before = hp;
@@ -124,12 +162,12 @@ export function runEstimate(s: GameState, h: Hero, mobId: string, hs: HeroStats 
     kills++;
     gold += m.gold * runReward(lv) * goldK * plunder;
     xp += m.xp * runReward(lv) * xpK;
-    if (k < RUNS.len) { t += stepT; hp = Math.min(hs.maxHp, hp + heal); }
+    if (k < len) { t += stepT; hp = Math.min(hs.maxHp, hp + heal); }
   }
   const clears = !fallsAt;
-  if (clears) gold += m.gold * runReward(runLevel(RUNS.len)) * RUNS.clear.gold * (1 + clearSpoils(s)) * goldK;
+  if (clears) gold += m.gold * runReward(runLevel(len, mobId)) * RUNS.clear.gold * (len / RUNS.len) * (ATLAS.on && len >= RUNS.len ? ATLAS.notable.gold : 1) * (1 + clearSpoils(s)) * goldK;
   else t += respawnTime(s);
-  return { kills, clears, fallsAt, time: t, gold, xp, left: clears ? hp / hs.maxHp : -(RUNS.len - start + 1 - kills) / RUNS.len };
+  return { kills, clears, fallsAt, time: t, gold, xp, left: clears ? hp / hs.maxHp : -(len - start + 1 - kills) / len };
 }
 
 /** Mini-milestones på en mob (RUNS.milestones): hvilke af dem der er hentet. De følger det bedste trin, et run på mobben har nået. */

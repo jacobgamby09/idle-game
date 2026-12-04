@@ -5,7 +5,7 @@
   // Gear giver grundtallene, og hvert level ganger Damage og Health op (LEVEL_BONUS).
   import {
     DEPTHS, KEYSTONES, LOOP2, RUNS, accountOpen, accountPower, totalHeroLevels, mineBossDef, totalAscensions, ascensionUnlocked, atCap, bossDef, canAscend, fmt, heroMount, heroStats, keystoneSlot, levelCap, levelMult, mobDef, pointsToPlace, slotOpen, starsFree, zdDef,
-    xpBoost, xpToNext, zoneDef, type Hero,
+    xpBoost, xpToNext, zoneDef, ATLAS, type Hero,
   } from '../core/index';
   import GearSlots from './GearSlots.svelte';
   import HeroSwitch from './HeroSwitch.svelte';
@@ -48,7 +48,7 @@
       <div class="row">
         <span class="sub">{#if capped}At the level cap{:else}XP {fmt(hero.xp)} / {fmt(need)}{/if}</span>
         <button type="button" class="where" title="Move {hero.name}" onclick={() => go(hero.fight.mode === 'mine' ? 'mining' : 'zones', index)}>
-          {#if hero.fight.mode === 'mine'}Mine · {hero.fight.boss ? mineBossDef(hero.fight.boss).name : DEPTHS[Math.max(1, hero.mine) - 1]!.name}{:else if hero.fight.delve}{zdDef(hero.fight.delve).name}{:else if hero.fight.mode === 'dungeon'}The Spire · Floor {hero.fight.floor}{:else}{zoneDef(boss ? boss.zone : mob.zone).name} · {boss ? boss.name : mob.name}{/if}
+          {#if hero.fight.mode === 'mine'}Mine · {hero.fight.boss ? mineBossDef(hero.fight.boss).name : DEPTHS[Math.max(1, hero.mine) - 1]!.name}{:else if hero.fight.delve}{zdDef(hero.fight.delve).name}{:else if hero.fight.mode === 'dungeon'}The Spire · Floor {hero.fight.floor}{:else if ATLAS.on}Atlas · {boss ? boss.name : mob.name}{:else}{zoneDef(boss ? boss.zone : mob.zone).name} · {boss ? boss.name : mob.name}{/if}
         </button>
       </div>
       <div class="stats" class:four={slotOpen(game, 'shield')}>

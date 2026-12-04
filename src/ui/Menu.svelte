@@ -18,6 +18,7 @@
     // Modes er det, en helt kan sendes ud i (Jacobs gruppering, version 73: før lå de spredt på Permanent og This Prestige). Nye modes, fx Fishing, kommer her.
     { title: 'Modes', tiles: [
       { id: 'zones', label: 'Zones', icon: 'map' },
+      { id: 'atlas', label: 'Atlas', icon: 'map' },
       { id: 'dungeons', label: 'Dungeons', icon: 'key' },
       { id: 'mining', label: 'Mining', icon: 'pick' },
     ] },

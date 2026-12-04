@@ -1,6 +1,6 @@
 // Cards-skærmenes fælles handlinger: køb af en Booster Pack (kernen giver kortene med det samme i buyPack, og resultatet lægges i ui.pack,
 // så App viser åbningen på hele skærmen), den manuelle opgradering og et kort ind i eller ud af decket.
-import { buyPack, cardDef, cardLevel, deck, deckLocked, equipCard, unequipCard, upgradeCard, type CardId, type PackId } from '../../core/index';
+import { ATLAS, buyPack, openPack as openStocked, packsStored, PACKS, canOpenPack, cardDef, cardLevel, deck, deckLocked, equipCard, unequipCard, upgradeCard, type CardId, type PackId } from '../../core/index';
 import { game, save, ui } from '../game.svelte';
 import { toast } from '../toasts.svelte';
 
@@ -9,9 +9,12 @@ export const PACK_NAME: Record<PackId, string> = {
 };
 
 let seq = 0;
-/** Køber og åbner en pack. Returnerer false, når den ikke kan købes. */
+/**
+ * Åbner en pack. Atlas: packen tages fra lageret (Booster Packs dropper og købes ikke). Før Atlas blev den købt for Gold.
+ * Returnerer false, når den ikke kan åbnes.
+ */
 export function openPack(pack: PackId): boolean {
-  const result = buyPack(game, pack);
+  const result = ATLAS.on ? openStocked(game, pack) : buyPack(game, pack);
   if (!result) return false;
   save();
   ui.card = null;
@@ -38,3 +41,10 @@ export function toggleDeck(id: CardId): 'in' | 'out' | 'full' | 'locked' {
   save();
   return 'in';
 }
+
+/** Atlas: den næste pack på lageret, der kan åbnes (samme slags først), eller null, når lageret er tomt. Til "Open another" efter en åbning. */
+export function nextStocked(after: PackId): PackId | null {
+  if (canOpenPack(game, after)) return after;
+  return PACKS.find(p => canOpenPack(game, p)) ?? null;
+}
+export const stocked = (): number => packsStored(game);

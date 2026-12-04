@@ -1,5 +1,5 @@
 // Bindeleddet mellem kernen og UI'et: spillets tilstand, game loop, hændelser, gemning og offline-tid.
-import { CARDS, CHEST, LOOP2, RARE, giveCard, type CardId, type CardSetId, advance, chestTuning, cloneState, dungeonRunner, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, startOpening, STEP, toSave, type GameEvent, type GameState, type OfflineReport, type PackResult, type ShardId, type ZdId } from '../core/index';
+import { ATLAS, CARDS, CHEST, LOOP2, RARE, conquer, stockPack, giveCard, type PackId, type CardId, type CardSetId, advance, chestTuning, cloneState, dungeonRunner, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, startOpening, STEP, toSave, type GameEvent, type GameState, type OfflineReport, type PackResult, type ShardId, type ZdId } from '../core/index';
 import { duration } from './labels';
 import { TITLES, type Screen } from './screens';
 import { toast } from './toasts.svelte';
@@ -58,6 +58,8 @@ export const ui = $state({
   zone: null as string | null,
   /** Zonen, hvis ark er åbent på Zones (zones/ZoneSheet.svelte), eller null. */
   zoneSheet: null as string | null,
+  /** Noden, hvis ark er åbent på Atlas (atlas/AtlasSheet.svelte), eller null. */
+  atlasNode: null as string | null,
   /**
    * Et forsøg i Endless Dungeon, der fylder skærmen (se DungeonRun.svelte): helten, det Floor, den gik ind på, og rekorden før.
    * Sat, når helten sendes ind, og nulstillet, når spilleren har set, hvordan det gik. Imens er resten af UI'et væk.
@@ -99,8 +101,9 @@ export const away = $state({ report: null as OfflineReport | null });
 
 // Kun på udviklingsserveren: en dør ind til tilstanden, så sjældne ting (fx et mount) kan prøves i browseren.
 // `__warden.giveCard('arcane', 3)` giver kopier af et kort, og `__warden.ui` er UI'ets tilstand (fx `ui.cards.tab`).
+// `__warden.conquer('cards')` erobrer en Atlas-node, og `__warden.stockPack('standard', 2)` lægger Booster Packs på lageret.
 // `away.report` kan sættes for at se oversigten "While you were away" uden at vente, og `__warden.preview()` viser den for en time på en kopi af spillet.
-if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (globalThis as Record<string, unknown>).__warden = { game, ui, mountTuning, chestTuning, chest: CHEST, rare: RARE, away, giveCard: (id: CardId, n = 1) => giveCard(game, id, n), preview: () => { away.report = offlineProgress(cloneState(game), 3600); } };
+if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (globalThis as Record<string, unknown>).__warden = { game, ui, mountTuning, chestTuning, chest: CHEST, rare: RARE, away, giveCard: (id: CardId, n = 1) => giveCard(game, id, n), conquer: (id: string) => conquer(game, id), stockPack: (p: PackId, n = 1) => stockPack(game, p, n), preview: () => { away.report = offlineProgress(cloneState(game), 3600); } };
 
 export const SPEEDS = [1, 4, 16] as const;
 
@@ -197,7 +200,7 @@ function catchUp(seconds: number): void {
 }
 
 /** Hændelser, der er værd at gemme med det samme, så de ikke kan gå tabt i de sidste sekunder før et gem. */
-const SAVE_ON = new Set<GameEvent['t']>(['bossWin', 'newTier', 'trophy', 'unlock', 'levelUp', 'mount', 'floorUnlock', 'recruit', 'dungeonEnd', 'mobOpen', 'chest', 'delve', 'key', 'mineOpen', 'mineBoss']);
+const SAVE_ON = new Set<GameEvent['t']>(['bossWin', 'newTier', 'trophy', 'unlock', 'levelUp', 'mount', 'floorUnlock', 'recruit', 'dungeonEnd', 'mobOpen', 'chest', 'delve', 'key', 'mineOpen', 'mineBoss', 'conquer', 'pack', 'route']);
 
 /**
  * Starter game loop. Den tegner med requestAnimationFrame, og en reserve-timer holder spillet i gang, når der ikke tegnes.
@@ -263,6 +266,7 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.hero = 0;
   ui.zone = null;
   ui.zoneSheet = null;
+  ui.atlasNode = null;
   ui.run = null;
   ui.delve = null;
   ui.depth = 1;
@@ -280,6 +284,9 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
 }
 
 export function go(screen: Screen, hero?: number) {
+  // Atlas har afløst Zones: alt, der førte til Zones, fører til kortet.
+  if (screen === 'zones' && ATLAS.on) screen = 'atlas';
+  if (screen !== 'atlas') ui.atlasNode = null;
   ui.screen = screen;
   delete ui.fresh[screen];
   // Trophy board hører til Mastery, så det fjerner også Mastery's NEW-mærke.
@@ -289,6 +296,7 @@ export function go(screen: Screen, hero?: number) {
 
 /** Menu-knappen: åbner menuen, og et tryk mere lukker den og går tilbage til skærmen, man kom fra. */
 export function toggleMenu() {
+  ui.atlasNode = null;
   if (ui.screen === 'menu') {
     ui.screen = ui.back;
   } else {

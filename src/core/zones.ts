@@ -1,4 +1,5 @@
-import { bossDef, mobBefore, mobDef, RUNS, SLOTS, WORLDS, ZONES, zoneDef, type MobDef, type SlotDef, type SlotId, type ZoneDef } from './data';
+import { ATLAS, ATLAS_NODES, bossDef, mobBefore, mobDef, RUNS, SLOTS, WORLDS, ZONES, zoneDef, type MobDef, type SlotDef, type SlotId, type ZoneDef } from './data';
+import { atlasNode, clearQueue, conquered, isAtlasNode, nodeOfBoss, nodeOpen, nodeVisible } from './atlas';
 import { spawn } from './combat';
 import { heroStats } from './hero';
 import { isChestEnemy } from './chest';
@@ -34,6 +35,9 @@ export function mobGate(s: GameState, mobId: string): MobGate | null {
  * også når en ascension sender helten hjem. Mobs i et gem fra før kravene kom er åbne uden om dem (`mobsOpen`).
  */
 export function mobOpen(s: GameState, mobId: string): boolean {
+  // Atlas: en node kan vælges, når den er erobret (den kan farmes) eller kan angribes (en af dens naboer er erobret).
+  // En Landmark-node er en kamp mod en vogter og kan ikke vælges som mob.
+  if (ATLAS.on) return isAtlasNode(mobId) && atlasNode(mobId).size !== 'landmark' && (conquered(s, mobId) || nodeOpen(s, mobId));
   const m = mobDef(mobId);
   if (!zoneOpen(s, m.zone)) return false;
   if (s.mobsOpen[m.id]) return true;
@@ -43,12 +47,15 @@ export function mobOpen(s: GameState, mobId: string): boolean {
 
 /** De mobs, der kan vælges nu, på tværs af de åbne zoner. */
 export function openMobs(s: GameState): MobDef[] {
+  if (ATLAS.on) return ATLAS_NODES.filter(n => mobOpen(s, n.id)).map(n => mobDef(n.id));
   return openZones(s).flatMap(z => z.mobs.filter(m => mobOpen(s, m.id)));
 }
 
 /** Om et gear-slot er i brug endnu. Shield er skjult, til Forest er åben (eller man har fundet et). */
 export function slotOpen(s: GameState, slot: SlotId): boolean {
   const d = SLOTS.find(x => x.id === slot)!;
+  // Atlas: et slot er i brug, når en node, der dropper det, kan ses på kortet.
+  if (ATLAS.on) return !d.zone || s.gear[slot].best > 0 || ATLAS_NODES.some(n => n.drop?.slot === slot && nodeVisible(s, n.id));
   return !d.zone || zoneOpen(s, d.zone) || s.gear[slot].best > 0;
 }
 
@@ -80,6 +87,11 @@ export function reqProgress(s: GameState, bossId: string): ReqProgress[] {
 export type BossStatus = 'locked' | 'requirements' | 'ready' | 'defeated';
 
 export function bossStatus(s: GameState, bossId: string): BossStatus {
+  // Atlas: en boss (eller en vogter) står på sin Landmark-node og kan udfordres, når noden kan angribes. Der er ingen krav om kills.
+  if (ATLAS.on) {
+    const n = nodeOfBoss(bossId);
+    return !n ? 'locked' : conquered(s, n.id) ? 'defeated' : nodeOpen(s, n.id) ? 'ready' : 'locked';
+  }
   const b = bossDef(bossId);
   if (s.defeated[b.id]) return 'defeated';
   if (!zoneOpen(s, b.zone) || (b.after && !s.defeated[b.after])) return 'locked';
@@ -121,12 +133,14 @@ export function challenge(s: GameState, h: Hero, bossId: string): boolean {
 /**
  * Sender en helt til en mob, der er åben. En helt, der hakker på årer i minen, forlader minen og går direkte til mobben
  * (version 73: før skulle den kaldes tilbage først). Midt i et bossforsøg, et forsøg mod en Mine Boss eller en Dungeon kan den ikke sendes.
+ * Atlas: at sende helten er en ny ordre, så dens rute-kø ryddes (`keepQueue` lader den stå).
  */
-export function setTarget(s: GameState, h: Hero, mobId: string): boolean {
+export function setTarget(s: GameState, h: Hero, mobId: string, keepQueue = false): boolean {
   if (!mobOpen(s, mobId)) return false;
   const fromMine = mining(h);
   if (fromMine) leaveMine(s, h);
   if (h.fight.mode !== 'farm') return false;
+  if (!keepQueue) clearQueue(h);
   const moved = h.target !== mobId || fromMine;
   h.target = mobId;
   const f = h.fight;

@@ -5,7 +5,7 @@
 // Siden version 81 står liv som tal ved begge liv-bjælker ("48/50"), og hvert slag og hver heling er et tal, der flyver op:
 // hvidt for et slag, gyldent og større for et crit, orange for en ability, rødt over helten (isblåt, når Vanguards skjold tog det) og mint for heling.
 import {
-  MINE, ORES, RARITIES, RUNS, runLevel, runStart, vanguardShield, bossDef, dungeonFoe, gemDef, guardDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, isVein, mobDef, mountDef, parseItem, parseVein, walkTime, xpToNext,
+  MINE, ORES, RARITIES, RUNS, foeLook, runLevel, runStart, vanguardShield, bossDef, dungeonFoe, gemDef, guardDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, isVein, mobDef, mountDef, parseItem, parseVein, walkTime, xpToNext,
   type GameEvent, type GameState, type Hero,
 } from '../../core/index';
 import { G, LANE_H, LAYER_W, R, getScene } from '../art/biomes';
@@ -13,6 +13,7 @@ import {
   DELVE_VISUALS, delveEnemyLook, drawHdBg, veinLook, hdAura, hdBg, hdChest, hdEnemy, hdHero, hdMount, hdMountedHero, hdRareSprite, hdSolid, isHdBoss, preloadHdAssets,
 } from '../art/hd';
 import { mk } from '../art/pixels';
+import { foeName } from '../labels';
 import { ESSENCE_COLORS, HERO_COLORS, RARE_COLORS, chestArt, enemyArt, heroArt, itemIcon, mountArt, tierColor } from '../art/sprites';
 import { RARITY_ART, SHARD_ART } from '../chest/art';
 import { ORE_COLOR, bonusText, itemName, itemNameOf } from '../labels';
@@ -430,11 +431,13 @@ type Ctx = CanvasRenderingContext2D;
 const FLYING_MOBS = new Set(['bat', 'wraith', 'grove-hornet']);
 const HEAVY_MOBS = new Set(['bear', 'golem', 'treant', 'vault-sentinel', 'crypt-skeleton', 'ember-drake']);
 
-function hdEnemyScaleRatio(id: string): number {
+/** `guard` er en vogter på en Landmark-node i Atlas, som låner en mobs figur: den tegnes større, så den læses som en boss. */
+function hdEnemyScaleRatio(id: string, guard = false): number {
   if (isHdBoss(id)) return 0.62;
-  if (id === 'slime') return 0.30;
-  if (HEAVY_MOBS.has(id)) return 0.45;
-  return 0.40;
+  const k = guard ? 1.35 : 1;
+  if (id === 'slime') return 0.30 * k;
+  if (HEAVY_MOBS.has(id)) return 0.45 * k;
+  return 0.40 * k;
 }
 
 /** Små glimt om et vildt mount eller en Golden Mob, så det læses som sjældent. */
@@ -486,7 +489,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
   const bgOf = (id: string): string => (DELVE_VISUALS as Record<string, { bg: string }>)[id]?.bg ?? id;
   const bgId = hold ? bgOf(hold) : mining ? 'mine' : f.delve ? bgOf(f.delve) : fl ? 'spire' : inBoss && bossDef(f.boss!).kind === 'warden' ? 'spire' : zoneId;
   const enemyId = mining ? (vein ? veinLook(vein.depth, vein.kind) : f.boss ?? veinLook(h.mine || 1))
-    : f.delve && fl ? delveEnemyLook(f.delve, f.room ?? 1, fl.guard) : fl ? fl.look : inBoss ? f.boss! : h.target;
+    : f.delve && fl ? delveEnemyLook(f.delve, f.room ?? 1, fl.guard) : fl ? fl.look : foeLook(inBoss ? f.boss! : h.target);
   // Turens længe: minen har sin egen, og Rush gør turen efter et drab kortere.
   const walkLen = mining ? MINE.walk : walkTime(s, h) * (1 - (f.rush ?? 0));
   if (fl) fx.foe = enemyArt(fl.look).colors;
@@ -594,7 +597,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
     } else {
       const foeImg = hdEnemy(enemyId);
       if (foeImg) {
-        const fh = Math.round(Hc * hdEnemyScaleRatio(enemyId));
+        const fh = Math.round(Hc * hdEnemyScaleRatio(enemyId, inBoss));
         const fw = Math.round(foeImg.naturalWidth * (fh / foeImg.naturalHeight));
         const flyLift = FLYING_MOBS.has(enemyId) ? 12 + (still ? 0 : Math.round(Math.sin(fx.t * 4.5) * 4)) : 0;
         const idleBob = !FLYING_MOBS.has(enemyId) && !vein && !still && f.phase === 'walk' ? Math.round(Math.abs(Math.sin(fx.t * 8)) * 3) : 0;
@@ -744,7 +747,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
     }
     // 20-mobs runs: mobbens level står over den ("Lv 4 Slime"), så man ser, at den bliver stærkere gennem runnet.
     if (showLv) {
-      const lv = f.enemy?.lv ?? runLevel(f.run || runStart(s, h.target)), text = `Lv ${lv} ${mobDef(h.target).name}`;
+      const lv = f.enemy?.lv ?? runLevel(f.run || runStart(s, h.target), h.target), text = `Lv ${lv} ${foeName(h.target)}`;
       c.font = `700 10px ${MONO}`;
       const half = c.measureText(text).width / 2 + 3, x = Math.max(half, Math.min(W - half, tagX)), y = lvY;
       c.lineWidth = 3; c.strokeText(text, x, y);

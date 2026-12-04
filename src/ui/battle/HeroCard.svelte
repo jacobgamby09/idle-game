@@ -3,7 +3,7 @@
   // og hvor helten er som ren tekst ("Meadow · Slime"), så banen, runnets linje og 20 trin, XP-bjælken og heltens abilities.
   // Feltet med zone og mob er ikke længere en knap: helten sendes fra Zones (zonens ark), Mining og Dungeons.
   import { onMount } from 'svelte';
-  import { ABILITIES, ABILITY, RUNS, runStart, abilitiesUnlocked, abilityLevel, abilitySlots, activeSet, cooldownSpeed, slotsOf, type AbilityId, ascensionUnlocked, atCap, bossDef, canAscend, dungeonFoe, fmt, leaveDelve, leaveDungeon, zdDef, zdRoomCount, abilityMaxLevel, DEPTHS, MINE, leaveMine, mineBossDef, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, xpToNext, zoneDef, type GameEvent } from '../../core/index';
+  import { ABILITIES, ABILITY, ATLAS, RUNS, runLen, runStart, abilitiesUnlocked, abilityLevel, abilitySlots, activeSet, cooldownSpeed, slotsOf, type AbilityId, ascensionUnlocked, atCap, bossDef, canAscend, dungeonFoe, fmt, leaveDelve, leaveDungeon, zdDef, zdRoomCount, abilityMaxLevel, DEPTHS, MINE, leaveMine, mineBossDef, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, xpToNext, zoneDef, type GameEvent } from '../../core/index';
   import { emit, game, go, onFrame, save } from '../game.svelte';
   import Icon from '../Icon.svelte';
   import { ABILITY_DESC, ABILITY_ICON, abilityText } from '../labels';
@@ -48,6 +48,8 @@
     if (delve && floor) return { place: delve.name, detail: floor.guard ? 'Boss' : `Room ${f.room ?? 1}/${zdRoomCount(delve.id)}` };
     if (floor) return { place: 'The Spire', detail: `Floor ${floor.floor}` };
     if (inBoss) return { place: 'Boss', detail: bossDef(f.boss!).name };
+    // Atlas: helten står på en node på kortet.
+    if (ATLAS.on) return { place: 'Atlas', detail: mob.name };
     return { place: zone.name, detail: wild ?? mob.name };
   });
   /**
@@ -57,8 +59,9 @@
   const run = $derived.by(() => {
     const f = hero.fight;
     if (!RUNS.on || f.mode !== 'farm') return null;
-    const step = f.run || runStart(game, hero.target), cleared = (game.runs.clears[hero.target] ?? 0) > 0;
-    return { step, cleared, best: cleared ? RUNS.len : game.runs.best[hero.target] ?? 0, shield: f.phase === 'dead' ? 0 : f.shield ?? 0 };
+    // Et run er 20 møder, eller 10 på en lille node i Atlas.
+    const step = f.run || runStart(game, hero.target), cleared = (game.runs.clears[hero.target] ?? 0) > 0, len = runLen(hero.target);
+    return { step, len, cleared, best: cleared ? len : game.runs.best[hero.target] ?? 0, shield: f.phase === 'dead' ? 0 : f.shield ?? 0 };
   });
   const cap = $derived(levelCap(hero.ascensions));
   /** Beslutninger, der venter på helten: points at sætte, og om den kan ascende. Vises som små mærker ved navnet. */
@@ -156,16 +159,17 @@
          Mini-milestones (5, 10 og 15) har en lille rude under deres trin: tom, til den er hentet, og derefter guld. -->
     <div class="run">
       <div class="rs">
-        <b class="step" aria-label="Step {run.step} of {RUNS.len}">{run.step}/{RUNS.len}</b>
+        <b class="step" aria-label="Step {run.step} of {run.len}">{run.step}/{run.len}</b>
         <span class="rr">
           {#if run.shield > 0}<span class="shield" title="Vanguard shield">Shield {fmt(run.shield)}</span>{/if}
-          <span class="best" class:ok={run.cleared}>{run.cleared ? 'Cleared' : `Best ${run.best}/${RUNS.len}`}</span>
+          <span class="best" class:ok={run.cleared}>{run.cleared ? 'Cleared' : `Best ${run.best}/${run.len}`}</span>
+          {#if hero.queue.length}<span class="queued" title="Route Queue">+{hero.queue.length} queued</span>{/if}
         </span>
       </div>
-      <span class="pips" aria-hidden="true">
-        {#each { length: RUNS.len } as _, i (i)}
+      <span class="pips" aria-hidden="true" style:grid-template-columns="repeat({run.len}, minmax(0, 1fr))">
+        {#each { length: run.len } as _, i (i)}
           <i class:done={i + 1 < run.step} class:now={i + 1 === run.step} class:best={!run.cleared && run.best > 0 && i + 1 === run.best}
-            class:mark={RUNS.milestones.at.includes(i + 1)} class:got={RUNS.milestones.at.includes(i + 1) && run.best >= i + 1}></i>
+            class:mark={i + 1 < run.len && RUNS.milestones.at.includes(i + 1)} class:got={RUNS.milestones.at.includes(i + 1) && run.best >= i + 1}></i>
         {/each}
       </span>
     </div>
@@ -224,6 +228,7 @@
   .rr { display: inline-flex; align-items: center; gap: 8px; }
   .best { font: 600 11px/1 var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .best.ok { color: var(--hero); font-weight: 700; }
+  .queued { font: 700 9px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); border: 1.5px solid currentColor; border-radius: 5px; padding: 2px 5px; line-height: 1; white-space: nowrap; }
   .pips { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 2px; padding-bottom: 8px; }
   .pips i { height: 6px; border-radius: 1.5px; background: var(--rule); }
   .pips i.done { background: var(--hero); }

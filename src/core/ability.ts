@@ -3,7 +3,8 @@
 // Helten har to opsæt (26. nov. 2026): ét til zoner og bosser og ét til dungeonen, så den ikke skal bygges om før hvert Floor og tilbage igen.
 // En ability virker kun, mens den sidder i et slot. Selve effekterne ligger i kampen (combat.ts), og tallene i ABILITY og SCROLLS i data.ts.
 import type { GameEvent } from './combat';
-import { ABILITIES, ABILITY, BOSSES, BURROW, LOOP2, RUNS, SCROLLS, abilityMaxLevel, abilityValue, unlockFloor, type AbilityDef, type AbilityId } from './data';
+import { atlasOpened } from './atlas';
+import { ABILITIES, ABILITY, ATLAS, BOSSES, BURROW, LOOP2, RUNS, SCROLLS, abilityMaxLevel, abilityValue, unlockFloor, type AbilityDef, type AbilityId } from './data';
 import type { AbilityRun, Fight, GameState, Hero } from './state';
 
 /** En kontakt til simulatoren, som kan slukke systemet for at sammenligne (--noabilities). */
@@ -11,7 +12,8 @@ export const abilityTuning = { on: true };
 
 /** Abilities åbner på deres floor i dungeonen. */
 export const abilitiesUnlocked = (s: GameState): boolean =>
-  abilityTuning.on && (LOOP2.on ? (s.zd.wins[BURROW.id] ?? 0) > 0 : s.dungeon.record >= unlockFloor('abilities'));
+  // Atlas: Abilities åbner på Landmark-noden Mossy Burrow (med Power Strike).
+  abilityTuning.on && (ATLAS.on ? atlasOpened(s, BURROW.id) > 0 : LOOP2.on ? (s.zd.wins[BURROW.id] ?? 0) > 0 : s.dungeon.record >= unlockFloor('abilities'));
 export const abilityLevel = (s: GameState, id: AbilityId): number => s.abilities.level[id];
 export const abilityDef = (id: AbilityId): AbilityDef => ABILITIES.find(a => a.id === id)!;
 /** De abilities, spillet har lige nu: Core Loop 2.0 har fire mere, og dér står de efter, hvad de koster at låse op. */
@@ -19,7 +21,9 @@ export const abilityList = (): AbilityDef[] =>
   (LOOP2.on ? [...ABILITIES].sort((a, b) => a.price - b.price) : ABILITIES.filter(a => !a.loop2));
 /** Hvor mange slots helten har: ét fra start og flere ved bestemte ascensions. I 20-mobs runs åbner zonernes bosser dem for alle helte (RUNS.slots). */
 export const abilitySlots = (h: Hero, s: GameState): number =>
-  (RUNS.on ? 1 + RUNS.slots.filter(i => !!s.defeated[BOSSES[i]!.id]).length : ABILITY.slots.filter(a => h.ascensions >= a).length);
+  // Atlas: slottene kommer fra Landmark-noderne Ability Slot 2 og Ability Slot 3.
+  (ATLAS.on ? 1 + Math.min(RUNS.slots.length, atlasOpened(s, 'slot'))
+    : RUNS.on ? 1 + RUNS.slots.filter(i => !!s.defeated[BOSSES[i]!.id]).length : ABILITY.slots.filter(a => h.ascensions >= a).length);
 
 /** Heltens to opsæt: 'zones' gælder i zonerne og mod bosser, 'dungeon' i Endless Dungeon. */
 export type AbilitySet = 'zones' | 'dungeon';

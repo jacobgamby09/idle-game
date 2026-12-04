@@ -1,6 +1,6 @@
 // High-Craft Pixel Art asset registry — komplet World 1 (Batches 1-4: alle 68 assets) og Batch 5A (Mining: minen, årerne, Mine Bosserne, Gems og de fire nye abilities).
 // Importeret statisk som optimerede Retina WebP, så Vite + vite-plugin-singlefile automatisk indlejrer dem i dist/index.html.
-import type { GemId, RareKind, ShardId, ZdId } from '../../core/index';
+import { foeLook, type GemId, type RareKind, type ShardId, type ZdId } from '../../core/index';
 
 import bgCaves from './assets/backgrounds/bg-caves.webp';
 import bgForest from './assets/backgrounds/bg-forest.webp';
@@ -291,9 +291,9 @@ export function delveEnemyLook(id: ZdId, room: number, guard: boolean): string {
   return guard ? v.boss : v.mobs[(Math.max(1, room) - 1) % v.mobs.length]!;
 }
 
-export const isHdBoss = (id: string): boolean => BOSS_IDS.has(id);
+export const isHdBoss = (id: string): boolean => BOSS_IDS.has(foeLook(id));
 export const hdBgUrl = (id: string): string | null => (BG_URLS as Record<string, string>)[id] ?? null;
-export const hdEnemyUrl = (id: string): string | null => ENEMY_URLS[id] ?? null;
+export const hdEnemyUrl = (id: string): string | null => ENEMY_URLS[foeLook(id)] ?? null;
 export const hdHeroUrl = (variant: number): string => HERO_URLS[Math.max(0, variant) % HERO_URLS.length]!;
 export const hdMountUrl = (id: string, kind: 'ride' | 'wild'): string | null => MOUNT_URLS[id]?.[kind] ?? null;
 export const hdMountedHeroUrl = (mountId: string, variant: number): string | null => {

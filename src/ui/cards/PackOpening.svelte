@@ -17,11 +17,13 @@
   import CardView from './CardView.svelte';
   import { upgrade } from './open';
 
-  let { result, name, again, onagain, onclose }: {
+  let { result, name, again, left, onagain, onclose }: {
     result: PackResult;
     name: string;
     /** Prisen for den samme pack en gang til, eller null, når der ikke er råd (eller det var starter-packen). */
     again: number | null;
+    /** Atlas: packs tilbage på lageret (så står antallet på knappen i stedet for en pris). */
+    left?: number;
     onagain: () => void;
     onclose: () => void;
   } = $props();
@@ -184,7 +186,7 @@
     {#if done}
       <div class="btns">
         {#if again !== null}
-          <button type="button" class="btn" onclick={onagain}>Open another<span class="pr"><Icon name="coin" size={14} />{fmt(again)}</span></button>
+          <button type="button" class="btn" onclick={onagain}>Open another{#if left !== undefined}<span class="pr">×{left}</span>{:else}<span class="pr"><Icon name="coin" size={14} />{fmt(again)}</span>{/if}</button>
         {/if}
         <button type="button" class="btn primary" onclick={onclose}>Done</button>
       </div>

@@ -1,5 +1,5 @@
 // Små hjælpere til tekst i UI'et.
-import { RUNS, keystoneDef, relicDef, type KeystoneId, type RelicId,
+import { RUNS, bossDef, foeLook, isBossId, keystoneDef, relicDef, type KeystoneId, type RelicId,
   ABILITIES, ABILITY, BOSSES, BURROW, LOOP2, MINE, bashStun, executeDmg, flurryDmg, lustDmg, plunderDrops, plunderGold, powerMult, rushWalk, skinArmor, windHeal, unlockFloor, zoneDef, zoneOpen, type AbilityId,
   gemDef, gemValue, rollGrade, rollValue, stoneValue, type Gem, type GemId, type MineUpDef,
   BOUNTY, BOUNTY_CHAIN, CHEST, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RARE, SLOTS, STAR, TEMPO, TIER_NAMES, WALK_HEAL, ZONES, bountyDone, chestHero, fmt, gearStat, mobDef, shardValue,
@@ -12,6 +12,20 @@ import type { IconName } from './Icon.svelte';
 import type { Screen } from './screens';
 
 export const slotDef = (slot: SlotId | string) => SLOTS.find(s => s.id === slot)!;
+
+/** Navnene på de figurer, der ikke er en af zonernes ni mobs (Dungeons' egne). */
+const LOOK_NAME: Record<string, string> = { 'crypt-skeleton': 'Skeleton', 'crypt-ghoul': 'Ghoul', 'thorn-spriggan': 'Spriggan', 'grove-hornet': 'Hornet', 'ember-drake': 'Ember Drake', 'vault-sentinel': 'Sentinel' };
+/**
+ * Fjendens navn, som det står over den i banen. En node i Atlas låner en figur, og det er figurens navn, der vises ("Lv 3 Slime" på Slime Glade).
+ * En boss og en vogter har deres eget navn.
+ */
+export function foeName(id: string): string {
+  if (isBossId(id)) return bossDef(id).name;
+  const look = foeLook(id);
+  if (look === id) return mobDef(id).name;
+  if (LOOK_NAME[look]) return LOOK_NAME[look]!;
+  try { return mobDef(look).name; } catch { return mobDef(id).name; }
+}
 
 /** Heltenes farver på de små prikker med forbogstav (Zones og mob-rækkerne): de samme som fjeren på deres dragt i banen. */
 export const HERO_PIPS = ['var(--hero)', '#7fb2ff'];
@@ -363,7 +377,7 @@ const CARD_STAT_NAME: Partial<Record<CardStat, string>> = {
   dmg: 'Damage', aspd: 'Attack speed', crit: 'Crit chance', critDmg: 'Crit damage', pierce: 'Pierce', boss: 'Boss damage', cdr: 'Cooldown speed', ap: 'Ability power',
   hp: 'Health', rest: 'Rest healing', armor: 'Armor', xp: 'Hero XP', gold: 'Gold', spoils: 'Clear Bonus', tempo: 'Trophy kills', scrolls: 'Dungeon Scrolls', keys: 'Keys',
   scav: 'Clear Scrolls', ddrop: 'Double drop', polish: 'Roll floor', freeRun: 'Free runs', ore: 'Ore', mdmg: 'Mining damage', swing: 'Swing speed', rich: 'Rich Veins',
-  geode: 'Geodes', dblOre: 'Double Ore', gemFloor: 'Gem floor', pcrit: 'Pick crit', wall: 'Barricade dmg', gemFind: 'Gems',
+  geode: 'Geodes', dblOre: 'Double Ore', gemFloor: 'Gem floor', pcrit: 'Pick crit', wall: 'Barricade dmg', gemFind: 'Gems', pack: 'Pack drops',
 };
 /** Det, et kort giver, som en kort linje til selve kortet: "+6% Damage", "−0.15 s Walk" eller "Runs start 3/20". */
 export function cardStatText(stat: CardStat, v: number): string {
@@ -395,4 +409,5 @@ export const CARD_STAT_DESC: Record<CardStat, string> = {
   freeRun: 'chance that a Dungeon run costs no Key', ore: 'Ore from veins', mdmg: 'mining damage', veinWalk: 'seconds off the walk between veins', swing: 'swings per second',
   rich: 'chance of a Rich Vein', geode: 'more Crystal Geodes', forgeOre: 'off the Ore cost in The Forge', forgeGold: 'off the Gold cost in The Forge', dblOre: 'chance of double Ore',
   gemFloor: 'on the lowest roll of Gems', pcrit: 'pickaxe crit chance', wall: 'damage against a Mine Boss barricade', gemFind: 'more Gems in veins',
+  pack: 'more Booster Pack drops',
 };

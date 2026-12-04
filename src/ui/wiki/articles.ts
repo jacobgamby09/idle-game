@@ -19,6 +19,7 @@ import {
   BURROW, DEPTHS, FORGE, GEMS, LOOP2, MINE, MINE_UPS, abilityList, abilityMaxLevel, chestChance, gemChance, mineBossStatus, mineDamage, mineOpen, mineSpeed, oreYield, richChance,
   rollOf, shopMiningOpen, totalAscensions, veinHp, zdRoomCount, depthOpen,
   RUNS, accountOpen, keyMult, runLevel, totalHeroLevels,
+  ATLAS, ATLAS_NODES, atlasBossId, atlasConquered, atlasNode, conquered, nodeState, packChance, packsStored, type AtlasNode,
   CARDS, CARD_LIST, CARD_RARITIES, CARD_SETS, cardEffects, cardLevel, cardNeed, cardOwned, cardsUnlocked, scavengerChance, setOpen, vanguardShield, walkTime,
 } from '../../core/index';
 import type { IconName } from '../Icon.svelte';
@@ -53,15 +54,20 @@ export const GROUPS = ['Basics', 'Combat', 'Heroes', 'Loot', 'Systems', 'The gam
 // ---------- små hjælpere ----------
 /** En andel som procent: 0.05 → "5%", 0.005 → "0.5%". */
 const pct = (v: number): string => `${Math.round(v * 1000) / 10}%`;
+/** En lille chance med to decimaler: 0.0014 → "0.14%". */
+const fine = (v: number): string => (v < 0.01 ? `${Math.round(v * 10000) / 100}%` : pct(v));
 const times = (v: number): string => `×${v.toFixed(2)}`;
 /** Et helt tal skrevet ud med tusindtalsskilletegn. `fmt()` forkorter fra 10.000, og i en regel skal tallet stå helt. */
 const whole = (v: number): string => Math.round(v).toLocaleString('en-US');
 /** Kun de blokke, der gælder nu. `false` springes over, så en linje kan vente på sin mekanik. */
 const only = <T>(...xs: (T | false | null | undefined)[]): T[] => xs.filter((x): x is T => !!x);
 const when = <T>(cond: boolean, x: T): T | false => (cond ? x : false);
+/** Atlas: nodens fjende med dens tal (en nodes mob, eller en Landmark-nodes boss eller vogter). */
+const mobOrBoss = (n: AtlasNode): EnemyStats => (n.size === 'landmark' ? bossDef(atlasBossId(n)) : mobDef(n.id));
 /** Om en egenskab findes hos en mob eller boss i en åben zone. En egenskab forklares først, når spilleren kan møde den. */
 const seen = (g: GameState, has: (e: EnemyStats) => boolean): boolean =>
-  MOBS.some(m => zoneOpen(g, m.zone) && has(m)) || BOSSES.some(b => zoneOpen(g, b.zone) && has(b));
+  ATLAS.on ? ATLAS_NODES.some(n => (nodeState(g, n.id) === 'conquered' || nodeState(g, n.id) === 'open') && has(mobOrBoss(n)))
+  : MOBS.some(m => zoneOpen(g, m.zone) && has(m)) || BOSSES.some(b => zoneOpen(g, b.zone) && has(b));
 const firstWith = (has: (e: EnemyStats) => boolean) => ({ mob: MOBS.find(has), boss: BOSSES.find(has) });
 const join = (xs: string[]): string => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
 
@@ -117,10 +123,12 @@ function perkStep(p: PerkDef): string {
 export const ARTICLES: readonly Article[] = [
   // ---------- Basics ----------
   {
-    id: 'fights', title: 'How fights work', group: 'Basics', icon: 'battle', screen: 'battle', see: ['zones', 'numbers', 'xp', 'cards'],
-    blurb: 'Runs of 20, attack bars, dying and what a clear gives.',
+    id: 'fights', title: 'How fights work', group: 'Basics', icon: 'battle', screen: 'battle', see: ['atlas', 'zones', 'numbers', 'xp', 'cards'],
+    blurb: 'Runs on one life, attack bars, dying and what a clear gives.',
     body: g => only<Block>(
-      { p: `Each hero walks to the right and takes on **one mob as a run of ${RUNS.len} fights on a single life**, again and again, until you send it somewhere else. Hero and enemy both fill an attack bar and strike when it is full.` },
+      { p: ATLAS.on
+        ? `Each hero walks to the right and takes on **one node of the Atlas as a run of ${ATLAS.small} or ${RUNS.len} fights on a single life**, again and again, until you send it somewhere else. Hero and enemy both fill an attack bar and strike when it is full.`
+        : `Each hero walks to the right and takes on **one mob as a run of ${RUNS.len} fights on a single life**, again and again, until you send it somewhere else. Hero and enemy both fill an attack bar and strike when it is full.` },
       { p: 'XP, Gold and gear count the moment an enemy dies. There is nothing to collect.' },
       { head: 'The numbers in the lane', rows: [
         ['Above a Health bar', 'Health now and at most, like 48/50'],
@@ -131,21 +139,56 @@ export const ARTICLES: readonly Article[] = [
         ['Red, over the hero', 'Damage the hero took'],
         ['Mint, over the hero', 'Healing'],
       ] },
-      { head: `A run of ${RUNS.len}`, rows: [
-        ['The mob gains a level', `Every ${RUNS.per} fights, from Lv 1 to Lv ${runLevel(RUNS.len)}`],
+      { head: ATLAS.on ? 'A run' : `A run of ${RUNS.len}`, rows: [
+        ['The mob gains a level', ATLAS.on ? `Every ${RUNS.per} fights: Lv 1 to ${runLevel(ATLAS.small)} on a node of ${ATLAS.small} fights, Lv 1 to ${runLevel(RUNS.len)} on a Notable of ${RUNS.len}` : `Every ${RUNS.per} fights, from Lv 1 to Lv ${runLevel(RUNS.len)}`],
         ['Each level', `+${pct(RUNS.hp - 1)} Health and Damage for the mob, and +${pct(RUNS.reward - 1)} Gold and XP from it`],
-        ['The hero falls', `It waits ${respawnTime(g)} s and starts again at 1/${RUNS.len} with full Health`],
-        [`${RUNS.len}/${RUNS.len}`, 'Full Health, a Clear Bonus and a new run'],
+        ['The hero falls', `It waits ${respawnTime(g)} s and starts again at the first fight with full Health`],
+        [ATLAS.on ? 'A clear' : `${RUNS.len}/${RUNS.len}`, 'Full Health, a Clear Bonus and a new run'],
       ] },
       { head: 'Between fights', rows: [
         ['Walk to the next enemy', `${walkTime(g, g.heroes[0]!).toFixed(1)} s`],
         ['Health restored on the way', pct(walkHeal(g))],
       ] },
-      { p: `**Milestones.** The first time a run on a mob reaches ${RUNS.milestones.at.map(a => `${a}/${RUNS.len}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}, it pays Gold worth ${RUNS.milestones.gold.join(', ').replace(/, ([^,]*)$/, ' and $1')} kills on that mob and one sure gear drop from it. Each mob pays each milestone once. The small diamonds under the run bar on Overview fill in as they are collected.` },
-      { p: `**Clear Bonus.** Every ${RUNS.len}/${RUNS.len} gives Gold worth ${RUNS.clear.gold} kills on the mob at its highest level, and one sure gear drop from the mob.${ZDUNGEONS.some(d => !d.free && zdOpen(g, d.id)) ? ` While a Dungeon that costs a Key is open, it also has a ${pct(RUNS.clear.key * keyMult(g))} chance of a Key.` : ''}` },
-      { p: `The furthest a mob has been taken in one run is remembered, for example "Best 12/${RUNS.len}". A hero sent to another mob starts a new run there with the Health it has: only a clear and a death give full Health. Every hit lands within ${pct(DAMAGE_SPREAD)} above or below its number.` },
+      when(ATLAS.on, { p: `**Milestones.** The first time a run on a node reaches a milestone, it pays Gold and one sure gear drop from the node. A node of ${ATLAS.small} fights has one, at ${RUNS.milestones.at[0]}/${ATLAS.small}. A Notable has ${RUNS.milestones.at.map(a => `${a}/${RUNS.len}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}. The small diamonds under the run bar on Overview fill in as they are collected.` }),
+      when(!ATLAS.on, { p: `**Milestones.** The first time a run on a mob reaches ${RUNS.milestones.at.map(a => `${a}/${RUNS.len}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}, it pays Gold worth ${RUNS.milestones.gold.join(', ').replace(/, ([^,]*)$/, ' and $1')} kills on that mob and one sure gear drop from it. Each mob pays each milestone once. The small diamonds under the run bar on Overview fill in as they are collected.` }),
+      when(ATLAS.on, { p: `**Clear Bonus.** A clear of ${RUNS.len} fights gives Gold worth ${RUNS.clear.gold} kills on the mob at its highest level, and a clear of ${ATLAS.small} fights gives half of that. Every clear gives one sure gear drop from the node.${ZDUNGEONS.some(d => !d.free && zdOpen(g, d.id)) ? ` While a Dungeon that costs a Key is open, a clear of ${RUNS.len} also has a ${pct(RUNS.clear.key * keyMult(g))} chance of a Key, and a clear of ${ATLAS.small} half of that.` : ''} A Notable pays more: see Atlas.` }),
+      when(!ATLAS.on, { p: `**Clear Bonus.** Every ${RUNS.len}/${RUNS.len} gives Gold worth ${RUNS.clear.gold} kills on the mob at its highest level, and one sure gear drop from the mob.${ZDUNGEONS.some(d => !d.free && zdOpen(g, d.id)) ? ` While a Dungeon that costs a Key is open, it also has a ${pct(RUNS.clear.key * keyMult(g))} chance of a Key.` : ''}` }),
+      { p: `The furthest a mob has been taken in one run is remembered, for example "Best 12/${RUNS.len}". A hero sent ${ATLAS.on ? 'to another node' : 'to another mob'} starts a new run there with the Health it has: only a clear and a death give full Health. Every hit lands within ${pct(DAMAGE_SPREAD)} above or below its number.` },
       when(vanguardShield(g) > 0, { p: `**Vanguard${CARDS.on ? ' Shield' : ''}** gives a shield of ${pct(vanguardShield(g))} of the hero's Health at the start of a run. It takes the hits first.` }),
     ),
+  },
+  {
+    id: 'atlas', title: 'Atlas', group: 'Basics', icon: 'map', screen: 'atlas', see: ['fights', 'traits', 'gear', 'cards', 'heroes'],
+    blurb: 'The map of the world: nodes to conquer, talents to raise and the Route Queue.',
+    body: g => {
+      const count = (size: string): number => ATLAS_NODES.filter(n => n.size === size).length;
+      const cardsOpen = cardsUnlocked(g), keys = ZDUNGEONS.some(d => !d.free && zdOpen(g, d.id));
+      const held = ATLAS_NODES.filter(n => n.size === 'landmark' && conquered(g, n.id));
+      return only<Block>(
+        { p: `The world is one map of ${ATLAS_NODES.length} nodes. **Every node is a fight, and a conquered node is a talent** that works for all heroes from then on. You start on ${atlasNode(ATLAS.start).name} and conquer outwards: a node can be attacked when it touches one you hold.` },
+        { head: 'Three kinds of node', rows: [
+          [`Node · circle · ${count('small')}`, `A run of ${ATLAS.small} fights. The mob goes from Lv 1 to Lv ${runLevel(ATLAS.small)}`],
+          [`Notable · double ring · ${count('notable')}`, `A run of ${RUNS.len} fights, from Lv 1 to Lv ${runLevel(RUNS.len)}, for a stronger talent`],
+          [`Landmark · gold diamond · ${count('landmark')}`, 'One fight against a guardian or a boss, started by you. It opens something: a screen, a Dungeon, a slot, a hero or the next ring of the map'],
+        ] },
+        { p: 'The first clear conquers a node at step 1 of its talent. **Gold raises the talent**, one step at a time, and every step adds the same again. The first steps are cheap and the last one is dear. Gold is spent here and in The Forge, nowhere else.' },
+        { head: 'On the map', rows: [
+          ['Mint', 'Conquered'],
+          ['Gold', 'Raised all the way'],
+          ['Red', 'Can be attacked now'],
+          ['Dark', 'In the fog'],
+          ['A gold dot', 'You can afford the next step'],
+          ['A letter', 'A hero stands there'],
+          ['#1, #2, #3', 'A hero\'s Route Queue'],
+        ] },
+        { p: 'You see the nodes you hold and the ones next to them. The rest lies in fog, except the Landmarks, which shine through it. The four rings of the map are closed by bosses: the next ring cannot be reached until the boss in front of it has fallen.' },
+        { p: `**Route Queue.** Each hero can have up to ${ATLAS.queue} nodes waiting. When the hero conquers the node it is on, it walks on to the next one by itself, also while you are away. A node can be queued when it can be attacked now, or when it touches a node earlier in the queue, even one in the fog. Landmarks cannot be queued. Sending a hero somewhere yourself empties its queue, and on the last node of the route the hero stays and farms.` },
+        { p: `**Farming.** A node you hold can be farmed for as long as you like, and every clear gives the node's gear. **A Notable pays better**: its Clear Bonus holds +${pct(ATLAS.notable.gold - 1)} Gold${keys ? `, its chance of a Key is +${pct(ATLAS.notable.key - 1)}` : ''}${cardsOpen ? `, and its chance of a Booster Pack is ${fine(packChance(g, 'notable'))} a clear against ${fine(packChance(g, 'small'))} on a node of ${ATLAS.small} fights` : ''}.` },
+        { p: `${atlasNode(ATLAS.start).name} is gentle the first time: its mob only reaches Lv ${runLevel(ATLAS.small, ATLAS.start)}, and it gives ${atlasNode(ATLAS.start).xp ?? 1} times the XP until the node is yours.` },
+        when(held.length > 0, { head: 'Landmarks you hold', rows: held.map((n): [string, string] => [n.name, n.boss ? 'A boss. The next ring is open' : `Guarded by ${n.guard ?? 'a guardian'}`]) }),
+        { p: `${atlasConquered(g)} of ${ATLAS_NODES.length} nodes are yours.` },
+      );
+    },
   },
   {
     id: 'zones', title: 'Zones and bosses', group: 'Basics', icon: 'map', screen: 'zones', see: ['fights', 'traits', 'gear'],
@@ -358,7 +401,7 @@ export const ARTICLES: readonly Article[] = [
         ['Shared', `Gear, Gold, ${CARDS.on ? 'your cards and deck' : 'the Shop'}, trophies, cleared mobs${abilitiesUnlocked(g) ? ', Scrolls, ability levels and slots' : ''}${mineOpen(g) ? ', Ore, mining upgrades, the Forge, Gems' : ''} and Total Hero Levels.`],
         ['Each hero\'s own', `Level and XP, skill points${abilitiesUnlocked(g) ? ', what sits in its ability slots' : ''} and where it stands.`],
       ] },
-      { p: `The second hero joined when ${DEPTHS[0]!.boss.name} fell in the mine. Either hero can be sent into the mine: mining uses the account's numbers, so it is your choice who farms and who digs.` },
+      { p: `The second hero joined ${ATLAS.on ? `when the Landmark ${atlasNode('hero2').name} was conquered on the Atlas` : `when ${DEPTHS[0]!.boss.name} fell in the mine`}. Either hero can be sent into the mine: mining uses the account's numbers, so it is your choice who farms and who digs.` },
       { p: 'A new hero starts at level 1, but with all the shared gear, so it can stand further in than a new game could.' },
       { p: `**Total Hero Levels** is the sum of all your heroes' levels. Every level gives the whole account +${pct(RUNS.thl.power)} Damage and Health and +${pct(RUNS.thl.mining)} mining damage, so a hero that is levelled is worth more than one left at level 1.` },
     ),
@@ -378,7 +421,7 @@ export const ARTICLES: readonly Article[] = [
       return [
         { p: 'Gear is **shared by all heroes**. Each slot always uses the best tier you have ever found or merged, so you can never lose power by merging. There is nothing to equip.' },
         { rows: slots.map((sl): [string, string] => [sl.name, gives(sl.id)]) },
-        { p: 'Every mob drops one slot at one tier, so you pick the mob that drops the slot you need. Zones shows what each mob drops.' },
+        { p: (ATLAS.on ? 'Every node drops one slot at one tier, so you pick the node that drops the slot you need. ' : 'Every mob drops one slot at one tier, so you pick the mob that drops the slot you need. ') + (ATLAS.on ? 'On the Atlas, a tap on a node shows what it drops.' : 'Zones shows what each mob drops.') },
         { rows: [['Drop chance per kill', `${pct(BASE_DROP_CHANCE)}, before your bonuses`]] },
         { p: 'Bonuses to gear drops are a share of that chance, not percentage points: +10% gear drops turns 5% into 5.5%.' },
       ];
@@ -398,8 +441,8 @@ export const ARTICLES: readonly Article[] = [
   },
   // ---------- Systems ----------
   {
-    id: 'cards', title: 'Cards and Booster Packs', group: 'Systems', icon: 'cards', screen: 'cards', see: ['fights', 'numbers', 'dungeons', 'mining', 'offline'],
-    blurb: 'Packs for Gold, the cards in them, your deck and the sets.',
+    id: 'cards', title: 'Cards and Booster Packs', group: 'Systems', icon: 'cards', screen: 'cards', see: ['atlas', 'fights', 'numbers', 'dungeons', 'mining', 'offline'],
+    blurb: ATLAS.on ? 'Packs you find, the cards in them, your deck and the sets.' : 'Packs for Gold, the cards in them, your deck and the sets.',
     open: cardsUnlocked,
     body: g => {
       const P = CARDS.price, odds = (o: readonly number[]): string => o.map((v, i) => `${CARD_RARITIES[i]} ${pct(v)}`).join(' · ');
@@ -407,15 +450,23 @@ export const ARTICLES: readonly Article[] = [
       const mine = CARD_LIST.filter(d => cardOwned(g, d.id));
       const fx = (list: { stat: Parameters<typeof cardStatText>[0]; value: number }[]): string => list.map(f => cardStatText(f.stat, f.value)).join(', ');
       return only<Block>(
-        { p: `Gold buys **Booster Packs**, and a pack holds ${CARDS.size} cards. The first copy of a card unlocks it at level 1. Every copy after that is kept on the card.` },
+        when(!ATLAS.on, { p: `Gold buys **Booster Packs**, and a pack holds ${CARDS.size} cards. The first copy of a card unlocks it at level 1. Every copy after that is kept on the card.` }),
+        when(ATLAS.on, { p: `**Booster Packs are found, not bought.** They drop as you play and wait in your pack storage on Cards until you open them yourself. A pack holds ${CARDS.size} cards. The first copy of a card unlocks it at level 1, and every copy after that is kept on the card.` }),
+        when(ATLAS.on, { head: 'Where packs drop', rows: [
+          [`A clear on a node of ${ATLAS.small} fights`, fine(packChance(g, 'small'))],
+          [`A clear on a Notable`, fine(packChance(g, 'notable'))],
+          ['A won run in a Dungeon', fine(packChance(g, 'dungeon'))],
+          ['A Landmark, the first time', 'Always one'],
+        ] }),
+        when(ATLAS.on, { p: `A pack that drops is a Standard Pack ${pct(1 - ATLAS.packs.focused)} of the time, and otherwise the own pack of a set that is open. The Starter Pack is opened first. Storage has no limit, and nothing in it is ever lost. You have ${packsStored(g)} unopened and have found ${g.cards.found} in all.` }),
         { head: 'Packs', rows: [
-          ['Starter Pack', `Your first pack: ${join(CARDS.starter.cards.map(id => CARD_LIST.find(d => d.id === id)!.name))}. ${CARDS.starter.cost} Gold`],
+          ['Starter Pack', `Your first pack: ${join(CARDS.starter.cards.map(id => CARD_LIST.find(d => d.id === id)!.name))}${ATLAS.on ? '' : `. ${CARDS.starter.cost} Gold`}`],
           ['Standard Pack', 'Cards from every set that is open'],
-          ['A set\'s own pack', `Only cards from that set, with better odds, for ${P.focus} times the price of a Standard Pack`],
+          ['A set\'s own pack', ATLAS.on ? 'Only cards from that set, with better odds' : `Only cards from that set, with better odds, for ${P.focus} times the price of a Standard Pack`],
         ] },
         { head: 'Odds for each card', rows: [['Standard Pack', odds(CARDS.odds.standard)], ['A set\'s own pack', odds(CARDS.odds.focused)]] },
         { p: `After ${CARDS.pity} packs in a row with nothing but Commons, the last card of the next pack is **a Rare or better**. Nothing ever raises the chance of an Epic or a Legendary.` },
-        { p: `**Prices.** Each Standard Pack you buy makes the next one ${pct(P.growth - 1)} dearer for the first ${P.soft} packs, and ${pct(P.late - 1)} dearer after that. A set's own pack always costs ${P.focus} times the Standard Pack of the moment, plus ${pct(P.focusGrowth - 1)} for every pack of that set you have bought.` },
+        when(!ATLAS.on, { p: `**Prices.** Each Standard Pack you buy makes the next one ${pct(P.growth - 1)} dearer for the first ${P.soft} packs, and ${pct(P.late - 1)} dearer after that. A set's own pack always costs ${P.focus} times the Standard Pack of the moment, plus ${pct(P.focusGrowth - 1)} for every pack of that set you have bought.` }),
         { head: 'A card has three layers', rows: [
           ['Passive', 'Works all the time, for every card you own'],
           ['Active, with the bolt', 'Works only while the card sits in your deck'],
@@ -425,7 +476,7 @@ export const ARTICLES: readonly Article[] = [
         { head: 'Copies for the next level', rows: [1, 2, 3, 4, 5].map((lv): [string, string] => [`Lv ${lv} → ${lv + 1}`, `${cardNeed(lv)} copies`]) },
         { head: 'The deck', rows: [
           ['Slots', `${CARDS.deck.base} from the start`],
-          ...CARDS.deck.bosses.map((b, i): [string, string] => [`Slot ${CARDS.deck.base + i + 1}`, `When ${BOSSES[b]!.name} has fallen`]),
+          ...CARDS.deck.bosses.map((b, i): [string, string] => [`Slot ${CARDS.deck.base + i + 1}`, ATLAS.on ? `The Landmark Deck Slot ${CARDS.deck.base + i + 1} on the Atlas` : `When ${BOSSES[b]!.name} has fallen`]),
           ['Saved decks', `${CARDS.deck.presets}, to switch between`],
         ] },
         { p: 'The deck belongs to the account and works for all heroes. Change it whenever you like, except while a hero is in a boss attempt.' },
@@ -519,10 +570,10 @@ export const ARTICLES: readonly Article[] = [
           `**Iron Skin** is ready from the first moment against a boss. **Execute** is multiplied before Armor is taken off.`,
           `**Rush** and **Plunder** only work in the zones: Rush after a kill, and Plunder on what a kill gives.`,
         ) },
-        { head: 'Slots', rows: ABILITY.slots.map((_, i): [string, string] => [`Slot ${i + 1}`, i === 0 ? 'From the start' : `${BOSSES[RUNS.slots[i - 1] ?? 0]!.name}, for all heroes`]) },
+        { head: 'Slots', rows: ABILITY.slots.map((_, i): [string, string] => [`Slot ${i + 1}`, i === 0 ? 'From the start' : ATLAS.on ? `The Landmark Ability Slot ${i + 1} on the Atlas, for all heroes` : `${BOSSES[RUNS.slots[i - 1] ?? 0]!.name}, for all heroes`]) },
         { p: 'What sits in the slots is each hero\'s own, and each hero has **two setups**: one for the zones and bosses and one for the Dungeons. The second one **follows the first** until you change it on its own tab, and it can be set to follow again. Abilities can be swapped freely while the hero is farming, and two heroes can use the same one.' },
         { head: 'Scrolls', rows: only<[string, string]>(
-          when(scavengerChance(g) > 0, [`A ${RUNS.len}/${RUNS.len} clear in a zone`, `${pct(scavengerChance(g))} chance of 1 (Scroll Scavenger)`]),
+          when(scavengerChance(g) > 0, [ATLAS.on ? `A clear of ${RUNS.len} fights (half on ${ATLAS.small})` : `A ${RUNS.len}/${RUNS.len} clear in a zone`, `${pct(scavengerChance(g))} chance of 1 (Scroll Scavenger)`]),
           ['A boss, the first time', SCROLLS.boss.slice(0, Math.max(1, openZones(g).length)).join(', ')],
           when(mineOpen(g), ['A Mine Boss, the first time', LOOP2.scrolls.mine.slice(0, g.mine.depth).join(', ')]),
           when(zdAnyOpen(g), ['A run in a Dungeon', ZDUNGEONS.filter(d => zdOpen(g, d.id)).map(d => `${d.name} ${d.scrolls}`).join(', ')]),
@@ -565,7 +616,7 @@ export const ARTICLES: readonly Article[] = [
         when(keyed, { p: 'A run in every other Dungeon costs a **Key**, but the Key is **only spent when the boss falls**. If the hero dies or retreats, you keep it.' }),
         when(keyed, { head: 'Keys', rows: only<[string, string]>(
           ['A kill in a zone', `${(RUNS.keys * keyMult(g) * 100).toFixed(2)}%`],
-          [`A ${RUNS.len}/${RUNS.len} clear`, pct(RUNS.clear.key * keyMult(g))],
+          [ATLAS.on ? `A clear of ${RUNS.len} fights (half on ${ATLAS.small}, and +${pct(ATLAS.notable.key - 1)} on a Notable)` : `A ${RUNS.len}/${RUNS.len} clear`, pct(RUNS.clear.key * keyMult(g))],
           [`${zdGateName(gate.id)}, the first time`, `${ZD.keys.gift} Key`],
         ) }),
         when(keyed, { p: 'Keys only drop once a Dungeon that costs one is open, and the same Keys work in every Dungeon of this world. Each hero inside needs its own Key.' }),
@@ -598,7 +649,7 @@ export const ARTICLES: readonly Article[] = [
       return only<Block>(
         { p: 'A hero can be sent into **the mine** instead of a zone. There it breaks one vein after another, and every vein gives Ore the moment it breaks.' },
         { p: 'Mining uses **the account\'s numbers**, not the hero\'s: any hero mines equally well, and a hero earns no XP in the mine. Sending a hero down is a choice between Ore and everything the zones give.' },
-        { p: 'A hero in the mine can be sent **straight to a mob** from Zones, and can challenge a zone boss from there. After a boss attempt, won or lost, it goes back to its vein. Only an attempt on a Mine Boss cannot be left.' },
+        { p: `A hero in the mine can be sent **straight to ${ATLAS.on ? 'a node** from the Atlas' : 'a mob** from Zones'}, and can challenge a ${ATLAS.on ? 'Landmark' : 'zone boss'} from there. After a boss attempt, won or lost, it goes back to its vein. Only an attempt on a Mine Boss cannot be left.` },
         { head: 'Your mining numbers', rows: [
           ['Damage per swing', fmt(mineDamage(g))],
           ['Swings per second', mineSpeed(g).toFixed(2)],
@@ -615,7 +666,7 @@ export const ARTICLES: readonly Article[] = [
         { p: 'The levels of an upgrade come in bands: the first cost Copper, the next Iron and the last Deepstone.' + (CARDS.on ? (setOpen(g, 'mining') ? ' The Mining cards add to your mining numbers too.' : '') : ' Four more mining upgrades cost Gold and stand in the Shop.') },
         { p: `Every depth has a **Mine Boss**, which can be challenged when enough veins are mined there. The fight has **two parts on one Health bar**: first a barricade of ${MINE.wall.veins} veins, which only your mining numbers can break while the boss hits your hero, and then the boss itself, fought with the hero's own Damage and abilities.` },
         { head: 'Mine Bosses', rows: depths.map((d): [string, string] => [d.boss.name, `${whole(d.veins)} ${d.name} veins${mineBossStatus(g, d.depth) === 'defeated' ? ' · defeated' : ''}`]) },
-        { p: `A Mine Boss opens the next depth and gives a Gem and Scrolls the first time.${g.heroes.length > 1 ? ` ${DEPTHS[0]!.boss.name} also brought your second hero.` : ''} Trying again is free.` },
+        { p: `A Mine Boss opens the next depth and gives a Gem and Scrolls the first time.${g.heroes.length > 1 && !ATLAS.on ? ` ${DEPTHS[0]!.boss.name} also brought your second hero.` : ''} Trying again is free.` },
         when(accountOpen(g), { p: `Every hero level, on any hero, adds ${pct(RUNS.thl.mining)} to the damage per swing (Total Hero Levels).` }),
       );
     },
@@ -713,7 +764,7 @@ export const ARTICLES: readonly Article[] = [
  * og Gold-shoppen, når kortene har afløst den. De viser sig aldrig og tælles ikke blandt dem, der venter.
  */
 const shelved = (id: string): boolean =>
-  (LOOP2.on && (id === 'dungeon' || id === 'bounties')) || (RUNS.on && (id === 'rare' || id === 'chests' || id === 'mounts' || id === 'ascension')) || (CARDS.on && id === 'shop');
+  (LOOP2.on && (id === 'dungeon' || id === 'bounties')) || (RUNS.on && (id === 'rare' || id === 'chests' || id === 'mounts' || id === 'ascension')) || (CARDS.on && id === 'shop') || (ATLAS.on ? id === 'zones' : id === 'atlas');
 /** Artiklerne, der er åbne nu, og hvor mange der venter. */
 export function wikiState(g: GameState): { open: Article[]; hidden: number } {
   const all = ARTICLES.filter(a => !shelved(a.id));

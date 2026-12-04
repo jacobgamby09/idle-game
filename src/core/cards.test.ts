@@ -580,7 +580,7 @@ describe('gemmets version 18', () => {
     setDeck(s, ['campfire', 'blade'], 2);
     setDeckPreset(s, 2);
     const file = JSON.parse(JSON.stringify(toSave(s, 123)));
-    expect(file.v).toBe(18);
+    expect(file.v).toBe(19);
     const back = fromSave(file)!.state;
     expect({ ...back.cards, rev: 0 }).toEqual({ ...s.cards, rev: 0 });
     expect(deck(back)).toEqual(['campfire', 'blade']);

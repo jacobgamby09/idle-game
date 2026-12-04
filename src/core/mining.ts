@@ -7,7 +7,7 @@
 import { fillSlots, gainScrolls, loadout, windHeal } from './ability';
 import { isChestEnemy } from './chest';
 import { estimate, soak, type GameEvent } from './combat';
-import { DAMAGE_SPREAD, DEPTHS, LOOP2, MINE, depthDef, mineBossDef, parseVein, veinHp, veinId } from './data';
+import { ATLAS, DAMAGE_SPREAD, DEPTHS, LOOP2, MINE, depthDef, mineBossDef, parseVein, veinHp, veinId } from './data';
 import { addGem, doubleOre, gemChance, geodeChance, mineCrit, mineDamage, mineHit, mineOpen, mineSpeed, mineWalkTime, oreYield, richChance, rollGem, wallMult } from './forge';
 import { addHero, heroStats, type HeroStats } from './hero';
 import { isMountEnemy } from './mount';
@@ -193,7 +193,8 @@ export function mineBossWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
   }
   ev?.push(done);
   // Den første Mine Boss giver Hero 2 (Jacobs valg 1. dec. 2026): Mining er en del af vejen frem, og mønstret gentages med senere modes.
-  if (first && b.depth === 1 && s.heroes.length < 2) {
+  // Atlas: Hero 2 har sin egen Landmark-node på kortet.
+  if (!ATLAS.on && first && b.depth === 1 && s.heroes.length < 2) {
     const hero = addHero(s);
     fillSlots(s, hero);
     ev?.push({ t: 'recruit', hero: hero.id });

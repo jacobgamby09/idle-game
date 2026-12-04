@@ -3,7 +3,7 @@ import { abilitiesUnlocked } from './ability';
 import { ascensionUnlocked, atCap } from './ascension';
 import { bountiesReady, bountiesStarted } from './bounty';
 import { chestsUnlocked } from './chest';
-import { BOSSES, KEYSTONES, LOOP2, MAX_TIER, MOBS, RUNS, MOUNTS, RELICS, SHARDS, SLOTS, ZDUNGEONS, type KeystoneId, type RelicId, type ShardId, type SlotId, type ZdId } from './data';
+import { ATLAS, ATLAS_NODES, BOSSES, KEYSTONES, LOOP2, MAX_TIER, MOBS, PACKS, RUNS, MOUNTS, RELICS, SHARDS, SLOTS, ZDUNGEONS, runLen, type KeystoneId, type PackId, type RelicId, type ShardId, type SlotId, type ZdId } from './data';
 import { MASTERY, masteryTier, masteryUnlocked } from './mastery';
 import { mountLevel, mountsUnlocked } from './mount';
 import { offlineCap } from './perks';
@@ -67,6 +67,11 @@ export interface OfflineReport {
   recruits: string[];
   /** Mobs, der åbnede imens (id), fordi kills klarede deres krav. */
   mobs: string[];
+  /**
+   * Atlas imens: de noder, der blev erobret (id, i kortets rækkefølge), rute-køen pr. helt (hvor mange noder helten gik videre til, og hvor mange der
+   * står tilbage i køen), og de Booster Packs, der blev fundet og ligger på lageret.
+   */
+  atlas: { conquered: string[]; route: { hero: string; moved: number; left: number }[]; packs: { pack: PackId; n: number }[]; found: number };
 }
 
 /** Spiller `away` sekunder (højst loftet) og fortæller, hvad der skete. */
@@ -87,6 +92,9 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
   const shut = MOBS.filter(m => !mobOpen(s, m.id)).map(m => m.id);
   const z0 = { ...s.zd, wins: { ...s.zd.wins }, relics: { ...s.zd.relics }, keystones: { ...s.zd.keystones }, roll: { ...s.zd.roll } }, hadZd = zdAnyOpen(s);
   const r0 = { total: s.runs.total, clears: { ...s.runs.clears }, best: { ...s.runs.best } };
+  const q0 = s.heroes.map(h => ({ id: h.id, n: h.queue.length })), k0 = { rank: { ...s.atlas.rank }, stock: { ...s.cards.stock }, found: s.cards.found };
+  // Atlas: runs tælles pr. node (en Landmark-node er en kamp, ikke et run).
+  const runMobs = ATLAS.on ? ATLAS_NODES.filter(n => n.size !== 'landmark').map(n => n.id) : MOBS.map(m => m.id);
   const m0 = { mined: [...s.mine.mined], veins: s.mine.veins.reduce((a, b) => a + b, 0), found: { ...s.mine.found }, open: s.mine.open, hadMastery: s.mastery.open };
 
   // Ingen hændelser samles, så selv fire timer er regnet på et øjeblik.
@@ -111,10 +119,11 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
     },
     runs: {
       clears: RUNS.on ? s.runs.total - r0.total : 0,
-      by: MOBS.map(m => ({ mob: m.id, n: (s.runs.clears[m.id] ?? 0) - (r0.clears[m.id] ?? 0) })).filter(x => x.n > 0),
-      first: MOBS.filter(m => (s.runs.clears[m.id] ?? 0) > 0 && !((r0.clears[m.id] ?? 0) > 0)).map(m => m.id),
+      by: runMobs.map(id => ({ mob: id, n: (s.runs.clears[id] ?? 0) - (r0.clears[id] ?? 0) })).filter(x => x.n > 0),
+      // Atlas: det første clear er en erobring og står under `atlas.conquered`.
+      first: ATLAS.on ? [] : MOBS.filter(m => (s.runs.clears[m.id] ?? 0) > 0 && !((r0.clears[m.id] ?? 0) > 0)).map(m => m.id),
       // Mini-milestones, der blev nået imens: de følger det bedste trin pr. mob.
-      milestones: RUNS.on ? MOBS.reduce((n, m) => n + RUNS.milestones.at.filter(at => (s.runs.best[m.id] ?? 0) >= at && (r0.best[m.id] ?? 0) < at).length, 0) : 0,
+      milestones: RUNS.on ? runMobs.reduce((n, id) => n + RUNS.milestones.at.filter(at => at < runLen(id) && (s.runs.best[id] ?? 0) >= at && (r0.best[id] ?? 0) < at).length, 0) : 0,
     },
     delves: {
       won: s.zd.won - z0.won, lost: s.zd.lost - z0.lost, keys: s.zd.found - z0.found,
@@ -137,6 +146,12 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
     record: { from: record, to: s.dungeon.record },
     recruits: s.heroes.filter(h => !heroes.some(b => b.id === h.id)).map(h => h.id),
     mobs: shut.filter(id => mobOpen(s, id)),
+    atlas: {
+      conquered: ATLAS.on ? ATLAS_NODES.filter(n => (s.atlas.rank[n.id] ?? 0) > 0 && !((k0.rank[n.id] ?? 0) > 0)).map(n => n.id) : [],
+      route: ATLAS.on ? q0.map(q => ({ hero: q.id, moved: q.n - (s.heroes.find(h => h.id === q.id)?.queue.length ?? 0), left: s.heroes.find(h => h.id === q.id)?.queue.length ?? 0 })).filter(q => q.moved > 0) : [],
+      packs: ATLAS.on ? PACKS.map(p => ({ pack: p, n: s.cards.stock[p] - (k0.stock[p] ?? 0) })).filter(x => x.n > 0) : [],
+      found: ATLAS.on ? s.cards.found - k0.found : 0,
+    },
   };
   for (const b of heroes) {
     const h = s.heroes.find(x => x.id === b.id);

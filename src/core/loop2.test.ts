@@ -667,7 +667,7 @@ describe('Gemmets version 15: Core Loop 2.0', () => {
 
   it('gemmer Mining, The Forge, Gems, rolls og Mossy Burrows pause, og en helt i minen står der stadig', () => {
     const { s, h } = mining();
-    expect(SAVE_VERSION).toBe(18);
+    expect(SAVE_VERSION).toBe(19);
     s.mine.ores = [120, 30, 0]; s.mine.mined = [400, 30, 0]; s.mine.veins = [160, 12, 0];
     s.mine.up.pick = 4; s.mine.up.pcrit = 2; s.mine.up.gpick = 3;
     s.mine.forge.weapon = 4; s.mine.forge.armor = 1;

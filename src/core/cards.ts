@@ -3,9 +3,11 @@
 // decket med sine slots og gemte decks, sættenes bonus, og de samlede effekter (cardFx), som resten af kernen spørger på samme steder,
 // som shoppen før gav sine tal (shop.ts, forge.ts, relics.ts, perks.ts og hero.ts).
 // Kontakten er CARDS.on (setCards i runs.ts). Spillet har den slukket, til tallene er målt og godkendt.
+import { atlasOpened, talentFx } from './atlas';
+import type { GameEvent } from './combat';
 import {
-  BOSSES, CARDS, CARD_LIST, CARD_SETS, CARD_STATS, PACKS, RUNS, cardDef, cardSetDef, zdDef,
-  type CardDef, type CardFx, type CardId, type CardSetId, type CardStat, type PackId, type ShopId,
+  ATLAS, BOSSES, CARDS, CARD_LIST, CARD_SETS, CARD_STATS, PACKS, RUNS, cardDef, cardSetDef, zdDef,
+  type CardDef, type CardFx, type CardId, type CardSetId, type CardStat, type PackId, type PackSource, type ShopId,
 } from './data';
 import { zdOpenFor } from './relics';
 import { rand } from './rng';
@@ -16,12 +18,16 @@ export const shopLevel = (s: GameState, id: ShopId): number => (CARDS.on ? 0 : s
 
 // ---------- hvad der er åbent ----------
 /** Cards åbner, hvor shoppen åbnede: efter de første kills. Derefter bliver den ved med at være åben. */
-export const cardsUnlocked = (s: GameState): boolean => CARDS.on && (s.lifetime.kills >= RUNS.shopKills || s.cards.packs.starter > 0);
+// Atlas: Cards åbner på sin Landmark-node, som giver Starter Pack med.
+export const cardsUnlocked = (s: GameState): boolean =>
+  CARDS.on && (ATLAS.on ? atlasOpened(s, 'cards') > 0 : s.lifetime.kills >= RUNS.shopKills || s.cards.packs.starter > 0);
 /** Om et sæt er åbent: Offense og Survival fra start, Fortune med Mossy Burrow og Mining, når Meadow Brute er faldet. Et sæt, man har kort fra, er åbent. */
 export function setOpen(s: GameState, id: CardSetId): boolean {
   const o = cardSetDef(id).opens;
   if ('start' in o) return true;
   if ('dungeon' in o) return zdOpenFor(s, zdDef(o.dungeon)) || s.cards.packs[id] > 0;
+  // Atlas: Mining-sættet åbner sammen med Mining (The Deep Mine), ikke med en boss.
+  if (ATLAS.on) return s.mine.open || s.cards.packs[id] > 0;
   return !!s.defeated[BOSSES[o.boss]!.id] || s.cards.packs[id] > 0;
 }
 export const openSets = (s: GameState): CardSetId[] => CARD_SETS.filter(d => setOpen(s, d.id)).map(d => d.id);
@@ -49,7 +55,8 @@ export function packPriceAt(pack: PackId, bought: number, standard = bought): nu
   return Math.round(P.tied ? track(standard) * P.focus * Math.pow(P.focusGrowth, bought) : track(bought) * P.focus);
 }
 export const packPrice = (s: GameState, pack: PackId): number => packPriceAt(pack, s.cards.packs[pack], s.cards.packs.standard);
-export const canBuyPack = (s: GameState, pack: PackId): boolean => packOpen(s, pack) && s.gold.gte(packPrice(s, pack));
+// Atlas: packs købes ikke for Gold. De dropper og åbnes fra lageret (dropPack og openPack).
+export const canBuyPack = (s: GameState, pack: PackId): boolean => !ATLAS.on && packOpen(s, pack) && s.gold.gte(packPrice(s, pack));
 /** Antal slags packs, der er råd til lige nu. */
 export const packsAffordable = (s: GameState): number => PACKS.filter(p => canBuyPack(s, p)).length;
 
@@ -84,8 +91,13 @@ export function giveCard(s: GameState, id: CardId, n = 1): Pull {
  */
 export function buyPack(s: GameState, pack: PackId): PackResult | null {
   if (!canBuyPack(s, pack)) return null;
-  const c = s.cards, price = packPrice(s, pack);
+  const price = packPrice(s, pack);
   s.gold = s.gold.sub(price);
+  return rollPack(s, pack, price);
+}
+/** Åbner en pack: tæller den, ruller dens tre kort og giver dem. Fælles for en købt pack og en pack fra lageret. */
+function rollPack(s: GameState, pack: PackId, price: number): PackResult {
+  const c = s.cards;
   c.packs[pack]++;
   if (pack === 'starter') return { pack, price, cards: CARDS.starter.cards.map(id => giveCard(s, id)), pity: false };
   const sets = pack === 'standard' ? openSets(s) : [pack], pool = CARD_LIST.filter(d => sets.includes(d.set));
@@ -100,6 +112,40 @@ export function buyPack(s: GameState, pack: PackId): PackResult | null {
   }
   c.dry = cards.some(p => p.rarity > 0) ? 0 : c.dry + 1;
   return { pack, price, cards, pity };
+}
+
+// ---------- Atlas: packs som drops ----------
+/** Packs på lager i alt (til mærket i menuen). */
+export const packsStored = (s: GameState): number => PACKS.reduce((n, p) => n + s.cards.stock[p], 0);
+/** Lægger en pack på lageret. */
+export function stockPack(s: GameState, pack: PackId, n = 1): void {
+  s.cards.stock[pack] += n;
+  s.cards.found += n;
+}
+/** Chancen for, at en Booster Pack dropper fra en kilde lige nu. Talenter kan hæve den (statten `pack`), og en Landmark-node giver altid én. */
+export const packChance = (s: GameState, from: PackSource): number => (from === 'landmark' ? 1 : ATLAS.packs[from] * (1 + cardFx(s).pack));
+/**
+ * Atlas: en Booster Pack kan droppe overalt. Chancen følger kilden (et 10/10 clear, et 20/20 clear, et run i en Dungeon, eller den første sejr på en
+ * Landmark-node, som altid giver én). Packen er en Standard Pack eller, med ATLAS.packs.focused, en Focused Pack fra et tilfældigt åbent sæt.
+ * Den lægges på lageret og åbnes af spilleren selv. Før Cards er åben, dropper kun Landmark-nodernes packs (de venter på lageret).
+ */
+export function dropPack(s: GameState, from: PackSource, ev?: GameEvent[], hero = ''): PackId | null {
+  if (!ATLAS.on || (from !== 'landmark' && !cardsUnlocked(s))) return null;
+  if (from !== 'landmark' && !(rand(s) < packChance(s, from))) return null;
+  const sets = openSets(s);
+  const pack: PackId = rand(s) < ATLAS.packs.focused && sets.length ? sets[Math.floor(rand(s) * sets.length)]! : 'standard';
+  stockPack(s, pack);
+  ev?.push({ t: 'pack', hero, pack, from });
+  return pack;
+}
+/** Om en pack på lageret kan åbnes nu: Cards er åben, og Starter Pack åbnes først. */
+export const canOpenPack = (s: GameState, pack: PackId): boolean =>
+  ATLAS.on && cardsUnlocked(s) && s.cards.stock[pack] > 0 && (pack === 'starter' || s.cards.stock.starter === 0);
+/** Åbner en pack fra lageret. Kernen giver kortene med det samme, og resultatet er til åbningen på skærmen. */
+export function openPack(s: GameState, pack: PackId): PackResult | null {
+  if (!canOpenPack(s, pack)) return null;
+  s.cards.stock[pack]--;
+  return rollPack(s, pack, 0);
 }
 
 // ---------- kopier og opgradering ----------
@@ -124,7 +170,9 @@ export const cardsOwned = (s: GameState): number => CARD_LIST.filter(d => cardOw
 
 // ---------- decket ----------
 /** Slots i kontoens deck: tre fra start og ét mere for hver af de bosser, der åbner et (Meadow Brute og Elder Treant). */
-export const deckSlots = (s: GameState): number => CARDS.deck.base + CARDS.deck.bosses.filter(i => !!s.defeated[BOSSES[i]!.id]).length;
+// Atlas: slottene kommer fra Landmark-noderne Deck Slot 4 og Deck Slot 5.
+export const deckSlots = (s: GameState): number =>
+  CARDS.deck.base + (ATLAS.on ? Math.min(CARDS.deck.bosses.length, atlasOpened(s, 'deck')) : CARDS.deck.bosses.filter(i => !!s.defeated[BOSSES[i]!.id]).length);
 /** Det valgte decks slots, også de tomme og dem, der ikke er åbne endnu. */
 const slotsOf = (s: GameState, preset = s.cards.preset): (CardId | null)[] => s.cards.presets[preset]!;
 /** De kort, hvis aktive effekt virker lige nu: dem i det valgte decks åbne slots. */
@@ -210,7 +258,7 @@ const cache = new WeakMap<GameState, { key: string; fx: CardTotals }>();
  */
 export function cardFx(s: GameState): CardTotals {
   if (!CARDS.on) return ZERO;
-  const c = s.cards, key = c.rev + ':' + deckSlots(s);
+  const c = s.cards, key = c.rev + ':' + deckSlots(s) + ':' + s.atlas.rev;
   const hit = cache.get(s);
   if (hit && hit.key === key) return hit.fx;
   const fx = { ...ZERO }, active = deck(s);
@@ -221,6 +269,8 @@ export function cardFx(s: GameState): CardTotals {
     if (active.includes(d.id)) for (const f of d.active) fx[f.stat] += fxValue(f, lv);
   }
   for (const set of CARD_SETS) fx[set.bonus.stat] += setBonus(s, set.id);
+  // Atlas: de erobrede noders talenter lægges ind samme sted som kortenes effekter, så resten af kernen kun spørger ét sted.
+  if (ATLAS.on) { const tf = talentFx(s); for (const k of CARD_STATS) fx[k] += tf[k]; }
   // Lofter: Fast Track starter højst på CARDS.cap.fast, og Forge Craft tager højst CARDS.cap.forge af prisen.
   fx.fast = Math.min(CARDS.cap.fast, fx.fast);
   fx.forgeOre = Math.min(CARDS.cap.forge, fx.forgeOre);

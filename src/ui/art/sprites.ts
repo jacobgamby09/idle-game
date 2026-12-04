@@ -1,7 +1,7 @@
 // Figurerne i spillet som pixel art, tegnet som tekstgitre. Stilen er "Blend, baseline":
 // konturer i biomets skyggefarve, helten i kølig mint og fjender i varme farver.
 // Tegn: o kontur · a skygge · b grundfarve · c lys · e øje · d/f ekstra farver · x heltens farve · s hud · m/n metal
-import { bossDef, mobDef, type RareKind, type SlotId } from '../../core/index';
+import { bossDef, foeLook, mobDef, type RareKind, type SlotId } from '../../core/index';
 import { shadowOf } from './biomes';
 import { mirror, mix, mk, raster, rasterFlat, type Pal } from './pixels';
 
@@ -378,7 +378,7 @@ export function enemyArt(id: string, rare?: RareKind | null): EnemyArt {
   const key = rare ? id + ':' + rare : id;
   let art = enemyCache.get(key);
   if (!art) {
-    const d = ENEMIES[id] ?? ENEMIES.slime!;
+    const d = ENEMIES[foeLook(id)] ?? ENEMIES.slime!;
     const pal: Pal = { ...(rare ? rarePal(d.pal, rare) : d.pal), o: shadowOf(zoneOfEnemy(id)) };
     const frames = d.frames.map(f => raster(f, pal));
     art = {
@@ -643,7 +643,7 @@ export function silhouetteArt(id: string): HTMLCanvasElement {
   const key = 'shape:' + id;
   let c = trophyCache.get(key);
   if (!c) {
-    c = rasterFlat(id === 'hero' ? HERO[0]! : (ENEMIES[id] ?? ENEMIES.slime!).frames[0]!, '#3a3166');
+    c = rasterFlat(id === 'hero' ? HERO[0]! : (ENEMIES[foeLook(id)] ?? ENEMIES.slime!).frames[0]!, '#3a3166');
     trophyCache.set(key, c);
   }
   return c;

@@ -1,8 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { CARDS, canBuyPack, cardsReady, cardsUnlocked, packPrice, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
+  import { ATLAS, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, packPrice, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
+  import AtlasScreen from './ui/AtlasScreen.svelte';
+  import AtlasSheet from './ui/atlas/AtlasSheet.svelte';
   import AwaySheet from './ui/AwaySheet.svelte';
   import BountiesScreen from './ui/BountiesScreen.svelte';
   import ChestsScreen from './ui/ChestsScreen.svelte';
@@ -29,7 +31,7 @@
   import PackOpening from './ui/cards/PackOpening.svelte';
   import CardSheet from './ui/cards/CardSheet.svelte';
   import BonusSheet from './ui/cards/BonusSheet.svelte';
-  import { PACK_NAME, openPack } from './ui/cards/open';
+  import { PACK_NAME, nextStocked, openPack, stocked } from './ui/cards/open';
   import ShopScreen from './ui/ShopScreen.svelte';
   import StatsScreen from './ui/StatsScreen.svelte';
   import UnlockCard from './ui/UnlockCard.svelte';
@@ -37,7 +39,7 @@
   import { UNLOCKS, announce, announceEvent, unlocks } from './ui/unlocks.svelte';
   import ZonesScreen from './ui/ZonesScreen.svelte';
   import { SPEEDS, away, freshScreen, game, go, onEvent, onFrame, onJump, startLoop, toggleMenu, ui } from './ui/game.svelte';
-  import { bonusText, bountyGoto, itemName, masteryBonusText, masteryTierName, rollPct } from './ui/labels';
+  import { bonusText, bountyGoto, cardStatText, itemName, masteryBonusText, masteryTierName, rollPct } from './ui/labels';
   import MasteryScreen from './ui/mastery/MasteryScreen.svelte';
   import TrophyScreen from './ui/mastery/TrophyScreen.svelte';
   import { pulse } from './ui/pulse';
@@ -52,9 +54,11 @@
     for (let t = 1; t < MAX_TIER; t++) if (canMerge(game, sl.id, t)) k++;
     return n + k;
   }, 0));
+  // Atlas: en Landmark-node kan angribes længe før, helten kan slå den, så den giver intet mærke. Mærket på Atlas er de trin, der er råd til.
   const bossReady = $derived(
-    BOSSES.some(b => bossStatus(game, b.id) === 'ready') && !game.heroes.some(h => h.fight.mode === 'boss'),
+    !ATLAS.on && BOSSES.some(b => bossStatus(game, b.id) === 'ready') && !game.heroes.some(h => h.fight.mode === 'boss'),
   );
+  const nodeBuys = $derived(ATLAS.on ? atlasAffordable(game) : 0);
   /** Skill points og stjerner, der venter på at blive sat. */
   const points = $derived(game.heroes.reduce((n, h) => n + pointsToPlace(h) + starsFree(h), 0));
   /** En helt står til at slå rekorden i Endless Dungeon. */
@@ -70,6 +74,8 @@
   const cardsOpen = $derived(cardsUnlocked(game));
   const cardsUp = $derived(cardsOpen ? cardsReady(game).length : 0);
   const starter = $derived(cardsOpen && canBuyPack(game, 'starter'));
+  /** Atlas: Booster Packs, der ligger uåbnede på lageret. */
+  const packs = $derived(ATLAS.on && cardsOpen ? packsStored(game) : 0);
   /** Mining og The Forge åbner med den første sejr i Mossy Burrow. Mærkerne viser en Mine Boss, der kan udfordres, og køb, der er råd til. */
   const miningOpen = $derived(mineOpen(game));
   const mineReady = $derived(miningOpen && DEPTHS.some(d => mineBossStatus(game, d.depth) === 'ready') && !game.heroes.some(h => h.fight.mode === 'mine' && h.fight.boss));
@@ -95,10 +101,17 @@
   const keysShown = $derived(game.zd.keys > 0 || ZDUNGEONS.some(d => !d.free && zdOpen(game, d.id)));
   /** Felter, der ikke findes i modellen: The Spire og Bounties i Core Loop 2.0, og Mining og The Forge uden den. */
   // 20-mobs runs: Ascension, Mounts og Chests er sat på pause og står ikke i menuen.
-  const hidden: Screen[] = [...(RUNS.on ? ['dungeon', 'bounties', 'ascension', 'mounts', 'chests'] : LOOP2.on ? ['dungeon', 'bounties'] : ['mining', 'forge']) as Screen[], CARDS.on ? 'shop' : 'cards'];
+  const hidden: Screen[] = [ATLAS.on ? 'zones' : 'atlas', ...(RUNS.on ? ['dungeon', 'bounties', 'ascension', 'mounts', 'chests'] : LOOP2.on ? ['dungeon', 'bounties'] : ['mining', 'forge']) as Screen[], CARDS.on ? 'shop' : 'cards'];
   /** Det, der åbner Mossy Burrow (og dermed skærmen Dungeons): mobben før dens egen er klaret 20/20. */
   const burrowGate = `${mobBefore(BURROW.mob!)?.name ?? ''} ${RUNS.len}/${RUNS.len}`;
-  const locked = $derived<Partial<Record<Screen, string>>>(RUNS.on ? {
+  const locked = $derived<Partial<Record<Screen, string>>>(ATLAS.on ? {
+    // Atlas: systemerne åbner på deres Landmark-noder, og Mastery ved den første erobrede node.
+    ...(abilitiesOpen ? {} : { abilities: atlasNode('burrow').name }),
+    ...(miningOpen ? {} : { mining: atlasNode('mine').name, forge: atlasNode('mine').name }),
+    ...(masteryOpen ? {} : { mastery: atlasNode(ATLAS.start).name }),
+    ...(cardsOpen ? {} : { cards: atlasNode('cards').name }),
+    ...(dungeonsOpen ? {} : { dungeons: atlasNode('burrow').name }),
+  } : RUNS.on ? {
     ...(abilitiesOpen ? {} : { abilities: BURROW.name }),
     ...(miningOpen ? {} : { mining: BOSSES[0]!.name, forge: BOSSES[0]!.name }),
     ...(masteryOpen ? {} : { mastery: `${ZONES[0]!.mobs[0]!.name} ${RUNS.len}/${RUNS.len}` }),
@@ -137,11 +150,12 @@
     mining: ui.fresh.mining ? 'NEW' : mineReady ? '!' : oreBuys ? String(oreBuys) : undefined,
     forge: ui.fresh.forge ? 'NEW' : forgeBuys ? String(forgeBuys) : undefined,
     shop: ui.fresh.shop ? 'NEW' : buys ? String(buys) : undefined,
-    cards: cardsUp ? String(cardsUp) : ui.fresh.cards ? 'NEW' : starter ? '!' : undefined,
+    cards: packs + cardsUp ? String(packs + cardsUp) : ui.fresh.cards ? 'NEW' : starter ? '!' : undefined,
+    atlas: nodeBuys ? String(nodeBuys) : undefined,
     gear: merges ? String(merges) : undefined,
     zones: bossReady ? '!' : undefined,
   });
-  const waiting = $derived(dungeonCall || merges > 0 || bossReady || points > 0 || ascendReady || buys > 0 || ready > 0 || perks > 0 || slotFree || scrollBuys > 0 || stored > 0 || mineReady || oreBuys > 0 || forgeBuys > 0 || cardsUp > 0 || starter || Object.keys(ui.fresh).length > 0);
+  const waiting = $derived(dungeonCall || merges > 0 || bossReady || points > 0 || ascendReady || buys > 0 || ready > 0 || perks > 0 || slotFree || scrollBuys > 0 || stored > 0 || mineReady || oreBuys > 0 || forgeBuys > 0 || cardsUp > 0 || starter || packs > 0 || nodeBuys > 0 || Object.keys(ui.fresh).length > 0);
 
   // En bounty, der bliver klar, mens man står et andet sted end Battle og Bounties, får en besked. Den hentes kun på Bounties.
   // Det første tal er udgangspunktet (fx efter en genindlæsning) og giver ingen besked.
@@ -206,6 +220,22 @@
       if (!carded) toast(`<b>${name} Lv ${e.level}</b>${gift} · faster, and a harder Charge`, 6000);
     }
     if (e.t === 'recruit' && ui.screen !== 'hero') ui.fresh.hero = true;
+    // Atlas: en erobret node (med det, dens talent giver, eller det, en Landmark-node åbnede), en Booster Pack på lageret, og en helt, der går videre i sin kø.
+    if (e.t === 'conquer') {
+      const n = atlasNode(e.node);
+      if (n.size !== 'landmark') toast(`<b>${n.name}</b> conquered · ${nodeTalent(n, 1).map(f => cardStatText(f.stat, f.value)).join(' · ')}`, 4500);
+      else {
+        const what = n.opens === 'deck' ? ' · one more deck slot' : n.opens === 'slot' ? ' · one more ability slot for all heroes' : n.boss === 'warden-1' ? ' · World 2 is coming' : '';
+        toast(`<b>${n.name}</b> conquered${what}`, 5000);
+        if (n.opens === 'deck' && ui.screen !== 'cards') ui.fresh.cards = true;
+        if (n.opens === 'slot' && ui.screen !== 'abilities') ui.fresh.abilities = true;
+      }
+    }
+    if (e.t === 'pack' && e.pack !== 'starter' && !ui.pack) toast(`<b>${PACK_NAME[e.pack]}</b> found`, 4500);
+    if (e.t === 'route') {
+      const h = game.heroes.find(x => x.id === e.hero);
+      toast(`<b>${h?.name ?? 'Your hero'}</b> moves on to ${atlasNode(e.node).name}${e.left ? ` · ${e.left} queued` : ''}`, 3500);
+    }
     // Zone Dungeons: en ny Dungeon, en Key, og et run på Auto-Repeat, der fandt noget eller gik galt. Et run, spilleren selv ser, har sin egen oversigt.
     if (e.t === 'zdOpen' && e.id !== ZDUNGEONS[0]!.id) {
       if (ui.screen !== 'dungeons') ui.fresh.dungeons = true;
@@ -265,7 +295,7 @@
       toast(`<b>${m.name} unlocked</b> · ${zoneDef(m.zone).name}`, 4500);
     }
     if (e.t === 'newTier') toast(`<b>New best</b> · ${itemName(e.slot, e.tier)} · ${bonusText(e.slot, e.tier)}`);
-    if (e.t === 'bossWin') {
+    if (e.t === 'bossWin' && !ATLAS.on) {
       const b = bossDef(e.boss);
       const z = ZONES.find(x => x.unlockedBy === b.id);
       // Den nye zone har sit eget kort, undtagen når spilleren allerede står i Zones, hvor kortet er overflødigt.
@@ -376,6 +406,8 @@
       <AscensionScreen />
     {:else if ui.screen === 'zones'}
       <ZonesScreen />
+    {:else if ui.screen === 'atlas'}
+      <AtlasScreen />
     {:else if ui.screen === 'gear'}
       <GearScreen />
     {:else if ui.screen === 'options'}
@@ -401,14 +433,16 @@
   </div>
 
   {#if ui.zoneSheet !== null && ui.screen === 'zones'}<ZoneSheet />{/if}
+  {#if ui.atlasNode !== null && ui.screen === 'atlas'}<AtlasSheet />{/if}
   {#if ui.chest.shard !== null && ui.screen === 'chests'}<ShardSheet />{/if}
 
   <!-- En Booster Pack, der er ved at blive åbnet, fylder skærmen, til kortene er vendt. -->
   {#if ui.pack}
     {#key ui.pack.n}
-      {@const next = ui.pack.result.pack === 'starter' ? 'standard' : ui.pack.result.pack}
-      <PackOpening result={ui.pack.result} name={PACK_NAME[ui.pack.result.pack]} again={canBuyPack(game, next) ? packPrice(game, next) : null}
-        onagain={() => openPack(next)} onclose={() => { ui.pack = null; ui.card = null; }} />
+      <!-- Atlas: "Open another" tager den næste pack fra lageret. Før Atlas blev den købt for Gold. -->
+      {@const next = ATLAS.on ? nextStocked(ui.pack.result.pack) : ui.pack.result.pack === 'starter' ? 'standard' : ui.pack.result.pack}
+      <PackOpening result={ui.pack.result} name={PACK_NAME[ui.pack.result.pack]} again={ATLAS.on ? (next ? 0 : null) : next && canBuyPack(game, next) ? packPrice(game, next) : null}
+        left={ATLAS.on ? stocked() : undefined} onagain={() => { if (next) openPack(next); }} onclose={() => { ui.pack = null; ui.card = null; }} />
     {/key}
   {/if}
   <!-- Kortets detalje-ark ligger over alt andet på Cards, også over åbningen af en pack. -->

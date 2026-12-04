@@ -9,14 +9,16 @@ import {
   FLOOR_PREFIX, type DungeonUnlockId, type EnemyStats, type FloorDef, type RareKind,
   KEYSTONES, RELICS, SHARDS, ZD, ZDUNGEONS, ZONES, isZdEnemy, keystoneDef, zdDef, zdEnemy, zdEnemyId, type KeystoneId, type RelicId, type SlotId, type ZdId,
   BURROW, LOOP2, isMineBoss, isVein, mineBossDef, zdRoomCount, type VeinKind,
-  RUNS, runDmg, runHp, runLevel, runReward, type MobDef,
+  RUNS, runDmg, runHp, runLen, runLevel, runReward, type MobDef,
+  ATLAS, isBossId, type PackId, type PackSource,
 } from './data';
+import { advanceQueue, conquer, nodeOfBoss } from './atlas';
 import { addItems } from './gear';
 import { xpBoost } from './ascension';
 import { addHero, gainXp, heroStats, type HeroStats } from './hero';
-import { addMastery, masteryBonus } from './mastery';
+import { addMastery, hasMastery, masteryBonus } from './mastery';
 import { autoFill } from './skills';
-import { cardFx } from './cards';
+import { cardFx, dropPack, stockPack } from './cards';
 import { bossDamageMult, doubleDropChance } from './perks';
 import { gainMount, isMountEnemy, mountChance, mountDef, mountEnemyId, mountFor, mountsUnlocked, wardenMount } from './mount';
 import { rand, randRange } from './rng';
@@ -95,10 +97,15 @@ export type GameEvent =
   | { t: 'vein'; hero: string; depth: number; kind: VeinKind; ore: number; gem?: Gem; kept?: boolean; double?: boolean }
   /** Et forsøg mod en Mine Boss er slut. Ved et tab er `wall` de årer, der stod tilbage i barrikaden, og `left` andelen af bossens liv. */
   | { t: 'mineBoss'; hero: string; boss: string; won: boolean; wall?: number; left?: number; gem?: Gem; kept?: boolean }
+  /** Atlas: en node er erobret (det første clear, eller den første sejr over en Landmark-nodes vogter). Dens talent virker, og dens naboer kan angribes. */
+  | { t: 'conquer'; hero: string; node: string }
+  /** Atlas, rute-køen: helten er gået videre til den næste node i sin kø. `left` er, hvor mange der er tilbage i køen. */
+  | { t: 'route'; hero: string; node: string; left: number }
+  /** Atlas: en Booster Pack er droppet og ligger på lageret. `from` er, hvor den kom fra. */
+  | { t: 'pack'; hero: string; pack: PackId; from: PackSource }
   | { t: 'bossWin'; hero: string; boss: string }
   | { t: 'bossLose'; hero: string; boss: string };
 
-const BOSS_IDS = new Set(BOSSES.map(b => b.id));
 
 /** Fjenden, helten møder i dungeonen: floor'et, eller rummet på Floor'et i Floor-modellen. */
 export const dungeonEnemyId = (f: Fight): string =>
@@ -116,10 +123,10 @@ export function enemyStats(id: string): EnemyStats & { name: string } {
   if (isFloorEnemy(id)) return floorDef(floorOf(id));
   if (isZdEnemy(id)) return zdEnemy(id);
   if (isMineBoss(id)) return mineBossDef(id);
-  return BOSS_IDS.has(id) ? bossDef(id) : mobDef(id);
+  return isBossId(id) ? bossDef(id) : mobDef(id);
 }
 /** Om Boss damage fra Bounties gælder mod denne fjende: bosser, wardens og dungeonens vogtere. */
-const isBossLike = (id: string): boolean => BOSS_IDS.has(id) || isMineBoss(id) || (isFloorEnemy(id) && floorDef(floorOf(id)).guard) || (isZdEnemy(id) && zdEnemy(id).guard);
+const isBossLike = (id: string): boolean => isBossId(id) || isMineBoss(id) || (isFloorEnemy(id) && floorDef(floorOf(id)).guard) || (isZdEnemy(id) && zdEnemy(id).guard);
 
 /** Et slag efter et fast fradrag (fjendens Armor eller heltens egen, `block`). Det gør altid mindst MIN_HIT af sin skade. */
 export const soak = (dmg: number, flat: number): number => Math.max(dmg - flat, dmg * MIN_HIT);
@@ -245,7 +252,7 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
         // 20-mobs runs: heltens mob møder den på det level, trinnet i runnet giver. Et nyt run starter på 1/20 (eller længere inde med Fast Track).
         const runs = RUNS.on && f.mode === 'farm';
         if (runs && !f.run) f.run = runStart(s, h.target);
-        spawn(f, f.mode === 'boss' && f.boss ? f.boss : f.mode === 'dungeon' ? dungeonEnemyId(f) : h.target, undefined, runs ? runLevel(f.run!) : undefined);
+        spawn(f, f.mode === 'boss' && f.boss ? f.boss : f.mode === 'dungeon' ? dungeonEnemyId(f) : h.target, undefined, runs ? runLevel(f.run!, h.target) : undefined);
       }
       f.next = null;
     }
@@ -433,7 +440,7 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   const f = h.fight, e = f.enemy!;
   const m = mobDef(e.id);
   // 20-mobs runs: mobbens level i runnet ganger dens Gold og XP, og trinnet afgør, om runnet er klaret.
-  const runs = RUNS.on, step = runs ? Math.max(1, f.run ?? 1) : 0, rw = runs ? runReward(e.lv ?? 1) : 1;
+  const runs = RUNS.on, step = runs ? Math.max(1, f.run ?? 1) : 0, rw = runs ? runReward(e.lv ?? 1) : 1, len = runLen(m.id);
   // En Elite tæller som flere kills og giver mere, og en Golden Mob giver mere Gold (RARE i data.ts).
   const kind = e.rare, rare = kind ? RARE[kind] : null;
   // Hunter's Fang: en chance for, at killet tæller dobbelt. Der slås kun med terningen, når den er fundet.
@@ -443,7 +450,8 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   s.lifetime.kills += n;
   // Core Loop 2.0: shoppen åbner efter de første kills.
   const shopAt = runs ? RUNS.shopKills : LOOP2.shopKills;
-  if (LOOP2.on && total < shopAt && total + n >= shopAt) ev?.push({ t: 'unlock', feature: 'shop' });
+  // Atlas: Cards åbner på sin Landmark-node i stedet.
+  if (LOOP2.on && !ATLAS.on && total < shopAt && total + n >= shopAt) ev?.push({ t: 'unlock', feature: 'shop' });
   if (kind === 'elite') s.lifetime.elites++;
   else if (kind === 'golden') s.lifetime.goldens++;
   // Det kill, der klarer kravet, åbner zonens næste mob. En Elite kan springe forbi tallet, så det er krydsningen, der tæller.
@@ -494,7 +502,9 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   }
   // Kun XP afhænger af level-forskellen og heltens ascension. Gold og drops er de samme for alle.
   // Traveler's Charm (Core Loop 2.0) giver mere Hero XP. Uden den er tillægget 0.
-  const xp = m.xp * rw * (runs ? RUNS.xp : 1) * (rare ? rare.xp : 1) * xpMult(h.level, m.level) * xpBoost(h) * (1 + mb.xp) * (1 + relicValue(s, 'charm')) * studyMult(s);
+  // Atlas: startnoden giver mere XP, til den er erobret første gang (MobDef.boost).
+  const first = m.boost && !((s.runs.clears[m.id] ?? 0) > 0) ? m.boost : 1;
+  const xp = m.xp * rw * first * (runs ? RUNS.xp : 1) * (rare ? rare.xp : 1) * xpMult(h.level, m.level) * xpBoost(h) * (1 + mb.xp) * (1 + relicValue(s, 'charm')) * studyMult(s);
   const kill: GameEvent & { t: 'kill' } = { t: 'kill', hero: h.id, mob: m.id, xp, gold, drop };
   if (double) kill.double = true;
   if (kind) kill.rare = kind;
@@ -502,17 +512,19 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   ev?.push(kill);
   // Mastery Tempo (Gold Shop 2.0): en chance for, at killet tæller dobbelt mod trofæerne. Der slås kun med terningen, når den er købt.
   const tempo = masteryTempo(s);
-  addMastery(s, 'mob:' + m.id, ev, n * (tempo > 0 && rand(s) < tempo ? 2 : 1));
+  // Atlas: en nodes mob tæller mod trofæet for den figur, den låner (de ni mobs har hver sit).
+  const trophy = 'mob:' + (m.look ?? m.id);
+  if (hasMastery(trophy)) addMastery(s, trophy, ev, n * (tempo > 0 && rand(s) < tempo ? 2 : 1));
 
   grantXp(s, h, xp, ev);
   if (runs) {
     if (step > (s.runs.best[m.id] ?? 0)) {
-      s.runs.best[m.id] = Math.min(RUNS.len, step);
-      // Mini-milestones: første gang et run på mobben når 5/20, 10/20 og 15/20.
-      const i = RUNS.milestones.at.indexOf(step);
+      s.runs.best[m.id] = Math.min(len, step);
+      // Mini-milestones: første gang et run på mobben når 5/20, 10/20 og 15/20 (på en lille node i Atlas kun 5/10).
+      const i = step < len ? RUNS.milestones.at.indexOf(step) : -1;
       if (i >= 0) milestone(s, h, m, step, RUNS.milestones.gold[i] ?? 0, ev);
     }
-    if (step >= RUNS.len) zoneClear(s, h, m, ev);
+    if (step >= len) zoneClear(s, h, m, ev);
     else f.run = step + 1;
   }
   walk(s, h, ev);
@@ -525,7 +537,7 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
 
 /** 20-mobs runs: en mini-milestone er nået for første gang på mobben. Den giver Gold som et antal kills på mobben på trinnets level og ét sikkert gear-drop. */
 function milestone(s: GameState, h: Hero, m: MobDef, step: number, kills: number, ev?: GameEvent[]): void {
-  const gold = m.gold * runReward(runLevel(step)) * kills * (1 + masteryBonus(s).gold) * goldMult(s);
+  const gold = m.gold * runReward(runLevel(step, m.id)) * kills * (1 + masteryBonus(s).gold) * goldMult(s);
   s.gold = s.gold.add(gold);
   s.lifetime.gold += gold;
   const before = s.gear[m.drop.slot].best, twice = doubleDropChance(s), double = twice > 0 && rand(s) < twice;
@@ -544,9 +556,13 @@ function milestone(s: GameState, h: Hero, m: MobDef, step: number, kills: number
  */
 function zoneClear(s: GameState, h: Hero, m: MobDef, ev?: GameEvent[]): void {
   const f = h.fight, R = s.runs, first = !((R.clears[m.id] ?? 0) > 0), hs = heroStats(s, h);
+  // Et kortere run (en lille node i Atlas: 10/10) giver en tilsvarende mindre Clear Bonus: Gold og chancen for en Key og en Scroll følger længden.
+  const len = runLen(m.id), share = len / RUNS.len;
+  // Atlas: en Notable (20/20) giver en bedre Clear Bonus end en lille node, så den er værd at farme, når den er erobret.
+  const notable = ATLAS.on && len >= RUNS.len ? ATLAS.notable : null;
   R.clears[m.id] = (R.clears[m.id] ?? 0) + 1;
   R.total++;
-  const gold = m.gold * runReward(runLevel(RUNS.len)) * RUNS.clear.gold * (1 + clearSpoils(s)) * (1 + masteryBonus(s).gold) * goldMult(s);
+  const gold = m.gold * runReward(runLevel(len, m.id)) * RUNS.clear.gold * share * (notable?.gold ?? 1) * (1 + clearSpoils(s)) * (1 + masteryBonus(s).gold) * goldMult(s);
   s.gold = s.gold.add(gold);
   s.lifetime.gold += gold;
   const before = s.gear[m.drop.slot].best, twice = doubleDropChance(s), double = twice > 0 && rand(s) < twice;
@@ -559,18 +575,23 @@ function zoneClear(s: GameState, h: Hero, m: MobDef, ev?: GameEvent[]): void {
   if (ZD.on && ZDUNGEONS.some(d => !d.free && zdOpenFor(s, d))) {
     // Crypt Signet giver flere Keys fra clears (før: fra Elites), og en fuld samling flere Keys i Dungeonens zone.
     const own = ZDUNGEONS.find(d => d.zone === m.zone && d.keystone), full = own && zdCollected(s, own.id) >= zdUniques(own.id) ? 1 + ZD.collection : 1;
-    if (rand(s) < RUNS.clear.key * (1 + relicValue(s, 'signet')) * full * keyMult(s)) {
+    if (rand(s) < RUNS.clear.key * share * (notable?.key ?? 1) * (1 + relicValue(s, 'signet')) * full * keyMult(s)) {
       s.zd.keys++;
       s.zd.found++;
       done.key = true;
       ev?.push({ t: 'key', hero: h.id });
     }
   }
-  const scavenge = scavengerChance(s);
+  const scavenge = scavengerChance(s) * share;
   if (scavenge > 0 && rand(s) < scavenge) done.scrolls = gainScrolls(s, 1, 'zone');
   ev?.push(done);
+  // Atlas: det første clear erobrer noden (dens talent virker, og dens naboer kan angribes), og ethvert clear kan droppe en Booster Pack.
+  if (ATLAS.on) {
+    if (first && conquer(s, m.id)) ev?.push({ t: 'conquer', hero: h.id, node: m.id });
+    dropPack(s, len < RUNS.len ? 'small' : 'notable', ev, h.id);
+  }
   if (first) {
-    const next = mobAfter(m.id);
+    const next = ATLAS.on ? undefined : mobAfter(m.id);
     if (next && !s.mobsOpen[next.id]) {
       ev?.push({ t: 'mobOpen', mob: next.id });
       // Intro-dungeonen åbner sammen med sin mob, og med den skærmen Dungeons.
@@ -587,6 +608,11 @@ function zoneClear(s: GameState, h: Hero, m: MobDef, ev?: GameEvent[]): void {
   f.hp = hs.maxHp;
   f.shield = hs.maxHp * vanguardShield(s);
   f.run = 0;
+  // Atlas, rute-køen: efter et clear går helten selv videre til den næste node i sin kø (den starter et nyt run dér med fuldt liv).
+  if (ATLAS.on) {
+    const next = advanceQueue(s, h);
+    if (next) ev?.push({ t: 'route', hero: h.id, node: next, left: h.queue.length });
+  }
 }
 
 /** Giver helten XP og melder de levels, det giver. */
@@ -707,6 +733,15 @@ function bossWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
   // Bosser er ikke en del af mastery endnu, men tælles, så de kan blive det, når de kan slås flere gange.
   const first = !s.mastery.bosses[id];
   s.mastery.bosses[id] = (s.mastery.bosses[id] ?? 0) + 1;
+  // Atlas: sejren erobrer bossens Landmark-node, og det er noden, der åbner noget (ikke bossen selv).
+  if (ATLAS.on) {
+    if (first) landmarkWin(s, h, id, ev);
+    f.mode = h.mine > 0 ? 'mine' : 'farm';
+    f.boss = null;
+    f.run = 0;
+    walk(s, h, ev);
+    return;
+  }
   // En warden giver worldens mount, første gang den falder. Resten af belønningen kommer, når den er besluttet.
   // 20-mobs runs: mounts og Shards er sat på pause.
   const m = first && !RUNS.on ? wardenMount(id) : null;
@@ -741,6 +776,56 @@ function bossWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
   f.boss = null;
   f.run = 0;
   walk(s, h, ev);
+}
+
+/**
+ * Atlas: en Landmark-nodes boss eller vogter er faldet første gang. Noden er erobret, og den åbner sit system: Cards (med Starter Pack), Mining,
+ * Hero 2, et slot mere i decket eller til abilities, eller en Dungeon (Mossy Burrow åbner også Abilities med Power Strike).
+ * Hver Landmark-node giver én Booster Pack (Cards giver Starter Pack i stedet) og, når Abilities er åbne, Scrolls.
+ */
+function landmarkWin(s: GameState, h: Hero, bossId: string, ev?: GameEvent[]): void {
+  const n = nodeOfBoss(bossId);
+  if (!n || !conquer(s, n.id)) return;
+  ev?.push({ t: 'conquer', hero: h.id, node: n.id });
+  if (!s.mastery.open) { s.mastery.open = true; ev?.push({ t: 'unlock', feature: 'mastery' }); }
+  switch (n.opens) {
+    case undefined: break;
+    case 'cards':
+      stockPack(s, 'starter');
+      // UI'et kender Cards som det, der afløste shoppen (samme mekanik i kernens hændelser).
+      ev?.push({ t: 'unlock', feature: 'shop' });
+      ev?.push({ t: 'pack', pack: 'starter', from: 'landmark', hero: h.id });
+      break;
+    case 'mine': openMine(s, ev); break;
+    case 'hero2':
+      if (s.heroes.length < 2) {
+        const hero = addHero(s);
+        fillSlots(s, hero);
+        ev?.push({ t: 'recruit', hero: hero.id });
+      }
+      break;
+    case 'deck': case 'slot': break;
+    default: {
+      // En Dungeon. Den første, der koster en Key, giver en Key med, og Mossy Burrow åbner skærmen Dungeons og Abilities.
+      ev?.push({ t: 'zdOpen', id: n.opens });
+      const d = zdDef(n.opens);
+      if (n.opens === BURROW.id) {
+        ev?.push({ t: 'unlock', feature: 'dungeons' });
+        if (abilityTuning.on) ev?.push({ t: 'unlock', feature: 'abilities' });
+      } else if (!d.free && ZDUNGEONS.filter(x => !x.free && zdOpenFor(s, x)).length === 1 && ZD.keys.gift > 0) {
+        s.zd.keys += ZD.keys.gift;
+        s.zd.found += ZD.keys.gift;
+        ev?.push({ t: 'key', hero: h.id });
+      }
+    }
+  }
+  if (n.opens !== 'cards') dropPack(s, 'landmark', ev, h.id);
+  if (abilitiesUnlocked(s)) {
+    gainScrolls(s, n.boss ? bossScrolls(bossId) : ATLAS.scrolls, 'boss');
+    syncAbilities(s, ev);
+  }
+  // Et nyt slot til abilities fyldes, hvis en ability står ledig.
+  for (const x of s.heroes) fillSlots(s, x);
 }
 
 function die(s: GameState, h: Hero, ev?: GameEvent[]): void {
@@ -851,7 +936,7 @@ function delveWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
   z.won++;
   if (def.cooldown) z.cool[id] = s.time + def.cooldown;
   // Core Loop 2.0: den første sejr i intro-dungeonen åbner Abilities (med Power Strike) og Mining.
-  if (LOOP2.on && firstWin && id === BURROW.id) burrowUnlocks(s, ev);
+  if (LOOP2.on && !ATLAS.on && firstWin && id === BURROW.id) burrowUnlocks(s, ev);
   done.gold = boss.gold * ZD.gold * (1 + masteryBonus(s).gold) * goldMult(s);
   s.gold = s.gold.add(done.gold);
   s.lifetime.gold += done.gold;
@@ -902,6 +987,8 @@ function delveWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
   }
   z.scrolls += done.scrolls;
   ev?.push(done);
+  // Atlas: et vundet run kan droppe en Booster Pack.
+  if (ATLAS.on) dropPack(s, 'dungeon', ev, h.id);
   f.delve = null;
   f.room = 0;
   f.mode = 'farm';
@@ -1024,14 +1111,15 @@ export function estimate(s: GameState, h: Hero, enemyId: string, hs: HeroStats =
   let damageTaken = blows * took(e.dmg);
   if (e.enrage) {
     // Med Enrage bliver hvert slag hårdere, jo længere kampen har varet.
-    damageTaken = 0;
-    for (let i = 1; i <= blows; i++) damageTaken += took(e.dmg * enrageMult(i / e.speed));
+    // En kamp på over en million slag mod Enrage er tabt, og den tælles ikke slag for slag (ellers kan skønnet mod en alt for stærk boss tage en evighed).
+    damageTaken = blows > 1e6 ? Infinity : 0;
+    for (let i = 1; i <= blows && blows <= 1e6; i++) damageTaken += took(e.dmg * enrageMult(i / e.speed));
   }
   // Leech (Emerald): helten heler en andel af den skade, der skal til for at fælde fjenden.
   if (hs.leech > 0 && Number.isFinite(damageTaken)) damageTaken = Math.max(0, damageTaken - hs.leech * e.hp);
   // Second Wind giver liv midt i et bossforsøg. I dungeonen regner dungeonReach med den, én gang pr. blok.
   const wind = ab?.wind ? hs.maxHp * windHeal(ab.wind) * ap : 0;
-  const wins = damageTaken < hs.maxHp + (BOSS_IDS.has(enemyId) ? wind : 0);
+  const wins = damageTaken < hs.maxHp + (isBossId(enemyId) ? wind : 0);
   if (!wins) return { timeToKill, damageTaken, wins, killsPerMinute: 0, difficulty: 'deadly' };
 
   // Rush: efter et drab er turen til den næste fjende kortere.
