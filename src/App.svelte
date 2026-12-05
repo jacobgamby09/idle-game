@@ -157,7 +157,7 @@
     gear: merges ? String(merges) : undefined,
     zones: bossReady ? '!' : undefined,
   });
-  const waiting = $derived(dungeonCall || merges > 0 || bossReady || points > 0 || ascendReady || buys > 0 || ready > 0 || perks > 0 || slotFree || scrollBuys > 0 || stored > 0 || mineReady || oreBuys > 0 || forgeBuys > 0 || cardsUp > 0 || starter || packs > 0 || nodeBuys > 0 || Object.keys(ui.fresh).length > 0);
+  const waiting = $derived(dungeonCall || merges > 0 || bossReady || points > 0 || ascendReady || buys > 0 || ready > 0 || perks > 0 || slotFree || scrollBuys > 0 || stored > 0 || mineReady || oreBuys > 0 || forgeBuys > 0 || cardsUp > 0 || starter || packs > 0 || Object.keys(ui.fresh).length > 0);
 
   // En bounty, der bliver klar, mens man står et andet sted end Battle og Bounties, får en besked. Den hentes kun på Bounties.
   // Det første tal er udgangspunktet (fx efter en genindlæsning) og giver ingen besked.
@@ -468,6 +468,14 @@
         <Icon name="overview" size={22} />
         <span>Overview</span>
       </button>
+      <!-- Genvej til kortet (Jacobs ønske 5. dec. 2026). Tallet er de trin på kortet, der er råd til, som på feltet i menuen. -->
+      {#if ATLAS.on}
+        <button type="button" class="navbtn" aria-current={ui.screen === 'atlas' ? 'page' : undefined} onclick={() => go('atlas')}>
+          <Icon name="map" size={22} />
+          <span>Atlas</span>
+          {#if nodeBuys && ui.screen !== 'atlas'}<span class="count" aria-label="{nodeBuys} upgrades you can afford">{nodeBuys}</span>{/if}
+        </button>
+      {/if}
       <button type="button" class="navbtn" aria-current={ui.screen === 'menu' ? 'page' : undefined}
         aria-expanded={ui.screen === 'menu'} onclick={toggleMenu}>
         <Icon name="grid" size={22} />
@@ -504,6 +512,7 @@
   .navbtn { position: relative; flex: 1; max-width: 170px; height: 52px; border-radius: 12px; border: 1.5px solid var(--ink); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; font: 600 11px var(--f-mono); letter-spacing: .04em; }
   .navbtn[aria-current="page"] { background: var(--ink); color: var(--surface); }
   .dot { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
+  .count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; display: grid; place-items: center; background: var(--gold); color: #181330; border: 2px solid var(--surface); font: 700 10px var(--f-mono); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 
   @keyframes up { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
   .toast-box { position: absolute; left: 0; right: 0; bottom: 76px; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 var(--gutter-r) 0 var(--gutter-l); pointer-events: none; }
