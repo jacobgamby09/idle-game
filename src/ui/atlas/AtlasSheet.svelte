@@ -256,7 +256,7 @@
   .loot { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
   .gear { display: inline-flex; align-items: center; gap: 5px; font: 700 11.5px var(--f-mono); border: 1px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: 6px; padding: 2px 7px 2px 5px; white-space: nowrap; }
   .lb { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--f-ui); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .lb.xp { color: var(--hero); font-weight: 700; }
+  .lb.xp { color: var(--xp); font-weight: 700; }
   .lb.gold { color: var(--gold); }
   .lb.pk { color: #d9d2f5; }
   .loot:empty { display: none; }

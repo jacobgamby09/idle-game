@@ -250,10 +250,10 @@
   .xp { display: flex; flex-direction: column; gap: 5px; padding: 7px 10px 9px; border-top: 1.5px solid var(--ink); background: var(--bg); }
   .xp.after { border-top: 1px solid var(--rule); padding-top: 6px; }
   .xs { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .xs b { font: 700 11px/1 var(--f-mono); letter-spacing: .1em; color: var(--hero); }
+  .xs b { font: 700 11px/1 var(--f-mono); letter-spacing: .1em; color: var(--xp); }
   .xs span { font: 600 11px/1 var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .xbar { display: block; height: 6px; border-radius: 3px; background: var(--rule); overflow: hidden; }
-  .xbar i { display: block; height: 100%; border-radius: 3px; background: var(--hero); transition: width .15s linear; }
+  .xbar i { display: block; height: 100%; border-radius: 3px; background: var(--xp); transition: width .15s linear; }
   .xp.capped .xs b { color: var(--essence); }
   /* Heltens abilities: ét felt pr. åbent slot, med en streg for, hvor tæt den er på at virke igen. Et tryk folder info ud. */
   .abil { display: grid; border-top: 1px solid var(--rule); }

@@ -10,6 +10,8 @@
   --rule: #41366a;
   /* Heltens mint fra banen: XP, health og alt, der er klaret. */
   --hero: #4fe0a8;
+  /* XP på heltens kort og i node-arket (version 88): en klar blå, så XP skiller sig fra de mint run-trin lige over. */
+  --xp: #5aa9ff;
   /* Varm rød som fjenderne: bosser og fare. */
   --enemy: #ff7f5f;
   /* Handling: primære knapper, links og mærker for noget, der venter. */
