@@ -11,7 +11,7 @@
   import PixelIcon from '../PixelIcon.svelte';
   import { enemyArt, heroArt, silhouetteArt } from '../art/sprites';
   import { game } from '../game.svelte';
-  import { masteryBonusText, masteryTierName } from '../labels';
+  import { masteryBonusText, masteryTierName, trophyName, zoneLabel } from '../labels';
   import MasteryTabs from './MasteryTabs.svelte';
 
   const totals = $derived(masteryTotals(game));
@@ -70,7 +70,7 @@
         {@const st = tier(set)}
         {@const open = masteryVisible(game, set)}
         <div class="zhead">
-          <span>{z.name}</span>
+          <span>{zoneLabel(z.id)}</span>
           <span class="setchip m{st}">{st ? `SET · ${masteryTierName(set, st).toUpperCase()}` : 'NO SET'}</span>
         </div>
         <div class="grid">
@@ -99,7 +99,7 @@
             {#if t}<em>{label(d, t)}</em>{/if}
             <div class="inner">
               <div>
-                <b>{d.name}</b>
+                <b>{trophyName(d)}</b>
                 <span class="pips" aria-hidden="true">
                   {#each d.thresholds as _, i (i)}<i class={i < t ? 'on m' + (i + 1) : ''}></i>{/each}
                 </span>

@@ -7,10 +7,11 @@
   //         Hver række har Orens farve som kant og på prisen, så man kan se, hvilken Ore den koster.
   // Skærmen har ingen forklarende tekst (Jacobs ønske 23. nov. 2026): reglerne står i wikien.
   import {
-    DEPTHS, LOOP2, MINE, MINE_UPS, ORES, RUNS, accountOpen, totalHeroLevels, buyMineUp, canBuyMineUp, canChallengeMineBoss, canMine, challengeMineBoss, depthOpen, fmt, isChestEnemy, isMountEnemy, leaveMine,
+    ATLAS, DEPTHS, LOOP2, MINE, MINE_UPS, ORES, RUNS, accountOpen, totalHeroLevels, buyMineUp, canBuyMineUp, canChallengeMineBoss, canMine, challengeMineBoss, depthOpen, fmt, isChestEnemy, isMountEnemy, leaveMine,
     mineBossClear, mineBossDef, mineBossStatus, mineCrit, mineDamage, mineSpeed, mineUpCost, mineUpMaxed, mobDef, oreYield, richChance, sendToMine, totalAscensions, veinHp, zoneDef,
     type Hero, type MineUpDef,
   } from '../core/index';
+  import BossTag from './BossTag.svelte';
   import EnemyTags from './EnemyTags.svelte';
   import { game, save, ui } from './game.svelte';
   import Icon from './Icon.svelte';
@@ -48,7 +49,7 @@
     if (f.mode === 'boss') return 'Boss attempt';
     if (f.mode === 'dungeon') return 'In a Dungeon';
     const m = mobDef(h.target);
-    return `${zoneDef(m.zone).name} · ${m.name}`;
+    return `${ATLAS.on ? 'Atlas' : zoneDef(m.zone).name} · ${m.name}`;
   }
   /** Hvorfor helten ikke kan sendes i minen lige nu, eller null. */
   function blocked(h: Hero): string | null {
@@ -151,7 +152,7 @@
       <div class="boss">
         <div class="brow">
           <span class="name"><SpriteIcon id={d.boss.id} scale={2} /> {d.boss.name}</span>
-          {#if status === 'defeated'}<span class="chip ok">Defeated</span>{:else}<span class="chip boss">Mine Boss</span>{/if}
+          {#if status === 'defeated'}<span class="chip ok">Defeated</span>{:else}<BossTag />{/if}
         </div>
         {#if status !== 'defeated'}
           <div class="btags">

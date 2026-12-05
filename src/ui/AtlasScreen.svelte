@@ -142,7 +142,7 @@
   <canvas bind:this={canvas} tabindex="0" role="application" aria-label="Atlas of World 1. {done} of {ATLAS_NODES.length} nodes conquered. Drag to move, pinch or scroll to zoom, tap a node for details."
     onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key}></canvas>
   <div class="top">
-    <button type="button" class="chip count" onclick={() => { ui.atlasNode = null; ui.atlasBonuses = true; }} aria-label="{done} of {ATLAS_NODES.length} nodes conquered. Show Atlas Bonuses"><b>{done}</b>/{ATLAS_NODES.length}<svg viewBox="0 0 8 8" aria-hidden="true"><path d="M2.5 1.2 5.5 4 2.5 6.8" /></svg></button>
+    <button type="button" class="chip count" onclick={() => { ui.atlasNode = null; ui.atlasBonuses = true; }} aria-label="{done} of {ATLAS_NODES.length} nodes conquered. Show Atlas Bonuses"><b>{done}</b><span>/{ATLAS_NODES.length}</span><svg viewBox="0 0 8 8" aria-hidden="true"><path d="M2.5 1.2 5.5 4 2.5 6.8" /></svg></button>
     {#if buys.length}
       <button type="button" class="chip buy" onclick={nextBuy} aria-label="{buys.length} {buys.length === 1 ? 'node' : 'nodes'} can be upgraded. Show the next"><i></i>{buys.length}</button>
     {/if}
@@ -160,9 +160,11 @@
     background: linear-gradient(180deg, rgba(12, 11, 25, .92), rgba(12, 11, 25, 0)); }
   .top > * { pointer-events: auto; }
   /* Tælleren er en pille som Center, så noderne ikke står oven i den, når kortet trækkes. Et tryk åbner Atlas Bonuses. */
-  .chip.count { display: inline-flex; align-items: baseline; gap: 1px; padding: 0 9px 0 11px; font: 600 11.5px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-  .count b { font: 700 14px var(--f-mono); color: var(--hero); }
-  .count svg { align-self: center; width: 8px; height: 8px; margin-left: 5px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .chip.count { display: inline-flex; align-items: center; gap: 1px; padding: 0 9px 0 11px; font: 700 12px/1 var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  /* Tallet og "/71" har samme størrelse og linjehøjde, så de står snorlige som "Center" (version 89). Kun farven skiller dem. */
+  .count b, .count span { font: inherit; line-height: 1; }
+  .count b { color: var(--hero); }
+  .count svg { flex: none; width: 8px; height: 8px; margin-left: 5px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
   .chip { height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(160, 150, 240, .35); background: rgba(16, 14, 34, .86); color: var(--ink); font: 700 11px var(--f-mono); letter-spacing: .04em; cursor: pointer; }
   .ctr { margin-left: auto; }
   .buy { display: inline-flex; align-items: center; gap: 6px; border-color: color-mix(in srgb, var(--gold) 60%, transparent); color: var(--gold); font-variant-numeric: tabular-nums; }

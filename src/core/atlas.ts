@@ -3,7 +3,7 @@
 // og en erobret node er et permanent talent, som kan løftes for Gold. Her ligger reglerne for kortet: hvad der er erobret, hvad der kan angribes,
 // hvad der kan ses gennem tågen, prisen for et trin, og talenternes samlede effekter. Selve kampen og det, en sejr giver, ligger i combat.ts.
 // Kontakten er ATLAS.on (setAtlas i runs.ts). Spillet har den slukket, til tallene er målt og godkendt.
-import { ATLAS, ATLAS_LINKS, ATLAS_NODES, CARD_STATS, atlasBossId, curveAt, type AtlasNode, type AtlasOpens, type CardStat } from './data';
+import { ATLAS, ATLAS_LINKS, ATLAS_NODES, CARD_STATS, ZDUNGEONS, atlasBossId, curveAt, type AtlasNode, type AtlasOpens, type CardStat, type ZdDef, type ZdId } from './data';
 import { nextCardRev, type GameState, type Hero } from './state';
 
 const BY = new Map(ATLAS_NODES.map(n => [n.id, n]));
@@ -17,6 +17,14 @@ export function atlasNode(id: string): AtlasNode {
   return n;
 }
 export const isAtlasNode = (id: string): boolean => BY.has(id);
+/** Ringen, en Dungeon hører til: den, dens Landmark-node ligger i (Mossy Burrow 1, Sunken Crypt 2, Hollow Grove 3 og Wyrm's Vault 4). */
+export const zdRing = (id: ZdId): number => ATLAS_NODES.find(n => n.opens === id)?.band ?? 1;
+/**
+ * Den Dungeon, hvis fulde samling giver flere Keys på en mob. Uden Atlas er det zonens egen. På Atlas er det den Dungeon, der ligger i nodens ring
+ * (version 89: Sunken Crypt for Ring 2, Hollow Grove for Ring 3 og Wyrm's Vault for Ring 4), så bonussen kan læses på kortet.
+ */
+export const keyDungeon = (mobId: string, zone: string): ZdDef | undefined =>
+  (ATLAS.on && BY.has(mobId) ? ZDUNGEONS.find(d => !!d.keystone && zdRing(d.id) === BY.get(mobId)!.band) : ZDUNGEONS.find(d => d.zone === zone && !!d.keystone));
 /** Nodens naboer på kortet. */
 export const atlasNear = (id: string): readonly string[] => NEAR.get(id) ?? [];
 /** Den Landmark-node, en boss eller en vogter står på. */

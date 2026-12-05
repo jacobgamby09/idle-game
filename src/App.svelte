@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ATLAS, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, packPrice, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
+  import { ATLAS, abilitiesOf, type ZdId, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, packPrice, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AtlasScreen from './ui/AtlasScreen.svelte';
@@ -41,7 +41,7 @@
   import { UNLOCKS, announce, announceEvent, unlocks } from './ui/unlocks.svelte';
   import ZonesScreen from './ui/ZonesScreen.svelte';
   import { SPEEDS, away, freshScreen, game, go, onEvent, onFrame, onJump, startLoop, toggleMenu, ui } from './ui/game.svelte';
-  import { bonusText, bountyGoto, cardStatText, itemName, masteryBonusText, masteryTierName, rollPct } from './ui/labels';
+  import { bonusText, bountyGoto, cardStatText, itemName, masteryBonusText, masteryTierName, rollPct, trophyName, zoneLabel } from './ui/labels';
   import MasteryScreen from './ui/mastery/MasteryScreen.svelte';
   import TrophyScreen from './ui/mastery/TrophyScreen.svelte';
   import { pulse } from './ui/pulse';
@@ -208,7 +208,7 @@
     if (e.t === 'trophy') {
       const d = masteryDef(e.id);
       if (ui.screen !== 'mastery' && ui.screen !== 'trophies') ui.fresh.mastery = true;
-      toast(`<b>${masteryTierName(d, e.tier)} · ${d.name}</b> · ${masteryBonusText(d.bonus, d.step * e.tier)}`, 5000);
+      toast(`<b>${masteryTierName(d, e.tier)} · ${trophyName(d)}</b> · ${masteryBonusText(d.bonus, d.step * e.tier)}`, 5000);
     }
     // Den første kiste har sit unlock-kort og åbner Treasure i shoppen. Derefter er en kiste en besked, når man ikke står på Chests (som viser den selv).
     if (e.t === 'chest' && game.lifetime.chests === 1 && ui.screen !== 'shop') ui.fresh.shop = true;
@@ -231,6 +231,12 @@
         toast(`<b>${n.name}</b> conquered${what}`, 5000);
         if (n.opens === 'deck' && ui.screen !== 'cards') ui.fresh.cards = true;
         if (n.opens === 'slot' && ui.screen !== 'abilities') ui.fresh.abilities = true;
+        // En Dungeon gør nye abilities til salg for Scrolls (version 89). Mossy Burrow har sit eget unlock-kort for Abilities.
+        const fresh = n.opens && n.opens !== 'burrow' ? abilitiesOf(n.opens as ZdId) : [];
+        if (fresh.length) {
+          toast(`<b>New abilities</b> · ${fresh.map(a => a.name).join(' and ')} · buy them with Scrolls`, 6500);
+          if (ui.screen !== 'abilities') ui.fresh.abilities = true;
+        }
       }
     }
     if (e.t === 'pack' && e.pack !== 'starter' && !ui.pack) toast(`<b>${PACK_NAME[e.pack]}</b> found`, 4500);
@@ -299,7 +305,7 @@
     }
     if (e.t === 'mobOpen') {
       const m = mobDef(e.mob);
-      toast(`<b>${m.name} unlocked</b> · ${zoneDef(m.zone).name}`, 4500);
+      toast(`<b>${m.name} unlocked</b> · ${zoneLabel(m.zone)}`, 4500);
     }
     if (e.t === 'newTier') toast(`<b>New best</b> · ${itemName(e.slot, e.tier)} · ${bonusText(e.slot, e.tier)}`);
     if (e.t === 'bossWin' && !ATLAS.on) {

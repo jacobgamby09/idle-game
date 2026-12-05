@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { FORGE, MAX_TIER, MOBS, canMerge, forgeLevel, forgeMult, merge, mergeCap, mergeCost, openSlots, zoneOpen, type GameEvent, type SlotId } from '../core/index';
+  import { ATLAS, FORGE, MAX_TIER, MOBS, canMerge, forgeLevel, forgeMult, merge, mergeCap, mergeCost, openSlots, zoneOpen, type GameEvent, type SlotId } from '../core/index';
   import BountyStrip from './bounty/BountyStrip.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { emit, game } from './game.svelte';
@@ -68,7 +68,7 @@
           {/each}
         </div>
       {:else}
-        <p class="sub">Find {sl.item.toLowerCase()}s by hunting {droppedBy(sl.id) || 'the mobs that drop them'} (see Zones).</p>
+        <p class="sub">{#if ATLAS.on}Find {sl.item.toLowerCase()}s on the Atlas nodes that drop them.{:else}Find {sl.item.toLowerCase()}s by hunting {droppedBy(sl.id) || 'the mobs that drop them'} (see Zones).{/if}</p>
       {/if}
     </section>
   {/each}

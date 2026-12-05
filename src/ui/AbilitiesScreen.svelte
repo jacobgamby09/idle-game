@@ -4,8 +4,8 @@
   // En ability virker kun, mens den sidder i et slot. De kan skiftes frit, bare ikke midt i et bossforsøg eller i dungeonen.
   // Helten har to opsæt (26. nov. 2026): ét til zoner og bosser og ét til The Spire og Dungeons, valgt i vælgeren over dens slots (ui.abilitySet).
   // Dungeon-opsættet følger det til zonerne, til spilleren ændrer det for sig (28. nov. 2026): fanen viser "Follows zones" eller "Own setup".
-  import { RUNS, BOSSES,
-    ABILITIES, ABILITY, LOOP2, abilityList, abilityMaxLevel, abilityCost, abilityEquipped, abilityLevel, abilitySlots, canUpgradeAbility, equipAbility, fmt, linkSets, setsLinked, slotWaiting, slotsOf, upgradeAbility,
+  import { ATLAS, ATLAS_NODES, RUNS, BOSSES,
+    ABILITIES, ABILITY, LOOP2, abilityGate, zdRing, abilityList, abilityMaxLevel, abilityCost, abilityEquipped, abilityLevel, abilitySlots, canUpgradeAbility, equipAbility, fmt, linkSets, setsLinked, slotWaiting, slotsOf, upgradeAbility,
     type AbilityDef, type AbilityId,
   } from '../core/index';
   import { game, save, ui } from './game.svelte';
@@ -57,13 +57,13 @@
   <section class="card slots" aria-label="{hero.name}'s ability slots">
     <div class="shd"><b>{hero.name}</b><span>{busy ? (hero.fight.mode === 'boss' ? 'In a boss fight' : hero.fight.mode === 'mine' ? 'In the mine' : hero.fight.delve ? 'In a Dungeon' : 'In the Spire') : 'Slots'}</span></div>
     <div class="seg" role="group" aria-label="Which setup to change">
-      <button type="button" aria-pressed={set === 'zones'} onclick={() => (ui.abilitySet = 'zones')}>Zones and bosses</button>
+      <button type="button" aria-pressed={set === 'zones'} onclick={() => (ui.abilitySet = 'zones')}>{ATLAS.on ? 'Atlas & Bosses' : 'Zones and bosses'}</button>
       <button type="button" aria-pressed={set === 'dungeon'} onclick={() => (ui.abilitySet = 'dungeon')}>{LOOP2.on ? 'Dungeons' : 'Spire and Dungeons'}</button>
     </div>
     {#if set === 'dungeon'}
       <div class="link">
-        <span class:own={!linked}>{linked ? 'Follows zones' : 'Own setup'}</span>
-        {#if !linked}<button type="button" class="btn sm" disabled={busy} onclick={relink}>Follow zones again</button>{/if}
+        <span class:own={!linked}>{linked ? (ATLAS.on ? 'Follows Atlas' : 'Follows zones') : 'Own setup'}</span>
+        {#if !linked}<button type="button" class="btn sm" disabled={busy} onclick={relink}>{ATLAS.on ? 'Follow Atlas again' : 'Follow zones again'}</button>{/if}
       </div>
     {/if}
     <div class="row">
@@ -83,7 +83,7 @@
           </button>
         {:else}
           <!-- 20-mobs runs: zonernes bosser åbner slot 2 og 3 for alle helte. Før var det heltens ascensions. -->
-          {@const gate = RUNS.on ? BOSSES[RUNS.slots[i - 1] ?? 0]!.name : `Ascension ${need}`}
+          {@const gate = ATLAS.on ? ATLAS_NODES.filter(n => n.opens === 'slot')[i - 1]?.name ?? 'Atlas' : RUNS.on ? BOSSES[RUNS.slots[i - 1] ?? 0]!.name : `Ascension ${need}`}
           <div class="slot locked" role="img" aria-label="Slot {i + 1} opens at {gate}">
             <span class="num">{i + 1}</span>
             <Icon name="lock" size={20} />
@@ -144,7 +144,14 @@
         </div>
       </section>
     {:else}
-      <div class="lockrow"><Icon name="lock" size={18} /><b>{a.name}</b><span>{abilitySource(game, a.id)}</span></div>
+      <!-- En låst ability siger, hvor den kommer fra. På Atlas er det den Dungeon, der åbner den, og dens ring (version 89). -->
+      {@const gate = abilityGate(a.id)}
+      <div class="lockrow">
+        <span class="lk"><Icon name="lock" size={16} /></span>
+        <span class="lic"><Icon name={ABILITY_ICON[a.id]} size={20} /></span>
+        <div class="lt"><b>{a.name}</b><small>{abilitySource(game, a.id)}</small></div>
+        {#if gate}<span class="ring">Ring {zdRing(gate)}</span>{/if}
+      </div>
     {/if}
   {/each}
 </div>
@@ -196,6 +203,11 @@
   .buy:not(.primary) { border-color: var(--rule); color: var(--muted); opacity: 1; }
   .max { font: 700 10px var(--f-mono); letter-spacing: .1em; color: var(--hero); border: 1.5px solid currentColor; border-radius: 6px; padding: 3px 8px; text-align: center; }
   .lockrow { border: 1.5px dashed var(--rule); border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
-  .lockrow b { font: 700 11px var(--f-mono); color: var(--ink); }
-  .lockrow span { margin-left: auto; font: 600 10px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+  .lockrow .lk, .lockrow .lic { flex: none; display: inline-grid; }
+  .lockrow .lic { opacity: .6; }
+  .lt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+  .lt b { font: 700 12px var(--f-mono); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Dungeonens navn skal kunne læses helt ved 360 px ("Opens with Wyrm's Vault"), så linjen er UI-skrift og må brydes. */
+  .lt small { font: 600 12px/1.25 var(--f-ui); color: var(--muted); }
+  .ring { flex: none; font: 700 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--key); border: 1px solid color-mix(in srgb, var(--key) 55%, transparent); border-radius: 5px; padding: 2px 6px; white-space: nowrap; }
 </style>

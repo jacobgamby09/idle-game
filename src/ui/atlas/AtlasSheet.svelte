@@ -7,7 +7,7 @@
   //  - handlingerne nederst: en række pr. helt med Send (helten går derhen nu, og dens kø ryddes) og Queue (noden lægges sidst i heltens rute-kø, eller tages ud igen)
   // En Landmark-node har Challenge i stedet, og når den er erobret, en genvej til det, den åbnede. En node i tågen viser ingenting om sig selv, men kan lægges i kø.
   import {
-    ATLAS, RUNS, atlasBossId, atlasNode, bossDef, bossLevel, canChallenge, canQueue, canUpgradeNode, cardsUnlocked, challenge, fmt, killXp, mobDef, mobLevels, nodeCost, nodeMax, nodeRank,
+    ATLAS, RUNS, abilitiesOf, atlasBossId, atlasNode, bossDef, bossLevel, canChallenge, canQueue, canUpgradeNode, cardsUnlocked, challenge, fmt, killXp, mobDef, mobLevels, nodeCost, nodeMax, nodeRank,
     nodeState, nodeTalent, packChance, queueNode, runLen, runLevel, setTarget, unqueueNode, upgradeNode, zdDef, type BossDef, type CardStat, type Hero,
   } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
@@ -17,13 +17,16 @@
   import type { Screen } from '../screens';
   import SpriteIcon from '../SpriteIcon.svelte';
   import { toast } from '../toasts.svelte';
-  import { nodeIcon } from './art';
+  import BossTag from '../BossTag.svelte';
+  import { isDungeonNode, nodeIcon } from './art';
   import { HERO_HUES } from './draw';
 
   const node = $derived(atlasNode(ui.atlasNode ?? ATLAS.start));
   const st = $derived(nodeState(game, node.id));
   const fog = $derived(st === 'fog');
   const mark = $derived(node.size === 'landmark');
+  /** En Landmark-node, der åbner en Dungeon, hedder Dungeon i hovedet og siger, hvad Dungeonen åbner. */
+  const dungeon = $derived(isDungeonNode(node));
   const got = $derived(st === 'conquered');
   const rank = $derived(nodeRank(game, node.id));
   const max = $derived(nodeMax(node));
@@ -69,23 +72,28 @@
     hero2: { text: 'A second hero', to: 'hero', label: 'Open Heroes' },
     deck: { text: 'One more deck slot', to: 'cards', label: 'Open Cards' },
     slot: { text: 'One more ability slot', to: 'abilities', label: 'Open Abilities' },
-    burrow: { text: 'Mossy Burrow and Abilities', to: 'dungeons', label: 'Open Dungeons' },
   };
   const opens = $derived.by(() => {
     if (!mark) return null;
     if (!node.opens) return { text: node.boss === 'warden-1' ? 'World 1 mastered' : 'The next ring of the Atlas' } as { text: string; to?: Screen; label?: string };
-    return OPENS[node.opens] ?? { text: zdDef(node.opens as 'crypt').name, to: 'dungeons' as Screen, label: 'Open Dungeons' };
+    return OPENS[node.opens] ?? { text: `Dungeon: ${zdDef(node.opens as 'crypt').name}`, to: 'dungeons' as Screen, label: 'Open Dungeons' };
   });
   function shortcut() {
     const o = opens;
     if (!o?.to) return;
     if (node.opens === 'deck') ui.cards.tab = 'deck';
-    if (o.to === 'dungeons' && node.opens && !(node.opens in OPENS && node.opens !== 'burrow')) ui.dungeon = node.opens as typeof ui.dungeon;
+    if (o.to === 'dungeons' && node.opens && !(node.opens in OPENS)) ui.dungeon = node.opens as typeof ui.dungeon;
     if (o.to === 'abilities') ui.abilitySet = 'zones';
     close();
     go(o.to);
   }
 
+  /** De abilities, Dungeonen gør til salg for Scrolls (version 89), som én linje: "Abilities: Shield Bash, Iron Skin". */
+  const unlocks = $derived.by(() => {
+    if (!dungeon) return '';
+    const names = abilitiesOf(node.opens as 'crypt').map(a => a.name);
+    return names.length ? `${node.opens === 'burrow' ? 'Abilities' : 'New abilities'}: ${names.join(', ')}` : '';
+  });
   const close = () => { ui.atlasNode = null; };
   /** En helt i et bossforsøg, mod en Mine Boss eller i en Dungeon kan ikke flyttes, før det er slut. Knappen siger, hvad den er i gang med. */
   const busy = (h: Hero): boolean => h.fight.mode === 'boss' || h.fight.mode === 'dungeon' || (h.fight.mode === 'mine' && !!h.fight.boss);
@@ -128,7 +136,7 @@
         {#if !fog}<img src={nodeIcon(node)} alt="" />{/if}
       </span>
       <b id="node-title">{fog ? 'Unknown node' : node.name}</b>
-      {#if !fog && node.size !== 'small'}<span class="kind" class:mark>{mark ? 'Landmark' : 'Notable'}</span>{/if}
+      {#if !fog && node.size !== 'small'}<span class="kind" class:mark class:dg={dungeon}>{dungeon ? 'Dungeon' : mark ? 'Landmark' : 'Notable'}</span>{/if}
       <button type="button" class="x" bind:this={first} onclick={close} aria-label="Close">
         <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
       </button>
@@ -142,6 +150,7 @@
           <div class="ft">
             <b>{foeName(foeId)}</b>
             <span class="lv">{level}</span>
+            {#if mark}<BossTag />{/if}
             <span class="len">{mark ? 'One fight' : `${len} fights`}</span>
             <EnemyTags enemy={foe} tips />
           </div>
@@ -169,7 +178,7 @@
       <!-- Talentet: det, noden giver nu, pilen til det næste trin, og én linje om, hvad det gør. En Landmark-node åbner noget i stedet. -->
       <div class="talent" class:got class:full={got && rank >= max}>
         {#if mark}
-          <div class="tl"><span class="cap">{got ? 'Opened' : 'Opens'}</span><b>{opens?.text}</b></div>
+          <div class="tl"><span class="cap">{got ? 'Opened' : 'Opens'}</span><b>{opens?.text}</b>{#if unlocks}<small>{unlocks}</small>{/if}</div>
           {#if got && opens?.to}<button type="button" class="btn sm go" onclick={shortcut}>{opens.label} ›</button>{/if}
         {:else}
           <div class="tl">
@@ -238,6 +247,7 @@
   .head b { min-width: 0; font: 700 15.5px var(--f-mono); font-stretch: 100%; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .kind { flex: none; font: 700 8.5px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--rule); border-radius: 5px; padding: 2px 5px; }
   .kind.mark { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+  .kind.dg { color: var(--key); border-color: color-mix(in srgb, var(--key) 55%, transparent); background: color-mix(in srgb, var(--key) 10%, transparent); }
   .x { flex: none; margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--rule); background: color-mix(in srgb, var(--bg) 60%, transparent); color: var(--ink); cursor: pointer; }
   .x svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 

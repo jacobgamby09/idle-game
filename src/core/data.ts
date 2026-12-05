@@ -1805,16 +1805,24 @@ export const ATLAS = {
   /**
    * Den enkelte nodes tillæg til kurven. En node med egenskaber (Armor, Swift, Regen, Enrage) er lagt, så en helt, der har fulgt kortet i nodernes rækkefølge,
    * lige kan klare den på dens tidspunkt. Mangler helten svaret på egenskaben (Pierce, Armor, tempo), er noden en mur. Målt med `npm run atlas -- --pace`.
+   * Version 89 (Jacobs ønske efter den første store playtest): de to noder, der fører ind i Ring 2 (Spider Hollow og Skeleton Road), er hævet 0,6 trin,
+   * så indgangen er en kort mur (10 til 25 minutter for botten), hvor man løfter talenter, gear og levels i Ring 1 først. Cave Wyrm og The Warden er lettet
+   * (−0,5 og −0,16), fordi abilities nu åbner gennem de fire Dungeons. Med Cave Wyrm på −0,75 kunne den slås ved ankomst på 5 af 12 seeds.
    */
   adj: {
     arcane: -0.94, batroost: -0.83, battlefield: -0.33, blackchasm: -1.27, boarbarrens: -0.3, bonefields: -0.54, bramble: -0.34, brute: -0.21,
     burrow: -0.16, cards: 0.35, crypt: -0.33, deck4: -0.11, deck5: -0.5, deepthicket: -0.12, elder: -0.16, emberflats: -0.41, executioner: -0.01,
     fasttrack: -0.59, frozenhollow: -0.38, ghoulmarsh: -0.01, ghoulwarrens: -0.82, gilded: -0.3, golempass: -0.52, golemquarry: -0.18, grove: -0.83,
     hero2: -0.67, hoard: -0.61, hornetfen: -1.02, hornetnest: -1.03, keymaster: 0.07, lode: -0.22, mine: -0.15, nook: -0.84,
-    poacher: -0.77, prospector: -0.17, rotwood: -0.34, sentinelpass: -0.4, sentinelruins: -0.64, skeletonroad: -0.43, slot2: -0.07, slot3: 0.2,
-    smith: -0.52, spiderhollow: -0.8, sprigganwilds: 0.03, thicket: -0.27, thornglade: -0.03, treantstand: -0.11, vault: -0.1, vaultapproach: 0.02,
-    wallow: -0.26, warden: -1.19, wardensgate: -0.32, webcanyon: -0.87, wraithhollow: -0.96, wyrm: -0.1, wyrmshadow: -0.33,
+    poacher: -0.77, prospector: -0.17, rotwood: -0.34, sentinelpass: -0.4, sentinelruins: -0.64, skeletonroad: 0.17, slot2: -0.07, slot3: 0.2,
+    smith: -0.52, spiderhollow: -0.2, sprigganwilds: 0.03, thicket: -0.27, thornglade: -0.03, treantstand: -0.11, vault: -0.1, vaultapproach: 0.02,
+    wallow: -0.26, warden: -1.35, wardensgate: -0.32, webcanyon: -0.87, wraithhollow: -0.96, wyrm: -0.6, wyrmshadow: -0.33,
   } as Record<string, number>,
+  /**
+   * Et tillæg til power for alle noder i en ring (indeks er ringens nummer). Version 89: da abilities kom til at åbne gennem de fire Dungeons,
+   * mangler helten Execute og Rush indtil Wyrm's Vault, så Ring 3 og 4 er lettet en anelse for at holde The Warden på ca. 18 til 22 timer.
+   */
+  ring: [0, 0, 0, -0.2, -0.3],
   /**
    * Prisen for et trin: det Gold, spilleren tjener pr. minut på nodens tidspunkt (`rate`, [minutter, Gold pr. minut]), gange de minutter, trinnet koster
    * (trin 2, 3 og 4). De første trin er billige og det sidste dyrt, og en node fra tidligt i spillet er billig at fylde ud senere.
@@ -1834,6 +1842,14 @@ export const ATLAS = {
   scrolls: 15,
   /** Fast Track lader højst et run starte denne andel inde (trin 4 af 10 og trin 8 af 20). */
   fast: 0.4,
+  /**
+   * Abilities åbner gennem de fire Dungeons (version 89, Jacobs ønske efter den første store playtest): når Landmark-noden, der åbner en Dungeon, er erobret,
+   * kan Dungeonens abilities købes for Scrolls. Mossy Burrow (Ring 1) giver de tre første, og Sunken Crypt, Hollow Grove og Wyrm's Vault to hver.
+   * En ability, der allerede er købt (et gem fra før), bliver, hvor den er.
+   */
+  abilities: { power: 'burrow', wind: 'burrow', flurry: 'burrow', bash: 'crypt', skin: 'crypt', lust: 'grove', plunder: 'grove', execute: 'vault', rush: 'vault' } as Record<AbilityId, ZdId>,
+  /** Prisen i Scrolls for at låse en ability op, hvor den er en anden end AbilityDef.price: priserne stiger med ringene (10, 20 · 50, 80 · 100, 120 · 200, 200). Scrolls er knappe (ca. 900 til 1.700 på et døgn), så priserne er holdt lave. */
+  abilityPrice: { lust: 100, plunder: 120, execute: 200, rush: 200 } as Partial<Record<AbilityId, number>>,
   /** Dungeons' power (første rum, sidste rum, boss) og Mine Bossernes, når Atlas er spillets model. */
   zd: { burrow: [5.73, 6.73, 7.23], crypt: [6.84, 7.84, 8.34], grove: [12.55, 13.55, 14.05], vault: [16.66, 17.66, 18.16] } as Partial<Record<ZdId, [number, number, number]>>,
   mine: [8.2, 15.04, 18.8],
@@ -1848,6 +1864,6 @@ export function curveAt(points: readonly [number, number][], x: number): number 
   return points[points.length - 1]![1];
 }
 /** En nodes power: kurven for dens størrelse på nodens tidspunkt, plus nodens eget tillæg. */
-export const atlasPower = (n: AtlasNode): number => curveAt(ATLAS.curve[n.size], n.at) + (n.adj ?? ATLAS.adj[n.id] ?? 0);
+export const atlasPower = (n: AtlasNode): number => curveAt(ATLAS.curve[n.size], n.at) + (n.adj ?? ATLAS.adj[n.id] ?? 0) + (ATLAS.ring[n.band] ?? 0);
 /** Id'et på den vogter, en Landmark-node har (zonens boss, The Warden eller nodens egen vogter). */
 export const atlasBossId = (n: AtlasNode): string => n.boss ?? 'guard:' + n.id;

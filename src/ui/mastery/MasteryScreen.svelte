@@ -9,7 +9,7 @@
   import Icon, { type IconName } from '../Icon.svelte';
   import { TROPHY_COLORS, enemyArt, heroArt, silhouetteArt } from '../art/sprites';
   import { game } from '../game.svelte';
-  import { masteryBonusText, masteryTierName } from '../labels';
+  import { masteryBonusText, masteryTierName, trophyName, zoneLabel } from '../labels';
   import MasteryTabs from './MasteryTabs.svelte';
 
   const totals = $derived(masteryTotals(game));
@@ -26,7 +26,7 @@
     }
     for (const z of ZONES) {
       const items = seen.filter(d => d.zone === z.id);
-      if (items.length) out.push({ title: z.name, items });
+      if (items.length) out.push({ title: zoneLabel(z.id), items });
     }
     const gear = seen.filter(d => d.group === 'gear'), asc = seen.filter(d => d.group === 'ascension');
     if (gear.length) out.push({ title: 'Gear', items: gear });
@@ -85,7 +85,7 @@
           </span>
           <div class="main">
             <div class="top">
-              <b class="name">{d.name}</b>
+              <b class="name">{trophyName(d)}</b>
               <span class="tname" style="color:{TROPHY_COLORS[vt]}">{masteryTierName(d, tier)}</span>
               {#if d.thresholds.length > 1}
                 <span class="pips" aria-hidden="true">
@@ -112,7 +112,7 @@
   {/each}
 
   {#if hidden > 0}
-    <p class="sub">{hidden} more trophies appear as you open new zones and activities.</p>
+    <p class="sub">{hidden} more trophies appear as you open new rings of the Atlas.</p>
   {/if}
 </div>
 

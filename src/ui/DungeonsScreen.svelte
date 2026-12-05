@@ -9,9 +9,10 @@
   // Skærmen har ingen forklarende tekst (Jacobs ønske 23. nov. 2026): reglerne står i wikien.
   import { RUNS,
     KEYSTONES, LOOP2, RELICS, ZD, ZDUNGEONS, zdGateName, abilitiesUnlocked, autoOpen, canEnterDelve, enterDelve, equipKeystone, isMountEnemy,
-    keystoneSlot, rollOf, setAuto, zdCollected, zdEnemy, zdEnemyId, zdFree, zdOpen, zdRoomCount, zdUniques, zdWait, zdWins, zoneDef,
+    keystoneSlot, rollOf, setAuto, zdCollected, zdEnemy, zdEnemyId, zdFree, zdOpen, zdRing, zdRoomCount, zdUniques, zdWait, zdWins, zoneDef, ATLAS,
     type Hero, type KeystoneId,
   } from '../core/index';
+  import BossTag from './BossTag.svelte';
   import EnemyTags from './EnemyTags.svelte';
   import { game, save, ui } from './game.svelte';
   import HeroSwitch from './HeroSwitch.svelte';
@@ -26,6 +27,9 @@
   $effect(() => { if (!zdOpen(game, ui.dungeon)) ui.dungeon = ZDUNGEONS.filter(d => zdOpen(game, d.id)).at(-1)?.id ?? ZDUNGEONS[0]!.id; });
   const d = $derived(ZDUNGEONS.find(x => x.id === ui.dungeon)!);
   const vis = $derived(DELVE_VISUALS[d.id]);
+  /** Hvor Dungeonen hører til: zonens navn, og på Atlas ringen, dens Landmark-node ligger i (version 89). */
+  const place = (x: { id: typeof d.id; zone: string }): string => (ATLAS.on ? `Ring ${zdRing(x.id)}` : zoneDef(x.zone).name);
+  const zoneName = $derived(place(d));
   const zone = $derived(zoneDef(d.zone));
   const room = $derived(zdEnemy(zdEnemyId(d.id, 1)));
   const roomCount = $derived(zdRoomCount(d.id));
@@ -88,8 +92,8 @@
           <span>{zdCollected(game, x.id)}/{zdUniques(x.id)}</span>
         </button>
       {:else}
-        <div class="dg locked" role="img" aria-label="Locked. Defeat {zdGateName(x.id)}.">
-          <b><Icon name="lock" size={12} /> {zoneDef(x.zone).name}</b>
+        <div class="dg locked" role="img" aria-label="Locked. {ATLAS.on ? 'Conquer' : 'Defeat'} {zdGateName(x.id)}{ATLAS.on ? ' on the Atlas' : ''}.">
+          <b><Icon name="lock" size={12} /> {place(x)}</b>
           <span>{zdGateName(x.id)}</span>
         </div>
       {/if}
@@ -101,7 +105,7 @@
     <div class="scene {d.id}"><SceneStrip zone={vis.bg} h={36} /></div>
     <div class="dnh">
       <div>
-        <small>{zone.name}</small>
+        <small>{zoneName}</small>
         <b>{d.name}</b>
       </div>
       {#if wins > 0}<span class="runs">{wins} {wins === 1 ? 'run' : 'runs'} won</span>{/if}
@@ -115,7 +119,8 @@
       </div>
       <div class="foe">
         <span class="figs" aria-hidden="true"><SpriteIcon id={vis.boss} scale={2} /></span>
-        <b>{boss.name}<small>Boss</small></b>
+        <b>{boss.name}</b>
+        <BossTag />
         <EnemyTags enemy={boss} />
       </div>
     </div>
@@ -146,7 +151,7 @@
 
     <div class="lh">
       <small>Collection · <b class:done={found >= uniques}>{found}/{uniques}</b></small>
-      {#if d.keystone}<span class="goal" class:done={found >= uniques}>{uniques}/{uniques}: +{pct(ZD.collection)} {zone.name} Keys</span>{/if}
+      {#if d.keystone}<span class="goal" class:done={found >= uniques}>{uniques}/{uniques}: +{pct(ZD.collection)} {zoneName} Keys</span>{/if}
     </div>
     <ul class="uniq">
       {#each d.relics as id (id)}
@@ -260,7 +265,6 @@
   .figs { display: flex; align-items: flex-end; min-width: 88px; }
   .figs :global(canvas + canvas) { margin-left: -4px; }
   .foe > b { min-width: 0; font: 700 13px var(--f-mono); display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
-  .foe > b small { letter-spacing: .12em; }
   .foe :global(.tags) { justify-content: flex-end; max-width: 150px; }
 
   /* Knappen og Auto-Repeat står lige under fjenderne, så de kan ses uden at scrolle. */

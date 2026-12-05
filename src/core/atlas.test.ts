@@ -7,6 +7,7 @@ import {
   packChance, packsStored, runLen, runLevel, runStart, setAtlas, setCards, setRuns, setTarget, slotOpen, stockPack, talentFx, upgradeNode, zdOpen, Decimal,
   SAVE_VERSION, advanceQueue, canQueue, clearQueue, fromSave, offlineProgress, queueNode, toSave, unqueueNode,
   bossLevel, killXp, levelStep, mobLevel, mobLevels, powerLevel, routeFail,
+  ABILITIES, abilitiesOf, abilityCost, abilityGate, abilityList, abilityOpen, canUpgradeAbility, equipAbility, keyDungeon, upgradeAbility, zdRing,
   type AtlasNode, type GameEvent, type GameState, type Hero,
 } from './index';
 
@@ -256,7 +257,10 @@ describe('Gold på kortet', () => {
   it('en node med egenskaber har sit eget tillæg oven i kurven', () => {
     const w = atlasNode('warden'), plain = atlasNode('brook');
     expect(ATLAS.adj.warden).toBeLessThan(0);
-    expect(atlasPower(w)).toBeCloseTo(curveAt(ATLAS.curve.landmark, w.at) + ATLAS.adj.warden!, 6);
+    // Version 89: ringen har sit eget tillæg oven i (Ring 3 og 4 er lettet lidt), og Ring 1 har intet.
+    expect(ATLAS.ring[w.band]).toBeLessThan(0);
+    expect(ATLAS.ring[plain.band] ?? 0).toBe(0);
+    expect(atlasPower(w)).toBeCloseTo(curveAt(ATLAS.curve.landmark, w.at) + ATLAS.adj.warden! + ATLAS.ring[w.band]!, 6);
     expect(ATLAS.adj[plain.id]).toBeUndefined();
     expect(atlasPower(plain)).toBeCloseTo(curveAt(ATLAS.curve.small, plain.at), 6);
     // Tillægget står kun på noder, der har egenskaber (eller en vogter).
@@ -819,5 +823,59 @@ describe('version 87: killXp er den XP, et kill giver', () => {
     expect(first.xp).toBe(before);
     s.runs.clears[ATLAS.start] = 1;
     expect(killXp(s, h, ATLAS.start, 1)).toBeCloseTo(before / boost, 9);
+  });
+});
+
+describe('version 89: abilities åbner gennem de fire Dungeons', () => {
+  it('Mossy Burrow åbner tre abilities og hver af de næste Dungeons to, og listen står efter ring', () => {
+    expect(abilitiesOf('burrow').map(a => a.id)).toEqual(['power', 'flurry', 'wind']);
+    expect(abilitiesOf('crypt').map(a => a.id)).toEqual(['bash', 'skin']);
+    expect(abilitiesOf('grove').map(a => a.id).sort()).toEqual(['lust', 'plunder']);
+    expect(abilitiesOf('vault').map(a => a.id).sort()).toEqual(['execute', 'rush']);
+    for (const a of ABILITIES) expect(ATLAS_NODES.some(n => n.opens === abilityGate(a.id)), a.id).toBe(true);
+    expect([zdRing('burrow'), zdRing('crypt'), zdRing('grove'), zdRing('vault')]).toEqual([1, 2, 3, 4]);
+    const rings = abilityList().map(a => zdRing(abilityGate(a.id)!));
+    expect(rings).toEqual([...rings].sort((x, y) => x - y));
+    expect(abilityList()).toHaveLength(ABILITIES.length);
+  });
+  it('en ability kan først købes, når dens Dungeon er åbnet på kortet', () => {
+    const s = newGame(1);
+    take(s, 'burrow');
+    s.abilities.scrolls = 5000;
+    expect(abilitiesUnlocked(s)).toBe(true);
+    expect(abilityOpen(s, 'flurry')).toBe(true);
+    expect(abilityCost(s, 'flurry')).toBe(10);
+    for (const id of ['bash', 'skin', 'lust', 'plunder', 'execute', 'rush'] as const) {
+      expect(abilityOpen(s, id), id).toBe(false);
+      expect(abilityCost(s, id), id).toBe(Infinity);
+      expect(canUpgradeAbility(s, id), id).toBe(false);
+      expect(upgradeAbility(s, id), id).toBe(false);
+    }
+    take(s, 'crypt');
+    expect(abilityCost(s, 'bash')).toBe(50);
+    expect(upgradeAbility(s, 'bash')).toBe(true);
+    expect(s.abilities.level.bash).toBe(1);
+    expect(abilityOpen(s, 'lust')).toBe(false);
+    take(s, 'grove', 'vault');
+    for (const a of ABILITIES) expect(abilityOpen(s, a.id), a.id).toBe(true);
+  });
+  it('en ability, der er købt i forvejen, bliver: den kan løftes og sættes i et slot, selv om dens Dungeon ikke er åbnet', () => {
+    const s = newGame(1), h = s.heroes[0]!;
+    take(s, 'burrow');
+    s.abilities.scrolls = 5000;
+    s.abilities.level.execute = 3;
+    expect(abilityOpen(s, 'execute')).toBe(true);
+    expect(Number.isFinite(abilityCost(s, 'execute'))).toBe(true);
+    expect(upgradeAbility(s, 'execute')).toBe(true);
+    expect(s.abilities.level.execute).toBe(4);
+    expect(equipAbility(s, h, 0, 'execute')).toBe(true);
+    expect(h.abilities[0]).toBe('execute');
+  });
+  it('en fuld samling giver flere Keys i Dungeonens egen ring', () => {
+    expect(keyDungeon('glade', 'meadow')).toBeUndefined();
+    expect(keyDungeon('spiderhollow', 'forest')?.id).toBe('crypt');
+    expect(keyDungeon('lode', 'caves')?.id).toBe('crypt');
+    expect(keyDungeon('batroost', 'caves')?.id).toBe('grove');
+    expect(keyDungeon('vaultapproach', 'caves')?.id).toBe('vault');
   });
 });

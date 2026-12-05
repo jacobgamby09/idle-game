@@ -151,7 +151,7 @@
     <span class="hc-where"><b>{where.place}</b> · {where.detail}</span>
   </div>
 
-  <canvas bind:this={canvas} aria-label="{hero.name} {mining ? 'in the mine' : `fighting in ${delve ? delve.name : floor ? `the Spire, floor ${floor.floor}` : zone.name}`}"></canvas>
+  <canvas bind:this={canvas} aria-label="{hero.name} {mining ? 'in the mine' : `fighting in ${delve ? delve.name : floor ? `the Spire, floor ${floor.floor}` : ATLAS.on ? `the Atlas, ${inBoss ? bossDef(hero.fight.boss!).name : mob.name}` : zone.name}`}"></canvas>
 
   {#if run}
     <!-- Runnet: en linje med trinnet lige nu og det bedste forsøg (og Vanguards skjold, mens det holder), og under den de 20 trin:

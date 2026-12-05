@@ -6,10 +6,10 @@
 // Stierne: lysende mint tråde mellem erobrede noder, bløde violette linjer ud til det, der kan angribes, svage prikker ind i tågen,
 // og en stiplet rute fra en helt gennem dens kø. Alt andet (navn, fjende, talent, knapper) står i nodens ark.
 import {
-  ATLAS_LINKS, ATLAS_NODES, atlasNode, canUpgradeNode, nodeMax, nodeOfBoss, nodeRank, nodeState, runLen,
+  ATLAS_LINKS, ATLAS_NODES, atlasNode, canUpgradeNode, mobLevel, nodeMax, nodeOfBoss, nodeRank, nodeState, runLen,
   type AtlasNode, type AtlasSize, type GameState, type NodeState,
 } from '../../core/index';
-import { atlasImg, nodeIcon } from './art';
+import { atlasImg, isBossNode, isDungeonNode, nodeIcon, nodeIconFit } from './art';
 
 /** Kortets enhed: en nodes koordinater er i enheder à 100 px ved zoom 1. */
 export const UNIT = 100;
@@ -245,7 +245,8 @@ export function drawAtlas(canvas: HTMLCanvasElement, s: GameState, v: AtlasView,
       c.save();
       path(c, n, x, y, Math.max(1, r - Math.max(2, 3.2 * k)));
       c.clip();
-      const ir = n.size === 'landmark' ? r * 0.98 : r, big = Math.max(img.naturalWidth, img.naturalHeight), sc = (ir * 2) / big, iw = img.naturalWidth * sc, ih = img.naturalHeight * sc;
+      // Et maleri fylder noden ud. Et ikon og en boss' figur står frit inde i den (nodeIconFit), så man kan se, hvad det er.
+      const ir = (n.size === 'landmark' ? r * 0.98 : r) * nodeIconFit(n), big = Math.max(img.naturalWidth, img.naturalHeight), sc = (ir * 2) / big, iw = img.naturalWidth * sc, ih = img.naturalHeight * sc;
       c.imageSmoothingEnabled = sc < 1;
       c.globalAlpha = st === 'beacon' ? .5 : st === 'open' ? .9 : 1;
       c.drawImage(img, x - iw / 2, y - ih / 2, iw, ih);
@@ -285,6 +286,17 @@ export function drawAtlas(canvas: HTMLCanvasElement, s: GameState, v: AtlasView,
       if (n.label && k >= 0.17) {
         const lf = Math.max(7.5, Math.min(9.5, 8.5 * zoom));
         texts.push(() => pill(c, n.label!, x, below + 1, lf, st === 'fog' ? 'rgba(120, 112, 190, .5)' : hue + (st === 'beacon' ? 'aa' : ''), st === 'conquered' ? '#f0eaff' : st === 'open' ? '#ffd9dc' : '#e2cf8c'));
+        // Under navnet står, hvad det er for en Landmark, når det ikke siger sig selv (version 89): en Dungeon eller en af ringenes bosser.
+        const kind = isDungeonNode(n) ? 'DUNGEON' : isBossNode(n) ? 'BOSS' : '';
+        if (kind && k >= 0.3 && st !== 'fog') {
+          const kf = Math.max(6.5, lf - 1.5), ky = below + 1 + lf * 0.5 + 2.75 + kf * 0.5 + 4;
+          texts.push(() => {
+            c.font = `700 ${kf}px ${MONO}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+            const spaced = kind.split('').join('\u200a');
+            c.lineWidth = 3; c.strokeStyle = NIGHT; c.strokeText(spaced, x, ky);
+            c.fillStyle = kind === 'BOSS' ? '#ff9aa3' : '#e3c878'; c.globalAlpha = st === 'beacon' ? .8 : 1; c.fillText(spaced, x, ky); c.globalAlpha = 1;
+          });
+        }
       }
     } else if (labels && st === 'conquered') {
       const text = `${rank}/${max}`;
@@ -294,7 +306,10 @@ export function drawAtlas(canvas: HTMLCanvasElement, s: GameState, v: AtlasView,
         c.fillStyle = full ? GOLD : MINT; c.fillText(text, x, below);
       });
     } else if (labels && st === 'open') {
-      const text = `${Math.min(runLen(n.id), s.runs.best[n.id] ?? 0)}/${runLen(n.id)}`;
+      // En node, ingen har kæmpet på endnu, viser sit start-level ("Lv 9"), så en ny sti kan vurderes med ét blik (version 89).
+      // Efter det første forsøg står det bedste trin ("3/10"), og ved erobring talentets trin ("1/4").
+      const best = Math.min(runLen(n.id), s.runs.best[n.id] ?? 0);
+      const text = best > 0 ? `${best}/${runLen(n.id)}` : `Lv ${mobLevel(n.id)}`;
       texts.push(() => {
         c.font = `700 ${fs}px ${MONO}`; c.textAlign = 'center'; c.textBaseline = 'middle';
         c.lineWidth = 3; c.strokeStyle = NIGHT; c.strokeText(text, x, below);

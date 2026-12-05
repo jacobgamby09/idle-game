@@ -12,7 +12,7 @@ import {
   RUNS, runDmg, runHp, runLen, runLevel, runReward, type MobDef,
   ATLAS, isBossId, type PackId, type PackSource,
 } from './data';
-import { advanceQueue, conquer, nodeOfBoss, routeFail } from './atlas';
+import { advanceQueue, conquer, keyDungeon, nodeOfBoss, routeFail } from './atlas';
 import { addItems } from './gear';
 import { xpBoost } from './ascension';
 import { addHero, gainXp, heroStats, type HeroStats } from './hero';
@@ -505,7 +505,7 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   // Keys til Zone Dungeons dropper i zonerne, når den første Dungeon er åben: en lille chance pr. kill og en høj pr. Elite (Crypt Signet hæver den).
   if (ZD.on && ZDUNGEONS.some(d => !d.free && zdOpenFor(s, d))) {
     // Collection Log: er alle tre unikke drops fra zonens Dungeon fundet, dropper der flere Keys i zonen.
-    const own = ZDUNGEONS.find(d => d.zone === m.zone && d.keystone), full = own && zdCollected(s, own.id) >= zdUniques(own.id) ? 1 + ZD.collection : 1;
+    const own = keyDungeon(m.id, m.zone), full = own && zdCollected(s, own.id) >= zdUniques(own.id) ? 1 + ZD.collection : 1;
     const chance = (kind === 'elite' ? ZD.keys.elite * (1 + relicValue(s, 'signet')) : runs ? RUNS.keys : ZD.keys.mob) * full * keyMult(s);
     if (rand(s) < chance) {
       s.zd.keys++;
@@ -587,7 +587,7 @@ function zoneClear(s: GameState, h: Hero, m: MobDef, ev?: GameEvent[]): void {
   if (double) done.double = true;
   if (ZD.on && ZDUNGEONS.some(d => !d.free && zdOpenFor(s, d))) {
     // Crypt Signet giver flere Keys fra clears (før: fra Elites), og en fuld samling flere Keys i Dungeonens zone.
-    const own = ZDUNGEONS.find(d => d.zone === m.zone && d.keystone), full = own && zdCollected(s, own.id) >= zdUniques(own.id) ? 1 + ZD.collection : 1;
+    const own = keyDungeon(m.id, m.zone), full = own && zdCollected(s, own.id) >= zdUniques(own.id) ? 1 + ZD.collection : 1;
     if (rand(s) < RUNS.clear.key * share * (notable?.key ?? 1) * (1 + relicValue(s, 'signet')) * full * keyMult(s)) {
       s.zd.keys++;
       s.zd.found++;

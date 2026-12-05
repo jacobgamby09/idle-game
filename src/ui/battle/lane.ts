@@ -745,6 +745,14 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
       c.lineWidth = 3; c.strokeText('ELITE', tagX, y);
       c.fillStyle = RARE_COLORS.elite; c.fillText('ELITE', tagX, y);
     }
+    // BOSS over fjenden (version 89): det samme mærke overalt, hvor Boss Damage virker: en Landmark-nodes boss eller vogter, en Dungeons boss og en Mine Boss
+    // (når barrikaden er væk). Det står, hvor "Lv 4 Slime" står i et run.
+    if (f.phase === 'fight' && f.enemy && !dead && !special && (f.mode === 'boss' || (f.mode === 'mine' && !!f.boss && !vein) || (f.mode === 'dungeon' && !!fl?.guard))) {
+      c.font = `700 9px ${MONO}`;
+      const text = 'B\u200aO\u200aS\u200aS', half = c.measureText(text).width / 2 + 3, x = Math.max(half, Math.min(W - half, enemyCenterX)), y = Math.max(9, eHpY - 11);
+      c.lineWidth = 3; c.strokeText(text, x, y);
+      c.fillStyle = '#ff6a5a'; c.fillText(text, x, y);
+    }
     // 20-mobs runs: mobbens level står over den ("Lv 4 Slime"), så man ser, at den bliver stærkere gennem runnet.
     if (showLv) {
       // Atlas: tallet er mobbens ægte level (version 85), som er det samme på alle noder med samme styrke. Det sidste level i runnet er gyldent.

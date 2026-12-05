@@ -1,5 +1,5 @@
 // Små hjælpere til tekst i UI'et.
-import { RUNS, bossDef, foeLook, isBossId, keystoneDef, relicDef, type KeystoneId, type RelicId,
+import { ATLAS, RUNS, abilityGate, abilityOpen, abilityPrice, bossDef, foeLook, isBossId, keystoneDef, relicDef, zdDef, type KeystoneId, type RelicId,
   ABILITIES, ABILITY, BOSSES, BURROW, LOOP2, MINE, bashStun, executeDmg, flurryDmg, lustDmg, plunderDrops, plunderGold, powerMult, rushWalk, skinArmor, windHeal, unlockFloor, zoneDef, zoneOpen, type AbilityId,
   gemDef, gemValue, rollGrade, rollValue, stoneValue, type Gem, type GemId, type MineUpDef,
   BOUNTY, BOUNTY_CHAIN, CHEST, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RARE, SLOTS, STAR, TEMPO, TIER_NAMES, WALK_HEAL, ZONES, bountyDone, chestHero, fmt, gearStat, mobDef, shardValue,
@@ -212,9 +212,9 @@ export function abilityText(id: AbilityId, lv: number, short = false): string {
     case 'bash': return short ? `Every ${A.bash.cd} s: stun ${bashStun(lv).toFixed(1)} s` : `Stuns ${bashStun(lv).toFixed(1)} s every ${A.bash.cd} s`;
     case 'lust': return short ? `Per ${A.lust.every} s: +${(lustDmg(lv) * 100).toFixed(1)}%` : `+${(lustDmg(lv) * 100).toFixed(1)}% Damage per ${A.lust.every} s`;
     case 'execute': return short ? `Below ${pct(A.execute.below)}: +${pct(executeDmg(lv))}` : `+${pct(executeDmg(lv))} Damage against enemies below ${pct(A.execute.below)} Health`;
-    case 'rush': return short ? `After a kill: walk −${pct(rushWalk(lv))}` : `After a kill in a zone, the walk to the next enemy is ${pct(rushWalk(lv))} shorter`;
+    case 'rush': return short ? `After a kill: walk −${pct(rushWalk(lv))}` : `After a kill ${ATLAS.on ? 'on an Atlas node' : 'in a zone'}, the walk to the next enemy is ${pct(rushWalk(lv))} shorter`;
     case 'skin': return short ? `Every ${A.skin.cd} s: +${pct(skinArmor(lv))} Armor` : `Every ${A.skin.cd} s the hero has +${pct(skinArmor(lv))} Armor for ${A.skin.time} s`;
-    case 'plunder': return short ? `+${pct(plunderGold(lv))} Gold · +${pct(plunderDrops(lv))} drops` : `Kills in zones give +${pct(plunderGold(lv))} Gold and +${pct(plunderDrops(lv))} gear drops`;
+    case 'plunder': return short ? `+${pct(plunderGold(lv))} Gold · +${pct(plunderDrops(lv))} drops` : `Kills ${ATLAS.on ? 'on Atlas nodes' : 'in zones'} give +${pct(plunderGold(lv))} Gold and +${pct(plunderDrops(lv))} gear drops`;
   }
 }
 /** Kun tallet, der vokser med level, fx "×1.67". Står efter pilen ved det næste level. */
@@ -234,8 +234,11 @@ export function abilityShort(id: AbilityId, lv: number): string {
 /** Hvor en ability, der ikke er låst op, kommer fra. Bossens navn står der først, når dens zone er åben. */
 export function abilitySource(s: GameState, id: AbilityId): string {
   const a = ABILITIES.find(x => x.id === id)!;
+  // Atlas (version 89): abilities åbner gennem de fire Dungeons.
+  const gate = abilityGate(id);
+  if (gate && !abilityOpen(s, id)) return `Opens with ${zdDef(gate).name}`;
   // Core Loop 2.0: Power Strike kommer med Abilities (Mossy Burrow), og resten låses op for Scrolls.
-  if (LOOP2.on) return a.price > 0 ? `${a.price} Scrolls` : BURROW.name;
+  if (LOOP2.on) return a.price > 0 ? `${abilityPrice(id)} Scrolls` : BURROW.name;
   if (a.from === 'scrolls') return `${ABILITY.buy} Scrolls`;
   if (a.from === 'floor') return `Floor ${unlockFloor('abilities')}`;
   const b = BOSSES[a.boss!]!;
@@ -405,7 +408,7 @@ export const cardStatName = (stat: CardStat): string => {
  */
 export const STAT_HINT: Record<CardStat, string> = {
   dmg: 'More damage on every hit, for all heroes', aspd: 'Heroes attack more often', crit: 'Chance for a hit to be critical', critDmg: 'Critical hits deal more damage',
-  pierce: 'Ignores a portion of enemy Armor', boss: 'Extra damage against bosses and guardians', cdr: 'Abilities come back faster', ap: 'Abilities hit and heal harder',
+  pierce: 'Ignores a portion of enemy Armor', boss: 'Extra damage to all Bosses (Atlas Landmarks, Dungeon Bosses & Mine Bosses)', cdr: 'Abilities come back faster', ap: 'Abilities hit and heal harder',
   hp: 'More Health for all heroes', rest: 'HP recovered between fights in a run', walk: 'Shorter walk between two fights', respawn: 'Shorter wait after a hero falls',
   armor: 'Takes more off every hit a hero takes', shield: 'Absorbs damage at the start of each node run', xp: 'More Hero XP from every kill',
   fast: 'Skips early fights on conquered nodes', gold: 'More Gold from every kill', spoils: 'Extra Gold when finishing all fights in a node',
@@ -442,3 +445,16 @@ export const CARD_STAT_DESC: Record<CardStat, string> = {
   gemFloor: 'on the lowest roll of Gems', pcrit: 'pickaxe crit chance', wall: 'damage against a Mine Boss barricade', gemFind: 'more Gems in veins',
   pack: 'more Booster Pack drops',
 };
+
+/**
+ * En zones navn, som spilleren ser det. På Atlas hedder de tre gamle zoner Ring 1 til 3 (version 89, Jacobs ønske efter den første store playtest):
+ * zonenavnene (Meadow, Forest, Caves) er kun baggrunde i banen, og alt, spilleren læser, taler om Atlas og dets ringe.
+ */
+export function zoneLabel(zoneId: string): string {
+  const i = ZONES.findIndex(z => z.id === zoneId);
+  return ATLAS.on && i >= 0 ? `Ring ${i + 1}` : zoneDef(zoneId).name;
+}
+/** Et trofæs navn. Zonernes sæt hedder "Ring 1 set" på Atlas. */
+export const trophyName = (d: MasteryDef): string => (ATLAS.on && d.group === 'set' && d.zone ? `${zoneLabel(d.zone)} set` : d.name);
+/** Forklaringen bag BOSS-mærket: det står på alle fjender, hvor Boss Damage virker. */
+export const BOSS_HINT = 'Boss Damage works on this enemy. It counts against every Atlas Landmark, Dungeon Boss and Mine Boss.';

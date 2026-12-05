@@ -3,8 +3,8 @@
 // Helten har to opsæt (26. nov. 2026): ét til zoner og bosser og ét til dungeonen, så den ikke skal bygges om før hvert Floor og tilbage igen.
 // En ability virker kun, mens den sidder i et slot. Selve effekterne ligger i kampen (combat.ts), og tallene i ABILITY og SCROLLS i data.ts.
 import type { GameEvent } from './combat';
-import { atlasOpened } from './atlas';
-import { ABILITIES, ABILITY, ATLAS, BOSSES, BURROW, LOOP2, RUNS, SCROLLS, abilityMaxLevel, abilityValue, unlockFloor, type AbilityDef, type AbilityId } from './data';
+import { atlasOpened, zdRing } from './atlas';
+import { ABILITIES, ABILITY, ATLAS, BOSSES, BURROW, LOOP2, RUNS, SCROLLS, abilityMaxLevel, abilityValue, unlockFloor, type AbilityDef, type AbilityId, type ZdId } from './data';
 import type { AbilityRun, Fight, GameState, Hero } from './state';
 
 /** En kontakt til simulatoren, som kan slukke systemet for at sammenligne (--noabilities). */
@@ -16,9 +16,26 @@ export const abilitiesUnlocked = (s: GameState): boolean =>
   abilityTuning.on && (ATLAS.on ? atlasOpened(s, BURROW.id) > 0 : LOOP2.on ? (s.zd.wins[BURROW.id] ?? 0) > 0 : s.dungeon.record >= unlockFloor('abilities'));
 export const abilityLevel = (s: GameState, id: AbilityId): number => s.abilities.level[id];
 export const abilityDef = (id: AbilityId): AbilityDef => ABILITIES.find(a => a.id === id)!;
-/** De abilities, spillet har lige nu: Core Loop 2.0 har fire mere, og dér står de efter, hvad de koster at låse op. */
-export const abilityList = (): AbilityDef[] =>
-  (LOOP2.on ? [...ABILITIES].sort((a, b) => a.price - b.price) : ABILITIES.filter(a => !a.loop2));
+/**
+ * Den Dungeon, hvis Landmark-node åbner en ability på Atlas (ATLAS.abilities, version 89), eller null uden Atlas.
+ * Mossy Burrow åbner de tre første sammen med selve systemet, og hver af de næste ringes Dungeon to mere.
+ */
+export const abilityGate = (id: AbilityId): ZdId | null => (ATLAS.on ? ATLAS.abilities[id] ?? null : null);
+/** Om en ability kan købes eller bruges: dens Dungeon er åbnet på kortet, eller den er købt i forvejen (et gem fra før version 89). */
+export function abilityOpen(s: GameState, id: AbilityId): boolean {
+  const gate = abilityGate(id);
+  return !gate || s.abilities.level[id] > 0 || atlasOpened(s, gate) > 0;
+}
+/** Prisen i Scrolls for at låse en ability op. På Atlas stiger priserne med ringene (ATLAS.abilityPrice). */
+export const abilityPrice = (id: AbilityId): number => (ATLAS.on ? ATLAS.abilityPrice[id] : undefined) ?? abilityDef(id).price;
+/** De abilities, en Dungeon åbner på Atlas. */
+export const abilitiesOf = (zd: ZdId): AbilityDef[] => (ATLAS.on ? ABILITIES.filter(a => ATLAS.abilities[a.id] === zd).sort((a, b) => abilityPrice(a.id) - abilityPrice(b.id)) : []);
+/** De abilities, spillet har lige nu: Core Loop 2.0 har fire mere, og dér står de efter, hvad de koster at låse op. På Atlas står de efter den Dungeon, der åbner dem. */
+export function abilityList(): AbilityDef[] {
+  if (!LOOP2.on) return ABILITIES.filter(a => !a.loop2);
+  const ring = (a: AbilityDef): number => (ATLAS.on ? zdRing(ATLAS.abilities[a.id]) : 0);
+  return [...ABILITIES].sort((a, b) => ring(a) - ring(b) || abilityPrice(a.id) - abilityPrice(b.id));
+}
 /** Hvor mange slots helten har: ét fra start og flere ved bestemte ascensions. I 20-mobs runs åbner zonernes bosser dem for alle helte (RUNS.slots). */
 export const abilitySlots = (h: Hero, s: GameState): number =>
   // Atlas: slottene kommer fra Landmark-noderne Ability Slot 2 og Ability Slot 3.
@@ -89,8 +106,10 @@ export function syncAbilities(s: GameState, ev?: GameEvent[]): void {
 export function abilityCost(s: GameState, id: AbilityId): number {
   const lv = s.abilities.level[id], d = abilityDef(id);
   if (d.loop2 && !LOOP2.on) return Infinity;
+  // Atlas: en ability kan først købes, når dens Dungeon er åbnet på kortet.
+  if (lv <= 0 && !abilityOpen(s, id)) return Infinity;
   // Core Loop 2.0: alle abilities låses op for Scrolls (AbilityDef.price), og fra level 6 er hvert level stejlt dyrere.
-  if (lv <= 0) return LOOP2.on ? (d.price > 0 ? d.price : Infinity) : d.from === 'scrolls' ? ABILITY.buy : Infinity;
+  if (lv <= 0) return LOOP2.on ? (abilityPrice(id) > 0 ? abilityPrice(id) : Infinity) : d.from === 'scrolls' ? ABILITY.buy : Infinity;
   if (lv >= abilityMaxLevel()) return Infinity;
   const L = ABILITY.loop2, steep = LOOP2.on && lv >= L.steepFrom ? Math.pow(L.steep, lv - L.steepFrom + 1) : 1;
   return Math.round(ABILITY.cost * lv * lv * steep);

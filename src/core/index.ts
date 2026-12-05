@@ -16,7 +16,7 @@ export { boneMult, chestSpeed, cooldownSpeed, keepRoll, relicValue, rollFloor, r
 export { setLoop2 } from './loop2';
 export { runEstimate, runMilestones, setAtlas, setCards, setRuns, type RunEstimate } from './runs';
 export {
-  advanceQueue, routeFail, atlasAffordable, atlasConquered, atlasFrontier, atlasNear, atlasNode, atlasOpened, atlasSteps, canQueue, canUpgradeNode, clearQueue, conquer, conquered, isAtlasNode, nodeCost, nodeCostAt,
+  advanceQueue, routeFail, atlasAffordable, atlasConquered, atlasFrontier, atlasNear, atlasNode, atlasOpened, atlasSteps, canQueue, canUpgradeNode, clearQueue, conquer, conquered, isAtlasNode, keyDungeon, zdRing, nodeCost, nodeCostAt,
   nodeMax, nodeOfBoss, nodeOpen, nodeRank, nodeState, nodeTalent, nodeVisible, queueNode, talentFx, unqueueNode, upgradeNode, type NodeState, type TalentTotals,
 } from './atlas';
 export {
@@ -63,7 +63,7 @@ export {
 export {
   abilitiesAffordable, abilitiesUnlocked, abilityCost, abilityEquipped, abilityLevel, abilitySlots, abilityTuning, bashStun, canUpgradeAbility, slotWaiting, equipAbility, fillSlots, flurryDmg, gainScrolls,
   grantAbility, guardScrolls, bossScrolls, abilityRun, loadout, lustDmg, powerMult, syncAbilities, upgradeAbility, windHeal, activeSet, slotsOf, setsLinked, linkSets, type AbilitySet,
-  abilityDef, abilityList, executeDmg, plunderDrops, plunderGold, rushWalk, skinArmor,
+  abilityDef, abilityGate, abilityList, abilityOpen, abilityPrice, abilitiesOf, executeDmg, plunderDrops, plunderGold, rushWalk, skinArmor,
 } from './ability';
 export {
   buyPack, canBuyPack, canUpgradeCard, cardActive, cardBreakdown, cardEffects, cardFx, fxList, cardLevel, cardNeed, cardOwned, cardsOwned, cardsReady, cardsUnlocked, deck, deckLocked, deckSlots,

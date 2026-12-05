@@ -5,11 +5,11 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** version 88 (5. dec. 2026): XP i en klar blå på heltens kort og i node-arket. Før den version 87 (5. dec. 2026): en tydelig XP-linje på heltens kort og XP-spændet pr. kamp i node-arket. Før den version 86 (5. dec. 2026): Atlas som en tredje knap i bundbaren (Overview, Atlas, Menu). Før den version 85 (5. dec. 2026): en UX- og klarheds-polish af Atlas efter den første iPhone-playtest: et kompakt node-ark, ægte Mob Level på hele kortet, korte forklaringer og tap-popovers, pillen med Atlas Bonuses, en gylden pil på noder, der er råd til, og en sikkerhedsline i rute-køen. Før den version 84 (4. dec. 2026): Atlas. World 1 er ét kort på 71 noder, der kan trækkes rundt og zoomes, Booster Packs dropper og ligger på et lager, og hver helt har en rute-kø på tre noder. Før den version 83 (Set Bonus og PASSIVE / IN DECK på kortet), 82 (kortenes samlede bonusser) og 81 (HP-tal og flyvende tal i banen).
-- **Online:** version 88 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** seneste commit er "Version 88: XP i blå" (5. dec. 2026), pushet til GitHub.
-- **På vej:** Jacob prøver version 85 til 88 på iPhone. Åbent: om 5 fald er det rigtige tal for sikkerhedslinen, om den også skal gælde en helt, man selv har sendt, og om levels op til 120 føles rigtige.
-- **Tests:** 463 består (62 for Atlas, 41 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
+- **Senest tilføjet:** version 89 (5. dec. 2026): den første store playtest-runde. Atlas har DUNGEON- og BOSS-mærker, boss-figurer og rene ikoner, urørte noder viser deres level, al tekst taler om Atlas og Ring 1 til 4, abilities åbner gennem de fire Dungeons, og Ring 2 har en mur ved indgangen. Før den version 88 (5. dec. 2026): XP i en klar blå på heltens kort og i node-arket. Før den version 87 (5. dec. 2026): en tydelig XP-linje på heltens kort og XP-spændet pr. kamp i node-arket. Før den version 86 (5. dec. 2026): Atlas som en tredje knap i bundbaren (Overview, Atlas, Menu). Før den version 85 (5. dec. 2026): en UX- og klarheds-polish af Atlas efter den første iPhone-playtest: et kompakt node-ark, ægte Mob Level på hele kortet, korte forklaringer og tap-popovers, pillen med Atlas Bonuses, en gylden pil på noder, der er råd til, og en sikkerhedsline i rute-køen. Før den version 84 (4. dec. 2026): Atlas. World 1 er ét kort på 71 noder, der kan trækkes rundt og zoomes, Booster Packs dropper og ligger på et lager, og hver helt har en rute-kø på tre noder. Før den version 83 (Set Bonus og PASSIVE / IN DECK på kortet), 82 (kortenes samlede bonusser) og 81 (HP-tal og flyvende tal i banen).
+- **Online:** version 89 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Version 89: første store playtest-runde" (5. dec. 2026), pushet til GitHub.
+- **På vej:** Jacob prøver version 89 på iPhone. Derefter playtest-runde 2: Mining Floors, Forge og en Relics-skærm. Åbent: om 5 fald er det rigtige tal for sikkerhedslinen, om den også skal gælde en helt, man selv har sendt, og om levels op til 120 føles rigtige.
+- **Tests:** 467 består (66 for Atlas, 41 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
 - **Gemmet:** version 19. Et gem fra version 18 regnes om, så det, det har åbnet, er erobret på kortet.
 
 ## Det kan spilles i dag
@@ -28,6 +28,14 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 5. dec. 2026
+- **Version 89: første store playtest-runde** (Jacobs fem punkter efter en gennemspilning til starten af Ring 2).
+  - **Atlas-kortet:** DUNGEON under de fire Dungeons' Landmarks og BOSS under de fire bosser, bossen selv som figur i sin Landmark, et tydeligt ikon pr. slags talent, "Lv 40" under en node, ingen har kæmpet på, og en snorlige "18/71"-pille.
+  - **BOSS-mærket:** ét ens mærke på alle fjender, hvor Boss Damage virker (Landmarks, Dungeons' bosser og Mine Bosser), også over fjenden i banen.
+  - **Ring 1 til 4:** Mastery, Abilities ("Atlas & Bosses"), Dungeons, Mining, "While you were away" og wikien taler om Atlas og ringe i stedet for Meadow, Forest, Caves og Zones. En fuld samling giver nu flere Keys i Dungeonens egen ring.
+  - **Abilities i trin:** Mossy Burrow åbner Power Strike, Flurry og Second Wind, Sunken Crypt Shield Bash og Iron Skin, Hollow Grove Bloodlust og Plunder, og Wyrm's Vault Execute og Rush. Priserne stiger med ringene (10 til 200 Scrolls). En ability, et gem allerede har købt, bliver.
+  - **Ring 2 har en mur:** de to noder, der fører ind, er 0,6 trin stærkere (10 til 40 minutter efter Meadow Brute i simulatoren), og Ring 3, Ring 4, Cave Wyrm og The Warden er lettet lidt.
+  - **Målt** på 12 seeds: The Warden falder efter 17 t 42 (14 t 27 til 20 t 31) ved besøg hver 2. min og efter 23 t 34 (20 t 36 til 26 t 38) ved besøg hver halve time, på alle seeds. Ingen af bosserne Meadow Brute, Elder Treant og Cave Wyrm kan slås ved ankomst.
+  - 4 nye tests (467 i alt). Wikiens artikler Atlas, Abilities, Dungeons og Mining følger med.
 - **Version 88: XP i blå** (Jacobs ønske): mærket "XP" og bjælken på heltens kort og "XP … / fight" i node-arket er blå (`--xp`, #5aa9ff), så de skiller sig fra de mint run-trin.
 - **Version 87: XP, der kan ses** (Jacobs to ønsker): heltens kort på Overview har en linje med "XP" og "680 / 23.5k" over en bjælke på 6 px, og node-arket viser XP pr. kamp gennem runnet ("XP 27–50 / fight"), regnet af kernens nye `killXp`, så tallet er det, der tikker ind (også Slime Glades 3× XP før erobringen). 2 nye tests (463 i alt).
 - **Version 86: Atlas i bundbaren** (Jacobs ønske): bundbaren har nu tre knapper, Overview, Atlas og Menu. Atlas-knappen fører direkte til kortet og har et gyldent tal for de trin, der er råd til.

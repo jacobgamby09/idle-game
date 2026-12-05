@@ -6,7 +6,7 @@
   import { freshScreen, game, go } from './game.svelte';
   import Icon from './Icon.svelte';
   import { PACK_NAME } from './cards/open';
-  import { RARITY_COLOR, duration, itemName, masteryTierName, rollPct, slotDef, tierClass } from './labels';
+  import { RARITY_COLOR, duration, itemName, masteryTierName, rollPct, slotDef, tierClass, trophyName, zoneLabel } from './labels';
   import { TITLES, type Screen } from './screens';
 
   let { report, onclose }: { report: OfflineReport; onclose: () => void } = $props();
@@ -34,13 +34,13 @@
     ...(ATLAS.on ? [] : report.bosses).map(id => ({ kind: 'boss', label: 'Defeated', text: bossDef(id).name, to: 'zones' as const })),
     // 20-mobs runs: en mob, der blev klaret 20/20 for første gang (den næste mob, den åbnede, står på sin egen linje).
     ...report.runs.first.map(id => ({ kind: 'best', label: 'Cleared', text: `${mobDef(id).name} ${RUNS.len}/${RUNS.len}`, to: 'zones' as const })),
-    ...report.mobs.map(id => ({ kind: 'new', label: 'New mob', text: `${mobDef(id).name} · ${zoneDef(mobDef(id).zone).name}`, to: 'zones' as const })),
+    ...report.mobs.map(id => ({ kind: 'new', label: 'New mob', text: `${mobDef(id).name} · ${zoneLabel(mobDef(id).zone)}`, to: 'zones' as const })),
     // Mounts har sin egen linje herover.
     ...report.unlocked.filter(f => f !== 'mounts').map(f => ({ kind: 'new', label: 'Unlocked', text: TITLES[freshScreen(f)], to: freshScreen(f) as Screen })),
     ...report.newBest.map(b => ({ kind: 'best', label: 'New best', text: `${slotDef(b.slot).name} · ${itemName(b.slot, b.tier)}`, to: 'gear' as const })),
     ...report.trophies.map(t => {
       const d = masteryDef(t.id);
-      return { kind: 'trophy', label: 'Trophy', text: `${masteryTierName(d, t.tier)} · ${d.name}`, to: 'mastery' as const };
+      return { kind: 'trophy', label: 'Trophy', text: `${masteryTierName(d, t.tier)} · ${trophyName(d)}`, to: 'mastery' as const };
     }),
   ]);
   /** De sjældne møder hver for sig, så man kan se, hvad ens unlocks gav imens: antal og udbytte. */
@@ -68,7 +68,7 @@
     ];
     const list: Find[] = [
       ...atlas,
-      ...(sc.total > 0 ? [{ kind: 'scroll', label: 'Scrolls', main: '+' + fmt(sc.total), sub: parts([[sc.elite, 'Elites'], [sc.chest, 'Chests'], [sc.dungeon, 'Dungeons'], [sc.guard, 'The Spire'], [sc.boss, 'Bosses'], [sc.zone, 'Zones']]), to: 'abilities' as Screen }] : []),
+      ...(sc.total > 0 ? [{ kind: 'scroll', label: 'Scrolls', main: '+' + fmt(sc.total), sub: parts([[sc.elite, 'Elites'], [sc.chest, 'Chests'], [sc.dungeon, 'Dungeons'], [sc.guard, 'The Spire'], [sc.boss, 'Bosses'], [sc.zone, ATLAS.on ? 'Atlas' : 'Zones']]), to: 'abilities' as Screen }] : []),
       // 20-mobs runs: runs klaret 20/20 imens, pr. mob.
       ...(report.runs.clears > 0 ? [{
         kind: 'clear', label: ATLAS.on ? 'Clears' : `${RUNS.len}/${RUNS.len} clears`, main: fmt(report.runs.clears),

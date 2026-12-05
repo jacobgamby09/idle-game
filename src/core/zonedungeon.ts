@@ -7,7 +7,7 @@
 // En Keystone sidder i heltens ene Keystone-slot og har én helt ad gangen, som et mount. Slottet findes, når den første Keystone er fundet.
 // Lootet og selve kampen ligger i combat.ts (startDelve, delveWin, endDelve), tallene i ZD, ZDUNGEONS, RELICS og KEYSTONES i data.ts, og Relics' virkning i relics.ts.
 import { endDelve, startDelve } from './combat';
-import { ZD, ZDUNGEONS, bossDef, mobDef, resetZd, zdDef, zdEnemyId, zdRoomCount, type KeystoneId, type ZdId } from './data';
+import { ATLAS, ATLAS_NODES, ZD, ZDUNGEONS, bossDef, mobDef, resetZd, zdDef, zdEnemyId, zdRoomCount, type KeystoneId, type ZdId } from './data';
 import { runClear } from './dungeon';
 import { isMountEnemy } from './mount';
 import { zdOpenFor } from './relics';
@@ -29,6 +29,8 @@ export const zdFree = (id: ZdId): boolean => !!zdDef(id).free;
 export const zdWait = (s: GameState, id: ZdId): number => Math.max(0, (s.zd.cool[id] ?? 0) - s.time);
 /** Navnet på det, der åbner en Dungeon: zonens boss, eller (intro-dungeonen) den mob, der skal være åben. */
 export function zdGateName(id: ZdId): string {
+  // Atlas: en Dungeon åbnes af sin egen Landmark-node på kortet (den hedder som Dungeonen).
+  if (ATLAS.on) return ATLAS_NODES.find(n => n.opens === id)?.name ?? zdDef(id).name;
   const d = zdDef(id);
   return d.opens ? bossDef(d.opens).name : d.mob ? mobDef(d.mob).name : '';
 }

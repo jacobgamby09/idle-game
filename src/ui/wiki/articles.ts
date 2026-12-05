@@ -16,14 +16,14 @@ import {
   masteryVisible, mergeCost, mountChance, mountEffect, mountLevel, mountsUnlocked, offlineCap, openSlots, perkOpen, rareChance, rareUnlocked, respawnTime, shopEffect,
   shopSectionOpen, shopUnlocked, skillOpen, slotOpen, swapsPerBounty, walkHeal, xpBoostAt, zoneOpen, mobBefore, openZones, fmt,
   type EnemyStats, type GameState, type PerkDef, type ShardId, type ShopDef, type SkillDef, zdGateName,
-  BURROW, DEPTHS, FORGE, GEMS, LOOP2, MINE, MINE_UPS, abilityList, abilityMaxLevel, chestChance, gemChance, mineBossStatus, mineDamage, mineOpen, mineSpeed, oreYield, richChance,
+  BURROW, DEPTHS, FORGE, GEMS, LOOP2, MINE, MINE_UPS, abilityList, abilityMaxLevel, abilityOpen, abilityPrice, chestChance, gemChance, mineBossStatus, mineDamage, mineOpen, mineSpeed, oreYield, richChance,
   rollOf, shopMiningOpen, totalAscensions, veinHp, zdRoomCount, depthOpen,
   RUNS, accountOpen, keyMult, mobLevel, runLevel, totalHeroLevels,
   ATLAS, ATLAS_NODES, atlasBossId, atlasConquered, atlasNode, conquered, nodeState, packChance, packsStored, type AtlasNode,
   CARDS, CARD_LIST, CARD_RARITIES, CARD_SETS, cardEffects, cardLevel, cardNeed, cardOwned, cardsUnlocked, scavengerChance, setOpen, vanguardShield, walkTime,
 } from '../../core/index';
 import type { IconName } from '../Icon.svelte';
-import { ABILITY_DESC, MINE_UP_DESC, cardStatText, abilitySource, abilityText, gemRange, keystoneRange, keystoneRollText, keystoneText, masteryBonusText, relicRange, relicRollText, relicText, rollPct, shardSource, slotDef } from '../labels';
+import { ABILITY_DESC, MINE_UP_DESC, cardStatText, trophyName, abilitySource, abilityText, gemRange, keystoneRange, keystoneRollText, keystoneText, masteryBonusText, relicRange, relicRollText, relicText, rollPct, shardSource, slotDef } from '../labels';
 import type { Screen } from '../screens';
 
 /** En blok i en artikel: et afsnit, en lille tabel (med valgfri overskrift) eller en punktliste. */
@@ -179,10 +179,16 @@ export const ARTICLES: readonly Article[] = [
           ['Red', 'Can be attacked now'],
           ['Dark', 'In the fog'],
           ['A gold arrow', 'You can afford the next step'],
+          ['A level under a red node', 'Nobody has fought there yet. It is the level of its first mob, so a new path can be judged at a glance'],
+          ['Steps under a red node', 'The best step a hero has reached there'],
+          ['Steps under a mint node', 'The step of its talent'],
+          ['DUNGEON under a Landmark', 'It opens a Dungeon, and with it new abilities to buy'],
+          ['BOSS under a Landmark', 'One of the four bosses that close a ring'],
           ['A letter', 'A hero stands there'],
           ['#1, #2, #3', 'A hero\'s Route Queue'],
         ] },
-        { p: 'You see the nodes you hold and the ones next to them. The rest lies in fog, except the Landmarks, which shine through it. The four rings of the map are closed by bosses: the next ring cannot be reached until the boss in front of it has fallen.' },
+        { p: 'You see the nodes you hold and the ones next to them. The rest lies in fog, except the Landmarks, which shine through it. The four rings of the map (Ring 1 to Ring 4) are closed by bosses: the next ring cannot be reached until the boss in front of it has fallen. **A new ring starts with a step up**: its first nodes are clearly stronger than the last ones of the ring before, so raise talents, gear and levels first.' },
+        { p: '**Boss Damage** works on every enemy marked BOSS: the guardian or boss of any Landmark on the Atlas, the boss of a Dungeon and a Mine Boss.' },
         { p: `**Route Queue.** Each hero can have up to ${ATLAS.queue} nodes waiting. When the hero conquers the node it is on, it walks on to the next one by itself, also while you are away. A node can be queued when it can be attacked now, or when it touches a node earlier in the queue, even one in the fog. Landmarks cannot be queued. Sending a hero somewhere yourself empties its queue, and on the last node of the route the hero stays and farms.` },
         { p: `**Farming.** A node you hold can be farmed for as long as you like, and every clear gives the node's gear. **A Notable pays better**: its Clear Bonus holds +${pct(ATLAS.notable.gold - 1)} Gold${keys ? `, its chance of a Key is +${pct(ATLAS.notable.key - 1)}` : ''}${cardsOpen ? `, and its chance of a Booster Pack is ${fine(packChance(g, 'notable'))} a clear against ${fine(packChance(g, 'small'))} on a node of ${ATLAS.small} fights` : ''}.` },
         { p: `**A safety line.** If a hero falls ${ATLAS.retreat} times in a row on a node its queue led it to, without setting a new Best, it walks back to the node it came from and farms on. The nodes that could only be reached through the blocked one leave the queue. A hero you sent yourself keeps trying.` },
@@ -438,7 +444,7 @@ export const ARTICLES: readonly Article[] = [
       return [
         { p: 'Items of the same tier merge into **one of the next tier**. Spare items are only fuel for merging.' },
         { head: 'What a merge costs', rows: Array.from({ length: top }, (_, i): [string, string] => [`T${i + 1} → T${i + 2}`, `${mergeCost(i + 1)} items`]) },
-        { p: 'The first step is quick. After that every tier takes a lot more farming, and the zones drop higher tiers to help. Merging is always done by hand.' },
+        { p: 'The first step is quick. After that every tier takes a lot more farming, and the outer rings of the Atlas drop higher tiers to help. Merging is always done by hand.' },
       ];
     },
   },
@@ -562,19 +568,21 @@ export const ARTICLES: readonly Article[] = [
       return only<Block>(
         { p: 'Abilities fire **on their own** while a hero fights. An ability only works while it sits in one of the hero\'s slots.' },
         { head: 'What they do now', rows: all.map((a): [string, string] => [a.name, `${ABILITY_DESC[a.id]}. ${abilityText(a.id, lv(a.id))}${abilityLevel(g, a.id) > 0 ? ` (Lv ${abilityLevel(g, a.id)})` : ''}`]) },
-        when(locked.length > 0, { head: 'Unlocking', rows: locked.map((a): [string, string] => [a.name, `${a.price} Scrolls`]) }),
-        { p: 'Power Strike comes with Abilities. **Every other ability is unlocked for Scrolls**, so you choose between a new ability and a level more in the ones you have.' },
+        when(locked.length > 0, { head: 'Unlocking', rows: locked.map((a): [string, string] => [a.name, abilityOpen(g, a.id) ? `${abilityPrice(a.id)} Scrolls` : `${abilityPrice(a.id)} Scrolls · ${abilitySource(g, a.id).toLowerCase()}`]) }),
+        { p: ATLAS.on
+          ? `Power Strike comes with Abilities. **Every other ability is bought for Scrolls**, and they come in steps: ${BURROW.name} opens the first three, and each of the next three Dungeons on the Atlas opens two more. So you choose between a new ability and a level more in the ones you have.`
+          : 'Power Strike comes with Abilities. **Every other ability is unlocked for Scrolls**, so you choose between a new ability and a level more in the ones you have.' },
         { list: only(
           `**Power Strike** counts hits across fights, and the hard hit is multiplied before Armor is taken off.`,
           `**Flurry**, **Shield Bash** and **Iron Skin** have cooldowns that only run while the hero is fighting.`,
           'A stunned enemy does not attack, and its Enrage timer stands still.',
-          `**Second Wind** works once per boss attempt and once per run in a Dungeon. In the zones it has a cooldown of ${ABILITY.wind.cd} seconds.`,
+          `**Second Wind** works once per boss attempt and once per run in a Dungeon. ${ATLAS.on ? 'On an Atlas node' : 'In the zones'} it has a cooldown of ${ABILITY.wind.cd} seconds.`,
           `**Bloodlust** builds up to ${ABILITY.lust.max} times and starts over in every fight.`,
           `**Iron Skin** is ready from the first moment against a boss. **Execute** is multiplied before Armor is taken off.`,
-          `**Rush** and **Plunder** only work in the zones: Rush after a kill, and Plunder on what a kill gives.`,
+          `**Rush** and **Plunder** only work ${ATLAS.on ? 'on Atlas nodes' : 'in the zones'}: Rush after a kill, and Plunder on what a kill gives.`,
         ) },
         { head: 'Slots', rows: ABILITY.slots.map((_, i): [string, string] => [`Slot ${i + 1}`, i === 0 ? 'From the start' : ATLAS.on ? `The Landmark Ability Slot ${i + 1} on the Atlas, for all heroes` : `${BOSSES[RUNS.slots[i - 1] ?? 0]!.name}, for all heroes`]) },
-        { p: 'What sits in the slots is each hero\'s own, and each hero has **two setups**: one for the zones and bosses and one for the Dungeons. The second one **follows the first** until you change it on its own tab, and it can be set to follow again. Abilities can be swapped freely while the hero is farming, and two heroes can use the same one.' },
+        { p: `What sits in the slots is each hero's own, and each hero has **two setups**: one for ${ATLAS.on ? 'the Atlas and bosses' : 'the zones and bosses'} and one for the Dungeons. The second one **follows the first** until you change it on its own tab, and it can be set to follow again. Abilities can be swapped freely while the hero is farming, and two heroes can use the same one.` },
         { head: 'Scrolls', rows: only<[string, string]>(
           when(scavengerChance(g) > 0, [ATLAS.on ? `A clear of ${RUNS.len} fights (half on ${ATLAS.small})` : `A ${RUNS.len}/${RUNS.len} clear in a zone`, `${pct(scavengerChance(g))} chance of 1 (Scroll Scavenger)`]),
           ['A boss, the first time', SCROLLS.boss.slice(0, Math.max(1, openZones(g).length)).join(', ')],
@@ -599,7 +607,7 @@ export const ARTICLES: readonly Article[] = [
         { head: 'Tiers for a mob', rows: tiers.map((n, i): [string, string] => [TIER_NAMES[i] ?? `Tier ${i + 1}`, `${whole(n)} kills`]) },
         { head: 'Per tier', rows: mobs.map((d): [string, string] => [d.name, masteryBonusText(d.bonus, d.step)]) },
         { p: 'A mob with a trait gives the answer to that trait.' },
-        when(sets.length > 0, { head: 'Sets, per tier', rows: sets.map((d): [string, string] => [d.name, `${masteryBonusText(d.bonus, d.step)}. Follows the lowest ${d.unit}.`]) }),
+        when(sets.length > 0, { head: 'Sets, per tier', rows: sets.map((d): [string, string] => [trophyName(d), `${masteryBonusText(d.bonus, d.step)}. Follows the lowest ${d.unit}.`]) }),
         when(acts.length > 0, { head: 'Other trophies', rows: acts.map((d): [string, string] => [d.name, `${masteryBonusText(d.bonus, d.step)} per tier, at ${d.thresholds.map(whole).join(', ')} ${d.unit}`]) }),
         { p: 'Bonuses from trophies are added together.' },
       );
@@ -614,11 +622,11 @@ export const ARTICLES: readonly Article[] = [
       const keyed = open.some(d => !d.free), gate = ZDUNGEONS.find(d => d.opens)!;
       const found = (id: string): boolean => ((g.zd.relics as Record<string, number>)[id] ?? 0) > 0 || !!(g.zd.keystones as Record<string, boolean>)[id];
       return only<Block>(
-        { p: `**${BURROW.name}** is the first Dungeon and opens with ${zdGateName(BURROW.id)}. After that every zone has a Dungeon, opened by the zone's boss. A run is **hard rooms and a boss on one Health bar**: nothing heals on the way.${abilitiesUnlocked(g) ? ' Your hero uses its dungeon abilities.' : ''}` },
+        { p: `**${BURROW.name}** is the first Dungeon and opens with ${ATLAS.on ? 'its Landmark on the Atlas' : zdGateName(BURROW.id)}. ${ATLAS.on ? 'After that each ring of the Atlas has its own Dungeon, opened by its Landmark.' : 'After that every zone has a Dungeon, opened by its boss.'} A run is **hard rooms and a boss on one Health bar**: nothing heals on the way.${abilitiesUnlocked(g) ? ' Your hero uses its dungeon abilities.' : ''}` },
         { p: `${BURROW.name} **never costs a Key**. After a win it rests for ${(BURROW.cooldown ?? 0) / 60} minutes before it can be run again. Its first win unlocks Abilities.` },
         when(keyed, { p: 'A run in every other Dungeon costs a **Key**, but the Key is **only spent when the boss falls**. If the hero dies or retreats, you keep it.' }),
         when(keyed, { head: 'Keys', rows: only<[string, string]>(
-          ['A kill in a zone', `${(RUNS.keys * keyMult(g) * 100).toFixed(2)}%`],
+          [ATLAS.on ? 'A kill on an Atlas node' : 'A kill in a zone', `${(RUNS.keys * keyMult(g) * 100).toFixed(2)}%`],
           [ATLAS.on ? `A clear of ${RUNS.len} fights (half on ${ATLAS.small}, and +${pct(ATLAS.notable.key - 1)} on a Notable)` : `A ${RUNS.len}/${RUNS.len} clear`, pct(RUNS.clear.key * keyMult(g))],
           [`${zdGateName(gate.id)}, the first time`, `${ZD.keys.gift} Key`],
         ) }),
@@ -636,9 +644,11 @@ export const ARTICLES: readonly Article[] = [
         { p: `The colour shows how good a roll is: grey below ${pct(LOOP2.grades[0]!)}, blue from ${pct(LOOP2.grades[0]!)}, purple from ${pct(LOOP2.grades[1]!)} and gold from ${pct(LOOP2.grades[2]!)}.${CARDS.on ? (cardOwned(g, 'polish') ? ' The Relic Polish card sets a floor under every roll, also the ones you already have.' : '') : shopSectionOpen(g, 'dungeons') ? ' Relic Polish in the Shop sets a floor under every roll, also the ones you already have.' : ''}` },
         { p: 'A **Relic** works for all heroes, all the time.' },
         when(keyed, { p: `A **Keystone** changes a rule of the fight. Each hero has **one Keystone slot**${keystoneSlot(g) ? '' : ', which appears when the first Keystone is found'}, and a Keystone sits with one hero at a time. Swap it on the Dungeons screen while the hero is farming.` }),
-        when(keyed, { p: `The Dungeons screen keeps a **collection** for each Dungeon. With every unique drop of a zone's Dungeon found, ${pct(ZD.collection)} more Keys drop in that zone.` }),
+        when(keyed, { p: ATLAS.on
+          ? `The Dungeons screen keeps a **collection** for each Dungeon. With every unique drop of a Dungeon found, ${pct(ZD.collection)} more Keys drop in that Dungeon's ring of the Atlas.`
+          : `The Dungeons screen keeps a **collection** for each Dungeon. With every unique drop of a zone's Dungeon found, ${pct(ZD.collection)} more Keys drop in that zone.` }),
         { p: `Win a Dungeon once and **Auto-Repeat** opens for it. It is a standing order: the hero goes in between two runs whenever it can (a Key, or ${BURROW.name} being rested), also while you are away, and goes back to its mob in between. If the hero dies inside, the order stops.` },
-        when(shut.length > 0, { p: `${shut.length === 1 ? 'One more Dungeon opens' : `${shut.length} more Dungeons open`} when ${join(shut.map(d => zdGateName(d.id)))} ${shut.length === 1 ? 'falls' : 'fall'}.` }),
+        when(shut.length > 0, { p: `${shut.length === 1 ? 'One more Dungeon opens' : `${shut.length} more Dungeons open`} ${ATLAS.on ? `with ${shut.length === 1 ? 'its Landmark' : 'their Landmarks'} on the Atlas` : `when ${join(shut.map(d => zdGateName(d.id)))} ${shut.length === 1 ? 'falls' : 'fall'}`}.` }),
         { p: 'A run you start yourself takes over the screen until it is over. A run on Auto-Repeat plays on the hero\'s card on Overview.' },
       );
     },
@@ -650,8 +660,8 @@ export const ARTICLES: readonly Article[] = [
     body: g => {
       const depths = DEPTHS.filter(d => depthOpen(g, d.depth));
       return only<Block>(
-        { p: 'A hero can be sent into **the mine** instead of a zone. There it breaks one vein after another, and every vein gives Ore the moment it breaks.' },
-        { p: 'Mining uses **the account\'s numbers**, not the hero\'s: any hero mines equally well, and a hero earns no XP in the mine. Sending a hero down is a choice between Ore and everything the zones give.' },
+        { p: `A hero can be sent into **the mine** instead of ${ATLAS.on ? 'an Atlas node' : 'a zone'}. There it breaks one vein after another, and every vein gives Ore the moment it breaks.` },
+        { p: `Mining uses **the account's numbers**, not the hero's: any hero mines equally well, and a hero earns no XP in the mine. Sending a hero down is a choice between Ore and everything ${ATLAS.on ? 'the Atlas gives' : 'the zones give'}.` },
         { p: `A hero in the mine can be sent **straight to ${ATLAS.on ? 'a node** from the Atlas' : 'a mob** from Zones'}, and can challenge a ${ATLAS.on ? 'Landmark' : 'zone boss'} from there. After a boss attempt, won or lost, it goes back to its vein. Only an attempt on a Mine Boss cannot be left.` },
         { head: 'Your mining numbers', rows: [
           ['Damage per swing', fmt(mineDamage(g))],

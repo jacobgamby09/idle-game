@@ -76,6 +76,11 @@ for (const part of (str('adj') ?? '').split(',').filter(Boolean)) {
   const [id, d] = part.split(':');
   (ATLAS_NODES.find(n => n.id === id) as AtlasNode).adj = Number(d);
 }
+// --ring=3:-0.15,4:-0.2 flytter alle noder i en ring et antal trin i power (ATLAS.ring).
+for (const part of (str('ring') ?? '').split(',').filter(Boolean)) {
+  const [band, d] = part.split(':');
+  ATLAS.ring[Number(band)] = Number(d);
+}
 for (const part of (str('at') ?? '').split(',').filter(Boolean)) {
   const [id, d] = part.split(':');
   (ATLAS_NODES.find(n => n.id === id) as AtlasNode).at = Number(d);
