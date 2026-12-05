@@ -4,7 +4,8 @@
   // Det åbnes fra knappen Bonuses i Cards' hoved og fra linjen med passive effekter øverst på Collection (ui.cardBonuses).
   import { CARDS, cardBreakdown, cardSetDef, cardsOwned, deck, fxList } from '../../core/index';
   import { game, ui } from '../game.svelte';
-  import { cardStatText } from '../labels';
+  import { showHint } from '../hint.svelte';
+  import { STAT_HINT, cardStatText, statTitle } from '../labels';
 
   const b = $derived(cardBreakdown(game));
   const active = $derived(fxList(b.active));
@@ -32,7 +33,7 @@
     <section class="sec act">
       <h3><svg viewBox="0 0 10 14" aria-hidden="true"><path d="M6.4 0 0 8h4l-1 6 7-8.6H5.8z"/></svg>Active Deck<span>Deck {game.cards.preset + 1} · {deck(game).length} {deck(game).length === 1 ? 'card' : 'cards'}</span></h3>
       {#if active.length}
-        <ul>{#each active as f (f.stat)}<li>{cardStatText(f.stat, f.value)}</li>{/each}</ul>
+        <ul>{#each active as f (f.stat)}<li><button type="button" class="q" onclick={e => showHint(e, statTitle(f.stat), STAT_HINT[f.stat])}>{cardStatText(f.stat, f.value)}</button></li>{/each}</ul>
       {:else}
         <p>No active cards</p>
       {/if}
@@ -41,7 +42,7 @@
     <section class="sec pas">
       <h3>Collection Passives<span>{cardsOwned(game)} {cardsOwned(game) === 1 ? 'card' : 'cards'}</span></h3>
       {#if passive.length}
-        <ul>{#each passive as f (f.stat)}<li>{cardStatText(f.stat, f.value)}</li>{/each}</ul>
+        <ul>{#each passive as f (f.stat)}<li><button type="button" class="q" onclick={e => showHint(e, statTitle(f.stat), STAT_HINT[f.stat])}>{cardStatText(f.stat, f.value)}</button></li>{/each}</ul>
       {:else}
         <p>No cards yet</p>
       {/if}
@@ -52,7 +53,7 @@
       {#if b.sets.length}
         <ul class="one">
           {#each b.sets as x (x.id)}
-            <li><span>{cardSetDef(x.id).name}{#if x.tier > 1}<i>×{CARDS.setTiers[x.tier - 1]}</i>{/if}</span><b>{cardStatText(x.stat, x.value)}</b></li>
+            <li><span>{cardSetDef(x.id).name}{#if x.tier > 1}<i>×{CARDS.setTiers[x.tier - 1]}</i>{/if}</span><button type="button" class="q" onclick={e => showHint(e, statTitle(x.stat), STAT_HINT[x.stat])}>{cardStatText(x.stat, x.value)}</button></li>
           {/each}
         </ul>
       {:else}
@@ -82,11 +83,14 @@
   h3 { display: flex; align-items: baseline; gap: 6px; margin: 0 0 7px; font: 700 11px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--c); }
   h3 svg { width: 7px; height: 10px; fill: var(--gold); align-self: center; }
   h3 span { margin-left: auto; font: 600 10px var(--f-mono); letter-spacing: .02em; text-transform: none; color: var(--muted); white-space: nowrap; }
-  ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
   li { font: 600 12.5px var(--f-ui); color: var(--c); font-variant-numeric: tabular-nums; }
   ul.one { grid-template-columns: minmax(0, 1fr); }
   ul.one li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; color: var(--muted); }
-  ul.one li b { color: var(--gold); font-weight: 700; white-space: nowrap; }
+  ul.one li .q { width: auto; color: var(--gold); font-weight: 700; white-space: nowrap; }
+  /* Hver linje er en knap: et tryk viser, hvad tallet gør (version 85). */
+  .q { width: 100%; text-align: left; padding: 3px 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; font-variant-numeric: tabular-nums;
+    text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
   ul.one li i { margin-left: 6px; font: 700 10px var(--f-mono); font-style: normal; color: var(--gold); }
   p { margin: 0; font-size: 12px; color: var(--muted); }
 </style>

@@ -46,14 +46,14 @@ export const bonusParts = (slot: SlotId | string, tier: number) => {
   return { value: slot === 'amulet' ? `+${v.toFixed(2)}/s` : `+${fmt(v)}`, label: slotDef(slot).effect };
 };
 
-export interface EnemyTag { id: 'armor' | 'swift' | 'regen' | 'enrage'; text: string; hint: string }
+export interface EnemyTag { id: 'armor' | 'swift' | 'regen' | 'enrage'; name: string; text: string; hint: string }
 /** En fjendes egenskaber som mærker med en kort forklaring: "Armor 12", "Swift", "Regen 3%/s" og "Enrage". */
 export function enemyTags(e: EnemyStats): EnemyTag[] {
   const tags: EnemyTag[] = [];
-  if (e.armor > 0) tags.push({ id: 'armor', text: `Armor ${fmt(Math.round(e.armor))}`, hint: `Takes ${fmt(Math.round(e.armor))} off each of your hits. Hit harder. Attack speed does not help.` });
-  if (e.swift) tags.push({ id: 'swift', text: 'Swift', hint: 'Attacks twice as often. Your Armor takes a fixed amount off every hit you take.' });
-  if (e.regen > 0) tags.push({ id: 'regen', text: `Regen ${+(e.regen * 100).toFixed(1)}%/s`, hint: 'Heals while you fight. Kill it fast, or it never goes down.' });
-  if (e.enrage) tags.push({ id: 'enrage', text: 'Enrage', hint: `Hits ${Math.round(ENRAGE.step * 100)}% harder for every ${ENRAGE.every} seconds the fight lasts. End it fast.` });
+  if (e.armor > 0) tags.push({ id: 'armor', name: 'Armor', text: `Armor ${fmt(Math.round(e.armor))}`, hint: `Takes ${fmt(Math.round(e.armor))} off each of your hits. Hit harder. Attack speed does not help.` });
+  if (e.swift) tags.push({ id: 'swift', name: 'Swift', text: 'Swift', hint: 'Attacks twice as often. Your Armor takes a fixed amount off every hit you take.' });
+  if (e.regen > 0) tags.push({ id: 'regen', name: 'Regen', text: `Regen ${+(e.regen * 100).toFixed(1)}%/s`, hint: 'Heals while you fight. Kill it fast, or it never goes down.' });
+  if (e.enrage) tags.push({ id: 'enrage', name: 'Enrage', text: 'Enrage', hint: `Hits ${Math.round(ENRAGE.step * 100)}% harder for every ${ENRAGE.every} seconds the fight lasts. End it fast.` });
   return tags;
 }
 
@@ -399,6 +399,37 @@ export const cardStatName = (stat: CardStat): string => {
   const text = cardStatText(stat, 1), cut = text.indexOf(' ');
   return CARD_STAT_NAME[stat] ?? (/^[+−]/.test(text) && cut > 0 ? text.slice(cut + 1).replace(/^s /, '') : text);
 };
+/**
+ * Mikro-linjen for en stat (version 85): 5 til 9 ord om, hvad den gør. Den står under talentet i Atlas-arket og på kortets ark,
+ * og i boblen, når en stat trykkes (hint.svelte.ts). Teksterne skal passe med reglerne i kernen.
+ */
+export const STAT_HINT: Record<CardStat, string> = {
+  dmg: 'More damage on every hit, for all heroes', aspd: 'Heroes attack more often', crit: 'Chance for a hit to be critical', critDmg: 'Critical hits deal more damage',
+  pierce: 'Ignores a portion of enemy Armor', boss: 'Extra damage against bosses and guardians', cdr: 'Abilities come back faster', ap: 'Abilities hit and heal harder',
+  hp: 'More Health for all heroes', rest: 'HP recovered between fights in a run', walk: 'Shorter walk between two fights', respawn: 'Shorter wait after a hero falls',
+  armor: 'Takes more off every hit a hero takes', shield: 'Absorbs damage at the start of each node run', xp: 'More Hero XP from every kill',
+  fast: 'Skips early fights on conquered nodes', gold: 'More Gold from every kill', spoils: 'Extra Gold when finishing all fights in a node',
+  tempo: 'Chance a kill counts twice for trophies', scrolls: 'More Scrolls from Dungeon runs', keys: 'More Keys from clears and kills', scav: 'Chance of a Scroll from each clear',
+  ddrop: 'Chance a gear drop becomes two', polish: 'Raises the lowest roll on Relics and Keystones', freeRun: 'Chance a Dungeon run costs no Key',
+  ore: 'More Ore from every vein', mdmg: 'Harder pickaxe swings in the mine', veinWalk: 'Shorter walk between two veins', swing: 'More pickaxe swings per second',
+  rich: 'More Rich Veins, worth triple Ore', geode: 'More Crystal Geodes, each holding a Gem', forgeOre: 'Forge levels cost less Ore', forgeGold: 'Forge levels cost less Gold',
+  dblOre: 'Chance a vein gives double Ore', gemFloor: 'Raises the lowest roll on Gems', pcrit: 'Chance for a critical pickaxe swing',
+  wall: 'More damage to a Mine Boss barricade', gemFind: 'More Gems found in veins', pack: 'Booster Packs drop more often',
+};
+/** Statens navn alene, til boblens overskrift. */
+const STAT_TITLE: Partial<Record<CardStat, string>> = { shield: 'Run shield', fast: 'Fast Track', walk: 'Walk', respawn: 'Respawn', veinWalk: 'Vein walk', forgeOre: 'Forge Ore', forgeGold: 'Forge Gold' };
+export const statTitle = (stat: CardStat): string => STAT_TITLE[stat] ?? CARD_STAT_NAME[stat] ?? stat;
+/** Heltens egne tal på Heroes: hvad de gør, til boblen. */
+export const HERO_STAT_HINT = {
+  damage: 'What each hit deals, before enemy Armor. Gear sets the base, and level, skills, cards and talents multiply it.',
+  health: 'How much damage the hero can take. Rest heals a part of it between two fights.',
+  speed: 'Hits per second. More hits do not help against Armor, which takes a fixed amount off each one.',
+  armor: 'Taken off every hit the hero takes. Strong against Swift enemies, whose hits are small and many.',
+  crit: 'The chance for a hit to be critical, and what a critical hit is multiplied by. It is applied before enemy Armor.',
+  pierce: 'The share of an enemy\'s Armor that the hero\'s hits ignore.',
+  charge: 'The mount multiplies the first hit of every fight.',
+  thl: 'The sum of all hero levels. Every level gives the whole account more Damage, Health and Mining damage.',
+} as const;
 /** Hvad tallet betyder, skrevet ud (til wikien). */
 export const CARD_STAT_DESC: Record<CardStat, string> = {
   dmg: 'Damage for all heroes', aspd: 'attack speed, multiplied on what the hero has', crit: 'crit chance', critDmg: 'added to the crit multiplier', pierce: 'of enemy Armor ignored',

@@ -230,7 +230,14 @@ export function drawAtlas(canvas: HTMLCanvasElement, s: GameState, v: AtlasView,
       c.globalAlpha = 1;
     }
     path(c, n, x, y, r);
-    c.fillStyle = st === 'fog' ? '#131129' : st === 'open' ? '#22131f' : st === 'beacon' ? '#1b1730' : '#131b2a';
+    // Bunden under ikonet er en anelse lysere i midten (version 85), så mørke ikoner som Armor og Crit står frem på telefonen.
+    if (st === 'fog') c.fillStyle = '#131129';
+    else {
+      const inner = c.createRadialGradient(x, y - r * 0.15, 0, x, y, r);
+      inner.addColorStop(0, st === 'open' ? '#4a2c44' : st === 'beacon' ? '#2c2750' : '#34446b');
+      inner.addColorStop(1, st === 'open' ? '#22131f' : st === 'beacon' ? '#1b1730' : '#1a2338');
+      c.fillStyle = inner;
+    }
     c.fill();
     // Bonus-ikonet, klippet til nodens form. I tågen er der intet at se.
     const img = st === 'fog' || r < 7 ? null : atlasImg(nodeIcon(n));
@@ -256,6 +263,17 @@ export function drawAtlas(canvas: HTMLCanvasElement, s: GameState, v: AtlasView,
       c.lineWidth = 1.2 * Math.max(.7, zoom); c.globalAlpha = st === 'fog' ? .8 : .75; c.stroke();
     }
     c.globalAlpha = 1;
+    // Der er råd til nodens næste trin: en lille gylden pil op på nodens øverste venstre hjørne (version 85). Heltenes mærker står til højre.
+    if (st === 'conquered' && !full && n.size !== 'landmark' && k >= 0.2 && canUpgradeNode(s, n.id)) {
+      const ar = Math.max(5.5, Math.min(9, r * 0.42)), ax = x - r * 0.74, ay = y - r * 0.74;
+      texts.push(() => {
+        c.beginPath(); c.arc(ax, ay, ar, 0, Math.PI * 2);
+        c.fillStyle = GOLD; c.shadowColor = GOLD; c.shadowBlur = 6 + pulse * 5; c.fill(); c.shadowBlur = 0;
+        c.lineWidth = 1.5; c.strokeStyle = NIGHT; c.stroke();
+        c.beginPath(); c.moveTo(ax, ay - ar * 0.52); c.lineTo(ax + ar * 0.5, ay + ar * 0.32); c.lineTo(ax - ar * 0.5, ay + ar * 0.32); c.closePath();
+        c.fillStyle = NIGHT; c.fill();
+      });
+    }
     if (o.selected === n.id) {
       path(c, n, x, y, r + Math.max(5, 9 * k) + (n.size === 'notable' ? 4 * k : 0));
       c.lineWidth = 1.5; c.strokeStyle = 'rgba(240, 234, 255, .9)'; c.stroke();
@@ -269,13 +287,11 @@ export function drawAtlas(canvas: HTMLCanvasElement, s: GameState, v: AtlasView,
         texts.push(() => pill(c, n.label!, x, below + 1, lf, st === 'fog' ? 'rgba(120, 112, 190, .5)' : hue + (st === 'beacon' ? 'aa' : ''), st === 'conquered' ? '#f0eaff' : st === 'open' ? '#ffd9dc' : '#e2cf8c'));
       }
     } else if (labels && st === 'conquered') {
-      const text = `${rank}/${max}`, can = canUpgradeNode(s, n.id);
+      const text = `${rank}/${max}`;
       texts.push(() => {
         c.font = `700 ${fs}px ${MONO}`; c.textAlign = 'center'; c.textBaseline = 'middle';
-        const tw = c.measureText(text).width;
         c.lineWidth = 3; c.strokeStyle = NIGHT; c.strokeText(text, x, below);
         c.fillStyle = full ? GOLD : MINT; c.fillText(text, x, below);
-        if (can) { c.beginPath(); c.arc(x - tw / 2 - 5.5, below - .5, 2.6, 0, Math.PI * 2); c.fillStyle = GOLD; c.fill(); }
       });
     } else if (labels && st === 'open') {
       const text = `${Math.min(runLen(n.id), s.runs.best[n.id] ?? 0)}/${runLen(n.id)}`;

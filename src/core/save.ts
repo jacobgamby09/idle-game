@@ -41,6 +41,8 @@ export interface SavedHero {
   mine?: number;
   /** Atlas: heltens rute-kø (node-id'er). Fra version 19. */
   queue?: string[];
+  /** Atlas: rute-køens sikkerhedsline for den node, helten står på (se Hero.route). */
+  route?: { node: string; from: string; fails: number; best: number } | null;
   /** Heltens skill points som rækkefølgen, de er sat i. Tallene pr. skill regnes ud fra den ved indlæsning. */
   build: { order: string[]; last: string[]; queue: string[]; repeat: boolean };
 }
@@ -107,7 +109,7 @@ export function toSave(s: GameState, at: number, fresh: string[] = []): SaveFile
       gold: s.gold.toString(),
       heroes: s.heroes.map(h => ({
         id: h.id, name: h.name, level: h.level, xp: h.xp, target: h.target,
-        ascensions: h.ascensions, ascXp: h.ascXp, mount: h.mount, stars: { ...h.stars }, abilities: [...h.abilities], dungeonAbilities: [...h.dungeonAbilities], ownDungeonSet: h.ownDungeonSet, auto: h.auto, keystone: h.keystone, mine: h.mine, queue: [...h.queue],
+        ascensions: h.ascensions, ascXp: h.ascXp, mount: h.mount, stars: { ...h.stars }, abilities: [...h.abilities], dungeonAbilities: [...h.dungeonAbilities], ownDungeonSet: h.ownDungeonSet, auto: h.auto, keystone: h.keystone, mine: h.mine, queue: [...h.queue], route: h.route ? { ...h.route } : null,
         build: { order: [...h.build.order], last: [...h.build.last], queue: [...h.build.queue], repeat: h.build.repeat },
       })),
       gear: Object.fromEntries(SLOTS.map(sl => [sl.id, { best: s.gear[sl.id].best, stash: [...s.gear[sl.id].stash] }])),
@@ -698,6 +700,10 @@ function loadHero(raw: unknown, i: number, s: GameState): Hero {
   // Rute-køen: kun noder, der stadig kan erobres (en Landmark-node kan ikke stå i kø).
   if (ATLAS.on && Array.isArray(o.queue)) {
     h.queue = [...new Set(o.queue.filter((x): x is string => typeof x === 'string' && isAtlasNode(x) && atlasNode(x).size !== 'landmark' && !conquered(s, x) && x !== home))].slice(0, ATLAS.queue);
+  }
+  // Sikkerhedslinen gælder kun den node, helten står på, og kun så længe den ikke er erobret.
+  if (ATLAS.on && isObj(o.route) && o.route.node === home && !conquered(s, home) && typeof o.route.from === 'string' && isAtlasNode(o.route.from)) {
+    h.route = { node: home, from: o.route.from, fails: int(o.route.fails, 0), best: int(o.route.best, 0) };
   }
   h.ascensions = int(o.ascensions, 0);
   // Helten kan ikke stå over sit loft, og ved loftet har den ingen XP mod det næste level.

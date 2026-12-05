@@ -6,6 +6,7 @@ import {
   heroStats, isBossId, masteryUnlocked, mineOpen, mobDef, mobOpen, newGame, nodeCost, nodeCostAt, nodeOpen, nodeRank, nodeState, openMobs, openPack, openSets,
   packChance, packsStored, runLen, runLevel, runStart, setAtlas, setCards, setRuns, setTarget, slotOpen, stockPack, talentFx, upgradeNode, zdOpen, Decimal,
   SAVE_VERSION, advanceQueue, canQueue, clearQueue, fromSave, offlineProgress, queueNode, toSave, unqueueNode,
+  bossLevel, levelStep, mobLevel, mobLevels, powerLevel, routeFail,
   type AtlasNode, type GameEvent, type GameState, type Hero,
 } from './index';
 
@@ -670,3 +671,128 @@ function upgradeOnce(s: GameState, id: string): void {
   s.gold = new Decimal(nodeCost(s, id));
   expect(upgradeNode(s, id)).toBe(true);
 }
+
+describe('version 85: ægte Mob Level', () => {
+  const mobs = ATLAS_NODES.filter(n => n.size !== 'landmark');
+  it('startnoden er Lv 1, et level i runnet er +1, og en lille node spænder over runnets levels', () => {
+    expect(mobLevel(ATLAS.start)).toBe(1);
+    expect(mobLevel('brook', 3)).toBe(mobLevel('brook') + 2);
+    expect(mobLevels('brook', runLen('brook'))).toEqual([mobLevel('brook'), mobLevel('brook') + runLevel(ATLAS.small) - 1]);
+    // Slime Glade stiger kun ét level gennem sit run.
+    expect(mobLevels(ATLAS.start, runLen(ATLAS.start))).toEqual([1, 2]);
+    expect(mobLevels('gilded', runLen('gilded'))[1] - mobLevels('gilded', runLen('gilded'))[0]).toBe(runLevel(RUNS.len) - 1);
+  });
+  it('to mobs med samme level har samme liv og slag, og et højere level er altid stærkere', () => {
+    for (const a of mobs) for (const b of mobs) {
+      if (a.id >= b.id) continue;
+      const la = mobLevel(a.id), lb = mobLevel(b.id), ha = mobDef(a.id).hp, hb = mobDef(b.id).hp;
+      // Samme level: højst ét levels forskel i liv (afrundingen), altså under RUNS.hp.
+      if (la === lb) expect(Math.max(ha, hb) / Math.min(ha, hb), `${a.id} og ${b.id}`).toBeLessThan(RUNS.hp + 1e-9);
+      if (la > lb) expect(ha, `${a.id} over ${b.id}`).toBeGreaterThan(hb);
+      if (la > lb + 1) expect(atlasPower(a), `${a.id} over ${b.id}`).toBeGreaterThan(atlasPower(b));
+    }
+  });
+  it('ét trin i power er ca. seks levels, og level følger power', () => {
+    expect(levelStep()).toBeGreaterThan(5.5);
+    expect(levelStep()).toBeLessThan(6.5);
+    expect(powerLevel(0)).toBe(1);
+    expect(powerLevel(-3)).toBe(1);
+    expect(powerLevel(2)).toBe(Math.round(1 + 2 * levelStep()));
+    for (const n of mobs) expect(mobLevel(n.id), n.id).toBe(powerLevel(atlasPower(n)));
+  });
+  it('en vogter og en boss står over en mob med samme power, og The Warden er kortets højeste level', () => {
+    const marks = ATLAS_NODES.filter(n => n.size === 'landmark');
+    for (const n of marks) expect(bossLevel(bossDef(atlasBossId(n))), n.id).toBeGreaterThan(powerLevel(bossDef(atlasBossId(n)).power) + 5);
+    const top = Math.max(...mobs.map(n => mobLevels(n.id, runLen(n.id))[1]));
+    expect(bossLevel(bossDef('warden-1'))).toBeGreaterThan(top);
+  });
+});
+
+describe('version 85: rute-køens sikkerhedsline', () => {
+  /** En helt, der klarer Slime Glade let, men falder med det samme på Spider Nook og Burrow Mouth. */
+  function weak(seed = 3): { s: GameState; h: Hero } {
+    const s = newGame(seed), h = s.heroes[0]!;
+    h.level = 8;
+    s.gear.weapon.best = 2;
+    s.gear.armor.best = 2;
+    take(s, 'glade', 'hollow', 'bramble');
+    return { s, h };
+  }
+  it('routeFail tæller fald i træk uden en ny Best, og en ny Best nulstiller tælleren', () => {
+    const { s, h } = weak();
+    h.target = 'nook';
+    h.route = { node: 'nook', from: 'glade', fails: 0, best: 0 };
+    for (let i = 0; i < ATLAS.retreat - 1; i++) expect(routeFail(s, h)).toBeNull();
+    expect(h.route?.fails).toBe(ATLAS.retreat - 1);
+    s.runs.best.nook = 3;
+    expect(routeFail(s, h)).toBeNull();
+    expect(h.route).toEqual({ node: 'nook', from: 'glade', fails: 0, best: 3 });
+    for (let i = 0; i < ATLAS.retreat - 1; i++) expect(routeFail(s, h)).toBeNull();
+    expect(routeFail(s, h)).toEqual({ node: 'nook', to: 'glade' });
+    expect(h.target).toBe('glade');
+    expect(h.route).toBeNull();
+    expect(s.atlas.retreats).toEqual([{ hero: h.id, node: 'nook', to: 'glade', cut: 0 }]);
+  });
+  it('uden en rute sker der intet, og en node, der er erobret imens, slipper linen', () => {
+    const { s, h } = weak();
+    expect(routeFail(s, h)).toBeNull();
+    h.target = 'nook';
+    h.route = { node: 'nook', from: 'glade', fails: 4, best: 0 };
+    take(s, 'nook');
+    expect(routeFail(s, h)).toBeNull();
+    expect(h.route).toBeNull();
+    expect(h.target).toBe('nook');
+  });
+  it('helten går tilbage efter fem fald på en node fra køen, og den del af køen, der lå bag noden, ryddes', () => {
+    const { s, h } = weak();
+    // Gilded Hollow kan kun nås gennem Spider Nook. Burrow Mouth kan angribes for sig (den rører en erobret node).
+    expect(queueNode(s, h, 'nook')).toBe(true);
+    expect(queueNode(s, h, 'gilded')).toBe(true);
+    expect(queueNode(s, h, 'mouth')).toBe(true);
+    const ev = until(s, e => of(e, 'retreat').length >= 1, 1500);
+    const at = ev.findIndex(e => e.t === 'route'), back = of(ev, 'retreat')[0]!;
+    expect(of(ev, 'route')[0]).toMatchObject({ node: 'nook' });
+    expect(back).toMatchObject({ hero: h.id, node: 'nook', to: 'glade' });
+    expect(ev.slice(at).filter(e => e.t === 'death').length).toBeGreaterThanOrEqual(ATLAS.retreat);
+    expect(h.target).toBe('glade');
+    expect(h.queue).toEqual(['mouth']);
+    expect(h.route).toBeNull();
+    expect(conquered(s, 'nook')).toBe(false);
+    // Helten farmer videre: den klarer Slime Glade igen og går så til den næste node i køen.
+    const more = until(s, e => of(e, 'route').length >= 1, 600);
+    expect(of(more, 'clear').length).toBeGreaterThanOrEqual(1);
+    expect(h.target).toBe('mouth');
+  });
+  it('en helt, spilleren selv har sendt, bliver ved med at prøve', () => {
+    const { s, h } = weak();
+    expect(setTarget(s, h, 'nook')).toBe(true);
+    expect(h.route).toBeNull();
+    const ev = until(s, e => of(e, 'death').length >= ATLAS.retreat + 3, 1500);
+    expect(of(ev, 'retreat')).toEqual([]);
+    expect(h.target).toBe('nook');
+  });
+  it('Send fra spilleren slipper linen, og linen gemmes og læses igen', () => {
+    const { s, h } = weak();
+    queueNode(s, h, 'nook');
+    until(s, e => of(e, 'route').length >= 1, 600);
+    expect(h.route).toMatchObject({ node: 'nook', from: 'glade' });
+    const copy = fromSave(toSave(s, 0))!.state;
+    expect(copy.heroes[0]!.route).toEqual(h.route);
+    expect(cloneState(s).heroes[0]!.route).toEqual(h.route);
+    expect(setTarget(s, h, 'glade')).toBe(true);
+    expect(h.route).toBeNull();
+  });
+  it('mens man er væk, spildes tiden ikke på en for hård node, og rapporten siger, at helten gik tilbage', () => {
+    const { s, h } = weak();
+    queueNode(s, h, 'nook'); queueNode(s, h, 'gilded');
+    const clears = s.runs.total;
+    const r = offlineProgress(s, 3600);
+    expect(r.atlas.retreats).toEqual([{ hero: h.id, node: 'nook', to: 'glade' }]);
+    // Skiftet til Spider Nook tæller, og Gilded Hollow, der røg ud af køen, gør ikke.
+    expect(r.atlas.route).toEqual([{ hero: h.id, moved: 1, left: 0 }]);
+    expect(h.target).toBe('glade');
+    expect(h.queue).toEqual([]);
+    // Resten af timen farmer helten Slime Glade.
+    expect(s.runs.total - clears).toBeGreaterThan(20);
+  });
+});

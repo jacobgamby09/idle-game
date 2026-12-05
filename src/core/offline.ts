@@ -71,7 +71,11 @@ export interface OfflineReport {
    * Atlas imens: de noder, der blev erobret (id, i kortets rækkefølge), rute-køen pr. helt (hvor mange noder helten gik videre til, og hvor mange der
    * står tilbage i køen), og de Booster Packs, der blev fundet og ligger på lageret.
    */
-  atlas: { conquered: string[]; route: { hero: string; moved: number; left: number }[]; packs: { pack: PackId; n: number }[]; found: number };
+  atlas: {
+    conquered: string[]; route: { hero: string; moved: number; left: number }[]; packs: { pack: PackId; n: number }[]; found: number;
+    /** Rute-køens sikkerhedsline: de gange, en helt gik tilbage fra en for hård node i sin kø. */
+    retreats: { hero: string; node: string; to: string }[];
+  };
 }
 
 /** Spiller `away` sekunder (højst loftet) og fortæller, hvad der skete. */
@@ -92,6 +96,7 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
   const shut = MOBS.filter(m => !mobOpen(s, m.id)).map(m => m.id);
   const z0 = { ...s.zd, wins: { ...s.zd.wins }, relics: { ...s.zd.relics }, keystones: { ...s.zd.keystones }, roll: { ...s.zd.roll } }, hadZd = zdAnyOpen(s);
   const r0 = { total: s.runs.total, clears: { ...s.runs.clears }, best: { ...s.runs.best } };
+  s.atlas.retreats = [];
   const q0 = s.heroes.map(h => ({ id: h.id, n: h.queue.length })), k0 = { rank: { ...s.atlas.rank }, stock: { ...s.cards.stock }, found: s.cards.found };
   // Atlas: runs tælles pr. node (en Landmark-node er en kamp, ikke et run).
   const runMobs = ATLAS.on ? ATLAS_NODES.filter(n => n.size !== 'landmark').map(n => n.id) : MOBS.map(m => m.id);
@@ -148,7 +153,12 @@ export function offlineProgress(s: GameState, away: number, cap = offlineCap(s))
     mobs: shut.filter(id => mobOpen(s, id)),
     atlas: {
       conquered: ATLAS.on ? ATLAS_NODES.filter(n => (s.atlas.rank[n.id] ?? 0) > 0 && !((k0.rank[n.id] ?? 0) > 0)).map(n => n.id) : [],
-      route: ATLAS.on ? q0.map(q => ({ hero: q.id, moved: q.n - (s.heroes.find(h => h.id === q.id)?.queue.length ?? 0), left: s.heroes.find(h => h.id === q.id)?.queue.length ?? 0 })).filter(q => q.moved > 0) : [],
+      // Et skift er en node, helten gik videre til. De noder, sikkerhedslinen tog ud af køen, tæller ikke som skift.
+      route: ATLAS.on ? q0.map(q => {
+        const left = s.heroes.find(h => h.id === q.id)?.queue.length ?? 0, cut = s.atlas.retreats.filter(r => r.hero === q.id).reduce((n, r) => n + r.cut, 0);
+        return { hero: q.id, moved: q.n - left - cut, left };
+      }).filter(q => q.moved > 0) : [],
+      retreats: ATLAS.on ? s.atlas.retreats.map(r => ({ hero: r.hero, node: r.node, to: r.to })) : [],
       packs: ATLAS.on ? PACKS.map(p => ({ pack: p, n: s.cards.stock[p] - (k0.stock[p] ?? 0) })).filter(x => x.n > 0) : [],
       found: ATLAS.on ? s.cards.found - k0.found : 0,
     },

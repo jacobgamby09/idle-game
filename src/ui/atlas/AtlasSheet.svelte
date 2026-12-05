@@ -1,17 +1,19 @@
 <script lang="ts">
-  // Nodens ark på Atlas (ui.atlasNode): alt det, kortet ikke viser. Øverst nodens navn og slags, så fjenden med figur, navn og egenskaber,
-  // det gear, noden dropper, og chancen for en Booster Pack, og den fremhævede talent-boks med det, noden giver nu og på næste trin,
-  // og knappen, der løfter den for Gold. Nederst en række pr. helt: Send (helten går derhen nu, og dens kø ryddes) og Queue (noden lægges
-  // sidst i heltens rute-kø, eller tages ud igen). En Landmark-node har Challenge i stedet, og når den er erobret, en genvej til det, den åbnede.
-  // En node i tågen viser ingenting om sig selv, men kan lægges i kø, når den ligger på heltens rute.
+  // Nodens ark på Atlas (ui.atlasNode), strammet op i version 85, så det fylder mindst muligt:
+  //  - hovedet på én linje: nodens ikon, navn, et diskret mærke for Notable og Landmark, og et lille kryds
+  //  - kamp-rækken: fjendens figur, navn, dens ægte Mob Level, runnets længde og dens egenskaber (et tryk forklarer en egenskab), og til højre Best eller clears
+  //  - loot-linjen: gearet, en Notables Clear Bonus og chancen for en Booster Pack
+  //  - talent-boksen: trinnet, det, noden giver (og det næste trin), én linje om, hvad det gør, og den gyldne Upgrade-knap
+  //  - handlingerne nederst: en række pr. helt med Send (helten går derhen nu, og dens kø ryddes) og Queue (noden lægges sidst i heltens rute-kø, eller tages ud igen)
+  // En Landmark-node har Challenge i stedet, og når den er erobret, en genvej til det, den åbnede. En node i tågen viser ingenting om sig selv, men kan lægges i kø.
   import {
-    ATLAS, RUNS, atlasBossId, atlasNode, bossDef, canChallenge, canQueue, canUpgradeNode, cardsUnlocked, challenge, fmt, mobDef, nodeCost, nodeMax, nodeRank,
-    nodeState, nodeTalent, packChance, queueNode, runLen, runLevel, setTarget, unqueueNode, upgradeNode, zdDef, type AtlasNode, type Hero,
+    ATLAS, RUNS, atlasBossId, atlasNode, bossDef, bossLevel, canChallenge, canQueue, canUpgradeNode, cardsUnlocked, challenge, fmt, mobDef, mobLevels, nodeCost, nodeMax, nodeRank,
+    nodeState, nodeTalent, packChance, queueNode, runLen, setTarget, unqueueNode, upgradeNode, zdDef, type BossDef, type CardStat, type Hero,
   } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
   import { game, go, save, ui } from '../game.svelte';
   import Icon from '../Icon.svelte';
-  import { cardStatText, foeName, itemName } from '../labels';
+  import { STAT_HINT, cardStatText, foeName, itemName } from '../labels';
   import type { Screen } from '../screens';
   import SpriteIcon from '../SpriteIcon.svelte';
   import { toast } from '../toasts.svelte';
@@ -22,17 +24,32 @@
   const st = $derived(nodeState(game, node.id));
   const fog = $derived(st === 'fog');
   const mark = $derived(node.size === 'landmark');
+  const got = $derived(st === 'conquered');
   const rank = $derived(nodeRank(game, node.id));
   const max = $derived(nodeMax(node));
   const foeId = $derived(mark ? atlasBossId(node) : node.id);
   const foe = $derived(mark ? bossDef(foeId) : mobDef(foeId));
   const len = $derived(mark ? 1 : runLen(node.id));
-  const kind = $derived(fog ? 'In the fog' : mark ? 'Landmark · one fight' : node.size === 'notable' ? `Notable · ${len} fights` : `Node · ${len} fights`);
+  /** Fjendens ægte level: spændet gennem runnet, eller vogterens ene level. */
+  const level = $derived.by(() => {
+    if (mark) return `Lv ${bossLevel(foe as BossDef)}`;
+    const [a, b] = mobLevels(node.id, len);
+    return a === b ? `Lv ${a}` : `Lv ${a}–${b}`;
+  });
   const cost = $derived(nodeCost(game, node.id));
   const can = $derived(canUpgradeNode(game, node.id));
   const best = $derived(Math.min(len, game.runs.best[node.id] ?? 0));
   const clears = $derived(game.runs.clears[node.id] ?? 0);
   const pct = (v: number): string => `${+(v * 100).toFixed(2)}%`;
+
+  /** Talentet nu (trin 1, til noden er erobret) og på det næste trin, og kun tallet af det næste ("+6%"), så det kan stå efter en pil. */
+  const fx = $derived(nodeTalent(node, Math.max(1, rank)));
+  const nextFx = $derived(got && rank < max ? nodeTalent(node, rank + 1) : []);
+  function short(stat: CardStat, v: number): string {
+    if (stat === 'fast') return `${Math.round(v)}/${RUNS.len}`;
+    const t = cardStatText(stat, v), m = /^[+−]?[\d.]+(%| s)?/.exec(t);
+    return m ? m[0] : t;
+  }
 
   /** Det, en Landmark-node åbner, i få ord, og skærmen, genvejen fører til. */
   const OPENS: Record<string, { text: string; to?: Screen; label?: string }> = {
@@ -59,16 +76,15 @@
   }
 
   const close = () => { ui.atlasNode = null; };
-  /** Hvor helten er lige nu, i få ord. */
-  function where(h: Hero): string {
-    const f = h.fight;
-    if (f.mode === 'mine') return f.boss ? 'Mine Boss' : 'In the mine';
-    if (f.delve) return zdDef(f.delve).name;
-    if (f.mode === 'boss' && f.boss) return bossDef(f.boss).name;
-    return atlasNode(h.target).name;
-  }
-  /** En helt i et bossforsøg, mod en Mine Boss eller i en Dungeon kan ikke flyttes, før det er slut. */
+  /** En helt i et bossforsøg, mod en Mine Boss eller i en Dungeon kan ikke flyttes, før det er slut. Knappen siger, hvad den er i gang med. */
   const busy = (h: Hero): boolean => h.fight.mode === 'boss' || h.fight.mode === 'dungeon' || (h.fight.mode === 'mine' && !!h.fight.boss);
+  function doing(h: Hero): string {
+    const f = h.fight;
+    if (f.mode === 'mine') return `${h.name} · Mine Boss`;
+    if (f.delve) return `${h.name} · ${zdDef(f.delve).name}`;
+    if (f.mode === 'boss' && f.boss) return `${h.name} · ${bossDef(f.boss).name}`;
+    return `${h.name} is busy`;
+  }
   const here = (h: Hero): boolean => h.target === node.id && h.fight.mode === 'farm';
   function send(h: Hero) {
     if (setTarget(game, h, node.id)) { save(); toast(`<b>${h.name}</b> heads for ${node.name}`); close(); }
@@ -97,62 +113,63 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="node-title">
     <span class="grip" aria-hidden="true"></span>
     <div class="head">
-      <span class="medal" class:mark class:fog class:open={st === 'open'} class:full={st === 'conquered' && rank >= max} class:got={st === 'conquered'}>
+      <span class="medal" class:mark class:fog class:open={st === 'open'} class:full={got && rank >= max} class:got>
         {#if !fog}<img src={nodeIcon(node)} alt="" />{/if}
       </span>
-      <div class="ht">
-        <b id="node-title">{fog ? 'Unknown node' : node.name}</b>
-        <span>{kind}</span>
-      </div>
-      <button type="button" class="btn sm" bind:this={first} onclick={close}>Close</button>
+      <b id="node-title">{fog ? 'Unknown node' : node.name}</b>
+      {#if !fog && node.size !== 'small'}<span class="kind" class:mark>{mark ? 'Landmark' : 'Notable'}</span>{/if}
+      <button type="button" class="x" bind:this={first} onclick={close} aria-label="Close">
+        <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" /></svg>
+      </button>
     </div>
 
     {#if !fog}
       {#if st !== 'beacon'}
-        <!-- Fjenden: figur, navn, levels i runnet og egenskaber. -->
+        <!-- Kampen: figur, navn, ægte level, runnets længde og egenskaber. Til højre det bedste trin, eller hvor mange gange noden er klaret. -->
         <div class="foe">
           <span class="fig"><SpriteIcon id={foeId} scale={2} /></span>
           <div class="ft">
-            <b>{foeName(foeId)}{#if !mark}<small>Lv 1–{runLevel(len, node.id)}</small>{/if}</b>
-            <EnemyTags enemy={foe} plain />
+            <b>{foeName(foeId)}</b>
+            <span class="lv">{level}</span>
+            <span class="len">{mark ? 'One fight' : `${len} fights`}</span>
+            <EnemyTags enemy={foe} tips />
           </div>
           {#if !mark}
-            <span class="prog" class:ok={clears > 0}>{clears > 0 ? `${clears} ${clears === 1 ? 'clear' : 'clears'}` : `Best ${best}/${len}`}</span>
+            <span class="prog" class:ok={clears > 0}>{#if clears > 0}<svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5.2 4.3 8.5 11 1.5" /></svg>{clears} {clears === 1 ? 'clear' : 'clears'}{:else}Best {best}/{len}{/if}</span>
           {/if}
         </div>
-        <!-- Det, noden dropper: gear ved hvert clear (og en chance pr. kill), og en chance for en Booster Pack. -->
+        <!-- Det, noden giver ved et clear: gearet, en Notables tillæg til Clear Bonus, og chancen for en Booster Pack. -->
         <div class="loot">
           {#if node.drop}
-            <span class="li"><Icon name={node.drop.slot === 'weapon' ? 'sword' : node.drop.slot === 'armor' ? 'chest' : node.drop.slot} size={16} /><b class="tier t{Math.min(5, node.drop.tier)}">{itemName(node.drop.slot, node.drop.tier)}</b><small>every clear</small></span>
-          {/if}
-          {#if mark && st !== 'conquered'}
-            <span class="li"><Icon name="cards" size={16} /><b>{node.opens === 'cards' ? 'Starter Pack' : 'Booster Pack'}</b><small>first win</small></span>
-          {:else if !mark && cardsUnlocked(game)}
-            <span class="li"><Icon name="cards" size={16} /><b>Booster Pack</b><small>{pct(packChance(game, node.size === 'notable' ? 'notable' : 'small'))} a clear</small></span>
+            <span class="gear t{Math.min(5, node.drop.tier)}" title="Dropped by every clear"><Icon name={node.drop.slot === 'weapon' ? 'sword' : node.drop.slot === 'armor' ? 'chest' : node.drop.slot} size={14} />{itemName(node.drop.slot, node.drop.tier)}</span>
           {/if}
           {#if node.size === 'notable'}
-            <!-- En Notable giver mere ved hvert clear: mere Gold i Clear Bonus og større chance for en Key. -->
-            <span class="li"><Icon name="coin" size={16} /><b>Clear Bonus</b><small>+{Math.round((ATLAS.notable.gold - 1) * 100)}% Gold · +{Math.round((ATLAS.notable.key - 1) * 100)}% Keys</small></span>
+            <span class="lb gold" title="Clear Bonus on a Notable">+{Math.round((ATLAS.notable.gold - 1) * 100)}% Gold · +{Math.round((ATLAS.notable.key - 1) * 100)}% Keys</span>
+          {/if}
+          {#if mark && !got}
+            <span class="lb pk"><Icon name="cards" size={14} />{node.opens === 'cards' ? 'Starter Pack' : 'Booster Pack'}</span>
+          {:else if !mark && cardsUnlocked(game)}
+            <span class="lb pk" title="Chance of a Booster Pack from a clear"><Icon name="cards" size={14} />{pct(packChance(game, node.size === 'notable' ? 'notable' : 'small'))} Pack</span>
           {/if}
         </div>
       {/if}
 
-      <!-- Talentet: det, noden giver nu, og det næste trin. En Landmark-node åbner noget i stedet. -->
-      <div class="talent" class:got={st === 'conquered'} class:full={st === 'conquered' && rank >= max}>
+      <!-- Talentet: det, noden giver nu, pilen til det næste trin, og én linje om, hvad det gør. En Landmark-node åbner noget i stedet. -->
+      <div class="talent" class:got class:full={got && rank >= max}>
         {#if mark}
-          <div class="tl"><span class="cap">{st === 'conquered' ? 'Opened' : 'Opens'}</span><b>{opens?.text}</b></div>
-          {#if st === 'conquered' && opens?.to}<button type="button" class="btn sm go" onclick={shortcut}>{opens.label} ›</button>{/if}
+          <div class="tl"><span class="cap">{got ? 'Opened' : 'Opens'}</span><b>{opens?.text}</b></div>
+          {#if got && opens?.to}<button type="button" class="btn sm go" onclick={shortcut}>{opens.label} ›</button>{/if}
         {:else}
           <div class="tl">
             <span class="cap">Talent <i>{rank}/{max}</i></span>
-            <b>{nodeTalent(node, Math.max(1, rank)).map(f => cardStatText(f.stat, f.value)).join(' · ')}</b>
-            {#if rank === 0}
-              <small>{max}/{max} · {nodeTalent(node, max).map(f => cardStatText(f.stat, f.value)).join(' · ')}</small>
-            {:else if rank < max}
-              <small>Next · {nodeTalent(node, rank + 1).map(f => cardStatText(f.stat, f.value)).join(' · ')}</small>
-            {/if}
+            <b>
+              {#each fx as f, i (f.stat)}
+                <span class="fx">{cardStatText(f.stat, f.value)}{#if nextFx[i]}<i><span aria-hidden="true">→</span><span class="sr">next</span> {short(f.stat, nextFx[i]!.value)}</i>{/if}</span>
+              {/each}
+            </b>
+            <small>{fx.map(f => STAT_HINT[f.stat]).join(' · ')}</small>
           </div>
-          {#if st === 'conquered' && rank < max}
+          {#if got && rank < max}
             <button type="button" class="btn sm up" class:can disabled={!can} aria-label="Upgrade {node.name} for {fmt(cost)} Gold" onclick={upgrade}>
               Upgrade<span><Icon name="coin" size={13} />{fmt(cost)}</span>
             </button>
@@ -161,24 +178,23 @@
       </div>
     {/if}
 
-    <!-- Heltene: Send (nu) og Queue (efter det, helten er i gang med). En Landmark-node, der kan angribes, har Challenge. -->
-    {#if st !== 'beacon' && !(mark && st === 'conquered')}
-      <div class="heroes">
+    <!-- Handlingerne: en række pr. helt. Send (nu) og Queue (efter det, helten er i gang med). En Landmark-node, der kan angribes, har Challenge. -->
+    {#if st !== 'beacon' && !(mark && got)}
+      <div class="acts">
         {#each game.heroes as h, i (h.id)}
           {@const q = h.queue.indexOf(node.id)}
-          <div class="hrow">
-            <span class="pip" style:background={HERO_HUES[i % HERO_HUES.length]}>{h.name.slice(0, 1)}</span>
-            <span class="hn"><b>{h.name}{#if h.queue.length}<i>+{h.queue.length} queued</i>{/if}</b><small>{where(h)}</small></span>
+          <div class="arow">
+            <span class="pip" style:background={HERO_HUES[i % HERO_HUES.length]} aria-hidden="true">{h.name.slice(0, 1)}</span>
             {#if mark}
-              <button type="button" class="btn sm act primary" disabled={!canChallenge(game, h, foeId)} onclick={() => fight(h)}>Challenge</button>
+              <button type="button" class="btn act wide primary" disabled={!canChallenge(game, h, foeId)} onclick={() => fight(h)}>Challenge with {h.name}</button>
             {:else}
               {#if !fog}
-                <button type="button" class="btn sm act" class:primary={!here(h)} disabled={busy(h) || here(h)} onclick={() => send(h)}>{here(h) ? 'Here' : `Send ${h.name}`}</button>
+                <button type="button" class="btn act wide" class:primary={!here(h) && !busy(h)} disabled={busy(h) || here(h)} onclick={() => send(h)}>{busy(h) ? doing(h) : here(h) ? 'Here' : `Send ${h.name}`}</button>
               {/if}
               {#if q >= 0}
-                <button type="button" class="btn sm act out" onclick={() => queue(h)} aria-label="Remove from {h.name}'s queue">Remove #{q + 1}</button>
-              {:else if st !== 'conquered'}
-                <button type="button" class="btn sm act" disabled={!canQueue(game, h, node.id)} onclick={() => queue(h)} aria-label="Add to {h.name}'s queue">Queue</button>
+                <button type="button" class="btn act out" class:wide={fog} onclick={() => queue(h)} aria-label="Remove from {h.name}'s queue">Remove #{q + 1}</button>
+              {:else if !got}
+                <button type="button" class="btn act" class:wide={fog} disabled={!canQueue(game, h, node.id)} onclick={() => queue(h)} aria-label="Add to {h.name}'s queue">+ Queue{fog ? ` for ${h.name}` : ''}</button>
               {/if}
             {/if}
           </div>
@@ -190,39 +206,50 @@
 
 <style>
   .scrim { position: absolute; inset: 0; z-index: 35; display: flex; align-items: flex-end; background: rgba(8, 7, 18, .38); animation: fade .16s ease-out; }
-  .sheet { width: 100%; max-height: 78%; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 8px var(--gutter-r) 14px var(--gutter-l); background: var(--surface); border-top: 1.5px solid var(--ink); border-radius: 18px 18px 0 0; animation: rise .22s cubic-bezier(.2, .9, .3, 1); }
+  .sheet { width: 100%; max-height: 78%; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 7px var(--gutter-r) 13px var(--gutter-l); background: var(--surface); border-top: 1.5px solid var(--ink); border-radius: 18px 18px 0 0; animation: rise .22s cubic-bezier(.2, .9, .3, 1); }
   @keyframes fade { from { opacity: 0; } }
   @keyframes rise { from { transform: translateY(60%); } }
   @media (prefers-reduced-motion: reduce) { .scrim, .sheet { animation: none; } }
   .grip { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--rule); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-  .head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 11px; }
+  /* Hovedet på én linje: ikon, navn, et diskret mærke og krydset. */
+  .head { display: flex; align-items: center; gap: 9px; min-height: 32px; }
   /* Nodens ikon som på kortet: en cirkel, eller en diamant for en Landmark-node, med kant i nodens tilstand. */
-  .medal { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--rule); background: #131129; overflow: hidden; display: grid; place-items: center; flex: none; }
+  .medal { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--rule); background: #1b1838; overflow: hidden; display: grid; place-items: center; }
   .medal img { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
-  .medal.mark { border-radius: 9px; rotate: 45deg; width: 36px; height: 36px; margin: 4px; }
+  .medal.mark { border-radius: 7px; rotate: 45deg; width: 25px; height: 25px; margin: 0 3px; }
   .medal.mark img { rotate: -45deg; scale: 1.25; }
-  .medal.open { border-color: #ff5d6c; box-shadow: 0 0 12px rgba(255, 93, 108, .5); }
-  .medal.got { border-color: var(--hero); box-shadow: 0 0 12px color-mix(in srgb, var(--hero) 45%, transparent); }
-  .medal.full, .medal.mark:not(.open):not(.fog) { border-color: var(--gold); box-shadow: 0 0 12px color-mix(in srgb, var(--gold) 45%, transparent); }
-  .ht { display: flex; flex-direction: column; min-width: 0; }
-  .ht b { font: 700 16px var(--f-mono); font-stretch: 112.5%; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ht span { font: 600 11px var(--f-mono); color: var(--muted); }
+  .medal.open { border-color: #ff5d6c; box-shadow: 0 0 10px rgba(255, 93, 108, .5); }
+  .medal.got { border-color: var(--hero); box-shadow: 0 0 10px color-mix(in srgb, var(--hero) 45%, transparent); }
+  .medal.full, .medal.mark:not(.open):not(.fog) { border-color: var(--gold); box-shadow: 0 0 10px color-mix(in srgb, var(--gold) 45%, transparent); }
+  .head b { min-width: 0; font: 700 15.5px var(--f-mono); font-stretch: 100%; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kind { flex: none; font: 700 8.5px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--rule); border-radius: 5px; padding: 2px 5px; }
+  .kind.mark { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 45%, transparent); }
+  .x { flex: none; margin-left: auto; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--rule); background: color-mix(in srgb, var(--bg) 60%, transparent); color: var(--ink); cursor: pointer; }
+  .x svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 
-  .foe { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
-  .fig { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 10px; background: color-mix(in srgb, var(--bg) 70%, transparent); }
-  .ft { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .ft b { font: 700 13px var(--f-mono); display: inline-flex; align-items: baseline; gap: 8px; }
-  .ft small { font: 600 11px var(--f-mono); color: var(--muted); }
-  .prog { font: 700 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* Kamp-rækken. Navn, level, længde og egenskaber står på én linje og brydes kun, når skærmen er for smal. */
+  .foe { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px; }
+  .fig { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 9px; background: color-mix(in srgb, var(--bg) 70%, transparent); overflow: hidden; }
+  .ft { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; min-width: 0; }
+  .ft b { font: 700 13px var(--f-mono); white-space: nowrap; }
+  .lv { font: 700 11.5px var(--f-mono); color: var(--ink); background: color-mix(in srgb, var(--enemy) 16%, transparent); border-radius: 5px; padding: 1px 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .len { font: 600 11px var(--f-mono); color: var(--muted); white-space: nowrap; }
+  .prog { display: inline-flex; align-items: center; gap: 5px; font: 700 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .prog.ok { color: var(--hero); }
-  .loot { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-  .li { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--f-mono); white-space: nowrap; }
-  .li b { font-weight: 700; }
-  .li small { color: var(--muted); font: 600 11px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .prog svg { width: 10px; height: 9px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Loot-linjen: gearet som et lille mærke i tierens farve, og resten som ren tekst. */
+  .loot { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
+  .gear { display: inline-flex; align-items: center; gap: 5px; font: 700 11.5px var(--f-mono); border: 1px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: 6px; padding: 2px 7px 2px 5px; white-space: nowrap; }
+  .lb { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--f-ui); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .lb.gold { color: var(--gold); }
+  .lb.pk { color: #d9d2f5; }
+  .loot:empty { display: none; }
 
   /* Talent-boksen er det fremhævede: mint, når noden er erobret, og guld, når den er fyldt ud. */
-  .talent { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 10px 12px; border: 1.5px solid var(--rule); border-radius: 12px; background: color-mix(in srgb, var(--bg) 55%, transparent); }
+  .talent { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 11px; border: 1.5px solid var(--rule); border-radius: 12px; background: color-mix(in srgb, var(--bg) 55%, transparent); }
   .talent.got { border-color: var(--hero); background: color-mix(in srgb, var(--hero) 7%, var(--bg)); }
   .talent.full { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 7%, var(--bg)); }
   .tl { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -230,23 +257,23 @@
   .cap i { font-style: normal; letter-spacing: .02em; color: var(--ink); font-variant-numeric: tabular-nums; margin-left: 4px; }
   .talent.got .cap i { color: var(--hero); }
   .talent.full .cap i { color: var(--gold); }
-  .tl b { font: 700 15px var(--f-ui); color: var(--ink); text-wrap: balance; }
+  .tl b { display: flex; flex-wrap: wrap; gap: 0 10px; font: 700 15px var(--f-ui); color: var(--ink); }
   .talent.got .tl b { color: var(--hero); }
   .talent.full .tl b { color: var(--gold); }
-  .tl small { font: 600 11.5px var(--f-ui); color: var(--muted); }
-  .up { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 92px; padding: 6px 12px; font: 700 12px var(--f-mono); border-color: var(--rule); color: var(--muted); }
+  .fx { white-space: nowrap; }
+  .fx i { font: 600 12.5px var(--f-ui); font-style: normal; color: var(--muted); margin-left: 6px; font-variant-numeric: tabular-nums; }
+  .tl small { font: 500 11.5px/1.35 var(--f-ui); color: var(--muted); text-wrap: pretty; }
+  .up { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; min-width: 86px; padding: 6px 11px; font: 700 12px var(--f-mono); border-color: color-mix(in srgb, var(--gold) 45%, var(--rule)); color: var(--muted); }
   .up span { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
-  .up.can { background: var(--gold); border-color: var(--gold); color: #181330; }
+  .up.can { background: var(--gold); border-color: var(--gold); color: #181330; box-shadow: 0 0 12px color-mix(in srgb, var(--gold) 35%, transparent); }
   .up:disabled { opacity: 1; cursor: not-allowed; }
   .go { white-space: nowrap; }
 
-  .heroes { display: flex; flex-direction: column; gap: 8px; }
-  .hrow { display: flex; align-items: center; gap: 8px; }
+  /* Handlingerne: kun knapper. Heltens farvede prik siger, hvem rækken gælder. */
+  .acts { display: flex; flex-direction: column; gap: 7px; }
+  .arow { display: flex; align-items: center; gap: 8px; }
   .pip { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 700 11px var(--f-mono); color: #0c0b19; }
-  .hn { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-  .hn b { font: 700 13px var(--f-mono); display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; }
-  .hn b i { font: 700 10px var(--f-mono); font-style: normal; color: var(--hero); letter-spacing: .02em; }
-  .hn small { font: 600 11px var(--f-mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .act { flex: none; padding: 8px 12px; font: 700 12px var(--f-mono); white-space: nowrap; }
+  .act { flex: none; padding: 9px 13px; font: 700 12.5px var(--f-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .act.wide { flex: 1; min-width: 0; }
   .act.out { border-color: var(--rule); color: var(--muted); }
 </style>

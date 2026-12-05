@@ -4,6 +4,7 @@
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AtlasScreen from './ui/AtlasScreen.svelte';
+  import AtlasBonusSheet from './ui/atlas/AtlasBonusSheet.svelte';
   import AtlasSheet from './ui/atlas/AtlasSheet.svelte';
   import AwaySheet from './ui/AwaySheet.svelte';
   import BountiesScreen from './ui/BountiesScreen.svelte';
@@ -31,6 +32,7 @@
   import PackOpening from './ui/cards/PackOpening.svelte';
   import CardSheet from './ui/cards/CardSheet.svelte';
   import BonusSheet from './ui/cards/BonusSheet.svelte';
+  import HintPop from './ui/HintPop.svelte';
   import { PACK_NAME, nextStocked, openPack, stocked } from './ui/cards/open';
   import ShopScreen from './ui/ShopScreen.svelte';
   import StatsScreen from './ui/StatsScreen.svelte';
@@ -236,6 +238,11 @@
       const h = game.heroes.find(x => x.id === e.hero);
       toast(`<b>${h?.name ?? 'Your hero'}</b> moves on to ${atlasNode(e.node).name}${e.left ? ` · ${e.left} queued` : ''}`, 3500);
     }
+    // Rute-køens sikkerhedsline: helten gav op på en node, den blev ved med at falde på, og farmer videre på den forrige.
+    if (e.t === 'retreat') {
+      const h = game.heroes.find(x => x.id === e.hero);
+      toast(`<b>${h?.name ?? 'Your hero'}</b> fell back from ${atlasNode(e.node).name} to ${atlasNode(e.to).name}`, 6000);
+    }
     // Zone Dungeons: en ny Dungeon, en Key, og et run på Auto-Repeat, der fandt noget eller gik galt. Et run, spilleren selv ser, har sin egen oversigt.
     if (e.t === 'zdOpen' && e.id !== ZDUNGEONS[0]!.id) {
       if (ui.screen !== 'dungeons') ui.fresh.dungeons = true;
@@ -434,6 +441,7 @@
 
   {#if ui.zoneSheet !== null && ui.screen === 'zones'}<ZoneSheet />{/if}
   {#if ui.atlasNode !== null && ui.screen === 'atlas'}<AtlasSheet />{/if}
+  {#if ui.atlasBonuses && ui.screen === 'atlas' && ui.atlasNode === null}<AtlasBonusSheet />{/if}
   {#if ui.chest.shard !== null && ui.screen === 'chests'}<ShardSheet />{/if}
 
   <!-- En Booster Pack, der er ved at blive åbnet, fylder skærmen, til kortene er vendt. -->
@@ -448,6 +456,7 @@
   <!-- Kortets detalje-ark ligger over alt andet på Cards, også over åbningen af en pack. -->
   {#if ui.card && (ui.pack || ui.screen === 'cards')}{#key ui.card}<CardSheet id={ui.card} />{/key}{/if}
   {#if ui.cardBonuses && ui.screen === 'cards' && !ui.pack}<BonusSheet />{/if}
+  <HintPop />
 
   {#if away.report}
     <AwaySheet report={away.report} onclose={() => (away.report = null)} />

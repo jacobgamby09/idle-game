@@ -59,6 +59,11 @@
         kind: 'route', label: 'Route Queue', main: `${moved} ${moved === 1 ? 'move' : 'moves'}`,
         sub: report.atlas.route.map(q => `${game.heroes.find(h => h.id === q.hero)?.name ?? 'Hero'} ${q.moved}${q.left ? ` · ${q.left} left` : ' · done'}`).join(' · '), to: 'atlas' as Screen,
       }] : []),
+      // Rute-køens sikkerhedsline: helten gav op på en node, den blev ved med at falde på, og farmede videre på den forrige.
+      ...(report.atlas.retreats.length > 0 ? [{
+        kind: 'retreat', label: 'Fell back', main: `${report.atlas.retreats.length} ${report.atlas.retreats.length === 1 ? 'node' : 'nodes'} too hard`,
+        sub: report.atlas.retreats.slice(0, 2).map(r => `${game.heroes.find(h => h.id === r.hero)?.name ?? 'Hero'} left ${atlasNode(r.node).name} for ${atlasNode(r.to).name}`).join(' · '), to: 'atlas' as Screen,
+      }] : []),
       ...(packs > 0 ? [{ kind: 'pack', label: 'Booster Packs', main: '+' + fmt(packs), sub: parts(report.atlas.packs.map(p => [p.n, PACK_NAME[p.pack].replace(' Pack', '')] as [number, string])), to: 'cards' as Screen }] : []),
     ];
     const list: Find[] = [
@@ -212,6 +217,7 @@
   .find.atlas { border-color: var(--hero); }
   .find.atlas span, .find.atlas b { color: var(--hero); }
   .find.route span { color: var(--accent); }
+  .find.retreat span { color: var(--enemy); }
   .find.pack { border-color: var(--gold); }
   .find.pack span, .find.pack b { color: var(--gold); }
   .find small em { font-style: normal; }

@@ -13,6 +13,8 @@
   import SkillPoints from './SkillPoints.svelte';
   import { essenceIcon } from './art/sprites';
   import { game, go, ui } from './game.svelte';
+  import { showHint } from './hint.svelte';
+  import { HERO_STAT_HINT } from './labels';
 
   const index = $derived(Math.min(ui.hero, game.heroes.length - 1));
   const hero = $derived(game.heroes[index]!);
@@ -52,16 +54,17 @@
         </button>
       </div>
       <div class="stats" class:four={slotOpen(game, 'shield')}>
-        <div class="st"><small>Damage</small><b>{fmt(d.damage)}</b></div>
-        <div class="st"><small>Health</small><b>{fmt(d.maxHp)}</b></div>
-        <div class="st"><small>{slotOpen(game, 'shield') ? 'Speed' : 'Attack speed'}</small><b>{d.speed.toFixed(2)}/s</b></div>
-        {#if slotOpen(game, 'shield')}<div class="st" title="Taken off every hit the hero takes"><small>Armor</small><b>{fmt(d.block)}</b></div>{/if}
+        <!-- Et tryk på et tal viser, hvad det gør (version 85). -->
+        <button type="button" class="st" onclick={e => showHint(e, 'Damage', HERO_STAT_HINT.damage)}><small>Damage<i aria-hidden="true">?</i></small><b>{fmt(d.damage)}</b></button>
+        <button type="button" class="st" onclick={e => showHint(e, 'Health', HERO_STAT_HINT.health)}><small>Health<i aria-hidden="true">?</i></small><b>{fmt(d.maxHp)}</b></button>
+        <button type="button" class="st" onclick={e => showHint(e, 'Attack speed', HERO_STAT_HINT.speed)}><small>{slotOpen(game, 'shield') ? 'Speed' : 'Attack speed'}<i aria-hidden="true">?</i></small><b>{d.speed.toFixed(2)}/s</b></button>
+        {#if slotOpen(game, 'shield')}<button type="button" class="st" onclick={e => showHint(e, 'Armor', HERO_STAT_HINT.armor)}><small>Armor<i aria-hidden="true">?</i></small><b>{fmt(d.block)}</b></button>{/if}
       </div>
       {#if d.critChance > 0 || d.pierce > 0 || mount || stoneSlot}
         <div class="more">
-          {#if mount}<span title="{hero.name} rides this mount. Charge multiplies the first hit of every fight">Rides {mount.def.name} <b>Lv {mount.level}</b> · Charge ×<b>{d.charge.toFixed(2)}</b></span>{/if}
-          {#if d.critChance > 0}<span title="Chance for a hit to be critical, and what a critical hit is multiplied by">Crit <b>{Math.round(d.critChance * 100)}%</b> ×<b>{d.critMult.toFixed(1)}</b></span>{/if}
-          {#if d.pierce > 0}<span title="Share of an enemy's Armor that is ignored">Pierce <b>{Math.round(d.pierce * 100)}%</b></span>{/if}
+          {#if mount}<button type="button" class="mq" onclick={e => showHint(e, 'Charge', HERO_STAT_HINT.charge)}>Rides {mount.def.name} <b>Lv {mount.level}</b> · Charge ×<b>{d.charge.toFixed(2)}</b></button>{/if}
+          {#if d.critChance > 0}<button type="button" class="mq" onclick={e => showHint(e, 'Crit', HERO_STAT_HINT.crit)}>Crit <b>{Math.round(d.critChance * 100)}%</b> ×<b>{d.critMult.toFixed(1)}</b><i aria-hidden="true">?</i></button>{/if}
+          {#if d.pierce > 0}<button type="button" class="mq" onclick={e => showHint(e, 'Pierce', HERO_STAT_HINT.pierce)}>Pierce <b>{Math.round(d.pierce * 100)}%</b><i aria-hidden="true">?</i></button>{/if}
           {#if stoneSlot}<button type="button" class="stone" onclick={() => go('dungeons', index)}>Keystone <b>{stone ? stone.name : 'Empty'}</b> ›</button>{/if}
         </div>
       {/if}
@@ -69,7 +72,7 @@
       {#if RUNS.on && accountOpen(game)}
         <!-- Total Hero Levels: summen af alle heltes levels løfter hele kontoen, så det betaler sig at levle alle helte. -->
         <div class="thl">
-          <span class="a-stat">Total Hero Levels <b>{totalHeroLevels(game)}</b></span>
+          <button type="button" class="a-stat mq" onclick={e => showHint(e, 'Total Hero Levels', HERO_STAT_HINT.thl)}>Total Hero Levels <b>{totalHeroLevels(game)}</b><i aria-hidden="true">?</i></button>
           <span class="a-stat xp">+{Math.round((accountPower(game) - 1) * 100)}% Damage, Health</span>
           <span class="a-stat ore">+{Math.round(RUNS.thl.mining * totalHeroLevels(game) * 100)}% Mining</span>
         </div>
@@ -93,7 +96,10 @@
   .where { background: none; border: 0; padding: 0; font: 600 11px var(--f-mono); color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-align: right; }
   .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--rule); margin: 2px -12px 0; }
   .stats.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .st { padding: 8px 12px 10px; border-right: 1px solid var(--rule); min-width: 0; }
+  .st { padding: 8px 12px 10px; border: 0; border-right: 1px solid var(--rule); min-width: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+  .st small i, .mq i { display: inline-grid; place-items: center; width: 11px; height: 11px; margin-left: 4px; border-radius: 50%; background: color-mix(in srgb, var(--muted) 28%, transparent); font: 700 8px var(--f-mono); font-style: normal; letter-spacing: 0; color: var(--ink); vertical-align: 1px; }
+  .more .mq, .thl .mq { background: none; border: 0; padding: 0; cursor: pointer; }
+  .more .mq { font: inherit; color: inherit; }
   .st:last-child { border-right: 0; }
   .more { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 -12px; padding: 7px 12px 9px; border-top: 1px solid var(--rule); font: 500 11px var(--f-mono); color: var(--muted); }
   .more b { color: var(--ink); font-variant-numeric: tabular-nums; }

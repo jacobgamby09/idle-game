@@ -5,16 +5,16 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** version 84 (4. dec. 2026): Atlas. World 1 er ét kort på 71 noder, der kan trækkes rundt og zoomes, Booster Packs dropper og ligger på et lager, og hver helt har en rute-kø på tre noder. Før den version 83 (Set Bonus og PASSIVE / IN DECK på kortet), 82 (kortenes samlede bonusser) og 81 (HP-tal og flyvende tal i banen).
-- **Online:** version 84 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** seneste commit er "Version 84: Atlas" (4. dec. 2026), pushet til GitHub.
-- **På vej:** Jacob spiller Atlas fra minut 0. Åbent: om 26 timer til The Warden ved besøg hver halve time er tæt nok på målet, og om en helt skal gå tilbage, når en node i køen er for stærk.
-- **Tests:** 451 består (50 for Atlas, 41 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
+- **Senest tilføjet:** version 85 (5. dec. 2026): en UX- og klarheds-polish af Atlas efter den første iPhone-playtest: et kompakt node-ark, ægte Mob Level på hele kortet, korte forklaringer og tap-popovers, pillen med Atlas Bonuses, en gylden pil på noder, der er råd til, og en sikkerhedsline i rute-køen. Før den version 84 (4. dec. 2026): Atlas. World 1 er ét kort på 71 noder, der kan trækkes rundt og zoomes, Booster Packs dropper og ligger på et lager, og hver helt har en rute-kø på tre noder. Før den version 83 (Set Bonus og PASSIVE / IN DECK på kortet), 82 (kortenes samlede bonusser) og 81 (HP-tal og flyvende tal i banen).
+- **Online:** version 85 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Version 85: Atlas UX- og klarheds-polish" (5. dec. 2026), pushet til GitHub.
+- **På vej:** Jacob prøver version 85 på iPhone. Åbent: om 5 fald er det rigtige tal for sikkerhedslinen, om den også skal gælde en helt, man selv har sendt, og om levels op til 120 føles rigtige.
+- **Tests:** 461 består (60 for Atlas, 41 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
 - **Gemmet:** version 19. Et gem fra version 18 regnes om, så det, det har åbnet, er erobret på kortet.
 
 ## Det kan spilles i dag
 
-- **Overview (hed Battle til version 73):** spillet starter på Slime Glade. Hver node er et run på ét liv: 10 møder på en lille node (mobben stiger fra Lv 1 til 5) og 20 på en Notable (Lv 1 til 10), og kortet viser "Atlas · Mossy Brook", "6/10 · Best 8/10" og "+2 queued". Et clear giver fuldt liv og en Clear Bonus.
+- **Overview (hed Battle til version 73):** spillet starter på Slime Glade. Hver node er et run på ét liv: 10 møder på en lille node (mobben stiger 4 levels) og 20 på en Notable (9 levels), med mobbens ægte level over den i banen ("Lv 9 Wolf"), og kortet viser "Atlas · Mossy Brook", "6/10 · Best 8/10" og "+2 queued". Et clear giver fuldt liv og en Clear Bonus.
 - **Atlas (World 1):** ét kort på 71 noder (42 små, 14 Notables og 15 Landmarks) i fire bånd med Fog of War. Det første clear erobrer en node som et talent på trin 1, og Gold løfter det til 4/4. Landmarks åbner Cards, Mossy Burrow, The Deep Mine, Hero 2, Dungeons, slots og det næste bånd, og bosserne er portene mellem båndene. Hver helt kan have tre noder i kø og går selv videre. Slime Glade er erobret efter ca. 2,5 min, Meadow Brute falder efter ca. 46 min og The Warden efter ca. 19 timer i simulatoren.
 - **Dungeons:** Mossy Burrow (gratis, med pause) åbner Abilities. Sunken Crypt, Hollow Grove og Wyrm's Vault koster Keys, som dropper fra kills og clears. Relics og Keystones har et roll, og kun det bedste gemmes.
 - **Mining og The Forge:** åbner med Landmark-noden The Deep Mine. En helt hakker på årer med kontoens Mining-tal, Ore køber opgraderinger og Forge Levels, og tre Mine Bosser står bag barrikader. En helt i minen kan sendes direkte til en node eller et Landmark.
@@ -26,6 +26,16 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 - **Lagt på hylden:** The Spire, Bounties, Gold-shoppen og skærmen Zones. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
 
 ## Log
+
+### 5. dec. 2026
+- **Version 85: Atlas UX- og klarheds-polish** (Jacobs fire punkter efter den første iPhone-playtest af version 84). Kampens balance er urørt, og gemmet er stadig version 19.
+  - **Kompakt node-ark:** hovedet på én linje med et lille kryds, en kamp-række (figur, navn, level, længde, egenskaber og Best eller clears), en loot-linje, talent-boksen med en forklaringslinje og Upgrade, og kun knapper nederst (Send, Here, + Queue, Remove).
+  - **Ægte Mob Level:** ét level for hele kortet, læst af fjendens styrke (Slime Glade Lv 1–2, Wolf Run 9–13, Ashen Reach 110–114, The Warden 120). Det samme tal står i arket og over mobben i banen.
+  - **Forklaringer:** en mikro-linje for alle 39 stats under talentet og på kortets ark, og tap-popovers på fjendens egenskaber, Atlas Bonuses, Total Card Bonuses og heltens tal på Heroes.
+  - **Atlas HUD:** tælleren er en pille, der åbner arket Atlas Bonuses (summen af alle talenter), en gylden pil sidder på noder, der er råd til, og noderne har en lysere bund under ikonet.
+  - **Rute-køens sikkerhedsline:** efter 5 fald i træk uden en ny Best på en node fra køen går helten tilbage til den forrige node og farmer videre. "While you were away" har feltet Fell back.
+  - **Målt** på 12 seeds: uændret ved besøg hver 2. min (The Warden 18 t 56), og 25 t 52 ved besøg hver halve time (26 t 07 i version 84), hvor linen bruges 0 til 2 gange pr. gennemspil.
+  - 10 nye tests (461 i alt). Wikiens artikler Atlas og How fights work følger med.
 
 ### 4. dec. 2026
 - **Version 84: Atlas er spillets model.** Zones er afløst af Atlas under Modes, og gemmet er version 19.

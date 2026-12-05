@@ -18,7 +18,7 @@ import {
   type EnemyStats, type GameState, type PerkDef, type ShardId, type ShopDef, type SkillDef, zdGateName,
   BURROW, DEPTHS, FORGE, GEMS, LOOP2, MINE, MINE_UPS, abilityList, abilityMaxLevel, chestChance, gemChance, mineBossStatus, mineDamage, mineOpen, mineSpeed, oreYield, richChance,
   rollOf, shopMiningOpen, totalAscensions, veinHp, zdRoomCount, depthOpen,
-  RUNS, accountOpen, keyMult, runLevel, totalHeroLevels,
+  RUNS, accountOpen, keyMult, mobLevel, runLevel, totalHeroLevels,
   ATLAS, ATLAS_NODES, atlasBossId, atlasConquered, atlasNode, conquered, nodeState, packChance, packsStored, type AtlasNode,
   CARDS, CARD_LIST, CARD_RARITIES, CARD_SETS, cardEffects, cardLevel, cardNeed, cardOwned, cardsUnlocked, scavengerChance, setOpen, vanguardShield, walkTime,
 } from '../../core/index';
@@ -140,7 +140,8 @@ export const ARTICLES: readonly Article[] = [
         ['Mint, over the hero', 'Healing'],
       ] },
       { head: ATLAS.on ? 'A run' : `A run of ${RUNS.len}`, rows: [
-        ['The mob gains a level', ATLAS.on ? `Every ${RUNS.per} fights: Lv 1 to ${runLevel(ATLAS.small)} on a node of ${ATLAS.small} fights, Lv 1 to ${runLevel(RUNS.len)} on a Notable of ${RUNS.len}` : `Every ${RUNS.per} fights, from Lv 1 to Lv ${runLevel(RUNS.len)}`],
+        ['The mob gains a level', ATLAS.on ? `Every ${RUNS.per} fights: ${runLevel(ATLAS.small) - 1} levels up on a node of ${ATLAS.small} fights, and ${runLevel(RUNS.len) - 1} on a Notable of ${RUNS.len}` : `Every ${RUNS.per} fights, from Lv 1 to Lv ${runLevel(RUNS.len)}`],
+        ...(ATLAS.on ? [['Mob Level', 'One scale for the whole Atlas, read from the mob\'s real strength. Two mobs of the same level have the same Health and hits before their traits, and a higher level is always stronger. A guardian\'s level counts its extra Health'] as [string, string]] : []),
         ['Each level', `+${pct(RUNS.hp - 1)} Health and Damage for the mob, and +${pct(RUNS.reward - 1)} Gold and XP from it`],
         ['The hero falls', `It waits ${respawnTime(g)} s and starts again at the first fight with full Health`],
         [ATLAS.on ? 'A clear' : `${RUNS.len}/${RUNS.len}`, 'Full Health, a Clear Bonus and a new run'],
@@ -167,8 +168,8 @@ export const ARTICLES: readonly Article[] = [
       return only<Block>(
         { p: `The world is one map of ${ATLAS_NODES.length} nodes. **Every node is a fight, and a conquered node is a talent** that works for all heroes from then on. You start on ${atlasNode(ATLAS.start).name} and conquer outwards: a node can be attacked when it touches one you hold.` },
         { head: 'Three kinds of node', rows: [
-          [`Node · circle · ${count('small')}`, `A run of ${ATLAS.small} fights. The mob goes from Lv 1 to Lv ${runLevel(ATLAS.small)}`],
-          [`Notable · double ring · ${count('notable')}`, `A run of ${RUNS.len} fights, from Lv 1 to Lv ${runLevel(RUNS.len)}, for a stronger talent`],
+          [`Node · circle · ${count('small')}`, `A run of ${ATLAS.small} fights. The mob gains ${runLevel(ATLAS.small) - 1} levels on the way`],
+          [`Notable · double ring · ${count('notable')}`, `A run of ${RUNS.len} fights and ${runLevel(RUNS.len) - 1} levels, for a stronger talent`],
           [`Landmark · gold diamond · ${count('landmark')}`, 'One fight against a guardian or a boss, started by you. It opens something: a screen, a Dungeon, a slot, a hero or the next ring of the map'],
         ] },
         { p: 'The first clear conquers a node at step 1 of its talent. **Gold raises the talent**, one step at a time, and every step adds the same again. The first steps are cheap and the last one is dear. Gold is spent here and in The Forge, nowhere else.' },
@@ -177,14 +178,16 @@ export const ARTICLES: readonly Article[] = [
           ['Gold', 'Raised all the way'],
           ['Red', 'Can be attacked now'],
           ['Dark', 'In the fog'],
-          ['A gold dot', 'You can afford the next step'],
+          ['A gold arrow', 'You can afford the next step'],
           ['A letter', 'A hero stands there'],
           ['#1, #2, #3', 'A hero\'s Route Queue'],
         ] },
         { p: 'You see the nodes you hold and the ones next to them. The rest lies in fog, except the Landmarks, which shine through it. The four rings of the map are closed by bosses: the next ring cannot be reached until the boss in front of it has fallen.' },
         { p: `**Route Queue.** Each hero can have up to ${ATLAS.queue} nodes waiting. When the hero conquers the node it is on, it walks on to the next one by itself, also while you are away. A node can be queued when it can be attacked now, or when it touches a node earlier in the queue, even one in the fog. Landmarks cannot be queued. Sending a hero somewhere yourself empties its queue, and on the last node of the route the hero stays and farms.` },
         { p: `**Farming.** A node you hold can be farmed for as long as you like, and every clear gives the node's gear. **A Notable pays better**: its Clear Bonus holds +${pct(ATLAS.notable.gold - 1)} Gold${keys ? `, its chance of a Key is +${pct(ATLAS.notable.key - 1)}` : ''}${cardsOpen ? `, and its chance of a Booster Pack is ${fine(packChance(g, 'notable'))} a clear against ${fine(packChance(g, 'small'))} on a node of ${ATLAS.small} fights` : ''}.` },
-        { p: `${atlasNode(ATLAS.start).name} is gentle the first time: its mob only reaches Lv ${runLevel(ATLAS.small, ATLAS.start)}, and it gives ${atlasNode(ATLAS.start).xp ?? 1} times the XP until the node is yours.` },
+        { p: `**A safety line.** If a hero falls ${ATLAS.retreat} times in a row on a node its queue led it to, without setting a new Best, it walks back to the node it came from and farms on. The nodes that could only be reached through the blocked one leave the queue. A hero you sent yourself keeps trying.` },
+        { p: `**Mob Level.** The level in a node's sheet and over the mob in the lane is one scale for the whole map: ${atlasNode(ATLAS.start).name} starts at Lv ${mobLevel(ATLAS.start)}, and every level is +${pct(RUNS.hp - 1)} Health and Damage. The top bar's count opens Atlas Bonuses, the sum of all your talents.` },
+        { p: `${atlasNode(ATLAS.start).name} is gentle the first time: its mob only gains ${runLevel(ATLAS.small, ATLAS.start) - 1} level on the way, and it gives ${atlasNode(ATLAS.start).xp ?? 1} times the XP until the node is yours.` },
         when(held.length > 0, { head: 'Landmarks you hold', rows: held.map((n): [string, string] => [n.name, n.boss ? 'A boss. The next ring is open' : `Guarded by ${n.guard ?? 'a guardian'}`]) }),
         { p: `${atlasConquered(g)} of ${ATLAS_NODES.length} nodes are yours.` },
       );

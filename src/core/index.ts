@@ -16,7 +16,7 @@ export { boneMult, chestSpeed, cooldownSpeed, keepRoll, relicValue, rollFloor, r
 export { setLoop2 } from './loop2';
 export { runEstimate, runMilestones, setAtlas, setCards, setRuns, type RunEstimate } from './runs';
 export {
-  advanceQueue, atlasAffordable, atlasConquered, atlasFrontier, atlasNear, atlasNode, atlasOpened, atlasSteps, canQueue, canUpgradeNode, clearQueue, conquer, conquered, isAtlasNode, nodeCost, nodeCostAt,
+  advanceQueue, routeFail, atlasAffordable, atlasConquered, atlasFrontier, atlasNear, atlasNode, atlasOpened, atlasSteps, canQueue, canUpgradeNode, clearQueue, conquer, conquered, isAtlasNode, nodeCost, nodeCostAt,
   nodeMax, nodeOfBoss, nodeOpen, nodeRank, nodeState, nodeTalent, nodeVisible, queueNode, talentFx, unqueueNode, upgradeNode, type NodeState, type TalentTotals,
 } from './atlas';
 export {

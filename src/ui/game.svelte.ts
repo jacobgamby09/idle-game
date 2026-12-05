@@ -60,6 +60,8 @@ export const ui = $state({
   zoneSheet: null as string | null,
   /** Noden, hvis ark er åbent på Atlas (atlas/AtlasSheet.svelte), eller null. */
   atlasNode: null as string | null,
+  /** Arket Atlas Bonuses (summen af alle talenter) er åbent. */
+  atlasBonuses: false,
   /**
    * Et forsøg i Endless Dungeon, der fylder skærmen (se DungeonRun.svelte): helten, det Floor, den gik ind på, og rekorden før.
    * Sat, når helten sendes ind, og nulstillet, når spilleren har set, hvordan det gik. Imens er resten af UI'et væk.
@@ -200,7 +202,7 @@ function catchUp(seconds: number): void {
 }
 
 /** Hændelser, der er værd at gemme med det samme, så de ikke kan gå tabt i de sidste sekunder før et gem. */
-const SAVE_ON = new Set<GameEvent['t']>(['bossWin', 'newTier', 'trophy', 'unlock', 'levelUp', 'mount', 'floorUnlock', 'recruit', 'dungeonEnd', 'mobOpen', 'chest', 'delve', 'key', 'mineOpen', 'mineBoss', 'conquer', 'pack', 'route']);
+const SAVE_ON = new Set<GameEvent['t']>(['bossWin', 'newTier', 'trophy', 'unlock', 'levelUp', 'mount', 'floorUnlock', 'recruit', 'dungeonEnd', 'mobOpen', 'chest', 'delve', 'key', 'mineOpen', 'mineBoss', 'conquer', 'pack', 'route', 'retreat']);
 
 /**
  * Starter game loop. Den tegner med requestAnimationFrame, og en reserve-timer holder spillet i gang, når der ikke tegnes.
@@ -286,7 +288,7 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
 export function go(screen: Screen, hero?: number) {
   // Atlas har afløst Zones: alt, der førte til Zones, fører til kortet.
   if (screen === 'zones' && ATLAS.on) screen = 'atlas';
-  if (screen !== 'atlas') ui.atlasNode = null;
+  if (screen !== 'atlas') { ui.atlasNode = null; ui.atlasBonuses = false; }
   ui.screen = screen;
   delete ui.fresh[screen];
   // Trophy board hører til Mastery, så det fjerner også Mastery's NEW-mærke.

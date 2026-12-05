@@ -12,7 +12,7 @@ import {
   RUNS, runDmg, runHp, runLen, runLevel, runReward, type MobDef,
   ATLAS, isBossId, type PackId, type PackSource,
 } from './data';
-import { advanceQueue, conquer, nodeOfBoss } from './atlas';
+import { advanceQueue, conquer, nodeOfBoss, routeFail } from './atlas';
 import { addItems } from './gear';
 import { xpBoost } from './ascension';
 import { addHero, gainXp, heroStats, type HeroStats } from './hero';
@@ -101,6 +101,8 @@ export type GameEvent =
   | { t: 'conquer'; hero: string; node: string }
   /** Atlas, rute-køen: helten er gået videre til den næste node i sin kø. `left` er, hvor mange der er tilbage i køen. */
   | { t: 'route'; hero: string; node: string; left: number }
+  /** Atlas, rute-køens sikkerhedsline: helten gik tilbage fra en node i sin kø, som den blev ved med at falde på. */
+  | { t: 'retreat'; hero: string; node: string; to: string }
   /** Atlas: en Booster Pack er droppet og ligger på lageret. `from` er, hvor den kom fra. */
   | { t: 'pack'; hero: string; pack: PackId; from: PackSource }
   | { t: 'bossWin'; hero: string; boss: string }
@@ -839,6 +841,11 @@ function die(s: GameState, h: Hero, ev?: GameEvent[]): void {
   f.run = 0;
   f.shield = 0;
   ev?.push(death);
+  // Atlas: falder helten for ofte på en node, rute-køen har ført den til, går den tilbage til noden, den kom fra (den starter dér, når den er på benene igen).
+  if (ATLAS.on && death.step) {
+    const back = routeFail(s, h);
+    if (back) ev?.push({ t: 'retreat', hero: h.id, node: back.node, to: back.to });
+  }
   if (f.mode === 'boss' && f.boss) ev?.push({ t: 'bossLose', hero: h.id, boss: f.boss });
   if (f.delve) endDelve(s, h, ev);
   else if (f.mode === 'dungeon') endAttempt(s, h, ev);

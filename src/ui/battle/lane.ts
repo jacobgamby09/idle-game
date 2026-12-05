@@ -5,7 +5,7 @@
 // Siden version 81 står liv som tal ved begge liv-bjælker ("48/50"), og hvert slag og hver heling er et tal, der flyver op:
 // hvidt for et slag, gyldent og større for et crit, orange for en ability, rødt over helten (isblåt, når Vanguards skjold tog det) og mint for heling.
 import {
-  MINE, ORES, RARITIES, RUNS, foeLook, runLevel, runStart, vanguardShield, bossDef, dungeonFoe, gemDef, guardDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, isVein, mobDef, mountDef, parseItem, parseVein, walkTime, xpToNext,
+  ATLAS, MINE, ORES, RARITIES, RUNS, foeLook, mobLevel, runLen, runLevel, runStart, vanguardShield, bossDef, dungeonFoe, gemDef, guardDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, isVein, mobDef, mountDef, parseItem, parseVein, walkTime, xpToNext,
   type GameEvent, type GameState, type Hero,
 } from '../../core/index';
 import { G, LANE_H, LAYER_W, R, getScene } from '../art/biomes';
@@ -747,11 +747,13 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
     }
     // 20-mobs runs: mobbens level står over den ("Lv 4 Slime"), så man ser, at den bliver stærkere gennem runnet.
     if (showLv) {
-      const lv = f.enemy?.lv ?? runLevel(f.run || runStart(s, h.target), h.target), text = `Lv ${lv} ${foeName(h.target)}`;
+      // Atlas: tallet er mobbens ægte level (version 85), som er det samme på alle noder med samme styrke. Det sidste level i runnet er gyldent.
+      const lv = f.enemy?.lv ?? runLevel(f.run || runStart(s, h.target), h.target), top = ATLAS.on ? runLevel(runLen(h.target), h.target) : runLevel(RUNS.len);
+      const text = `Lv ${ATLAS.on ? mobLevel(h.target, lv) : lv} ${foeName(h.target)}`;
       c.font = `700 10px ${MONO}`;
       const half = c.measureText(text).width / 2 + 3, x = Math.max(half, Math.min(W - half, tagX)), y = lvY;
       c.lineWidth = 3; c.strokeText(text, x, y);
-      c.fillStyle = lv >= runLevel(RUNS.len) ? GOLD : WHITE; c.fillText(text, x, y);
+      c.fillStyle = lv >= top ? GOLD : WHITE; c.fillText(text, x, y);
     }
     for (const flTxt of fx.floats) {
       const u = flTxt.t / flTxt.life;

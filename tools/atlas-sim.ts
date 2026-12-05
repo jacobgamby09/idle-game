@@ -159,7 +159,7 @@ function runOne(): Result {
   const atopen = { bosses: [] as string[], guards: [] as string[], zd: [] as string[], mine: [] as string[] };
   const conq: Record<string, number> = {}, steps: Record<string, [number, number]> = {};
   const probeLog: number[][] = [], zprobeLog: Record<string, number>[] = [];
-  let bossFails = 0, delveWon = 0, delveLost = 0, routed = 0;
+  let bossFails = 0, delveWon = 0, delveLost = 0, routed = 0, retreated = 0;
 
   // ----- hændelser -----
   function pass(seconds: number): void {
@@ -192,6 +192,7 @@ function runOne(): Result {
       if (atlasConquered(s) === ATLAS_NODES.length) tset('all');
     }
     if (e.t === 'route') routed++;
+    if (e.t === 'retreat') retreated++;
     if (e.t === 'bossLose') bossFails++;
     if (e.t === 'recruit') { tset('hero2'); mark('▼ Hero 2 slutter sig til'); }
     if (e.t === 'mineOpen') tset('mining');
@@ -722,7 +723,7 @@ function runOne(): Result {
     route: { order: route.order, waits: route.waits, around: route.around, arms2: arms(2), arms3: arms(3), walls },
     atopen,
     end: {
-      conquered: atlasConquered(s), bought: st.bought, open: st.open, kills: s.lifetime.kills, deaths: s.lifetime.deaths, clears: s.runs.total, bossFails, routed,
+      conquered: atlasConquered(s), bought: st.bought, open: st.open, kills: s.lifetime.kills, deaths: s.lifetime.deaths, clears: s.runs.total, bossFails, routed, retreated,
       scrolls: s.abilities.earned, keys: s.zd.found, delves: delveWon, delveLost, levels: s.heroes.map(h => h.level).join('/'), thl: totalHeroLevels(s),
       gear: SLOTS.map(sl => s.gear[sl.id].best).join('/'), forge: SLOTS.map(sl => forgeLevel(s, sl.id)).join('/'), deck: deck(s).join('.'),
       abilities: A_IDS.map(id => s.abilities.level[id]).join('/'), packsLeft: Object.values(s.cards.stock).reduce((a, b) => a + b, 0),
@@ -820,6 +821,7 @@ function report(rs: Result[]): void {
   line('Abilities (level)', rs[0]!.end.abilities as string);
   line('Tabte bossforsøg', span(rs.map(r => Number(r.end.bossFails))));
   line('Rute-køen: skift', span(rs.map(r => Number(r.end.routed ?? 0))));
+  line('Rute-køen: gik tilbage', span(rs.map(r => Number(r.end.retreated ?? 0))));
   line('Clears pr. time', perHour(r => r.hourly.clears));
   line('Dødsfald pr. time', perHour(r => r.hourly.deaths));
   line('Keys pr. time', perHour(r => r.hourly.keys));

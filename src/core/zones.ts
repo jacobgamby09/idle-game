@@ -140,7 +140,7 @@ export function setTarget(s: GameState, h: Hero, mobId: string, keepQueue = fals
   const fromMine = mining(h);
   if (fromMine) leaveMine(s, h);
   if (h.fight.mode !== 'farm') return false;
-  if (!keepQueue) clearQueue(h);
+  if (!keepQueue) { clearQueue(h); h.route = null; }
   const moved = h.target !== mobId || fromMine;
   h.target = mobId;
   const f = h.fight;

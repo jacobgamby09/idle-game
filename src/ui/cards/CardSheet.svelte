@@ -4,7 +4,7 @@
   // Arket ligger over åbningen af en pack, så man kan læse, hvad man lige har trukket, uden at forlade oversigten.
   import { CARDS, CARD_RARITIES, canUpgradeCard, cardDef, cardEffects, cardLevel, cardNeed, cardSetDef, deck, deckLocked, deckSlots, type CardId } from '../../core/index';
   import { game, ui } from '../game.svelte';
-  import { CARD_COLOR, cardStatText } from '../labels';
+  import { CARD_COLOR, STAT_HINT, cardStatText, statTitle } from '../labels';
   import { pulse } from '../pulse';
   import CardView from './CardView.svelte';
   import { toggleDeck, upgrade } from './open';
@@ -32,6 +32,12 @@
     ];
   });
 
+  /** Hvad kortets stats gør, én linje pr. stat (version 85): først de passive, så de aktive, og hver stat kun én gang. */
+  const hints = $derived.by(() => {
+    const fx = cardEffects(d, Math.max(1, level));
+    return [...new Set([...fx.passive, ...fx.active].map(f => f.stat))].map(k => ({ stat: k, name: statTitle(k), text: STAT_HINT[k] }));
+  });
+
   const close = () => { ui.card = null; };
   let big: HTMLElement | undefined = $state();
   const pop = () => pulse(big, 'pop', [{ transform: 'scale(1)' }, { transform: 'scale(1.07)' }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
@@ -57,6 +63,11 @@
     </header>
 
     <div class="big" bind:this={big}><CardView {id} {level} {copies} {inDeck} /></div>
+
+    <!-- Hvad kortets tal gør, så ingen stat skal gættes. -->
+    <dl class="hints">
+      {#each hints as x (x.stat)}<div><dt>{x.name}</dt><dd>{x.text}</dd></div>{/each}
+    </dl>
 
     {#if !owned}
       <span class="state">Not found yet</span>
@@ -105,6 +116,10 @@
   @keyframes rise { from { transform: translateY(60%); } }
   @media (prefers-reduced-motion: reduce) { .scrim, .sheet { animation: none; } }
   .grip { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--rule); }
+  .hints { margin: 0; display: flex; flex-direction: column; gap: 3px; }
+  .hints div { display: flex; align-items: baseline; gap: 8px; }
+  .hints dt { flex: none; font: 700 10px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
+  .hints dd { margin: 0; font: 500 11.5px/1.35 var(--f-ui); color: var(--muted); text-wrap: pretty; }
   header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   header div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .eyebrow { font: 700 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--rc); }

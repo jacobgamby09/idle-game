@@ -1311,6 +1311,28 @@ export const runHp = (lv: number): number => RUNS.zone.hp * Math.pow(RUNS.hp, lv
 export const runDmg = (lv: number): number => RUNS.zone.dmg * Math.pow(RUNS.dmg, lv - 1);
 export const runReward = (lv: number): number => Math.pow(RUNS.reward, lv - 1);
 
+// ---------- Mob Level (version 85) ----------
+// Ét fælles level for alle fjender på Atlas, læst af deres styrke. Liv og slag vokser CURVE.hpGrowth pr. trin i power og RUNS.hp pr. level i et run,
+// så ét trin i power er ca. 6 levels. Lv 1 er startnodens første mob. To mobs med samme level har samme liv og slag (før egenskaber),
+// en node med højere level er altid stærkere, og et level i et run er +1. Kampen regner stadig med runnets eget level (Enemy.lv):
+// dette er kun det, skærmene viser.
+/** Hvor mange levels ét trin i power er. */
+export const levelStep = (): number => Math.log(CURVE.hpGrowth) / Math.log(RUNS.hp);
+/** Det level, en power svarer til (mindst 1). */
+export const powerLevel = (power: number): number => Math.max(1, Math.round(1 + power * levelStep()));
+/** Mobbens ægte level på et level i et run (runnets første level er 1). */
+export const mobLevel = (mobId: string, runLv = 1): number => powerLevel(MOB_BY.get(mobId)?.power ?? 0) + Math.max(1, runLv) - 1;
+/** Spændet af levels i et run på en mob: det første og det sidste mødes level. */
+export const mobLevels = (mobId: string, len: number): [number, number] => [mobLevel(mobId, 1), mobLevel(mobId, runLevel(len, mobId))];
+/**
+ * En boss' eller en vogters level. Den har mere liv og blødere slag end en mob med samme power, så dens level er det, liv gange slag svarer til
+ * på mobbernes skala: en boss står ca. 10 levels over en mob med samme power og The Warden ca. 12.
+ */
+export function bossLevel(b: BossDef): number {
+  const m = b.kind === 'warden' ? WARDEN : BOSS;
+  return powerLevel(b.power + Math.log((m.hp / RUNS.zone.hp) * ((m.dmg * m.speed) / RUNS.zone.dmg)) / Math.log(CURVE.hpGrowth * CURVE.dmgGrowth));
+}
+
 /** Tallet i en Roll Range ved en kvalitet (0 til 1). */
 export const rollValue = (range: readonly [number, number], q: number): number => range[0] + (range[1] - range[0]) * Math.max(0, Math.min(1, q));
 /** Perfektionens trin (0 grå til 3 guld) for en kvalitet. */
@@ -1763,6 +1785,11 @@ export const ATLAS = {
   small: 10,
   /** Rute-køen: så mange noder kan en helt have i kø efter den, den står på. Efter et clear går helten selv videre til den næste. */
   queue: 3,
+  /**
+   * Rute-køens sikkerhedsline (version 85): falder en helt så mange gange i træk på en node, køen har ført den til, uden at sætte en ny Best,
+   * går den selv tilbage til den node, den kom fra, og den del af køen, der lå bag den blokerede node, ryddes. Så spildes offline-tid ikke på en for hård node.
+   */
+  retreat: 5,
   /** En Notable (20/20) er bedre at farme end en lille node: dens Clear Bonus giver mere Gold og en højere chance for en Key (og packs.notable er højere). */
   notable: { gold: 1.25, key: 1.5 },
   /**

@@ -130,6 +130,11 @@ export interface Hero {
   mine: number;
   /** Atlas, rute-køen: de noder (id), helten selv går videre til, efter den har klaret den, den står på (højst ATLAS.queue, se atlas.ts). */
   queue: string[];
+  /**
+   * Atlas, rute-køens sikkerhedsline: den node, køen har ført helten til (`node`), noden, den kom fra (`from`), hvor mange gange i træk den er faldet
+   * dér uden en ny Best (`fails`), og det bedste trin ved sidste optælling (`best`). Null, når helten står, hvor spilleren selv har sendt den.
+   */
+  route: { node: string; from: string; fails: number; best: number } | null;
   fight: Fight;
 }
 
@@ -364,8 +369,10 @@ export interface AtlasState {
   spent: number;
   /** Tæller op, hver gang noget ændres, så talenternes samlede effekter kun regnes om, når det er nødvendigt. */
   rev: number;
+  /** De seneste gange, en helt gik tilbage fra en for hård node i sin rute-kø (se routeFail i atlas.ts). `cut` er de noder, der røg ud af køen. Gemmes ikke. */
+  retreats: { hero: string; node: string; to: string; cut: number }[];
 }
-export const newAtlas = (): AtlasState => ({ rank: {}, spent: 0, rev: 0 });
+export const newAtlas = (): AtlasState => ({ rank: {}, spent: 0, rev: 0, retreats: [] });
 let cardRev = 0;
 /** Et nyt nummer til CardState.rev. Numrene er fælles for alle tilstande, så en kopi eller et indlæst gem aldrig kan ligne en ældre udgave af de samme kort. */
 export const nextCardRev = (): number => ++cardRev;
@@ -430,6 +437,7 @@ export function newHero(id: string, name: string, target = ATLAS.on ? ATLAS.star
     keystone: null,
     mine: 0,
     queue: [],
+    route: null,
     // hp sættes til max-liv ved første tick.
     fight: { mode: 'farm', boss: null, floor: 0, phase: 'walk', timer: 0, hp: Infinity, atk: 0, enemy: null, next: null },
   };

@@ -87,11 +87,40 @@ export const clearQueue = (h: Hero): void => { h.queue = []; };
  * springes over. Returnerer den node, helten gik til, eller null, når køen er tom.
  */
 export function advanceQueue(s: GameState, h: Hero): string | null {
+  const from = h.target;
+  h.route = null;
   while (h.queue.length) {
     const next = h.queue.shift()!;
-    if (BY.get(next)?.size !== 'landmark' && nodeOpen(s, next)) { h.target = next; return next; }
+    if (BY.get(next)?.size !== 'landmark' && nodeOpen(s, next)) {
+      h.target = next;
+      // Sikkerhedslinen følger helten på en node, den ikke har erobret: derfra tælles dens fald.
+      if (!conquered(s, next)) h.route = { node: next, from, fails: 0, best: s.runs.best[next] ?? 0 };
+      return next;
+    }
   }
   return null;
+}
+/**
+ * Rute-køens sikkerhedsline: helten er faldet i et run på den node, køen førte den til. Satte runnet en ny Best, tælles der forfra. Efter ATLAS.retreat
+ * fald i træk uden en ny Best går helten tilbage til den node, den kom fra (eller startnoden), og de noder i køen, der kun kunne nås gennem den
+ * blokerede node, ryger ud. Resten af køen står, og helten farmer videre. Returnerer noden, den forlod, og noden, den gik til, eller null.
+ */
+export function routeFail(s: GameState, h: Hero): { node: string; to: string } | null {
+  const r = h.route;
+  if (!r) return null;
+  if (r.node !== h.target || conquered(s, r.node)) { h.route = null; return null; }
+  const best = s.runs.best[r.node] ?? 0;
+  if (best > r.best) { r.best = best; r.fails = 0; return null; }
+  if (++r.fails < ATLAS.retreat) return null;
+  const to = conquered(s, r.from) && BY.get(r.from)?.size !== 'landmark' ? r.from : ATLAS.start, before = h.queue.length;
+  h.target = to;
+  h.route = null;
+  const kept: string[] = [];
+  for (const x of h.queue) if (x !== r.node && !conquered(s, x) && reachable(s, h, x, kept)) kept.push(x);
+  h.queue = kept;
+  s.atlas.retreats.push({ hero: h.id, node: r.node, to, cut: before - kept.length });
+  if (s.atlas.retreats.length > 12) s.atlas.retreats.shift();
+  return { node: r.node, to };
 }
 
 // ---------- talenter og Gold ----------
