@@ -7,8 +7,8 @@
   //  - handlingerne nederst: en række pr. helt med Send (helten går derhen nu, og dens kø ryddes) og Queue (noden lægges sidst i heltens rute-kø, eller tages ud igen)
   // En Landmark-node har Challenge i stedet, og når den er erobret, en genvej til det, den åbnede. En node i tågen viser ingenting om sig selv, men kan lægges i kø.
   import {
-    ATLAS, RUNS, atlasBossId, atlasNode, bossDef, bossLevel, canChallenge, canQueue, canUpgradeNode, cardsUnlocked, challenge, fmt, mobDef, mobLevels, nodeCost, nodeMax, nodeRank,
-    nodeState, nodeTalent, packChance, queueNode, runLen, setTarget, unqueueNode, upgradeNode, zdDef, type BossDef, type CardStat, type Hero,
+    ATLAS, RUNS, atlasBossId, atlasNode, bossDef, bossLevel, canChallenge, canQueue, canUpgradeNode, cardsUnlocked, challenge, fmt, killXp, mobDef, mobLevels, nodeCost, nodeMax, nodeRank,
+    nodeState, nodeTalent, packChance, queueNode, runLen, runLevel, setTarget, unqueueNode, upgradeNode, zdDef, type BossDef, type CardStat, type Hero,
   } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
   import { game, go, save, ui } from '../game.svelte';
@@ -41,6 +41,17 @@
   const best = $derived(Math.min(len, game.runs.best[node.id] ?? 0));
   const clears = $derived(game.runs.clears[node.id] ?? 0);
   const pct = (v: number): string => `${+(v * 100).toFixed(2)}%`;
+  /**
+   * XP pr. kamp gennem runnet: fra det første møde til det sidste, med alt regnet med (mobbens level i runnet, startnodens tillæg, til den er erobret,
+   * og kontoens Hero XP), så tallet er det, der tikker ind i banen. En Landmark-node er én kamp mod en vogter og har ikke noget spænd.
+   */
+  const xp = $derived.by(() => {
+    const h = game.heroes[ui.hero] ?? game.heroes[0];
+    if (mark || !h) return '';
+    const n = (v: number): string => (v < 10 ? String(+v.toFixed(1)) : fmt(Math.round(v)));
+    const a = n(killXp(game, h, node.id, 1)), b = n(killXp(game, h, node.id, runLevel(len, node.id)));
+    return a === b ? a : `${a}–${b}`;
+  });
 
   /** Talentet nu (trin 1, til noden er erobret) og på det næste trin, og kun tallet af det næste ("+6%"), så det kan stå efter en pil. */
   const fx = $derived(nodeTalent(node, Math.max(1, rank)));
@@ -143,6 +154,7 @@
           {#if node.drop}
             <span class="gear t{Math.min(5, node.drop.tier)}" title="Dropped by every clear"><Icon name={node.drop.slot === 'weapon' ? 'sword' : node.drop.slot === 'armor' ? 'chest' : node.drop.slot} size={14} />{itemName(node.drop.slot, node.drop.tier)}</span>
           {/if}
+          {#if xp}<span class="lb xp" title="Hero XP from each fight, first to last">XP {xp} / fight</span>{/if}
           {#if node.size === 'notable'}
             <span class="lb gold" title="Clear Bonus on a Notable">+{Math.round((ATLAS.notable.gold - 1) * 100)}% Gold · +{Math.round((ATLAS.notable.key - 1) * 100)}% Keys</span>
           {/if}
@@ -244,6 +256,7 @@
   .loot { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; }
   .gear { display: inline-flex; align-items: center; gap: 5px; font: 700 11.5px var(--f-mono); border: 1px solid color-mix(in srgb, currentColor 55%, transparent); border-radius: 6px; padding: 2px 7px 2px 5px; white-space: nowrap; }
   .lb { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--f-ui); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .lb.xp { color: var(--hero); font-weight: 700; }
   .lb.gold { color: var(--gold); }
   .lb.pk { color: #d9d2f5; }
   .loot:empty { display: none; }

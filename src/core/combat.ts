@@ -437,6 +437,17 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
 /** Iron Thorns: skaden, hvert af fjendens slag kaster tilbage (et antal gange heltens Armor, uanset fjendens egen Armor). */
 const thornsDamage = (s: GameState, block: number): number => stoneValue(s, 'thorns') * Math.max(0, block);
 
+/**
+ * Den XP, helten får for ét kill på mobben på et level i dens run: præcis det tal, `onKill` giver for en almindelig mob (samme rækkefølge af faktorer).
+ * Skærmene bruger det til at vise en nodes XP-spænd pr. kamp, med alt regnet med: mobbens level i runnet, startnodens tillæg, til den er erobret,
+ * heltens ascension, mastery, Traveler's Charm og kortenes og shoppens Hero XP.
+ */
+export function killXp(s: GameState, h: Hero, mobId: string, lv = 1): number {
+  const m = mobDef(mobId), runs = RUNS.on, rw = runs ? runReward(lv) : 1;
+  const first = m.boost && !((s.runs.clears[m.id] ?? 0) > 0) ? m.boost : 1;
+  return m.xp * rw * first * (runs ? RUNS.xp : 1) * 1 * xpMult(h.level, m.level) * xpBoost(h) * (1 + masteryBonus(s).xp) * (1 + relicValue(s, 'charm')) * studyMult(s);
+}
+
 /** XP, guld og loot tæller med det samme. */
 function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   const f = h.fight, e = f.enemy!;

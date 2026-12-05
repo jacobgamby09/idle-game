@@ -10,7 +10,7 @@ export {
   addPoint, autoFill, canAddPoint, canRespec, pointsFree, pointsSpent, pointsToPlace, pointsTotal, respec, respecCost, setRepeat,
   addStar, canAddStar, skillDef, skillMax, skillOpen, skillRoom, starsFree, starsPlaced, starsTotal,
 } from './skills';
-export { tickHero, dungeonEnemyId, dungeonFoe, enemyStats, estimate, floorOf, soak, type GameEvent, type Estimate, type Difficulty } from './combat';
+export { tickHero, dungeonEnemyId, dungeonFoe, enemyStats, estimate, floorOf, killXp, soak, type GameEvent, type Estimate, type Difficulty } from './combat';
 export { autoOpen, canEnterDelve, enterDelve, equipKeystone, keystoneSlot, leaveDelve, setAuto, setZoneDungeons, zdAnyOpen, zdClear, zdFree, zdGateName, zdOpen, zdRooms, zdWait, zdWins } from './zonedungeon';
 export { boneMult, chestSpeed, cooldownSpeed, keepRoll, relicValue, rollFloor, rollOf, rollQuality, stoneValue, zdCollected, zdOpenFor, zdUniques } from './relics';
 export { setLoop2 } from './loop2';

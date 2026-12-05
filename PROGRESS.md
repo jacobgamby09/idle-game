@@ -5,11 +5,11 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** version 86 (5. dec. 2026): Atlas som en tredje knap i bundbaren (Overview, Atlas, Menu). Før den version 85 (5. dec. 2026): en UX- og klarheds-polish af Atlas efter den første iPhone-playtest: et kompakt node-ark, ægte Mob Level på hele kortet, korte forklaringer og tap-popovers, pillen med Atlas Bonuses, en gylden pil på noder, der er råd til, og en sikkerhedsline i rute-køen. Før den version 84 (4. dec. 2026): Atlas. World 1 er ét kort på 71 noder, der kan trækkes rundt og zoomes, Booster Packs dropper og ligger på et lager, og hver helt har en rute-kø på tre noder. Før den version 83 (Set Bonus og PASSIVE / IN DECK på kortet), 82 (kortenes samlede bonusser) og 81 (HP-tal og flyvende tal i banen).
-- **Online:** version 86 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** seneste commit er "Version 86: Atlas i bundbaren" (5. dec. 2026), pushet til GitHub.
-- **På vej:** Jacob prøver version 85 og 86 på iPhone. Åbent: om 5 fald er det rigtige tal for sikkerhedslinen, om den også skal gælde en helt, man selv har sendt, og om levels op til 120 føles rigtige.
-- **Tests:** 461 består (60 for Atlas, 41 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
+- **Senest tilføjet:** version 87 (5. dec. 2026): en tydelig XP-linje på heltens kort og XP-spændet pr. kamp i node-arket. Før den version 86 (5. dec. 2026): Atlas som en tredje knap i bundbaren (Overview, Atlas, Menu). Før den version 85 (5. dec. 2026): en UX- og klarheds-polish af Atlas efter den første iPhone-playtest: et kompakt node-ark, ægte Mob Level på hele kortet, korte forklaringer og tap-popovers, pillen med Atlas Bonuses, en gylden pil på noder, der er råd til, og en sikkerhedsline i rute-køen. Før den version 84 (4. dec. 2026): Atlas. World 1 er ét kort på 71 noder, der kan trækkes rundt og zoomes, Booster Packs dropper og ligger på et lager, og hver helt har en rute-kø på tre noder. Før den version 83 (Set Bonus og PASSIVE / IN DECK på kortet), 82 (kortenes samlede bonusser) og 81 (HP-tal og flyvende tal i banen).
+- **Online:** version 87 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Version 87: tydelig XP-linje og XP-spænd i node-arket" (5. dec. 2026), pushet til GitHub.
+- **På vej:** Jacob prøver version 85 til 87 på iPhone. Åbent: om 5 fald er det rigtige tal for sikkerhedslinen, om den også skal gælde en helt, man selv har sendt, og om levels op til 120 føles rigtige.
+- **Tests:** 463 består (62 for Atlas, 41 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
 - **Gemmet:** version 19. Et gem fra version 18 regnes om, så det, det har åbnet, er erobret på kortet.
 
 ## Det kan spilles i dag
@@ -28,6 +28,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 5. dec. 2026
+- **Version 87: XP, der kan ses** (Jacobs to ønsker): heltens kort på Overview har en linje med "XP" og "680 / 23.5k" over en bjælke på 6 px, og node-arket viser XP pr. kamp gennem runnet ("XP 27–50 / fight"), regnet af kernens nye `killXp`, så tallet er det, der tikker ind (også Slime Glades 3× XP før erobringen). 2 nye tests (463 i alt).
 - **Version 86: Atlas i bundbaren** (Jacobs ønske): bundbaren har nu tre knapper, Overview, Atlas og Menu. Atlas-knappen fører direkte til kortet og har et gyldent tal for de trin, der er råd til.
 - **Version 85: Atlas UX- og klarheds-polish** (Jacobs fire punkter efter den første iPhone-playtest af version 84). Kampens balance er urørt, og gemmet er stadig version 19.
   - **Kompakt node-ark:** hovedet på én linje med et lille kryds, en kamp-række (figur, navn, level, længde, egenskaber og Best eller clears), en loot-linje, talent-boksen med en forklaringslinje og Upgrade, og kun knapper nederst (Send, Here, + Queue, Remove).

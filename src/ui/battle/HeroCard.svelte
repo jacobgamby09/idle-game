@@ -175,7 +175,14 @@
     </div>
   {/if}
 
-  <div class="xp" class:capped bind:this={xpBar} title={capped ? 'At the level cap' : `XP ${fmt(hero.xp)} / ${fmt(xpToNext(hero.level))}`}><i style="width:{xpPct}%"></i></div>
+  <!-- XP: en linje som runnets ("XP" til venstre og "142 / 320" til højre) og bjælken under den, så den kan kendes som XP med ét blik (version 87). -->
+  <div class="xp" class:capped class:after={!!run} bind:this={xpBar}>
+    <div class="xs">
+      <b>XP</b>
+      <span>{capped ? 'Max level' : `${fmt(Math.floor(hero.xp))} / ${fmt(Math.ceil(xpToNext(hero.level)))}`}</span>
+    </div>
+    <span class="xbar" role="progressbar" aria-label="XP towards the next level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpPct)}><i style="width:{xpPct}%"></i></span>
+  </div>
 
   {#if slots.length}
     <div class="abil" style="grid-template-columns:repeat({slots.length}, minmax(0, 1fr))">
@@ -213,7 +220,7 @@
   .flag.out { color: var(--muted); border-color: var(--rule); }
   .flag.star { color: var(--gold); border-color: var(--gold); }
   .lv.capped { color: var(--essence); }
-  .xp.capped i { background: var(--essence); }
+  .xp.capped .xbar i { background: var(--essence); }
   .hc-name { font: 700 14px var(--f-mono); display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; }
   .lv { font-weight: 600; color: var(--muted); font-size: 12px; }
   .stars { font-size: 12px; color: var(--gold); }
@@ -239,8 +246,15 @@
   .pips i.mark.got::after { border-color: var(--gold); background: var(--gold); }
   .shield { flex: none; font: 700 9px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--essence); border: 1.5px solid var(--essence); border-radius: 5px; padding: 2px 5px; line-height: 1; font-variant-numeric: tabular-nums; }
   canvas { display: block; width: 100%; height: 136px; border-top: 1.5px solid var(--ink); }
-  .xp { height: 8px; background: var(--rule); border-top: 1.5px solid var(--ink); box-sizing: content-box; }
-  .xp i { display: block; height: 100%; background: var(--hero); transition: width .15s linear; }
+  /* XP: samme opbygning som runnets linje og trin, så de to læses ens. Efter et run er skillelinjen blød, ellers er den kortets streg under banen. */
+  .xp { display: flex; flex-direction: column; gap: 5px; padding: 7px 10px 9px; border-top: 1.5px solid var(--ink); background: var(--bg); }
+  .xp.after { border-top: 1px solid var(--rule); padding-top: 6px; }
+  .xs { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .xs b { font: 700 11px/1 var(--f-mono); letter-spacing: .1em; color: var(--hero); }
+  .xs span { font: 600 11px/1 var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .xbar { display: block; height: 6px; border-radius: 3px; background: var(--rule); overflow: hidden; }
+  .xbar i { display: block; height: 100%; border-radius: 3px; background: var(--hero); transition: width .15s linear; }
+  .xp.capped .xs b { color: var(--essence); }
   /* Heltens abilities: ét felt pr. åbent slot, med en streg for, hvor tæt den er på at virke igen. Et tryk folder info ud. */
   .abil { display: grid; border-top: 1px solid var(--rule); }
   .ab { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 9px 10px 8px; background: none; border: 0; border-right: 1px solid var(--rule); color: var(--muted); text-align: left; cursor: pointer; }

@@ -6,7 +6,7 @@ import {
   heroStats, isBossId, masteryUnlocked, mineOpen, mobDef, mobOpen, newGame, nodeCost, nodeCostAt, nodeOpen, nodeRank, nodeState, openMobs, openPack, openSets,
   packChance, packsStored, runLen, runLevel, runStart, setAtlas, setCards, setRuns, setTarget, slotOpen, stockPack, talentFx, upgradeNode, zdOpen, Decimal,
   SAVE_VERSION, advanceQueue, canQueue, clearQueue, fromSave, offlineProgress, queueNode, toSave, unqueueNode,
-  bossLevel, levelStep, mobLevel, mobLevels, powerLevel, routeFail,
+  bossLevel, killXp, levelStep, mobLevel, mobLevels, powerLevel, routeFail,
   type AtlasNode, type GameEvent, type GameState, type Hero,
 } from './index';
 
@@ -794,5 +794,30 @@ describe('version 85: rute-køens sikkerhedsline', () => {
     expect(h.queue).toEqual([]);
     // Resten af timen farmer helten Slime Glade.
     expect(s.runs.total - clears).toBeGreaterThan(20);
+  });
+});
+
+describe('version 87: killXp er den XP, et kill giver', () => {
+  it('killXp rammer hvert kills XP gennem et run, og XP stiger med mobbens level', () => {
+    const s = newGame(5), h = s.heroes[0]!;
+    h.level = 12;
+    s.gear.weapon.best = 3;
+    s.gear.armor.best = 3;
+    take(s, 'glade');
+    expect(setTarget(s, h, 'brook')).toBe(true);
+    const kills = of(until(s, e => of(e, 'kill').length >= 6, 600), 'kill');
+    expect(kills.length).toBeGreaterThanOrEqual(6);
+    for (const k of kills) expect(k.xp, `trin ${k.step}`).toBe(killXp(s, h, 'brook', k.lv));
+    const last = runLevel(runLen('brook'), 'brook');
+    expect(killXp(s, h, 'brook', last)).toBeGreaterThan(killXp(s, h, 'brook', 1));
+  });
+  it('startnodens tillæg er med, til noden er erobret', () => {
+    const s = newGame(1), h = s.heroes[0]!, boost = mobDef(ATLAS.start).boost ?? 1;
+    expect(boost).toBeGreaterThan(1);
+    const before = killXp(s, h, ATLAS.start, 1);
+    const first = of(until(s, e => of(e, 'kill').length >= 1, 60), 'kill')[0]!;
+    expect(first.xp).toBe(before);
+    s.runs.clears[ATLAS.start] = 1;
+    expect(killXp(s, h, ATLAS.start, 1)).toBeCloseTo(before / boost, 9);
   });
 });
