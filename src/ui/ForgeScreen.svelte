@@ -2,16 +2,21 @@
   // The Forge (Permanent, Core Loop 2.0): hvert af de fælles gear-slots har et Forge Level (0 til 10), som koster Ore og Gold og løfter alt gear i slottet.
   // Level 3 åbner slottets Gem Socket, level 6 hæver loftet for merge til T7 og level 10 til T10. Under hvert slot står dets Socket:
   // et tryk folder de fundne Gems ud. Nederst står de fem slags Gems med deres roll og perfektionens farve (grå, blå, lilla, guld).
-  // Skærmen har ingen forklarende tekst: reglerne står i wikien.
+  // Skærmen har ingen løbende forklaringer: reglerne står i wikien.
+  // Version 90 (Jacobs ønsker efter playtest-runde 2): effekt-linjen siger, at Forge løfter alt gear i slottet ("All Weapons: +8% → +12% Damage"),
+  // de tre milepæle står altid under de ti hak med låst eller åben status, Forge-bonussen og Merge cap har en tap-forklaring, og en Gems kvalitet
+  // står som "Roll 74%" (RollTag). Ore-oversigten viser kun Ore fra åbne Floors, og et level, der koster Ore fra et låst Floor, viser kun "Floor 2".
   import {
     FORGE, GEMS, ORES, canForge, fmt, forge, forgeCost, forgeLevel, forgeMult, gemFloor, mergeCap, openSlots, socketGem, socketOpen,
     type GemId, type SlotId,
   } from '../core/index';
   import { game, save } from './game.svelte';
+  import { showHint } from './hint.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { hdGemUrl, veinLook } from './art/hd';
-  import { ORE_COLOR, gemRange, gemText, gradeColor, rollPct, tierClass } from './labels';
+  import { FORGE_HINT, MERGE_CAP_HINT, ORE_COLOR, gemRange, gemText, gradeColor, tierClass } from './labels';
   import { pulse } from './pulse';
+  import RollTag from './RollTag.svelte';
   import SpriteIcon from './SpriteIcon.svelte';
 
   const SLOT_ICON: Record<SlotId, IconName> = { weapon: 'sword', armor: 'chest', amulet: 'amulet', shield: 'shield' };
@@ -21,12 +26,15 @@
   let picking: SlotId | null = $state(null);
 
   const pctOf = (m: number) => `+${Math.round((m - 1) * 100)}%`;
-  /** Hvad det næste Forge Level åbner, ud over de 4 %. */
-  function opens(level: number): string | null {
-    if (level === FORGE.socket) return 'Gem Socket';
-    const cap = FORGE.caps.find(c => c[0] === level && c[0] > 0);
-    return cap ? `Merge to T${cap[1]}` : null;
-  }
+  /** Alt gear i slottet, som effekt-linjen siger det: "All Weapons: +8% → +12% Damage". */
+  const ALL: Record<SlotId, string> = { weapon: 'All Weapons', armor: 'All Chest gear', amulet: 'All Amulets', shield: 'All Shields' };
+  const cap1 = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+  /** De tre milepæle, som altid står under hakkene: Socket, og de to løft af loftet for merge. */
+  const MILES: { lv: number; text: string }[] = [
+    { lv: FORGE.socket, text: 'Gem Socket' },
+    ...FORGE.caps.filter(c => c[0] > 0).map(c => ({ lv: c[0], text: `Merge T${c[1]}` })),
+  ].sort((a, b) => a.lv - b.lv);
+  const isMile = (level: number): boolean => MILES.some(m => m.lv === level);
   function lift(slot: SlotId, card: HTMLElement | null) {
     if (!forge(game, slot)) return;
     save();
@@ -43,11 +51,10 @@
   <div class="shead"><h1>The Forge</h1><span class="sub">Upgrades</span></div>
 
   <div class="ores">
+    <!-- Kun Ore fra åbne Floors: en Ore, minen ikke har vist endnu, står her ikke. -->
     {#each ORES as o, i (o.id)}
       {#if i < game.mine.depth}
         <div class="ore" style="--ore:{ORE_COLOR[i]}"><SpriteIcon id={veinLook(i + 1)} scale={1.2} /><span><small>{o.name}</small><b>{fmt(game.mine.ores[i] ?? 0)}</b></span></div>
-      {:else}
-        <div class="ore locked" role="img" aria-label="{o.name}: locked"><Icon name="lock" size={16} /><span><small>{o.name}</small><b>—</b></span></div>
       {/if}
     {/each}
   </div>
@@ -65,22 +72,32 @@
         <span class="ic {tierClass(Math.max(1, best))}"><Icon name={SLOT_ICON[sl.id]} size={22} /></span>
         <div class="ft">
           <b>{sl.name}</b>
-          <span>{sl.effect} <em>{pctOf(forgeMult(game, sl.id))}</em>{#if cost}<i>→ +{Math.round((lv + 1) * FORGE.step * 100)}%</i>{/if}</span>
+          <button type="button" class="cap" onclick={e => showHint(e, 'Merge cap', MERGE_CAP_HINT)} aria-label="Merge cap T{mergeCap(game, sl.id)}. What is it?">Merge cap <b class={tierClass(mergeCap(game, sl.id))}>T{mergeCap(game, sl.id)}</b><i aria-hidden="true">?</i></button>
         </div>
         <span class="flv">Forge <b>{lv}</b>/{FORGE.max}</span>
       </div>
-      <!-- Ti hak: de fyldte er købt, og hakkene med en kant åbner noget (Socket, og loftet for merge). -->
+      <!-- Effekt-linjen: Forge løfter alt gear i slottet. Et tryk forklarer det. -->
+      <button type="button" class="fx" onclick={e => showHint(e, 'Forge bonus', FORGE_HINT)} aria-label="{ALL[sl.id]}: {pctOf(forgeMult(game, sl.id))} {sl.effect}. What is the Forge bonus?">
+        <span>{ALL[sl.id]}:</span><b>{pctOf(forgeMult(game, sl.id))}</b>{#if cost}<i aria-hidden="true">→</i><em>+{Math.round((lv + 1) * FORGE.step * 100)}%</em>{/if}<span>{cap1(sl.effect)}</span><u aria-hidden="true">?</u>
+      </button>
+      <!-- Ti hak: de fyldte er købt, og hakkene med en kant er milepælene herunder. -->
       <div class="pips" role="img" aria-label="Forge level {lv} of {FORGE.max}">
-        {#each Array(FORGE.max) as _, i (i)}<i class:on={i < lv} class:key={!!opens(i + 1)}></i>{/each}
+        {#each Array(FORGE.max) as _, i (i)}<i class:on={i < lv} class:key={isMile(i + 1)}></i>{/each}
       </div>
-      <div class="fr">
-        <span class="cap">Merge cap <b class={tierClass(mergeCap(game, sl.id))}>T{mergeCap(game, sl.id)}</b></span>
-        {#if cost && opens(lv + 1)}<span class="nx">Forge {lv + 1} · {opens(lv + 1)}</span>{/if}
-      </div>
+      <!-- De tre milepæle står her altid, med låst eller åben status. -->
+      <ul class="miles" aria-label="Forge milestones">
+        {#each MILES as m (m.lv)}
+          <li class:got={lv >= m.lv} aria-label="Forge level {m.lv}: {m.text}, {lv >= m.lv ? 'unlocked' : 'locked'}">
+            <small>{#if lv >= m.lv}<svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>{:else}<Icon name="lock" size={10} />{/if}Lv {m.lv}</small>
+            <b>{m.text}</b>
+          </li>
+        {/each}
+      </ul>
       {#if !cost}
         <span class="max">MAX</span>
       {:else if shut}
-        <span class="need"><Icon name="lock" size={12} /> {ORES[cost.ore]!.name}</span>
+        <!-- Det næste level koster Ore fra et Floor, der ikke er åbent: Orens navn røbes ikke. -->
+        <span class="need"><Icon name="lock" size={12} /> Ore from Floor {cost.ore + 1}</span>
       {:else}
         <button type="button" class="btn buy block" class:primary={can} disabled={!can} style="--ore:{ORE_COLOR[cost.ore]}"
           aria-label="Forge {sl.name} to level {lv + 1} for {fmt(cost.amount)} {ORES[cost.ore]!.name} and {fmt(cost.gold)} Gold"
@@ -94,7 +111,7 @@
         <button type="button" class="sock" aria-expanded={picking === sl.id} aria-label="{sl.name} Gem Socket. Change it" onclick={() => (picking = picking === sl.id ? null : sl.id)}>
           <small>Socket</small>
           {#if gem}
-            <span class="gm"><img class="gi" src={hdGemUrl(gem.id)} alt="" /><b>{GEMS.find(g => g.id === gem.id)!.name} T{gem.tier}</b><em style="color:{gradeColor(Math.max(gem.q, floor))}">{rollPct(Math.max(gem.q, floor))}</em></span>
+            <span class="gm"><img class="gi" src={hdGemUrl(gem.id)} alt="" /><b>{GEMS.find(g => g.id === gem.id)!.name} T{gem.tier}</b><RollTag q={Math.max(gem.q, floor)} plain /></span>
             <span class="gv">{gemText(gem, floor)}</span>
           {:else}
             <span class="gm none">Empty</span>
@@ -109,7 +126,7 @@
               {@const on = at === sl.id}
               <li>
                 <img class="gi" src={hdGemUrl(g.id)} alt="" />
-                <span class="what"><b>{g.name} T{have.tier}{#if at && !on}<i>{slots.find(x => x.id === at)!.name}</i>{/if}</b><span>{gemText(have, floor)}</span></span>
+                <span class="what"><b>{g.name} T{have.tier}<RollTag q={Math.max(have.q, floor)} />{#if at && !on}<i>{slots.find(x => x.id === at)!.name}</i>{/if}</b><span>{gemText(have, floor)}</span></span>
                 <button type="button" class="btn sm" class:primary={!on} onclick={() => setGem(sl.id, on ? null : g.id)}>{on ? 'Remove' : 'Socket'}</button>
               </li>
             {:else}
@@ -138,7 +155,7 @@
             <span class="bar" style="--g:{gradeColor(q)}"><i style="width:{q * 100}%"></i></span>
           {/if}
         </span>
-        {#if have}<span class="roll" style="color:{gradeColor(Math.max(have.q, floor))}">{rollPct(Math.max(have.q, floor))}</span>{/if}
+        {#if have}<RollTag q={Math.max(have.q, floor)} />{/if}
       </li>
     {/each}
   </ul>
@@ -150,8 +167,6 @@
   .ore { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); }
   .ore span { min-width: 0; }
   .ore b { font: 700 15px var(--f-mono); font-variant-numeric: tabular-nums; color: var(--ore); }
-  .ore.locked { border-style: dashed; background: transparent; color: var(--muted); }
-  .ore.locked b { color: var(--muted); }
 
   .fs { padding: 12px; display: flex; flex-direction: column; gap: 10px; border: 1px solid var(--rule); }
   .fs.can { border: 1.5px solid var(--gold); }
@@ -159,10 +174,17 @@
   .ic { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; background: var(--bg); border: 1px solid currentColor; }
   .ic.t1 { color: var(--t1); } .ic.t2 { color: var(--t2); } .ic.t3 { color: var(--t3); } .ic.t4 { color: var(--t4); } .ic.t5 { color: var(--t5); }
   .ft { display: flex; flex-direction: column; min-width: 0; }
-  .ft b { font: 700 14px var(--f-mono); }
-  .ft span { font: 600 11px var(--f-mono); color: var(--muted); }
-  .ft em { font-style: normal; color: var(--hero); font-size: 13px; }
-  .ft i { font-style: normal; color: var(--muted); margin-left: 6px; }
+  .ft > b { font: 700 14px var(--f-mono); }
+  .cap b { font: 700 11px var(--f-mono); }
+  /* Merge cap under slottets navn, og effekt-linjen: begge er knapper med en tap-forklaring (det lille "?"). */
+  .cap { display: inline-flex; align-items: baseline; gap: 5px; align-self: flex-start; padding: 0; border: 0; background: none; font: 600 11px var(--f-mono); color: var(--muted); cursor: pointer; }
+  .cap i, .fx u { font: 700 9px var(--f-mono); font-style: normal; text-decoration: none; color: var(--muted); border: 1px solid var(--rule); border-radius: 50%; width: 13px; height: 13px; display: inline-grid; place-items: center; align-self: center; flex: none; }
+  .fx { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 5px; width: 100%; padding: 7px 9px; border: 1px solid var(--rule); border-radius: 9px; background: var(--bg); color: var(--ink); font: 600 13px var(--f-ui); text-align: left; cursor: pointer; }
+  .fx span { color: var(--ink); }
+  .fx b { font: 700 13px var(--f-mono); color: var(--hero); font-variant-numeric: tabular-nums; }
+  .fx i { font-style: normal; color: var(--muted); }
+  .fx em { font: 700 13px var(--f-mono); font-style: normal; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .fx u { margin-left: auto; }
   .flv { font: 600 11px var(--f-mono); color: var(--muted); white-space: nowrap; }
   .flv b { font-size: 16px; color: var(--ink); }
   .pips { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; }
@@ -170,9 +192,13 @@
   .pips i.key { box-shadow: inset 0 0 0 1.5px var(--gold); background: transparent; }
   .pips i.on { background: var(--hero); box-shadow: none; }
   .pips i.on.key { background: var(--gold); }
-  .fr { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; font: 600 11px var(--f-mono); color: var(--muted); }
+  .miles { list-style: none; margin: -4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .miles li { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 5px 6px; border: 1px dashed var(--rule); border-radius: 8px; color: var(--muted); }
+  .miles small { display: inline-flex; align-items: center; gap: 4px; font-size: 9px; letter-spacing: .1em; color: inherit; }
+  .miles b { font: 700 10px var(--f-mono); letter-spacing: -.01em; white-space: nowrap; }
+  .miles li.got { border-style: solid; border-color: color-mix(in srgb, var(--gold) 55%, transparent); background: color-mix(in srgb, var(--gold) 8%, transparent); color: var(--gold); }
+  .miles li.got b { color: var(--ink); }
   .cap b.t1 { color: var(--t1); } .cap b.t2 { color: var(--t2); } .cap b.t3 { color: var(--t3); } .cap b.t4 { color: var(--t4); } .cap b.t5 { color: var(--t5); }
-  .nx { color: var(--gold); }
   .buy { display: flex; align-items: center; justify-content: center; gap: 12px; font: 700 13px var(--f-mono); font-variant-numeric: tabular-nums; }
   .buy:not(.primary) { border-color: var(--rule); color: var(--muted); opacity: 1; }
   .pr { display: inline-flex; align-items: center; gap: 5px; }
@@ -184,7 +210,6 @@
   .sock.locked { cursor: default; grid-template-columns: auto minmax(0, 1fr); }
   .sock small { grid-row: span 2; align-self: center; }
   .gm { display: inline-flex; align-items: center; gap: 7px; font: 700 12px var(--f-mono); min-width: 0; }
-  .gm em { font-style: normal; font-variant-numeric: tabular-nums; }
   .gm.none { color: var(--muted); font-weight: 600; }
   .gv { grid-column: 2; font: 600 11px var(--f-mono); color: var(--hero); }
   .sock svg { grid-column: 3; grid-row: 1 / span 2; color: var(--muted); }
@@ -204,7 +229,6 @@
   .what > span { font-size: 12px; color: var(--muted); }
   .bar { display: block; height: 4px; border-radius: 2px; background: var(--rule); overflow: hidden; margin-top: 2px; }
   .bar i { display: block; height: 100%; background: var(--g); }
-  .roll { font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; }
   .missing .gi { filter: brightness(0) invert(.45); opacity: .7; }
   .missing .what b { color: var(--muted); }
   .nogem { grid-template-columns: 1fr !important; font-size: 12px; color: var(--muted); }

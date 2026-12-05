@@ -15,6 +15,7 @@
   import DungeonsScreen from './ui/DungeonsScreen.svelte';
   import DungeonScreen from './ui/DungeonScreen.svelte';
   import ForgeScreen from './ui/ForgeScreen.svelte';
+  import RelicsScreen from './ui/RelicsScreen.svelte';
   import MiningScreen from './ui/MiningScreen.svelte';
   import Battle from './ui/battle/Battle.svelte';
   import { laneEvent, resetFx, stepFx } from './ui/battle/lane';
@@ -139,6 +140,8 @@
     ...(dungeonsOpen ? {} : { dungeons: zdGateName(ZDUNGEONS[0]!.id) }),
     ...(mountsOpen ? {} : { mounts: 'Rare find' }),
   });
+  /** Relics (version 90) følger Dungeons: feltet er låst med det samme krav, til den første Dungeon er åben. */
+  const lockedAll = $derived<Partial<Record<Screen, string>>>(locked.dungeons ? { ...locked, relics: locked.dungeons } : locked);
   const badges = $derived<Partial<Record<Screen, string>>>({
     dungeon: dungeonCall ? 'READY' : undefined,
     ascension: ui.fresh.ascension ? 'NEW' : ascendReady ? 'READY' : undefined,
@@ -149,6 +152,7 @@
     bounties: ready ? String(ready) : ui.fresh.bounties ? 'NEW' : perks ? String(perks) : undefined,
     chests: ui.fresh.chests ? 'NEW' : stored ? String(stored) : undefined,
     dungeons: ui.fresh.dungeons ? 'NEW' : dungeonsOpen && game.zd.keys ? String(game.zd.keys) : undefined,
+    relics: ui.fresh.relics ? 'NEW' : undefined,
     mining: ui.fresh.mining ? 'NEW' : mineReady ? '!' : oreBuys ? String(oreBuys) : undefined,
     forge: ui.fresh.forge ? 'NEW' : forgeBuys ? String(forgeBuys) : undefined,
     shop: ui.fresh.shop ? 'NEW' : buys ? String(buys) : undefined,
@@ -263,11 +267,11 @@
     }
     if (e.t === 'vein' && e.gem && e.kept) {
       if (ui.screen !== 'forge') ui.fresh.forge = true;
-      toast(`<b>${gemDef(e.gem.id).name} T${e.gem.tier}</b> · ${rollPct(e.gem.q)} roll`, 6000);
+      toast(`<b>${gemDef(e.gem.id).name} T${e.gem.tier}</b> · Roll ${rollPct(e.gem.q)}`, 6000);
     }
     if (e.t === 'mineBoss') {
       const b = mineBossDef(e.boss), name = game.heroes.find(x => x.id === e.hero)?.name ?? 'Your hero';
-      if (e.won) toast(`<b>${b.name}</b> defeated${b.depth < DEPTHS.length ? ` · ${DEPTHS[b.depth]!.name} depth open` : ''}`, 6000);
+      if (e.won) toast(`<b>${b.name}</b> defeated${b.depth < DEPTHS.length ? ` · Floor ${b.depth + 1} open` : ''}`, 6000);
       else toast(`<b>${name}</b> fell to ${b.name}${(e.wall ?? 0) > 0 ? ' behind the barricade' : ''}. Trying again is free.`, 5000);
     }
     if (e.t === 'delve' && !ui.delve) {
@@ -275,10 +279,11 @@
       // Core Loop 2.0: en Relic eller Keystone har et roll, og kun et fund, der er bedre end det, man har, er en besked værd.
       for (const r of e.relics) {
         if (r.q === undefined) toast(`<b>${RELICS.find(x => x.id === r.id)!.name} Lv ${r.level}</b> · ${d.name}`, 6000);
-        else if (r.best) toast(`<b>${RELICS.find(x => x.id === r.id)!.name}</b> · ${rollPct(r.q)} roll · ${d.name}`, 6000);
+        else if (r.best) toast(`<b>${RELICS.find(x => x.id === r.id)!.name}</b> · Roll ${rollPct(r.q)} · ${d.name}`, 6000);
       }
-      if (e.keystone && (!e.stone || e.stone.best)) toast(`<b>Keystone found</b> · ${KEYSTONES.find(k => k.id === e.keystone)!.name}${e.stone ? ` · ${rollPct(e.stone.q)} roll` : ''}`, 8000);
-      if ((e.relics.length || e.keystone) && ui.screen !== 'dungeons') ui.fresh.dungeons = true;
+      if (e.keystone && (!e.stone || e.stone.best)) toast(`<b>Keystone found</b> · ${KEYSTONES.find(k => k.id === e.keystone)!.name}${e.stone ? ` · Roll ${rollPct(e.stone.q)}` : ''}`, 8000);
+      // Et nyt fund eller et bedre roll bor på Relics (version 90): feltet får NEW.
+      if ((e.relics.some(r => r.q === undefined || r.best) || (e.keystone && (!e.stone || e.stone.best))) && ui.screen !== 'relics') ui.fresh.relics = true;
       if (!e.won) toast(`<b>${name}</b> fell in ${d.name} · Auto-Repeat stopped`, 6000);
     }
     // Mens forsøget fylder skærmen, står floors, Marks og det nye i dets egen oversigt (DungeonRun.svelte).
@@ -386,7 +391,7 @@
 
   <main class="view" bind:this={view}>
     {#if ui.screen === 'menu'}
-      <Menu onopen={s => { if (s === 'abilities') ui.abilitySet = 'zones'; go(s); }} {badges} {locked} {hidden} />
+      <Menu onopen={s => { if (s === 'abilities') ui.abilitySet = 'zones'; go(s); }} {badges} locked={lockedAll} {hidden} />
     {:else if ui.screen === 'battle'}
       <Battle />
     {:else if ui.screen === 'dungeon'}
@@ -405,6 +410,8 @@
       <ChestsScreen />
     {:else if ui.screen === 'dungeons' && dungeonsOpen}
       <DungeonsScreen />
+    {:else if ui.screen === 'relics' && dungeonsOpen}
+      <RelicsScreen />
     {:else if ui.screen === 'mining' && miningOpen}
       <MiningScreen />
     {:else if ui.screen === 'forge' && miningOpen}

@@ -123,14 +123,14 @@
         {#if end.keystone}
           {@const k = KEYSTONES.find(x => x.id === end!.keystone)!}
           {@const kSrc = hdIconUrl('keystone-' + k.id)}
-          <div class="chase stone">{#if kSrc}<img class="chase-ic" src={kSrc} alt="" />{:else}<Icon name="keystone" size={22} />{/if}<span><small>{end.stone && !end.stone.best ? 'Keystone · kept the better roll' : 'Keystone found'}</small><b>{k.name}{#if end.stone}&nbsp;<i style="color:{gradeColor(end.stone.q)}">{rollPct(end.stone.q)}</i>{/if}</b><em>{LOOP2.on ? keystoneRollText(game, k.id, true) : keystoneText(k.id)}</em></span></div>
+          <div class="chase stone">{#if kSrc}<img class="chase-ic" src={kSrc} alt="" />{:else}<Icon name="keystone" size={22} />{/if}<span><small>{end.stone && !end.stone.best ? 'Keystone · kept the better roll' : 'Keystone found'}</small><b>{k.name}{#if end.stone}&nbsp;<i style="color:{gradeColor(end.stone.q)}">Roll {rollPct(end.stone.q)}</i>{/if}</b><em>{LOOP2.on ? keystoneRollText(game, k.id, true) : keystoneText(k.id)}</em></span></div>
         {/if}
         {#each end.relics as r (r.id)}
           {@const def = RELICS.find(x => x.id === r.id)!}
           {@const rSrc = hdIconUrl('relic-' + r.id)}
           <div class="chase">{#if rSrc}<img class="chase-ic" src={rSrc} alt="" />{:else}<Icon name="relic" size={22} />{/if}<span>
             {#if r.q !== undefined}
-              <small>{r.best ? 'Relic found' : 'Relic · kept the better roll'}</small><b>{def.name}&nbsp;<i style="color:{gradeColor(r.q)}">{rollPct(r.q)}</i></b><em>{relicRollText(r.id, r.q)}</em>
+              <small>{r.best ? 'Relic found' : 'Relic · kept the better roll'}</small><b>{def.name}&nbsp;<i style="color:{gradeColor(r.q)}">Roll {rollPct(r.q)}</i></b><em>{relicRollText(r.id, r.q)}</em>
             {:else}
               <small>{r.level === 1 ? 'Relic found' : 'Relic'}</small><b>{def.name} · Lv {r.level}/{def.max}</b><em>{relicText(r.id, r.level)}</em>
             {/if}

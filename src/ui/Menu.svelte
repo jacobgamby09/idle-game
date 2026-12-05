@@ -28,6 +28,8 @@
       { id: 'gear', label: 'Gear', icon: 'sword' },
       { id: 'forge', label: 'Forge', icon: 'anvil' },
       { id: 'abilities', label: 'Abilities', icon: 'ability' },
+      // Relics (version 90): hovedhjemmet for Relics og Keystones. Feltet følger Dungeons.
+      { id: 'relics', label: 'Relics', icon: 'relic' },
       { id: 'cards', label: 'Cards', icon: 'cards' },
       { id: 'shop', label: 'Shop', icon: 'coin' },
       { id: 'mastery', label: 'Mastery', icon: 'trophy' },

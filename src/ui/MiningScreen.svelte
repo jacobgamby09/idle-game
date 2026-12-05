@@ -1,8 +1,10 @@
 <script lang="ts">
   // Mining (Modes, Core Loop 2.0): en helt sendes i minen i stedet for i en zone og hakker på årer med kontoens Mining-tal.
   // Skærmen har to faner (Jacobs ønske, version 73: den var for lang og gentog sig selv på en telefon):
-  //   Mine: de tre dybder som én række kort (åre, navn, Ore på lager og status), og den valgte dybde: scenen, åren, hvem der står hvor
-  //         (Send og Recall) og dybdens Mine Boss med sit krav og Challenge. Det hele kan ses uden at scrolle.
+  //   Mine: minen som Floors (Jacobs ønske, version 90): "Floor 1 · Copper", "Floor 2 · Iron" under hinanden. Det valgte Floor er foldet ud til et kort
+  //         med Floor-nummer og Ore på lager, åren, hvem der står hvor (Send og Recall) og Floor-bossen med sit krav og Challenge. De andre åbne Floors
+  //         er smalle rækker, og der vises KUN ét låst Floor frem ("Floor 2 · Locked · Defeat Copper Crusher"): man kan ikke se, hvor mange Floors
+  //         der findes, eller hvad et låst Floor giver af Ore. Samme regel gælder Ore-oversigten på Upgrades og på The Forge.
   //   Upgrades: Ore på lager, kontoens fire Mining-tal, bonuslinjen og de ni opgraderinger, der koster Ore (dem for Gold står i shoppen).
   //         Hver række har Orens farve som kant og på prisen, så man kan se, hvilken Ore den koster.
   // Skærmen har ingen forklarende tekst (Jacobs ønske 23. nov. 2026): reglerne står i wikien.
@@ -33,6 +35,8 @@
   const fighter = $derived(game.heroes.find(h => h.fight.mode === 'mine' && h.fight.boss === d.boss.id));
   const crit = $derived(mineCrit(game));
   const total = $derived(totalAscensions(game));
+  /** Det ene låste Floor, der vises: det første, der ikke er åbent. Resten af minen er skjult. */
+  const nextLocked = $derived(DEPTHS.find(x => !depthOpen(game, x.depth))?.depth ?? 0);
 
   /** Dybdens status på sit kort: klaret, bossen klar, eller hvor langt kravet til bossen er. */
   function depthStatus(depth: number): { text: string; kind: 'ok' | 'ready' | '' } {
@@ -45,7 +49,7 @@
   /** Hvor en helt er lige nu, i få ord. */
   function where(h: Hero): string {
     const f = h.fight;
-    if (f.mode === 'mine') return f.boss ? mineBossDef(f.boss).name : `Mining ${DEPTHS[Math.max(1, h.mine) - 1]!.name}`;
+    if (f.mode === 'mine') return f.boss ? mineBossDef(f.boss).name : `Mining Floor ${Math.max(1, h.mine)}`;
     if (f.mode === 'boss') return 'Boss attempt';
     if (f.mode === 'dungeon') return 'In a Dungeon';
     const m = mobDef(h.target);
@@ -102,84 +106,91 @@
   </div>
 
   {#if tab === 'mine'}
-    <!-- De tre dybder: åre, navn, Ore på lager og status. Et tryk vælger dybden. En dybde, der ikke er åben, viser bossen, der åbner den. -->
-    <div class="pick" role="group" aria-label="Choose depth">
+    <!-- Minens Floors: de åbne, og ét låst Floor frem. Det valgte Floor er foldet ud. -->
+    <div class="floors">
       {#each DEPTHS as x (x.depth)}
-        {#if depthOpen(game, x.depth)}
+        {#if depthOpen(game, x.depth) && x.depth !== d.depth}
           {@const st = depthStatus(x.depth)}
-          <button type="button" class="dp" aria-pressed={ui.depth === x.depth} style="--ore:{ORE_COLOR[x.depth - 1]}" onclick={() => (ui.depth = x.depth)}>
-            <span class="dph"><SpriteIcon id={veinLook(x.depth)} scale={1.2} /><b>{x.name}</b></span>
-            <span class="amt" aria-label="{fmt(game.mine.ores[x.depth - 1] ?? 0)} {ORES[x.depth - 1]!.name}">{fmt(game.mine.ores[x.depth - 1] ?? 0)}</span>
-            <span class="stt {st.kind}">{st.text}</span>
+          <button type="button" class="frow" style="--ore:{ORE_COLOR[x.depth - 1]}" onclick={() => (ui.depth = x.depth)} aria-label="Floor {x.depth}, {x.name}. Open it">
+            <SpriteIcon id={veinLook(x.depth)} scale={1.2} />
+            <span class="fn"><b>Floor {x.depth}</b><span>{x.name}</span></span>
+            <span class="fst {st.kind}">{st.kind === 'ok' ? '✓ ' : ''}{st.text}</span>
+            <span class="fam" aria-label="{fmt(game.mine.ores[x.depth - 1] ?? 0)} {ORES[x.depth - 1]!.name}"><i class="pip"></i>{fmt(game.mine.ores[x.depth - 1] ?? 0)}</span>
           </button>
-        {:else}
-          <div class="dp locked" role="img" aria-label="{x.name}: locked. Defeat {DEPTHS[x.depth - 2]!.boss.name}.">
-            <span class="dph"><Icon name="lock" size={14} /><b>{x.name}</b></span>
-            <span class="amt">—</span>
-            <span class="stt">{DEPTHS[x.depth - 2]!.boss.name}</span>
+        {:else if x.depth === d.depth}
+          <section class="card dn" aria-label="Floor {d.depth}, {d.name}" style="--ore:{ORE_COLOR[d.depth - 1]}">
+            <div class="scene"><SceneStrip zone="mine" h={36} /></div>
+
+            <!-- Floor-nummeret og Ore på lager. -->
+            <div class="fhd">
+              <div class="ftl"><b>Floor {d.depth}</b><small>{d.name}</small></div>
+              <div class="stock" aria-label="{fmt(game.mine.ores[d.depth - 1] ?? 0)} {ORES[d.depth - 1]!.name} in stock"><b><i class="pip"></i>{fmt(game.mine.ores[d.depth - 1] ?? 0)}</b><small>{ORES[d.depth - 1]!.name} in stock</small></div>
+            </div>
+
+            <div class="foe">
+              <span class="figs" aria-hidden="true"><SpriteIcon id={veinLook(d.depth)} scale={2} /></span>
+              <b>{d.name} vein<small>{fmt(veinHp(d.depth))} Health</small></b>
+              <span class="swings">{Math.ceil(veinHp(d.depth) / mineDamage(game))} swings</span>
+            </div>
+
+            <!-- Hvem står hvor: en helt sendes herned eller kaldes tilbage til sin mob. -->
+            <ul class="crew">
+              {#each game.heroes as h (h.id)}
+                {@const here = h.fight.mode === 'mine' && !h.fight.boss && h.mine === d.depth}
+                {@const stop = blocked(h)}
+                <li>
+                  <span class="who"><b>{h.name}</b><span>{where(h)}</span></span>
+                  {#if here}
+                    <button type="button" class="btn sm" onclick={() => recall(h)}>Recall</button>
+                  {:else}
+                    <button type="button" class="btn sm primary" disabled={!canMine(game, h, d.depth)} onclick={() => send(h)}>{h.fight.mode === 'mine' && !h.fight.boss ? 'Move here' : 'Send'}</button>
+                  {/if}
+                  {#if stop && !here}<p class="sub">{stop}</p>{/if}
+                </li>
+              {/each}
+            </ul>
+
+            <!-- Floor-bossen: først barrikaden (hakken), så bossen selv (sværdet). Bjælken er vejen mod bossen: årer hakket på dette Floor. -->
+            <div class="boss">
+              <div class="brow">
+                <span class="name"><SpriteIcon id={d.boss.id} scale={2} /> {d.boss.name}</span>
+                {#if status === 'defeated'}<span class="chip ok">Defeated</span>{:else}<BossTag label="Mine Boss" />{/if}
+              </div>
+              {#if status !== 'defeated'}
+                <div class="btags">
+                  <span class="wall">Barricade · {MINE.wall.veins} veins</span>
+                  <EnemyTags enemy={d.boss} />
+                </div>
+                <div class="req">
+                  <span class="rname">Veins mined on Floor {d.depth}</span>
+                  <span class="rnum">{fmt(Math.min(veins, d.veins))}/{fmt(d.veins)}</span>
+                  <div class="meter" class:done={veins >= d.veins}><i style="width:{Math.min(100, (veins / d.veins) * 100)}%"></i></div>
+                </div>
+                {#if fighter}
+                  <p class="sub">{fighter.name} is fighting {d.boss.name}.</p>
+                {:else}
+                  <button type="button" class="btn primary block" disabled={!champion} onclick={challenge}>Challenge{champion ? ` with ${champion.h.name}` : ''}</button>
+                {/if}
+              {/if}
+            </div>
+          </section>
+        {:else if x.depth === nextLocked}
+          <!-- Kun ét låst Floor frem, og kun med kravet: hverken navn eller Ore. -->
+          <div class="frow locked" role="img" aria-label="Floor {x.depth}: locked. Defeat {DEPTHS[x.depth - 2]!.boss.name}.">
+            <Icon name="lock" size={16} />
+            <span class="fn"><b>Floor {x.depth}</b><span>Locked</span></span>
+            <span class="fst">Defeat {DEPTHS[x.depth - 2]!.boss.name}</span>
           </div>
         {/if}
       {/each}
     </div>
-
-    <section class="card dn" aria-label="{d.name} depth" style="--ore:{ORE_COLOR[d.depth - 1]}">
-      <div class="scene"><SceneStrip zone="mine" h={36} /></div>
-
-      <div class="foe">
-        <span class="figs" aria-hidden="true"><SpriteIcon id={veinLook(d.depth)} scale={2} /></span>
-        <b>{d.name} vein<small>{fmt(veinHp(d.depth))} Health</small></b>
-        <span class="swings">{Math.ceil(veinHp(d.depth) / mineDamage(game))} swings</span>
-      </div>
-
-      <!-- Hvem står hvor: en helt sendes herned eller kaldes tilbage til sin mob. -->
-      <ul class="crew">
-        {#each game.heroes as h (h.id)}
-          {@const here = h.fight.mode === 'mine' && !h.fight.boss && h.mine === d.depth}
-          {@const stop = blocked(h)}
-          <li>
-            <span class="who"><b>{h.name}</b><span>{where(h)}</span></span>
-            {#if here}
-              <button type="button" class="btn sm" onclick={() => recall(h)}>Recall</button>
-            {:else}
-              <button type="button" class="btn sm primary" disabled={!canMine(game, h, d.depth)} onclick={() => send(h)}>{h.fight.mode === 'mine' && !h.fight.boss ? 'Move here' : 'Send'}</button>
-            {/if}
-            {#if stop && !here}<p class="sub">{stop}</p>{/if}
-          </li>
-        {/each}
-      </ul>
-
-      <!-- Dybdens Mine Boss: først barrikaden (hakken), så bossen selv (sværdet). -->
-      <div class="boss">
-        <div class="brow">
-          <span class="name"><SpriteIcon id={d.boss.id} scale={2} /> {d.boss.name}</span>
-          {#if status === 'defeated'}<span class="chip ok">Defeated</span>{:else}<BossTag />{/if}
-        </div>
-        {#if status !== 'defeated'}
-          <div class="btags">
-            <span class="wall">Barricade · {MINE.wall.veins} veins</span>
-            <EnemyTags enemy={d.boss} />
-          </div>
-          <div class="req">
-            <span class="rname">Mine {d.name} veins</span>
-            <span class="rnum">{fmt(Math.min(veins, d.veins))}/{fmt(d.veins)}</span>
-            <div class="meter" class:done={veins >= d.veins}><i style="width:{Math.min(100, (veins / d.veins) * 100)}%"></i></div>
-          </div>
-          {#if fighter}
-            <p class="sub">{fighter.name} is fighting {d.boss.name}.</p>
-          {:else}
-            <button type="button" class="btn primary block" disabled={!champion} onclick={challenge}>Challenge{champion ? ` with ${champion.h.name}` : ''}</button>
-          {/if}
-        {/if}
-      </div>
-    </section>
   {:else}
     <!-- Ore på lager, så prisen herunder kan holdes op mod det, man har. -->
     <div class="wallet" aria-label="Ore in stock">
       {#each ORES as o, i (o.id)}
+        <!-- Kun Ore fra åbne Floors: en Ore, der ikke er fundet endnu, står her ikke. -->
         {#if i < game.mine.depth}
           <span style="--ore:{ORE_COLOR[i]}"><i class="pip"></i>{o.name}<b>{fmt(game.mine.ores[i] ?? 0)}</b></span>
-        {:else}
-          <span class="off"><Icon name="lock" size={11} />{o.name}</span>
         {/if}
       {/each}
     </div>
@@ -208,7 +219,7 @@
         {@const cost = mineUpCost(game, u.id)}
         {@const can = canBuyMineUp(game, u.id)}
         {@const shut = !maxed && cost.ore >= game.mine.depth}
-        <div class="up" class:maxed style="--ore:{maxed ? 'var(--hero)' : ORE_COLOR[cost.ore]}">
+        <div class="up" class:maxed style="--ore:{maxed ? 'var(--hero)' : shut ? 'var(--rule)' : ORE_COLOR[cost.ore]}">
           <div class="body">
             <div class="top"><b>{u.name}</b><span class="lv">{n}/{u.max}</span></div>
             <div class="line">
@@ -219,7 +230,8 @@
           {#if maxed}
             <span class="max">MAX</span>
           {:else if shut}
-            <span class="need"><Icon name="lock" size={12} /><span>{ORES[cost.ore]!.name}</span></span>
+            <!-- Det næste level koster Ore fra et Floor, der ikke er åbent: Orens navn og farve røbes ikke. -->
+            <span class="need"><Icon name="lock" size={12} /><span>Floor {cost.ore + 1}</span></span>
           {:else}
             <button type="button" class="buy" class:can disabled={!can} aria-label="Buy {u.name} level {n + 1} for {fmt(cost.amount)} {ORES[cost.ore]!.name}"
               onclick={e => buy(u, (e.currentTarget as HTMLElement).closest('.up') as HTMLElement | null)}>
@@ -241,18 +253,25 @@
   .seg button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
   .n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font: 700 10px/18px var(--f-mono); text-align: center; }
 
-  /* Dybderne: Ore på lager og status på samme kort. */
-  .pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .dp { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; min-width: 0; padding: 8px 9px; border: 1.5px solid var(--rule); border-radius: 10px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
-  .dph { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
-  .dph b { font: 700 12px var(--f-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .amt { font: 700 17px var(--f-mono); font-variant-numeric: tabular-nums; color: var(--ore); line-height: 1.25; }
-  .stt { font: 600 10px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-  .stt.ok { color: var(--hero); }
-  .stt.ready { color: var(--enemy); }
-  .dp[aria-pressed="true"] { border-color: var(--ore); background: var(--accent-soft); }
-  .dp.locked { border-style: dashed; background: transparent; color: var(--muted); cursor: default; }
-  .dp.locked .amt { color: var(--muted); }
+  /* Floors: det valgte er et kort, de andre åbne er smalle rækker, og ét låst Floor står stiplet under dem. */
+  .floors { display: flex; flex-direction: column; gap: 8px; }
+  .frow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 8px 12px; border: 1.5px solid var(--rule); border-radius: 12px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
+  .fn { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .fn b { font: 700 13px var(--f-mono); white-space: nowrap; }
+  .fn span { font: 600 11px var(--f-mono); color: var(--ore); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fst { font: 600 10px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fst.ok { color: var(--hero); }
+  .fst.ready { color: var(--enemy); }
+  .fam { display: inline-flex; align-items: center; gap: 6px; min-width: 44px; justify-content: flex-end; font: 700 13px var(--f-mono); font-variant-numeric: tabular-nums; color: var(--ore); }
+  .frow.locked { grid-template-columns: auto auto minmax(0, 1fr); border-style: dashed; background: transparent; color: var(--muted); cursor: default; }
+  .frow.locked .fn span { color: var(--muted); overflow: visible; }
+  .frow.locked .fst { font: 600 12px var(--f-ui); white-space: normal; text-align: right; }
+  .fhd { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+  .ftl b { display: block; font: 700 20px var(--f-mono); font-stretch: 112.5%; line-height: 1.15; }
+  .ftl small { color: var(--ore); font-size: 11px; margin-top: 2px; }
+  .stock { text-align: right; }
+  .stock b { display: inline-flex; align-items: center; gap: 7px; font: 700 20px var(--f-mono); font-variant-numeric: tabular-nums; line-height: 1.15; color: var(--ore); }
+  .stock small { letter-spacing: .08em; }
 
   .dn { padding: 12px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
   .scene { position: relative; margin: -12px -12px 0; }
@@ -286,7 +305,6 @@
   .wallet { display: flex; flex-wrap: wrap; gap: 4px 16px; font: 600 11px var(--f-mono); color: var(--muted); }
   .wallet span { display: inline-flex; align-items: center; gap: 6px; }
   .wallet b { font: 700 13px var(--f-mono); font-variant-numeric: tabular-nums; color: var(--ore); }
-  .wallet .off { opacity: .7; }
   .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
   .st { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 7px 8px; min-width: 0; }
   .st small { letter-spacing: .06em; font-size: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -313,6 +331,6 @@
   .buy.can .ore { color: var(--on-accent); opacity: .85; }
   .buy.can .pip { box-shadow: 0 0 0 1.5px var(--on-accent); }
   .need { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; min-width: 86px; color: var(--muted); }
-  .need span { font: 700 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ore); }
+  .need span { font: 700 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
   .max { min-width: 86px; text-align: center; font: 700 10px var(--f-mono); letter-spacing: .1em; color: var(--hero); }
 </style>

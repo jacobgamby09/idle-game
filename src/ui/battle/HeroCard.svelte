@@ -44,7 +44,7 @@
   const where = $derived.by((): { place: string; detail: string } => {
     const f = hero.fight;
     if (mineBoss) return (f.wall ?? 0) > 0 ? { place: 'Mine', detail: `Barricade ${MINE.wall.veins - (f.wall ?? 0) + 1}/${MINE.wall.veins}` } : { place: 'Boss', detail: mineBoss.name };
-    if (mining && depth) return { place: 'Mine', detail: depth.name };
+    if (mining && depth) return { place: 'Mine', detail: `Floor ${depth.depth}` };
     if (delve && floor) return { place: delve.name, detail: floor.guard ? 'Boss' : `Room ${f.room ?? 1}/${zdRoomCount(delve.id)}` };
     if (floor) return { place: 'The Spire', detail: `Floor ${floor.floor}` };
     if (inBoss) return { place: 'Boss', detail: bossDef(f.boss!).name };

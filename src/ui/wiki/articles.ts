@@ -640,10 +640,10 @@ export const ARTICLES: readonly Article[] = [
           }),
           ...KEYSTONES.filter(k => k.id === d.keystone).map((k): [string, string] => [`${k.name} · ${pct(k.chance)}`, `Keystone (${keystoneRange(k.id)}). ${keystoneRollText(g, k.id, found(k.id))}${found(k.id) ? ` Yours rolled ${rollPct(rollOf(g, k.id))}.` : ''}`]),
         ] })),
-        { p: `Relics and Keystones have a **roll**: every find lands somewhere in its range, and high rolls are rare. **Only your best find is kept.** A find that is not better turns into ${LOOP2.salvage.relic} Scrolls (${LOOP2.salvage.keystone} for a Keystone), so both can be found again and again.` },
+        { p: `Relics and Keystones have a **roll**, shown as "Roll 20%": the stat quality of that drop, not XP or a level. Every find lands somewhere in its range, and high rolls are rare. **Only your best find is kept**, so a higher roll replaces the old one by itself. A find that is not better turns into ${LOOP2.salvage.relic} Scrolls (${LOOP2.salvage.keystone} for a Keystone), so both can be found again and again.` },
         { p: `The colour shows how good a roll is: grey below ${pct(LOOP2.grades[0]!)}, blue from ${pct(LOOP2.grades[0]!)}, purple from ${pct(LOOP2.grades[1]!)} and gold from ${pct(LOOP2.grades[2]!)}.${CARDS.on ? (cardOwned(g, 'polish') ? ' The Relic Polish card sets a floor under every roll, also the ones you already have.' : '') : shopSectionOpen(g, 'dungeons') ? ' Relic Polish in the Shop sets a floor under every roll, also the ones you already have.' : ''}` },
-        { p: 'A **Relic** works for all heroes, all the time.' },
-        when(keyed, { p: `A **Keystone** changes a rule of the fight. Each hero has **one Keystone slot**${keystoneSlot(g) ? '' : ', which appears when the first Keystone is found'}, and a Keystone sits with one hero at a time. Swap it on the Dungeons screen while the hero is farming.` }),
+        { p: 'A **Relic** works for all heroes, all the time. The **Relics** screen (Menu, Upgrades) gathers them all: what your collection gives in total, every Relic with its roll and the Dungeon it drops in, and Relics you have not found yet from the Dungeons you have opened.' },
+        when(keyed, { p: `A **Keystone** changes a rule of the fight. Each hero has **one Keystone slot**${keystoneSlot(g) ? '' : ', which appears when the first Keystone is found'}, and a Keystone sits with one hero at a time. Equip or swap it on the Relics screen while the hero is farming.` }),
         when(keyed, { p: ATLAS.on
           ? `The Dungeons screen keeps a **collection** for each Dungeon. With every unique drop of a Dungeon found, ${pct(ZD.collection)} more Keys drop in that Dungeon's ring of the Atlas.`
           : `The Dungeons screen keeps a **collection** for each Dungeon. With every unique drop of a zone's Dungeon found, ${pct(ZD.collection)} more Keys drop in that zone.` }),
@@ -655,12 +655,15 @@ export const ARTICLES: readonly Article[] = [
   },
   {
     id: 'mining', title: 'Mining', group: 'Systems', icon: 'pick', screen: 'mining', see: ['forge', 'heroes', 'shop', 'cards', 'dungeons'],
-    blurb: 'A hero in the mine, Ore, upgrades and the Mine Bosses.',
+    blurb: 'A hero in the mine, its Floors, Ore, upgrades and the Mine Bosses.',
     open: mineOpen,
     body: g => {
-      const depths = DEPTHS.filter(d => depthOpen(g, d.depth));
+      // Version 90: minen er Floors, og wikien viser kun de åbne (hverken hvor mange der findes, eller hvad et låst Floor giver).
+      const depths = DEPTHS.filter(d => depthOpen(g, d.depth)), more = depths.length < DEPTHS.length;
       return only<Block>(
         { p: `A hero can be sent into **the mine** instead of ${ATLAS.on ? 'an Atlas node' : 'a zone'}. There it breaks one vein after another, and every vein gives Ore the moment it breaks.` },
+        { p: `The mine is built in **Floors**. Each Floor has its own Ore and its own Mine Boss, and the boss opens the Floor below. The Mining screen shows the Floors you have opened${more ? ' and the next one, locked' : ''}.` },
+        { head: 'Your Floors', rows: depths.map((d): [string, string] => [`Floor ${d.depth} · ${d.name}`, `${fmt(g.mine.ores[d.depth - 1] ?? 0)} ${d.name} in stock${mineBossStatus(g, d.depth) === 'defeated' ? ' · cleared' : ''}`]) },
         { p: `Mining uses **the account's numbers**, not the hero's: any hero mines equally well, and a hero earns no XP in the mine. Sending a hero down is a choice between Ore and everything ${ATLAS.on ? 'the Atlas gives' : 'the zones give'}.` },
         { p: `A hero in the mine can be sent **straight to ${ATLAS.on ? 'a node** from the Atlas' : 'a mob** from Zones'}, and can challenge a ${ATLAS.on ? 'Landmark' : 'zone boss'} from there. After a boss attempt, won or lost, it goes back to its vein. Only an attempt on a Mine Boss cannot be left.` },
         { head: 'Your mining numbers', rows: [
@@ -671,15 +674,15 @@ export const ARTICLES: readonly Article[] = [
           ['A Gem in a vein', `${(gemChance(g) * 100).toFixed(2)}%`],
         ] },
         { head: 'Veins', rows: [
-          ...depths.map((d): [string, string] => [`${d.name} vein`, `${fmt(veinHp(d.depth))} Health. Gives ${d.name}`]),
+          ...depths.map((d): [string, string] => [`${d.name} vein (Floor ${d.depth})`, `${fmt(veinHp(d.depth))} Health. Gives ${d.name}`]),
           ['Rich Vein', `${MINE.rich.hp}× Health, ${MINE.rich.ore}× Ore and ${MINE.rich.gem}× the chance of a Gem`],
           ['Crystal Geode', 'Rare. Always holds a Gem'],
         ] },
         { head: 'Upgrades for Ore', rows: MINE_UPS.filter(u => u.pay === 'ore').map((u): [string, string] => [u.name, `${MINE_UP_DESC[u.stat]}, max ${u.max}`]) },
-        { p: 'The levels of an upgrade come in bands: the first cost Copper, the next Iron and the last Deepstone.' + (CARDS.on ? (setOpen(g, 'mining') ? ' The Mining cards add to your mining numbers too.' : '') : ' Four more mining upgrades cost Gold and stand in the Shop.') },
-        { p: `Every depth has a **Mine Boss**, which can be challenged when enough veins are mined there. The fight has **two parts on one Health bar**: first a barricade of ${MINE.wall.veins} veins, which only your mining numbers can break while the boss hits your hero, and then the boss itself, fought with the hero's own Damage and abilities.` },
-        { head: 'Mine Bosses', rows: depths.map((d): [string, string] => [d.boss.name, `${whole(d.veins)} ${d.name} veins${mineBossStatus(g, d.depth) === 'defeated' ? ' · defeated' : ''}`]) },
-        { p: `A Mine Boss opens the next depth and gives a Gem and Scrolls the first time.${g.heroes.length > 1 && !ATLAS.on ? ` ${DEPTHS[0]!.boss.name} also brought your second hero.` : ''} Trying again is free.` },
+        { p: `The levels of an upgrade come in bands: the first cost ${DEPTHS[0]!.name} from Floor 1, and each later band costs the Ore of a deeper Floor. A level that needs Ore from a Floor you have not opened shows a lock and that Floor.` + (CARDS.on ? (setOpen(g, 'mining') ? ' The Mining cards add to your mining numbers too.' : '') : ' Four more mining upgrades cost Gold and stand in the Shop.') },
+        { p: `Every Floor has a **Mine Boss**, which can be challenged when enough veins are mined on that Floor: the bar on the Floor shows how far you are. The fight has **two parts on one Health bar**: first a barricade of ${MINE.wall.veins} veins, which only your mining numbers can break while the boss hits your hero, and then the boss itself, fought with the hero's own Damage and abilities.` },
+        { head: 'Mine Bosses', rows: depths.map((d): [string, string] => [`${d.boss.name} · Floor ${d.depth}`, `${whole(d.veins)} veins mined on the Floor${mineBossStatus(g, d.depth) === 'defeated' ? ' · defeated' : ''}`]) },
+        { p: `A Mine Boss opens the next Floor and gives a Gem and Scrolls the first time. It counts as a **Boss**, so Boss Damage works on it.${g.heroes.length > 1 && !ATLAS.on ? ` ${DEPTHS[0]!.boss.name} also brought your second hero.` : ''} Trying again is free.` },
         when(accountOpen(g), { p: `Every hero level, on any hero, adds ${pct(RUNS.thl.mining)} to the damage per swing (Total Hero Levels).` }),
       );
     },
@@ -689,15 +692,16 @@ export const ARTICLES: readonly Article[] = [
     blurb: 'Stronger gear for Ore and Gold, and Gems for its Sockets.',
     open: mineOpen,
     body: g => only<Block>(
-      { p: '**The Forge** makes all gear in a slot stronger. Every gear slot has a Forge Level, bought with Ore and Gold.' },
+      { p: '**The Forge** makes all gear in a slot stronger: every item in the slot, on all tiers and for all heroes. Every gear slot has a Forge Level, bought with Ore and Gold, and the line on the slot shows the bonus now and after the next level ("All Weapons: +8% → +12% Damage").' },
       { rows: [
         ['Each level', `+${pct(FORGE.step)} to everything the slot's gear gives`],
         [`Level ${FORGE.socket}`, 'Opens the slot\'s Gem Socket'],
         ...FORGE.caps.filter(c => c[0] > 0).map((c): [string, string] => [`Level ${c[0]}`, `Gear in the slot can be merged up to T${c[1]}`]),
         ['Before that', `Gear in a slot stops at T${FORGE.caps[0]![1]}`],
-        ['What it costs', `Levels 1 to ${FORGE.bands[0]} cost Copper, ${FORGE.bands[0]! + 1} to ${FORGE.bands[1]} Iron and ${FORGE.bands[1]! + 1} to ${FORGE.bands[2]} Deepstone, and Gold on top`],
+        ['What it costs', `The first ${FORGE.bands[0]} levels cost ${DEPTHS[0]!.name} from Floor 1 of the mine. Later levels cost the Ore of deeper Floors, and every level costs Gold on top`],
       ] },
-      { p: 'A vein can hold a **Gem**, and a Crystal Geode always does. A Gem has a tier from the depth it was found on and a **roll** in its range. Only the best Gem of each kind is kept, and a find that is not better turns into Ore.' },
+      { p: `The three milestones (level ${FORGE.socket}, ${FORGE.caps.filter(c => c[0] > 0).map(c => c[0]).join(' and ')}) always stand under the ten notches of a slot, locked or open. **Merge cap** is the highest gear tier you can combine up to in that slot. Tap the bonus line or Merge cap on the screen for a reminder.` },
+      { p: 'A vein can hold a **Gem**, and a Crystal Geode always does. A Gem has a tier from the Floor it was found on and a **roll** in its range, shown as "Roll 74%": the stat quality of that drop. Only the best Gem of each kind is kept, so a higher roll replaces the old one by itself, and a find that is not better turns into Ore.' },
       { head: 'Gems', rows: GEMS.map((x): [string, string] => [x.name, `${x.desc}: ${x.tiers.slice(0, Math.max(1, g.mine.depth)).map((_, i) => `T${i + 1} ${gemRange(x.id, i + 1)}`).join(', ')}`]) },
       { p: 'A Gem only works while it sits in an open Socket, and a kind of Gem can only sit in one Socket at a time. Sockets can be changed freely.' },
       { p: `The colour shows how good a roll is: grey below ${pct(LOOP2.grades[0]!)}, blue from ${pct(LOOP2.grades[0]!)}, purple from ${pct(LOOP2.grades[1]!)} and gold from ${pct(LOOP2.grades[2]!)}.` },

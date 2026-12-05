@@ -19,7 +19,7 @@
     // I Core Loop 2.0 har de et roll: et nyt fund og et bedre roll står her, med kvaliteten før og efter.
     ...(LOOP2.on ? report.rolls.map(r => {
       const k = KEYSTONES.find(x => x.id === r.id), name = k ? k.name : RELICS.find(x => x.id === r.id)!.name;
-      return { kind: 'trophy', label: r.from < 0 ? (k ? 'Keystone' : 'Relic found') : 'Better roll', text: `${name} · ${r.from >= 0 ? `${rollPct(r.from)} → ` : ''}${rollPct(r.to)}`, to: 'dungeons' as const };
+      return { kind: 'trophy', label: r.from < 0 ? (k ? 'Keystone' : 'Relic found') : 'Better roll', text: `${name} · Roll ${r.from >= 0 ? `${rollPct(r.from)} → ` : ''}${rollPct(r.to)}`, to: 'relics' as const };
     }) : [
       ...report.delves.keystones.map(id => ({ kind: 'trophy', label: 'Keystone', text: KEYSTONES.find(k => k.id === id)!.name, to: 'dungeons' as const })),
       ...report.delves.relics.map(r => ({ kind: 'trophy', label: r.from ? 'Relic' : 'Relic found', text: `${RELICS.find(x => x.id === r.id)!.name} · Lv ${r.from ? `${r.from} → ` : ''}${r.to}`, to: 'dungeons' as const })),

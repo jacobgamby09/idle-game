@@ -326,6 +326,11 @@ export const RELIC_ICON = 'relic' as const;
 /** Perfektionens farve for en kvalitet (0 til 1): grå, blå, lilla og guld (LOOP2.grades). */
 export const GRADE_COLOR = ['var(--t1)', 'var(--t2)', 'var(--t5)', 'var(--gold)'] as const;
 export const gradeColor = (q: number): string => GRADE_COLOR[rollGrade(q)]!;
+/** Tap-forklaringen på et roll (version 90, Jacobs tekst): "Roll 74%" er fundets kvalitet, ikke en XP- eller level-bjælke. */
+export const ROLL_HINT = 'Stat quality of this drop. Finding a higher roll replaces it automatically.';
+/** Tap-forklaringerne på The Forge: loftet for merge (Jacobs tekst) og Forge-bonussen. */
+export const MERGE_CAP_HINT = 'Highest gear tier you can combine up to in this slot';
+export const FORGE_HINT = 'Forge lifts every item in this slot, on all tiers and for all heroes. Each Forge level adds to what the slot\'s gear gives.';
 /** En kvalitet som procent: "78%". */
 export const rollPct = (q: number): string => `${Math.round(Math.max(0, Math.min(1, q)) * 100)}%`;
 /** Hvad en Relic giver ved en kvalitet i sin Roll Range, og hele rangen ("3% to 10%"). */

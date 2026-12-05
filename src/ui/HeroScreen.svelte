@@ -25,7 +25,7 @@
   const cap = $derived(levelCap(hero.ascensions));
   const capped = $derived(atCap(hero));
   const mount = $derived(heroMount(game, hero));
-  /** Heltens Keystone står her, når den første er fundet, så Heroes giver det fulde overblik (Jacobs ønske 28. nov. 2026). Den skiftes på Dungeons. */
+  /** Heltens Keystone står her, når den første er fundet, så Heroes giver det fulde overblik (Jacobs ønske 28. nov. 2026). Den skiftes på Relics (version 90). */
   const stoneSlot = $derived(keystoneSlot(game));
   const stone = $derived(hero.keystone ? KEYSTONES.find(k => k.id === hero.keystone)! : null);
   /** En helt, der har points eller en stjerne at sætte, får en prik i vælgeren, så det ikke gemmer sig bag den anden helt. */
@@ -50,7 +50,7 @@
       <div class="row">
         <span class="sub">{#if capped}At the level cap{:else}XP {fmt(hero.xp)} / {fmt(need)}{/if}</span>
         <button type="button" class="where" title="Move {hero.name}" onclick={() => go(hero.fight.mode === 'mine' ? 'mining' : 'zones', index)}>
-          {#if hero.fight.mode === 'mine'}Mine · {hero.fight.boss ? mineBossDef(hero.fight.boss).name : DEPTHS[Math.max(1, hero.mine) - 1]!.name}{:else if hero.fight.delve}{zdDef(hero.fight.delve).name}{:else if hero.fight.mode === 'dungeon'}The Spire · Floor {hero.fight.floor}{:else if ATLAS.on}Atlas · {boss ? boss.name : mob.name}{:else}{zoneDef(boss ? boss.zone : mob.zone).name} · {boss ? boss.name : mob.name}{/if}
+          {#if hero.fight.mode === 'mine'}Mine · {hero.fight.boss ? mineBossDef(hero.fight.boss).name : `Floor ${Math.max(1, hero.mine)}`}{:else if hero.fight.delve}{zdDef(hero.fight.delve).name}{:else if hero.fight.mode === 'dungeon'}The Spire · Floor {hero.fight.floor}{:else if ATLAS.on}Atlas · {boss ? boss.name : mob.name}{:else}{zoneDef(boss ? boss.zone : mob.zone).name} · {boss ? boss.name : mob.name}{/if}
         </button>
       </div>
       <div class="stats" class:four={slotOpen(game, 'shield')}>
@@ -65,7 +65,7 @@
           {#if mount}<button type="button" class="mq" onclick={e => showHint(e, 'Charge', HERO_STAT_HINT.charge)}>Rides {mount.def.name} <b>Lv {mount.level}</b> · Charge ×<b>{d.charge.toFixed(2)}</b></button>{/if}
           {#if d.critChance > 0}<button type="button" class="mq" onclick={e => showHint(e, 'Crit', HERO_STAT_HINT.crit)}>Crit <b>{Math.round(d.critChance * 100)}%</b> ×<b>{d.critMult.toFixed(1)}</b><i aria-hidden="true">?</i></button>{/if}
           {#if d.pierce > 0}<button type="button" class="mq" onclick={e => showHint(e, 'Pierce', HERO_STAT_HINT.pierce)}>Pierce <b>{Math.round(d.pierce * 100)}%</b><i aria-hidden="true">?</i></button>{/if}
-          {#if stoneSlot}<button type="button" class="stone" onclick={() => go('dungeons', index)}>Keystone <b>{stone ? stone.name : 'Empty'}</b> ›</button>{/if}
+          {#if stoneSlot}<button type="button" class="stone" onclick={() => go('relics', index)}>Keystone <b>{stone ? stone.name : 'Empty'}</b> ›</button>{/if}
         </div>
       {/if}
       <SkillPoints {index} />

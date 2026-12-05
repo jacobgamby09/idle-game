@@ -181,6 +181,8 @@ function catchUp(seconds: number): void {
   if (r.recruits.length && ui.screen !== 'hero') ui.fresh.hero = true;
   if (r.trophies.length && ui.screen !== 'mastery' && ui.screen !== 'trophies') ui.fresh.mastery = true;
   if (r.mounts.length && ui.screen !== 'mounts') ui.fresh.mounts = true;
+  // Relics og Keystones fundet på Auto-Repeat, mens man var væk (version 90: de bor på Relics).
+  if (r.rolls.length && ui.screen !== 'relics') ui.fresh.relics = true;
   if (r.firstChest && !CARDS.on && ui.screen !== 'shop') ui.fresh.shop = true;
   for (const fn of jumpHooks) guard(fn);
   save();

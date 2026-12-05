@@ -5,10 +5,10 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** version 89 (5. dec. 2026): den første store playtest-runde. Atlas har DUNGEON- og BOSS-mærker, boss-figurer og rene ikoner, urørte noder viser deres level, al tekst taler om Atlas og Ring 1 til 4, abilities åbner gennem de fire Dungeons, og Ring 2 har en mur ved indgangen. Før den version 88 (5. dec. 2026): XP i en klar blå på heltens kort og i node-arket. Før den version 87 (5. dec. 2026): en tydelig XP-linje på heltens kort og XP-spændet pr. kamp i node-arket. Før den version 86 (5. dec. 2026): Atlas som en tredje knap i bundbaren (Overview, Atlas, Menu). Før den version 85 (5. dec. 2026): en UX- og klarheds-polish af Atlas efter den første iPhone-playtest: et kompakt node-ark, ægte Mob Level på hele kortet, korte forklaringer og tap-popovers, pillen med Atlas Bonuses, en gylden pil på noder, der er råd til, og en sikkerhedsline i rute-køen. Før den version 84 (4. dec. 2026): Atlas. World 1 er ét kort på 71 noder, der kan trækkes rundt og zoomes, Booster Packs dropper og ligger på et lager, og hver helt har en rute-kø på tre noder. Før den version 83 (Set Bonus og PASSIVE / IN DECK på kortet), 82 (kortenes samlede bonusser) og 81 (HP-tal og flyvende tal i banen).
-- **Online:** version 89 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** seneste commit er "Version 89: første store playtest-runde" (5. dec. 2026), pushet til GitHub.
-- **På vej:** Jacob prøver version 89 på iPhone. Derefter playtest-runde 2: Mining Floors, Forge og en Relics-skærm. Åbent: om 5 fald er det rigtige tal for sikkerhedslinen, om den også skal gælde en helt, man selv har sendt, og om levels op til 120 føles rigtige.
+- **Senest tilføjet:** version 90 (5. dec. 2026): playtest-runde 2. Mining er Floors med kun ét låst Floor frem, The Forge har en effekt-linje og tre faste milepæle, Relics har fået sin egen skærm under Upgrades, og et fund står med "Roll 74%". Før den version 89 (5. dec. 2026): den første store playtest-runde. Atlas har DUNGEON- og BOSS-mærker, boss-figurer og rene ikoner, urørte noder viser deres level, al tekst taler om Atlas og Ring 1 til 4, abilities åbner gennem de fire Dungeons, og Ring 2 har en mur ved indgangen. Før den version 88 (5. dec. 2026): XP i en klar blå på heltens kort og i node-arket. Før den version 87 (5. dec. 2026): en tydelig XP-linje på heltens kort og XP-spændet pr. kamp i node-arket. Før den version 86 (5. dec. 2026): Atlas som en tredje knap i bundbaren (Overview, Atlas, Menu). Før den version 85 (5. dec. 2026): en UX- og klarheds-polish af Atlas efter den første iPhone-playtest: et kompakt node-ark, ægte Mob Level på hele kortet, korte forklaringer og tap-popovers, pillen med Atlas Bonuses, en gylden pil på noder, der er råd til, og en sikkerhedsline i rute-køen. Før den version 84 (4. dec. 2026): Atlas. World 1 er ét kort på 71 noder, der kan trækkes rundt og zoomes, Booster Packs dropper og ligger på et lager, og hver helt har en rute-kø på tre noder. Før den version 83 (Set Bonus og PASSIVE / IN DECK på kortet), 82 (kortenes samlede bonusser) og 81 (HP-tal og flyvende tal i banen).
+- **Online:** version 90 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Version 90: playtest-runde 2" (5. dec. 2026), pushet til GitHub.
+- **På vej:** Jacob prøver version 89 og 90 på iPhone. Åbent: om 5 fald er det rigtige tal for sikkerhedslinen, om den også skal gælde en helt, man selv har sendt, og om levels op til 120 føles rigtige.
 - **Tests:** 467 består (66 for Atlas, 41 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
 - **Gemmet:** version 19. Et gem fra version 18 regnes om, så det, det har åbnet, er erobret på kortet.
 
@@ -21,13 +21,20 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 - **Heroes:** to helte (Hero 2 er sin egen Landmark-node), level uden loft, seks skills fra start, og Total Hero Levels som bonus til hele kontoen.
 - **Gear:** fire slots som spor med merge, fælles for alle helte. Loftet er T5, til The Forge løfter det.
 - **Cards:** Booster Packs à tre kort, som dropper fra clears, Dungeons og Landmarks og ligger på et lager, til man åbner dem (Starter Pack, Standard og fire sæts egne), 24 kort i fire sæt med en passiv effekt, en aktiv effekt i decket og sættets bonus, manuel Upgrade, når kopierne er der, og kontoens deck med tre til fem slots og tre gemte decks. Et tryk på et kort åbner dets ark med næste levels tal, Equip og Upgrade.
-- **Systemer:** ni abilities for Scrolls (loft 20, slot 2 og 3 fra Elder Treant og Cave Wyrm) og Mastery med trophy board.
+- **Systemer:** ni abilities for Scrolls (loft 20), som åbner i trin gennem de fire Dungeons (slot 2 og 3 fra Landmark-noderne Ability Slot 2 og 3), Relics og Keystones med deres egen skærm, og Mastery med trophy board.
 - **Rundt om:** gem og offline-tid (op til 24 timer), unlock-kort, Wiki, Stats og Options.
 - **Lagt på hylden:** The Spire, Bounties, Gold-shoppen og skærmen Zones. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
 
 ## Log
 
 ### 5. dec. 2026
+- **Version 90: playtest-runde 2** (Jacobs fire punkter: Mining Floors, Forge-klarhed, Relics-skærm og Roll Quality). Kun skærme og wiki, så balancen og gemmet er urørt.
+  - **Mining som Floors:** "Floor 1 · Copper" som et kort med Floor-nummer, Ore på lager, åre, Send og Recall og Floor-bossen med sin bjælke. Andre åbne Floors er smalle rækker, og der vises kun ét låst Floor ("Floor 2 · Locked · Defeat Copper Crusher"). Upgrades og The Forge viser kun Ore fra åbne Floors.
+  - **Mine Boss-mærket** står nu snorlige i midten af sin boks.
+  - **The Forge:** effekt-linjen "All Weapons: +12% → +16% Damage", de tre milepæle altid under hakkene (Lv 3 Gem Socket, Lv 6 Merge T7, Lv 10 Merge T10) med lås eller flueben, og tap-forklaringer på Forge-bonus og Merge cap.
+  - **Relics-skærmen** (Menu, Upgrades): de aktive bonusser øverst, alle Relics med roll, bjælke og Dungeon (ufundne kun for åbne Dungeons), og Keystones med en knap pr. helt.
+  - **"Roll 74%"** med tap-forklaring på Relics, Keystones og Gems, også på Dungeons, hvor chancen for et fund nu hedder "18% drop".
+  - Wikiens artikler Mining, The Forge og Dungeons følger med.
 - **Version 89: første store playtest-runde** (Jacobs fem punkter efter en gennemspilning til starten af Ring 2).
   - **Atlas-kortet:** DUNGEON under de fire Dungeons' Landmarks og BOSS under de fire bosser, bossen selv som figur i sin Landmark, et tydeligt ikon pr. slags talent, "Lv 40" under en node, ingen har kæmpet på, og en snorlige "18/71"-pille.
   - **BOSS-mærket:** ét ens mærke på alle fjender, hvor Boss Damage virker (Landmarks, Dungeons' bosser og Mine Bosser), også over fjenden i banen.
