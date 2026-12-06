@@ -6,7 +6,7 @@
   import { freshScreen, game, go } from './game.svelte';
   import Icon from './Icon.svelte';
   import { PACK_NAME } from './cards/open';
-  import { RARITY_COLOR, duration, itemName, masteryTierName, rollPct, slotDef, tierClass, trophyName, zoneLabel } from './labels';
+  import { RARITY_COLOR, duration, itemName, masteryTierName, relicLine, slotDef, stoneLine, tierClass, trophyName, zoneLabel } from './labels';
   import { TITLES, type Screen } from './screens';
 
   let { report, onclose }: { report: OfflineReport; onclose: () => void } = $props();
@@ -16,10 +16,14 @@
   const news = $derived<{ kind: string; label: string; text: string; to?: Screen }[]>([
     ...(report.record.to > report.record.from ? [{ kind: 'new', label: 'The Spire', text: `Floor ${report.record.from} → ${report.record.to}`, to: 'dungeon' as const }] : []),
     // Det sjældne fra Dungeons står først: en Keystone og Relics, der blev fundet på Auto-Repeat.
-    // I Core Loop 2.0 har de et roll: et nyt fund og et bedre roll står her, med kvaliteten før og efter.
+    // I Core Loop 2.0 har de et roll: et nyt fund og et bedre fund står her med det rullede tal ("+5% → +8% Hero XP"), ikke som "Roll 74%".
     ...(LOOP2.on ? report.rolls.map(r => {
       const k = KEYSTONES.find(x => x.id === r.id), name = k ? k.name : RELICS.find(x => x.id === r.id)!.name;
-      return { kind: 'trophy', label: r.from < 0 ? (k ? 'Keystone' : 'Relic found') : 'Better roll', text: `${name} · Roll ${r.from >= 0 ? `${rollPct(r.from)} → ` : ''}${rollPct(r.to)}`, to: 'relics' as const };
+      const at = (q: number) => (k ? stoneLine(game, k.id, q) : relicLine(r.id as Parameters<typeof relicLine>[0], q));
+      const now = at(r.to), was = r.from >= 0 ? at(r.from).val : '', arrow = was && was !== now.val ? `${was} → ` : '';
+      // En Keystones tekst er en hel sætning: her står kun tallet.
+      const text = k ? `${name} · ${arrow}${now.val}` : `${name} · ${now.pre}${arrow}${now.val}${now.post}`;
+      return { kind: 'trophy', label: r.from < 0 ? (k ? 'Keystone' : 'Relic found') : 'New best', text, to: 'relics' as const };
     }) : [
       ...report.delves.keystones.map(id => ({ kind: 'trophy', label: 'Keystone', text: KEYSTONES.find(k => k.id === id)!.name, to: 'dungeons' as const })),
       ...report.delves.relics.map(r => ({ kind: 'trophy', label: r.from ? 'Relic' : 'Relic found', text: `${RELICS.find(x => x.id === r.id)!.name} · Lv ${r.from ? `${r.from} → ` : ''}${r.to}`, to: 'dungeons' as const })),

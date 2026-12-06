@@ -7,7 +7,8 @@
   // Heltens abilities står ikke her: de vælges kun på skærmen Abilities (Jacobs ønske 28. nov. 2026).
   // Et run, spilleren selv starter, fylder skærmen (DelveRun.svelte). Auto-Repeat er en stående ordre og kører på heltens kort på Battle.
   // Skærmen har ingen forklarende tekst (Jacobs ønske 23. nov. 2026): reglerne står i wikien.
-  // Version 90: et fund står med "Roll 20%" (RollTag med tap-forklaring) i stedet for et bart "20%", så ingen læser det som XP eller level.
+  // Version 91 (Jacobs valg 6. dec. 2026): samlingen er en klassisk Drop Table. Hver række viser ikon, navn, hele det mulige interval
+  // ("+3–10% Hero XP") og drop-chancen til højre. Ejer man fundet, står kun "Owned +5%" i kvalitetens farve (guld ved max): ingen bjælke og ingen "Roll 20%".
   // Relics-skærmen er hjemmet for Relics og Keystones: heltens Keystone-slot er her en genvej dertil.
   import { RUNS,
     KEYSTONES, LOOP2, RELICS, ZD, ZDUNGEONS, zdGateName, abilitiesUnlocked, autoOpen, canEnterDelve, enterDelve, isMountEnemy,
@@ -20,8 +21,7 @@
   import HeroSwitch from './HeroSwitch.svelte';
   import Icon from './Icon.svelte';
   import { DELVE_VISUALS, hdIconUrl } from './art/hd';
-  import { clock, gradeColor, keystoneRollText, keystoneText, relicRangeText, relicRollText, relicText, slotDef, tierClass } from './labels';
-  import RollTag from './RollTag.svelte';
+  import { clock, gradeColor, keystoneRollText, keystoneText, relicLine, relicRangeText, relicText, rollMax, slotDef, stoneLine, tierClass } from './labels';
   import SpriteIcon from './SpriteIcon.svelte';
   import SceneStrip from './zones/SceneStrip.svelte';
 
@@ -134,7 +134,7 @@
       {#if stop}<p class="sub">{stop}</p>{/if}
     </div>
 
-    <!-- Loot-tabellen: det, hvert run giver, og de tre unikke drops med deres chancer. Det, der ikke er fundet, er en silhuet. -->
+    <!-- Det, hvert run giver, og derunder Drop Table: de unikke drops med deres interval og chance. Det, der ikke er fundet, er en silhuet. -->
     <div class="lh"><small>Every run</small></div>
     <div class="every">
       <span class="gd"><Icon name="coin" size={13} /> Gold</span>
@@ -145,7 +145,7 @@
     </div>
 
     <div class="lh">
-      <small>Collection · <b class:done={found >= uniques}>{found}/{uniques}</b></small>
+      <small>Drop Table · <b class:done={found >= uniques}>{found}/{uniques}</b></small>
       {#if d.keystone}<span class="goal" class:done={found >= uniques}>{uniques}/{uniques}: +{pct(ZD.collection)} {zoneName} Keys</span>{/if}
     </div>
     <ul class="uniq">
@@ -156,12 +156,11 @@
         <li class:missing={lv === 0}>
           <span class="gem relic">{#if iconSrc}<img class="hd-ic" src={iconSrc} alt="" />{:else}<Icon name="relic" size={18} />{/if}</span>
           {#if LOOP2.on}
-            <!-- Roll Range: det bedste fund gemmes. Perfektionen står som procent i sin farve (grå, blå, lilla, guld). -->
+            <!-- Rækken viser altid hele intervallet. Det bedste fund gemmes og står som "Owned +5%" i sin kvalitets farve. -->
             {@const q = rollOf(game, id)}
             <span class="what">
-              <b>{r.name}{#if lv > 0}<RollTag {q} />{/if}</b>
-              <span>{lv > 0 ? relicRollText(id, q) : relicRangeText(id)}</span>
-              {#if lv > 0}<span class="rbar" style="--g:{gradeColor(q)}"><i style="width:{q * 100}%"></i></span>{/if}
+              <b>{r.name}{#if lv > 0}<i class="own" style="--g:{gradeColor(q)}">Owned: <b>{relicLine(id, q).val}</b>{#if rollMax(q)}<u>MAX</u>{/if}</i>{/if}</b>
+              <span>{relicRangeText(id)}</span>
             </span>
           {:else}
             <span class="what">
@@ -169,7 +168,7 @@
               <span>{relicText(id, lv)}{#if lv > 0 && lv < r.max}<em>&nbsp;→ {relicText(id, lv + 1).match(/\d+%/)?.[0]}</em>{/if}</span>
             </span>
           {/if}
-          <span class="odds">{pct(r.chance)}<small>drop</small></span>
+          <span class="odds">{pct(r.chance)}</span>
         </li>
       {/each}
       {#each KEYSTONES.filter(k => k.id === d.keystone) as k (k.id)}
@@ -180,11 +179,10 @@
           {#if LOOP2.on}
             {@const q = rollOf(game, k.id)}
             <span class="what">
-              <b>{k.name}{#if has}<RollTag {q} />{:else}<i>Keystone</i>{/if}</b>
-              <span>{keystoneRollText(game, k.id, has)}</span>
-              {#if has}<span class="rbar" style="--g:{gradeColor(q)}"><i style="width:{q * 100}%"></i></span>{/if}
+              <b>{k.name}{#if has}<i class="own" style="--g:{gradeColor(q)}">Owned: <b>{stoneLine(game, k.id, q).val}</b>{#if rollMax(q)}<u>MAX</u>{/if}</i>{:else}<i>Keystone</i>{/if}</b>
+              <span>{keystoneRollText(game, k.id, false)}</span>
             </span>
-            <span class="odds">{pct(k.chance)}<small>drop</small></span>
+            <span class="odds">{pct(k.chance)}</span>
           {:else}
             <span class="what">
               <b>{k.name}<i>Keystone</i></b>
@@ -215,8 +213,6 @@
 <style>
   small { display: block; font: 600 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
   .pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .rbar { display: block; height: 4px; border-radius: 2px; background: var(--rule); overflow: hidden; margin-top: 3px; }
-  .rbar i { display: block; height: 100%; background: var(--g); }
   .dg { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; min-width: 0; padding: 8px 10px; border: 1.5px solid var(--rule); border-radius: 10px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
   .dg b { font: 700 12px var(--f-mono); overflow-wrap: anywhere; display: inline-flex; align-items: center; gap: 5px; }
   .dg span { font: 600 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -264,7 +260,7 @@
   .every .sh { color: var(--muted); }
   .every .tier { font-weight: 700; }
   .every .t1 .tier { color: var(--t1); } .every .t2 .tier { color: var(--t2); } .every .t3 .tier { color: var(--t3); } .every .t4 .tier { color: var(--t4); } .every .t5 .tier { color: var(--t5); }
-  /* Samlingen: rækker med skillelinjer. De fundne Keystones under slottet har stadig deres egen ramme, fordi de folder ud. */
+  /* Drop Table: rækker med skillelinjer. */
   .uniq { list-style: none; margin: 0; padding: 0; }
   .uniq { border-top: 1px solid var(--rule); }
   .uniq li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
@@ -279,12 +275,15 @@
   .what b i { font: 600 10px var(--f-mono); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--hero); font-variant-numeric: tabular-nums; }
   .missing .what b i { color: var(--muted); }
   .stone .what b i { color: var(--gold); }
+  /* "Owned +5%": den kompakte status på et fund, man har. Tallet har kvalitetens farve (guld ved max), og der er hverken bjælke eller "Roll". */
+  .what b i.own { display: inline-flex; align-items: baseline; gap: 5px; color: var(--muted); letter-spacing: .06em; border: 1px solid color-mix(in srgb, var(--g) 45%, transparent); background: color-mix(in srgb, var(--g) 9%, transparent); border-radius: 5px; padding: 1px 6px; }
+  .what b i.own b { display: inline; font: 700 11px var(--f-mono); letter-spacing: 0; color: var(--g); }
+  .what b i.own u { font: 700 8px var(--f-mono); letter-spacing: .1em; text-decoration: none; color: var(--gold); }
   .what span { font-size: 12px; color: var(--ink); text-wrap: pretty; }
   .what em { font-style: normal; color: var(--muted); }
-  /* Chancen for et fund pr. run: ordet "drop" står under tallet, så det ikke forveksles med fundets roll. */
-  .odds { font: 700 12px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
-  .odds small { font-size: 8px; letter-spacing: .1em; color: var(--muted); }
-  .uniq li:not(.missing) .odds { color: var(--hero); }
+  /* Drop-chancen pr. run står til højre, som i en klassisk Drop Table. */
+  .odds { font: 700 13px var(--f-mono); color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
+  .missing .odds { color: var(--muted); }
 
   .kit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; width: 100%; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 10px; background: var(--bg); color: var(--ink); cursor: pointer; text-align: left; }
   .kit small { grid-column: 1 / -1; }

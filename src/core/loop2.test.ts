@@ -244,6 +244,9 @@ describe('Core Loop 2.0', () => {
         const d = ev.find((e): e is GameEvent & { t: 'delve' } => e.t === 'delve')!;
         expect(d.won).toBe(true);
         expect(d.keystone).toBe('momentum');
+        // Hændelsen bærer det roll, man havde før fundet (til "36% → 44%" på sejrskortet): intet ved det første fund, og ellers det bedste hidtil.
+        if (rolls.length === 0) expect(d.stone!.was).toBeUndefined();
+        else expect(d.stone!.was).toBeCloseTo(Math.max(...rolls), 10);
         rolls.push(d.stone!.q);
         // Det bedste roll står altid tilbage.
         expect(s.zd.roll.momentum).toBeCloseTo(Math.max(...rolls), 10);

@@ -2,9 +2,10 @@
   // Relics (Upgrades, version 90, Jacobs ønske efter playtest-runde 2): hovedhjemmet for alle Relics og Keystones. Før stod de kun i hver Dungeons
   // loot-tabel, så man skulle bladre mellem Dungeons for at se, hvad samlingen giver.
   //   Øverst: de aktive bonusser lagt op som ét kompakt overblik, og hvilken Keystone hver helt bærer.
-  //   Relics: alle Relics (også Traveler's Charm). En fundet har ikon, det, den giver, "Roll 74%" med en bjælke, og Dungeonen, den dropper i.
+  //   Relics: alle Relics (også Traveler's Charm). En fundet har ikon, det rullede tal med hele intervallet ("+5% Hero XP (3–10%)", version 91:
+  //           tallet i kvalitetens farve, uden "Roll 74%" og bjælke), og Dungeonen, den dropper i.
   //           En, der ikke er fundet, vises KUN, når dens Dungeon er åben (ingen spoilere om låste Dungeons), som en silhuet med sin kilde.
-  //   Keystones: de fundne med roll og effekt, og en knap pr. helt, så en Keystone sættes på Aric eller Bryn herfra.
+  //   Keystones: de fundne med effekten og det rullede tal, og en knap pr. helt, så en Keystone sættes på Aric eller Bryn herfra.
   // Tallet i overskriften tæller kun de Relics, der kan ses, så det ikke røber, hvor mange der findes i alt.
   import {
     KEYSTONES, LOOP2, RELICS, ZDUNGEONS, equipKeystone, rollOf, zdDef, zdOpen,
@@ -13,8 +14,8 @@
   import { game, go, save, ui } from './game.svelte';
   import Icon from './Icon.svelte';
   import { hdIconUrl } from './art/hd';
-  import { gradeColor, keystoneRollText, keystoneText, relicRangeText, relicRollText, relicText } from './labels';
-  import RollTag from './RollTag.svelte';
+  import { keystoneRollText, keystoneText, relicLine, relicRangeText, relicRollText, relicText, stoneLine } from './labels';
+  import RollStat from './RollStat.svelte';
 
   const order = (d: ZdId): number => ZDUNGEONS.findIndex(x => x.id === d);
   const has = (id: RelicId): boolean => (game.zd.relics[id] ?? 0) > 0;
@@ -77,9 +78,8 @@
       <li class:missing={!got}>
         <span class="gem">{#if src}<img class="hd-ic" src={src} alt="" />{:else}<Icon name="relic" size={18} />{/if}</span>
         <span class="what">
-          <b>{r.name}{#if got && LOOP2.on}<RollTag q={rollOf(game, r.id)} />{/if}</b>
-          <span class="val">{got ? gives(r.id) : LOOP2.on ? relicRangeText(r.id) : relicText(r.id, 1)}</span>
-          {#if got && LOOP2.on}{@const q = rollOf(game, r.id)}<span class="rbar" style="--g:{gradeColor(q)}"><i style="width:{q * 100}%"></i></span>{/if}
+          <b>{r.name}</b>
+          <span class="val">{#if got && LOOP2.on}<RollStat line={relicLine(r.id, rollOf(game, r.id))} />{:else}{got ? gives(r.id) : LOOP2.on ? relicRangeText(r.id) : relicText(r.id, 1)}{/if}</span>
           <button type="button" class="src" onclick={() => openDungeon(r.dungeon)}><Icon name="key" size={11} /> {got ? '' : 'Drops in '}{zdDef(r.dungeon).name} · {pct(r.chance)} a run</button>
         </span>
       </li>
@@ -95,9 +95,8 @@
         <li class:missing={!got} class="stone">
           <span class="gem key">{#if src}<img class="hd-ic" src={src} alt="" />{:else}<Icon name="keystone" size={18} />{/if}</span>
           <span class="what">
-            <b>{k.name}{#if got && LOOP2.on}<RollTag q={rollOf(game, k.id)} />{/if}</b>
-            <span class="val">{stoneGives(k.id, got)}</span>
-            {#if got && LOOP2.on}{@const q = rollOf(game, k.id)}<span class="rbar" style="--g:{gradeColor(q)}"><i style="width:{q * 100}%"></i></span>{/if}
+            <b>{k.name}</b>
+            <span class="val">{#if got && LOOP2.on}<RollStat line={stoneLine(game, k.id)} />{:else}{stoneGives(k.id, got)}{/if}</span>
             <button type="button" class="src" onclick={() => openDungeon(k.dungeon)}><Icon name="key" size={11} /> {got ? '' : 'Drops in '}{zdDef(k.dungeon).name} · {pct(k.chance)} a run</button>
             {#if got}
               <!-- En knap pr. helt: et tryk sætter Keystonen på helten, og et tryk mere tager den af. En Keystone sidder hos én helt ad gangen. -->
@@ -144,11 +143,7 @@
   .what { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .what > b { font: 700 13px var(--f-mono); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
   .val { font-size: 13px; color: var(--ink); text-wrap: pretty; }
-  .list li:not(.missing) .val { color: var(--hero); }
-  .list li.stone:not(.missing) .val { color: var(--ink); }
   .missing .what > b, .missing .val { color: var(--muted); }
-  .rbar { display: block; height: 4px; border-radius: 2px; background: var(--rule); overflow: hidden; margin: 1px 0; }
-  .rbar i { display: block; height: 100%; background: var(--g); }
   .src { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; font: 600 12px var(--f-ui); color: var(--muted); cursor: pointer; text-align: left; }
   .src :global(svg) { color: var(--key); flex: none; }
   .eq { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }

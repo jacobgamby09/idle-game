@@ -6,12 +6,13 @@
   // Når runnet er slut, fryser banen (version 73): kernen sender helten tilbage til sin mob med det samme, og den kamp må ikke ses her.
   // Banen tegnes derfor fra et billede af helten, som den stod, da runnet sluttede, slut-effekterne spilles færdige, og så står billedet stille.
   import { onMount } from 'svelte';
-  import { KEYSTONES, LOOP2, RELICS, SHARDS, canEnterDelve, zdFree, zdRoomCount, dungeonFoe, enterDelve, fmt, heroStats, leaveDelve, parseItem, zdDef, type GameEvent, type Hero } from '../core/index';
+  import { KEYSTONES, LOOP2, RELICS, SHARDS, rollOf, canEnterDelve, zdFree, zdRoomCount, dungeonFoe, enterDelve, fmt, heroStats, leaveDelve, parseItem, zdDef, type GameEvent, type Hero } from '../core/index';
   import { drawLane, laneBusy, laneMute } from './battle/lane';
   import { SPEEDS, emit, game, go, onEvent, onFrame, save, ui } from './game.svelte';
   import Icon from './Icon.svelte';
   import { hdIconUrl } from './art/hd';
-  import { gradeColor, itemName, keystoneRollText, keystoneText, relicRollText, relicText, rollPct, tierClass } from './labels';
+  import { itemName, keystoneText, relicLine, relicText, stoneLine, tierClass } from './labels';
+  import RollStat from './RollStat.svelte';
 
   const run = ui.delve!;
   const d = zdDef(run.id);
@@ -123,14 +124,26 @@
         {#if end.keystone}
           {@const k = KEYSTONES.find(x => x.id === end!.keystone)!}
           {@const kSrc = hdIconUrl('keystone-' + k.id)}
-          <div class="chase stone">{#if kSrc}<img class="chase-ic" src={kSrc} alt="" />{:else}<Icon name="keystone" size={22} />{/if}<span><small>{end.stone && !end.stone.best ? 'Keystone · kept the better roll' : 'Keystone found'}</small><b>{k.name}{#if end.stone}&nbsp;<i style="color:{gradeColor(end.stone.q)}">Roll {rollPct(end.stone.q)}</i>{/if}</b><em>{LOOP2.on ? keystoneRollText(game, k.id, true) : keystoneText(k.id)}</em></span></div>
+          <!-- Version 91: det rullede tal med hele intervallet. Et bedre fund viser tallet før og efter, og et ringere viser det, man beholdt. -->
+          {@const st = end.stone}
+          <div class="chase stone" class:dull={st && !st.best}>{#if kSrc}<img class="chase-ic" src={kSrc} alt="" />{:else}<Icon name="keystone" size={22} />{/if}<span>
+            {#if st}
+              <small>{!st.best ? 'Keystone · kept yours' : st.was !== undefined ? 'New best!' : 'Keystone found'}</small><b>{k.name}</b>
+              <em><RollStat line={stoneLine(game, k.id, st.best ? st.q : rollOf(game, k.id))} was={st.best && st.was !== undefined ? stoneLine(game, k.id, st.was).val : ''} /></em>
+              {#if !st.best}<em class="salv">This one rolled {stoneLine(game, k.id, st.q).val} and became Scrolls</em>{/if}
+            {:else}
+              <small>Keystone found</small><b>{k.name}</b><em>{keystoneText(k.id)}</em>
+            {/if}
+          </span></div>
         {/if}
         {#each end.relics as r (r.id)}
           {@const def = RELICS.find(x => x.id === r.id)!}
           {@const rSrc = hdIconUrl('relic-' + r.id)}
-          <div class="chase">{#if rSrc}<img class="chase-ic" src={rSrc} alt="" />{:else}<Icon name="relic" size={22} />{/if}<span>
+          <div class="chase" class:dull={r.q !== undefined && !r.best}>{#if rSrc}<img class="chase-ic" src={rSrc} alt="" />{:else}<Icon name="relic" size={22} />{/if}<span>
             {#if r.q !== undefined}
-              <small>{r.best ? 'Relic found' : 'Relic · kept the better roll'}</small><b>{def.name}&nbsp;<i style="color:{gradeColor(r.q)}">Roll {rollPct(r.q)}</i></b><em>{relicRollText(r.id, r.q)}</em>
+              <small>{!r.best ? 'Relic · kept yours' : r.was !== undefined ? 'New best!' : 'Relic found'}</small><b>{def.name}</b>
+              <em><RollStat line={relicLine(r.id, r.best ? r.q : rollOf(game, r.id))} was={r.best && r.was !== undefined ? relicLine(r.id, r.was).val : ''} /></em>
+              {#if !r.best}<em class="salv">This one rolled {relicLine(r.id, r.q).val} and became Scrolls</em>{/if}
             {:else}
               <small>{r.level === 1 ? 'Relic found' : 'Relic'}</small><b>{def.name} · Lv {r.level}/{def.max}</b><em>{relicText(r.id, r.level)}</em>
             {/if}
@@ -191,7 +204,10 @@
   .chase span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .chase small { font: 700 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; }
   .chase b { font: 700 15px var(--f-mono); color: var(--ink); }
-  .chase em { font-style: normal; font-size: 12px; color: var(--muted); text-wrap: pretty; }
+  .chase em { font-style: normal; font-size: 13px; color: var(--ink); text-wrap: pretty; }
+  .chase em.salv { font-size: 11px; color: var(--muted); }
+  /* Et fund, der ikke var bedre end det, man har: kortet er dæmpet, så et nyt fund og "New best!" er dem, der lyser. */
+  .chase.dull { border: 1px solid var(--rule); color: var(--muted); }
   dl { margin: 0; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
   .victory dl { border: 1.5px solid var(--hero); }
   dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 12px; border-top: 1px solid var(--rule); }

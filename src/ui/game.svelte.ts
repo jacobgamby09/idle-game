@@ -104,8 +104,9 @@ export const away = $state({ report: null as OfflineReport | null });
 // Kun på udviklingsserveren: en dør ind til tilstanden, så sjældne ting (fx et mount) kan prøves i browseren.
 // `__warden.giveCard('arcane', 3)` giver kopier af et kort, og `__warden.ui` er UI'ets tilstand (fx `ui.cards.tab`).
 // `__warden.conquer('cards')` erobrer en Atlas-node, og `__warden.stockPack('standard', 2)` lægger Booster Packs på lageret.
+// `__warden.emit({ t: 'delve', ... })` sender en hændelse til UI'et, så fx sejrskortet efter et run kan ses med et bestemt fund.
 // `away.report` kan sættes for at se oversigten "While you were away" uden at vente, og `__warden.preview()` viser den for en time på en kopi af spillet.
-if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (globalThis as Record<string, unknown>).__warden = { game, ui, mountTuning, chestTuning, chest: CHEST, rare: RARE, away, giveCard: (id: CardId, n = 1) => giveCard(game, id, n), conquer: (id: string) => conquer(game, id), stockPack: (p: PackId, n = 1) => stockPack(game, p, n), preview: () => { away.report = offlineProgress(cloneState(game), 3600); } };
+if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) (globalThis as Record<string, unknown>).__warden = { game, ui, mountTuning, chestTuning, chest: CHEST, rare: RARE, away, giveCard: (id: CardId, n = 1) => giveCard(game, id, n), conquer: (id: string) => conquer(game, id), stockPack: (p: PackId, n = 1) => stockPack(game, p, n), preview: () => { away.report = offlineProgress(cloneState(game), 3600); }, emit: (e: GameEvent) => emit(e) };
 
 export const SPEEDS = [1, 4, 16] as const;
 

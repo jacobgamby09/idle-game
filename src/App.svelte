@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ATLAS, abilitiesOf, type ZdId, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, packPrice, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
+  import { ATLAS, abilitiesOf, type ZdId, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, packPrice, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, gemFloor, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AtlasScreen from './ui/AtlasScreen.svelte';
@@ -42,7 +42,7 @@
   import { UNLOCKS, announce, announceEvent, unlocks } from './ui/unlocks.svelte';
   import ZonesScreen from './ui/ZonesScreen.svelte';
   import { SPEEDS, away, freshScreen, game, go, onEvent, onFrame, onJump, startLoop, toggleMenu, ui } from './ui/game.svelte';
-  import { bonusText, bountyGoto, cardStatText, itemName, masteryBonusText, masteryTierName, rollPct, trophyName, zoneLabel } from './ui/labels';
+  import { bonusText, bountyGoto, cardStatText, gemLine, itemName, lineText, masteryBonusText, masteryTierName, relicLine, stoneLine, trophyName, zoneLabel } from './ui/labels';
   import MasteryScreen from './ui/mastery/MasteryScreen.svelte';
   import TrophyScreen from './ui/mastery/TrophyScreen.svelte';
   import { pulse } from './ui/pulse';
@@ -267,7 +267,7 @@
     }
     if (e.t === 'vein' && e.gem && e.kept) {
       if (ui.screen !== 'forge') ui.fresh.forge = true;
-      toast(`<b>${gemDef(e.gem.id).name} T${e.gem.tier}</b> · Roll ${rollPct(e.gem.q)}`, 6000);
+      toast(`<b>${gemDef(e.gem.id).name} T${e.gem.tier}</b> · ${lineText(gemLine(e.gem, gemFloor(game)))}`, 6000);
     }
     if (e.t === 'mineBoss') {
       const b = mineBossDef(e.boss), name = game.heroes.find(x => x.id === e.hero)?.name ?? 'Your hero';
@@ -279,9 +279,9 @@
       // Core Loop 2.0: en Relic eller Keystone har et roll, og kun et fund, der er bedre end det, man har, er en besked værd.
       for (const r of e.relics) {
         if (r.q === undefined) toast(`<b>${RELICS.find(x => x.id === r.id)!.name} Lv ${r.level}</b> · ${d.name}`, 6000);
-        else if (r.best) toast(`<b>${RELICS.find(x => x.id === r.id)!.name}</b> · Roll ${rollPct(r.q)} · ${d.name}`, 6000);
+        else if (r.best) toast(`<b>${RELICS.find(x => x.id === r.id)!.name}</b> · ${lineText(relicLine(r.id, r.q))}`, 6000);
       }
-      if (e.keystone && (!e.stone || e.stone.best)) toast(`<b>Keystone found</b> · ${KEYSTONES.find(k => k.id === e.keystone)!.name}${e.stone ? ` · Roll ${rollPct(e.stone.q)}` : ''}`, 8000);
+      if (e.keystone && (!e.stone || e.stone.best)) toast(`<b>Keystone found</b> · ${KEYSTONES.find(k => k.id === e.keystone)!.name}${e.stone ? ` · ${stoneLine(game, e.keystone, e.stone.q).val} (${stoneLine(game, e.keystone, e.stone.q).range})` : ''}`, 8000);
       // Et nyt fund eller et bedre roll bor på Relics (version 90): feltet får NEW.
       if ((e.relics.some(r => r.q === undefined || r.best) || (e.keystone && (!e.stone || e.stone.best))) && ui.screen !== 'relics') ui.fresh.relics = true;
       if (!e.won) toast(`<b>${name}</b> fell in ${d.name} · Auto-Repeat stopped`, 6000);

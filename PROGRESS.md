@@ -5,10 +5,10 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet:** version 90 (5. dec. 2026): playtest-runde 2. Mining er Floors med kun ét låst Floor frem, The Forge har en effekt-linje og tre faste milepæle, Relics har fået sin egen skærm under Upgrades, og et fund står med "Roll 74%". Før den version 89 (5. dec. 2026): den første store playtest-runde. Atlas har DUNGEON- og BOSS-mærker, boss-figurer og rene ikoner, urørte noder viser deres level, al tekst taler om Atlas og Ring 1 til 4, abilities åbner gennem de fire Dungeons, og Ring 2 har en mur ved indgangen. Før den version 88 (5. dec. 2026): XP i en klar blå på heltens kort og i node-arket. Før den version 87 (5. dec. 2026): en tydelig XP-linje på heltens kort og XP-spændet pr. kamp i node-arket. Før den version 86 (5. dec. 2026): Atlas som en tredje knap i bundbaren (Overview, Atlas, Menu). Før den version 85 (5. dec. 2026): en UX- og klarheds-polish af Atlas efter den første iPhone-playtest: et kompakt node-ark, ægte Mob Level på hele kortet, korte forklaringer og tap-popovers, pillen med Atlas Bonuses, en gylden pil på noder, der er råd til, og en sikkerhedsline i rute-køen. Før den version 84 (4. dec. 2026): Atlas. World 1 er ét kort på 71 noder, der kan trækkes rundt og zoomes, Booster Packs dropper og ligger på et lager, og hver helt har en rute-kø på tre noder. Før den version 83 (Set Bonus og PASSIVE / IN DECK på kortet), 82 (kortenes samlede bonusser) og 81 (HP-tal og flyvende tal i banen).
-- **Online:** version 90 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
-- **Git:** seneste commit er "Version 90: playtest-runde 2" (5. dec. 2026), pushet til GitHub.
-- **På vej:** Jacob prøver version 89 og 90 på iPhone. Åbent: om 5 fald er det rigtige tal for sikkerhedslinen, om den også skal gælde en helt, man selv har sendt, og om levels op til 120 føles rigtige.
+- **Senest tilføjet:** version 91 (6. dec. 2026): fund som i et ARPG. Relics, Keystones og Gems står med det rullede tal og hele intervallet ("+5% Hero XP (3–10%)") i stedet for "Roll 74%" og en bjælke, og Dungeons har en Drop Table med "Owned: +5%". Før den version 90 (5. dec. 2026): playtest-runde 2. Mining er Floors med kun ét låst Floor frem, The Forge har en effekt-linje og tre faste milepæle, Relics har fået sin egen skærm under Upgrades, og et fund står med "Roll 74%". Før den version 89 (5. dec. 2026): den første store playtest-runde. Atlas har DUNGEON- og BOSS-mærker, boss-figurer og rene ikoner, urørte noder viser deres level, al tekst taler om Atlas og Ring 1 til 4, abilities åbner gennem de fire Dungeons, og Ring 2 har en mur ved indgangen. Før den version 88 (5. dec. 2026): XP i en klar blå på heltens kort og i node-arket. Før den version 87 (5. dec. 2026): en tydelig XP-linje på heltens kort og XP-spændet pr. kamp i node-arket. Før den version 86 (5. dec. 2026): Atlas som en tredje knap i bundbaren (Overview, Atlas, Menu). Før den version 85 (5. dec. 2026): en UX- og klarheds-polish af Atlas efter den første iPhone-playtest: et kompakt node-ark, ægte Mob Level på hele kortet, korte forklaringer og tap-popovers, pillen med Atlas Bonuses, en gylden pil på noder, der er råd til, og en sikkerhedsline i rute-køen. Før den version 84 (4. dec. 2026): Atlas. World 1 er ét kort på 71 noder, der kan trækkes rundt og zoomes, Booster Packs dropper og ligger på et lager, og hver helt har en rute-kø på tre noder. Før den version 83 (Set Bonus og PASSIVE / IN DECK på kortet), 82 (kortenes samlede bonusser) og 81 (HP-tal og flyvende tal i banen).
+- **Online:** version 91 på [artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk).
+- **Git:** seneste commit er "Version 91: fund som i et ARPG" (6. dec. 2026), pushet til GitHub.
+- **På vej:** Jacob prøver version 89 til 91 på iPhone. Åbent: om 5 fald er det rigtige tal for sikkerhedslinen, om den også skal gælde en helt, man selv har sendt, og om levels op til 120 føles rigtige.
 - **Tests:** 467 består (66 for Atlas, 41 for Cards & Booster Packs, 30 for Core Loop 2.0 og 32 for 20-mobs runs). `npm run check` er grøn.
 - **Gemmet:** version 19. Et gem fra version 18 regnes om, så det, det har åbnet, er erobret på kortet.
 
@@ -16,7 +16,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 - **Overview (hed Battle til version 73):** spillet starter på Slime Glade. Hver node er et run på ét liv: 10 møder på en lille node (mobben stiger 4 levels) og 20 på en Notable (9 levels), med mobbens ægte level over den i banen ("Lv 9 Wolf"), og kortet viser "Atlas · Mossy Brook", "6/10 · Best 8/10" og "+2 queued". Et clear giver fuldt liv og en Clear Bonus.
 - **Atlas (World 1):** ét kort på 71 noder (42 små, 14 Notables og 15 Landmarks) i fire bånd med Fog of War. Det første clear erobrer en node som et talent på trin 1, og Gold løfter det til 4/4. Landmarks åbner Cards, Mossy Burrow, The Deep Mine, Hero 2, Dungeons, slots og det næste bånd, og bosserne er portene mellem båndene. Hver helt kan have tre noder i kø og går selv videre. Slime Glade er erobret efter ca. 2,5 min, Meadow Brute falder efter ca. 46 min og The Warden efter ca. 19 timer i simulatoren.
-- **Dungeons:** Mossy Burrow (gratis, med pause) åbner Abilities. Sunken Crypt, Hollow Grove og Wyrm's Vault koster Keys, som dropper fra kills og clears. Relics og Keystones har et roll, og kun det bedste gemmes.
+- **Dungeons:** Mossy Burrow (gratis, med pause) åbner Abilities. Sunken Crypt, Hollow Grove og Wyrm's Vault koster Keys, som dropper fra kills og clears. Relics og Keystones har et roll, og kun det bedste gemmes. Hver Dungeon har en Drop Table med interval, drop-chance og "Owned: +5%".
 - **Mining og The Forge:** åbner med Landmark-noden The Deep Mine. En helt hakker på årer med kontoens Mining-tal, Ore køber opgraderinger og Forge Levels, og tre Mine Bosser står bag barrikader. En helt i minen kan sendes direkte til en node eller et Landmark.
 - **Heroes:** to helte (Hero 2 er sin egen Landmark-node), level uden loft, seks skills fra start, og Total Hero Levels som bonus til hele kontoen.
 - **Gear:** fire slots som spor med merge, fælles for alle helte. Loftet er T5, til The Forge løfter det.
@@ -26,6 +26,14 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 - **Lagt på hylden:** The Spire, Bounties, Gold-shoppen og skærmen Zones. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
 
 ## Log
+
+### 6. dec. 2026
+- **Version 91: fund som i et ARPG** (Jacobs ønske: væk fra "Roll XX% ?" og roll-bjælken). Kun visningen, så reglerne, balancen og gemmet er urørt.
+  - **Formatet:** det rullede tal og hele intervallet i en dæmpet parentes: "+5% Hero XP (3–10%)", og i en sætning "... with 36% (25–45%) of the attack bar filled." Tallet har kvalitetens farve, og toppen af intervallet får et gyldent MAX.
+  - **Relics, The Forge og beskederne** bruger formatet. "Roll 74%", "?"-pillen og bjælken er væk overalt.
+  - **Dungeons:** "Collection" er en Drop Table med ikon, navn, interval og drop-chance, og "Owned: +5%" på det, man har.
+  - **Dungeon Cleared:** "Relic found", "New best!" med tallet før og efter ("36% → 44%"), og "Relic · kept yours" for et ringere fund.
+  - Wikiens artikler Dungeons og The Forge følger med.
 
 ### 5. dec. 2026
 - **Version 90: playtest-runde 2** (Jacobs fire punkter: Mining Floors, Forge-klarhed, Relics-skærm og Roll Quality). Kun skærme og wiki, så balancen og gemmet er urørt.

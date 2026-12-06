@@ -1,7 +1,7 @@
 // Små hjælpere til tekst i UI'et.
 import { ATLAS, RUNS, abilityGate, abilityOpen, abilityPrice, bossDef, foeLook, isBossId, keystoneDef, relicDef, zdDef, type KeystoneId, type RelicId,
   ABILITIES, ABILITY, BOSSES, BURROW, LOOP2, MINE, bashStun, executeDmg, flurryDmg, lustDmg, plunderDrops, plunderGold, powerMult, rushWalk, skinArmor, windHeal, unlockFloor, zoneDef, zoneOpen, type AbilityId,
-  gemDef, gemValue, rollGrade, rollValue, stoneValue, type Gem, type GemId, type MineUpDef,
+  gemDef, gemValue, rollGrade, rollOf, rollValue, stoneValue, type Gem, type GemId, type MineUpDef,
   BOUNTY, BOUNTY_CHAIN, CHEST, CRIT, ENRAGE, MOUNT_CHANCE, OFFLINE_CAP, RARE, SLOTS, STAR, TEMPO, TIER_NAMES, WALK_HEAL, ZONES, bountyDone, chestHero, fmt, gearStat, mobDef, shardValue,
   lureChance, mountChance, parseItem, perkDef, perkEffect, rareUnlocked, shopEffect, skillDef,
   RARITIES, SHARDS, type FloorReward,
@@ -299,19 +299,21 @@ export const clock = (seconds: number): string => {
 
 // ---------- Zone Dungeons: Relics og Keystones ----------
 const pc = (v: number): string => `${Math.round(v * 100)}%`;
-const RELIC_TEXT: Record<RelicId, (v: number) => string> = {
-  charm: v => `+${pc(v)} Hero XP`,
-  bone: v => `+${pc(v)} Damage against Armor`,
-  signet: v => (RUNS.on ? `+${pc(v)} Keys from ${RUNS.len}/${RUNS.len} clears` : `+${pc(v)} Keys from Elites`),
-  fang: v => (RUNS.on ? `${pc(v)} chance a kill counts twice for trophies` : `${pc(v)} chance a kill counts twice`),
-  dew: v => (RUNS.on ? `+${pc(v)} healing between fights` : `Chests arrive ${pc(v)} faster`),
-  cloak: v => `Abilities recharge ${pc(v)} faster`,
-  keyring: v => `${pc(v)} chance a run keeps its Key`,
+/** En Relics tekst som skabelon: {v} er tallet. Skabelonen deles af den rullede tekst, intervallet og det farvede tal (RollStat). */
+const RELIC_TPL: Record<RelicId, () => string> = {
+  charm: () => '+{v} Hero XP',
+  bone: () => '+{v} Damage against Armor',
+  signet: () => (RUNS.on ? `+{v} Keys from ${RUNS.len}/${RUNS.len} clears` : '+{v} Keys from Elites'),
+  fang: () => (RUNS.on ? '{v} chance a kill counts twice for trophies' : '{v} chance a kill counts twice'),
+  dew: () => (RUNS.on ? '+{v} healing between fights' : 'Chests arrive {v} faster'),
+  cloak: () => 'Abilities recharge {v} faster',
+  keyring: () => '{v} chance a run keeps its Key',
 };
+const relicFill = (id: RelicId, v: number): string => RELIC_TPL[id]().replace('{v}', pc(v));
 /** Hvad en Relic giver på et level (mindst 1, så en Relic, der ikke er fundet, viser sit første level). */
 export function relicText(id: RelicId, level: number): string {
   const d = relicDef(id);
-  return RELIC_TEXT[id](d.base + d.step * (Math.max(1, Math.min(level, d.max)) - 1));
+  return relicFill(id, d.base + d.step * (Math.max(1, Math.min(level, d.max)) - 1));
 }
 /** Hvad en Keystone gør. Tallene læses fra kernen. */
 export function keystoneText(id: KeystoneId): string {
@@ -326,39 +328,68 @@ export const RELIC_ICON = 'relic' as const;
 /** Perfektionens farve for en kvalitet (0 til 1): grå, blå, lilla og guld (LOOP2.grades). */
 export const GRADE_COLOR = ['var(--t1)', 'var(--t2)', 'var(--t5)', 'var(--gold)'] as const;
 export const gradeColor = (q: number): string => GRADE_COLOR[rollGrade(q)]!;
-/** Tap-forklaringen på et roll (version 90, Jacobs tekst): "Roll 74%" er fundets kvalitet, ikke en XP- eller level-bjælke. */
-export const ROLL_HINT = 'Stat quality of this drop. Finding a higher roll replaces it automatically.';
 /** Tap-forklaringerne på The Forge: loftet for merge (Jacobs tekst) og Forge-bonussen. */
 export const MERGE_CAP_HINT = 'Highest gear tier you can combine up to in this slot';
 export const FORGE_HINT = 'Forge lifts every item in this slot, on all tiers and for all heroes. Each Forge level adds to what the slot\'s gear gives.';
 /** En kvalitet som procent: "78%". */
 export const rollPct = (q: number): string => `${Math.round(Math.max(0, Math.min(1, q)) * 100)}%`;
-/** Hvad en Relic giver ved en kvalitet i sin Roll Range, og hele rangen ("3% to 10%"). */
-export const relicRollText = (id: RelicId, q: number): string => RELIC_TEXT[id](rollValue(relicDef(id).range, q));
-export const relicRange = (id: RelicId): string => { const r = relicDef(id).range; return `${pc(r[0])} to ${pc(r[1])}`; };
-/** En Relic, der ikke er fundet: hvad den kan give, med hele sin range ("+3% to 10% Damage against Armor"). */
-export const relicRangeText = (id: RelicId): string => { const r = relicDef(id).range; return RELIC_TEXT[id](r[0]).replace(pc(r[0]), relicRange(id)); };
-/** Hvad en Keystone gør med sit nuværende roll (eller toppen af sin range, når den ikke er fundet). */
-export function keystoneRollText(s: GameState, id: KeystoneId, found: boolean): string {
-  // En Keystone, der ikke er fundet, står med hele sin range.
-  const k = keystoneDef(id), v = found ? pc(stoneValue(s, id)) : `${pc(k.range[0])} to ${pc(k.range[1])}`;
-  if (id === 'momentum') return `A kill starts the next fight with ${v} of the attack bar filled.`;
-  if (id === 'echo') return `+${v} Damage against enemies below ${pc(k.below ?? 0)} Health. Damage left over from a kill hits the next enemy.`;
-  return `Every hit your hero takes throws ${v} of its Armor back at the enemy.`;
+// Version 91 (Jacobs valg 6. dec. 2026): et fund vises som i et ARPG, med det rullede tal og hele intervallet i en dæmpet parentes:
+// "+5% Hero XP (3–10%)", og i en sætning lige efter tallet: "... with 34% (25–45%) of the attack bar filled." "Roll 74%" og roll-bjælken er væk.
+/** En linje med et rullet tal, delt op, så tallet kan farves efter sin kvalitet (RollStat.svelte). */
+export interface RollLine {
+  /** Teksten før og efter tallet. Et fortegn hører til tallet ("+5%"). */
+  pre: string; val: string; post: string;
+  /** Hele intervallet, "3–10%". */
+  range: string;
+  /** En hel sætning: intervallet står lige efter tallet og ikke til sidst. */
+  inline: boolean;
+  /** Kvaliteten (0 til 1), som farver tallet. */
+  q: number;
 }
-export const keystoneRange = (id: KeystoneId): string => { const r = keystoneDef(id).range; return `${pc(r[0])} to ${pc(r[1])}`; };
-const one = (v: number): string => `${+(v * 100).toFixed(1)}%`;
-const GEM_TEXT: Record<GemId, (v: number) => string> = {
-  ruby: v => `+${one(v)} Crit damage`,
-  topaz: v => `+${one(v)} Crit chance`,
-  emerald: v => `${one(v)} Leech`,
-  sapphire: v => `+${one(v)} Ability power`,
-  amethyst: v => `+${one(v)} Gold`,
+/** Et interval med ét procenttegn: "3–10%". */
+const span = (r: readonly [number, number], dec = 0): string => `${+(r[0] * 100).toFixed(dec)}–${+(r[1] * 100).toFixed(dec)}%`;
+function split(tpl: string, val: string, range: string, q: number): RollLine {
+  const i = tpl.indexOf('{v}');
+  let pre = tpl.slice(0, i);
+  const post = tpl.slice(i + 3), sign = pre.endsWith('+');
+  if (sign) pre = pre.slice(0, -1);
+  return { pre, val: (sign ? '+' : '') + val, post, range, inline: post.trimEnd().endsWith('.'), q };
+}
+/** Linjen som ren tekst: "+5% Hero XP (3–10%)". Uden `range` kun "+5% Hero XP". */
+export const lineText = (l: RollLine, range = true): string =>
+  (!range ? `${l.pre}${l.val}${l.post}` : l.inline ? `${l.pre}${l.val} (${l.range})${l.post}` : `${l.pre}${l.val}${l.post} (${l.range})`);
+/** Om et roll står på toppen af sit interval (mærket MAX). */
+export const rollMax = (q: number): boolean => Math.round(q * 100) >= 100;
+/** Hvad en Relic giver ved en kvalitet i sin Roll Range, og hele rangen ("3–10%"). */
+export const relicRollText = (id: RelicId, q: number): string => relicFill(id, rollValue(relicDef(id).range, q));
+export const relicRange = (id: RelicId): string => span(relicDef(id).range);
+export const relicLine = (id: RelicId, q: number): RollLine => split(RELIC_TPL[id](), pc(rollValue(relicDef(id).range, q)), relicRange(id), q);
+/** En Relics interval som i en Drop Table: "+3–10% Hero XP". */
+export const relicRangeText = (id: RelicId): string => RELIC_TPL[id]().replace('{v}', relicRange(id));
+const stoneTpl = (id: KeystoneId): string => {
+  const k = keystoneDef(id);
+  if (id === 'momentum') return 'A kill starts the next fight with {v} of the attack bar filled.';
+  if (id === 'echo') return `+{v} Damage against enemies below ${pc(k.below ?? 0)} Health. Damage left over from a kill hits the next enemy.`;
+  return 'Every hit your hero takes throws {v} of its Armor back at the enemy.';
 };
+export const keystoneRange = (id: KeystoneId): string => span(keystoneDef(id).range);
+/** En Keystones linje ved en kvalitet (uden `q`: det roll, kontoen har). */
+export const stoneLine = (s: GameState, id: KeystoneId, q: number = rollOf(s, id)): RollLine => split(stoneTpl(id), pc(rollValue(keystoneDef(id).range, q)), keystoneRange(id), q);
+/** Hvad en Keystone gør med sit nuværende roll (eller hele sit interval, når den ikke er fundet). */
+export const keystoneRollText = (s: GameState, id: KeystoneId, found: boolean): string =>
+  stoneTpl(id).replace('{v}', found ? pc(stoneValue(s, id)) : keystoneRange(id));
+const one = (v: number): string => `${+(v * 100).toFixed(1)}%`;
+const GEM_TPL: Record<GemId, string> = {
+  ruby: '+{v} Crit damage', topaz: '+{v} Crit chance', emerald: '{v} Leech', sapphire: '+{v} Ability power', amethyst: '+{v} Gold',
+};
+const gemTier = (id: GemId, tier: number): [number, number] => { const d = gemDef(id); return d.tiers[Math.min(d.tiers.length, Math.max(1, tier)) - 1]!; };
 /** Hvad en Gem giver, fx "+7.2% Crit damage". `floor` er gulvet fra Gem Polish. */
-export const gemText = (g: Gem, floor = 0): string => GEM_TEXT[g.id](gemValue(g, floor));
-/** Hvad en slags Gem kan give på en tier, som en range. */
-export const gemRange = (id: GemId, tier: number): string => { const r = gemDef(id).tiers[tier - 1]!; return `${one(r[0])} to ${one(r[1])}`; };
+export const gemText = (g: Gem, floor = 0): string => GEM_TPL[g.id].replace('{v}', one(gemValue(g, floor)));
+/** Hvad en slags Gem kan give på en tier, som et interval ("4–10%"). */
+export const gemRange = (id: GemId, tier: number): string => span(gemTier(id, tier), 1);
+export const gemLine = (g: Gem, floor = 0): RollLine => split(GEM_TPL[g.id], one(gemValue(g, floor)), gemRange(g.id, g.tier), Math.max(g.q, floor));
+/** En slags Gem, der ikke er fundet: "+4–10% Crit damage". */
+export const gemRangeText = (id: GemId, tier: number): string => GEM_TPL[id].replace('{v}', gemRange(id, tier));
 export const ORE_COLOR = ['#d08a52', '#aab7c8', '#8f7bea'] as const;
 /** Hvad en Mining-opgradering gør, og hvad den giver på et level. */
 export const MINE_UP_DESC: Record<MineUpDef['stat'], string> = {

@@ -23,7 +23,7 @@ import {
   CARDS, CARD_LIST, CARD_RARITIES, CARD_SETS, cardEffects, cardLevel, cardNeed, cardOwned, cardsUnlocked, scavengerChance, setOpen, vanguardShield, walkTime,
 } from '../../core/index';
 import type { IconName } from '../Icon.svelte';
-import { ABILITY_DESC, MINE_UP_DESC, cardStatText, trophyName, abilitySource, abilityText, gemRange, keystoneRange, keystoneRollText, keystoneText, masteryBonusText, relicRange, relicRollText, relicText, rollPct, shardSource, slotDef } from '../labels';
+import { ABILITY_DESC, MINE_UP_DESC, cardStatText, trophyName, abilitySource, abilityText, gemRange, keystoneRollText, keystoneText, lineText, masteryBonusText, relicLine, relicRangeText, relicText, shardSource, slotDef, stoneLine } from '../labels';
 import type { Screen } from '../screens';
 
 /** En blok i en artikel: et afsnit, en lille tabel (med valgfri overskrift) eller en punktliste. */
@@ -636,13 +636,13 @@ export const ARTICLES: readonly Article[] = [
         ...open.map((d): Block => ({ head: d.name, rows: [
           ...d.relics.map((id): [string, string] => {
             const r = RELICS.find(x => x.id === id)!;
-            return [`${r.name} · ${pct(r.chance)}`, `${relicRollText(id, 1)} at best (${relicRange(id)})${found(id) ? `. Yours rolled ${rollPct(rollOf(g, id))}` : ''}`];
+            return [`${r.name} · ${pct(r.chance)}`, found(id) ? `Yours: ${lineText(relicLine(id, rollOf(g, id)))}` : relicRangeText(id)];
           }),
-          ...KEYSTONES.filter(k => k.id === d.keystone).map((k): [string, string] => [`${k.name} · ${pct(k.chance)}`, `Keystone (${keystoneRange(k.id)}). ${keystoneRollText(g, k.id, found(k.id))}${found(k.id) ? ` Yours rolled ${rollPct(rollOf(g, k.id))}.` : ''}`]),
+          ...KEYSTONES.filter(k => k.id === d.keystone).map((k): [string, string] => [`${k.name} · ${pct(k.chance)}`, `Keystone. ${found(k.id) ? lineText(stoneLine(g, k.id)) : keystoneRollText(g, k.id, false)}`]),
         ] })),
-        { p: `Relics and Keystones have a **roll**, shown as "Roll 20%": the stat quality of that drop, not XP or a level. Every find lands somewhere in its range, and high rolls are rare. **Only your best find is kept**, so a higher roll replaces the old one by itself. A find that is not better turns into ${LOOP2.salvage.relic} Scrolls (${LOOP2.salvage.keystone} for a Keystone), so both can be found again and again.` },
-        { p: `The colour shows how good a roll is: grey below ${pct(LOOP2.grades[0]!)}, blue from ${pct(LOOP2.grades[0]!)}, purple from ${pct(LOOP2.grades[1]!)} and gold from ${pct(LOOP2.grades[2]!)}.${CARDS.on ? (cardOwned(g, 'polish') ? ' The Relic Polish card sets a floor under every roll, also the ones you already have.' : '') : shopSectionOpen(g, 'dungeons') ? ' Relic Polish in the Shop sets a floor under every roll, also the ones you already have.' : ''}` },
-        { p: 'A **Relic** works for all heroes, all the time. The **Relics** screen (Menu, Upgrades) gathers them all: what your collection gives in total, every Relic with its roll and the Dungeon it drops in, and Relics you have not found yet from the Dungeons you have opened.' },
+        { p: `Relics and Keystones are **rolled**: every find lands somewhere in its range, and high rolls are rare. A find shows its number with the whole range after it, like "+5% Hero XP (3–10%)", and the Drop Table of a Dungeon shows the range of each drop, its chance per run and "Owned +5%" on the ones you have. **Only your best find is kept**, so a higher roll replaces the old one by itself. A find that is not better turns into ${LOOP2.salvage.relic} Scrolls (${LOOP2.salvage.keystone} for a Keystone), so both can be found again and again.` },
+        { p: `The colour of the number shows how far up its range it landed: grey in the lower part, blue from ${pct(LOOP2.grades[0]!)} of the way, purple from ${pct(LOOP2.grades[1]!)} and gold from ${pct(LOOP2.grades[2]!)}. A number at the very top of its range is marked MAX.${CARDS.on ? (cardOwned(g, 'polish') ? ' The Relic Polish card sets a floor under every roll, also the ones you already have.' : '') : shopSectionOpen(g, 'dungeons') ? ' Relic Polish in the Shop sets a floor under every roll, also the ones you already have.' : ''}` },
+        { p: 'A **Relic** works for all heroes, all the time. The **Relics** screen (Menu, Upgrades) gathers them all: what your collection gives in total, every Relic with its number, its range and the Dungeon it drops in, and Relics you have not found yet from the Dungeons you have opened.' },
         when(keyed, { p: `A **Keystone** changes a rule of the fight. Each hero has **one Keystone slot**${keystoneSlot(g) ? '' : ', which appears when the first Keystone is found'}, and a Keystone sits with one hero at a time. Equip or swap it on the Relics screen while the hero is farming.` }),
         when(keyed, { p: ATLAS.on
           ? `The Dungeons screen keeps a **collection** for each Dungeon. With every unique drop of a Dungeon found, ${pct(ZD.collection)} more Keys drop in that Dungeon's ring of the Atlas.`
@@ -701,10 +701,10 @@ export const ARTICLES: readonly Article[] = [
         ['What it costs', `The first ${FORGE.bands[0]} levels cost ${DEPTHS[0]!.name} from Floor 1 of the mine. Later levels cost the Ore of deeper Floors, and every level costs Gold on top`],
       ] },
       { p: `The three milestones (level ${FORGE.socket}, ${FORGE.caps.filter(c => c[0] > 0).map(c => c[0]).join(' and ')}) always stand under the ten notches of a slot, locked or open. **Merge cap** is the highest gear tier you can combine up to in that slot. Tap the bonus line or Merge cap on the screen for a reminder.` },
-      { p: 'A vein can hold a **Gem**, and a Crystal Geode always does. A Gem has a tier from the Floor it was found on and a **roll** in its range, shown as "Roll 74%": the stat quality of that drop. Only the best Gem of each kind is kept, so a higher roll replaces the old one by itself, and a find that is not better turns into Ore.' },
+      { p: 'A vein can hold a **Gem**, and a Crystal Geode always does. A Gem has a tier from the Floor it was found on and a **roll** in its range, shown as its number with the range after it: "+7.2% Crit damage (4–10%)". Only the best Gem of each kind is kept, so a higher roll replaces the old one by itself, and a find that is not better turns into Ore.' },
       { head: 'Gems', rows: GEMS.map((x): [string, string] => [x.name, `${x.desc}: ${x.tiers.slice(0, Math.max(1, g.mine.depth)).map((_, i) => `T${i + 1} ${gemRange(x.id, i + 1)}`).join(', ')}`]) },
       { p: 'A Gem only works while it sits in an open Socket, and a kind of Gem can only sit in one Socket at a time. Sockets can be changed freely.' },
-      { p: `The colour shows how good a roll is: grey below ${pct(LOOP2.grades[0]!)}, blue from ${pct(LOOP2.grades[0]!)}, purple from ${pct(LOOP2.grades[1]!)} and gold from ${pct(LOOP2.grades[2]!)}.` },
+      { p: `The colour of the number shows how far up its range it landed: grey in the lower part, blue from ${pct(LOOP2.grades[0]!)} of the way, purple from ${pct(LOOP2.grades[1]!)} and gold from ${pct(LOOP2.grades[2]!)}. A number at the very top of its range is marked MAX.` },
     ),
   },
   {

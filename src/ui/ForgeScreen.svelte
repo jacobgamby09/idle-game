@@ -4,8 +4,9 @@
   // et tryk folder de fundne Gems ud. Nederst står de fem slags Gems med deres roll og perfektionens farve (grå, blå, lilla, guld).
   // Skærmen har ingen løbende forklaringer: reglerne står i wikien.
   // Version 90 (Jacobs ønsker efter playtest-runde 2): effekt-linjen siger, at Forge løfter alt gear i slottet ("All Weapons: +8% → +12% Damage"),
-  // de tre milepæle står altid under de ti hak med låst eller åben status, Forge-bonussen og Merge cap har en tap-forklaring, og en Gems kvalitet
-  // står som "Roll 74%" (RollTag). Ore-oversigten viser kun Ore fra åbne Floors, og et level, der koster Ore fra et låst Floor, viser kun "Floor 2".
+  // de tre milepæle står altid under de ti hak med låst eller åben status, og Forge-bonussen og Merge cap har en tap-forklaring.
+  // Version 91: en Gem står med sit rullede tal og hele intervallet ("+7.2% Crit damage (4–10%)", tallet i kvalitetens farve): ingen bjælke og
+  // ingen "Roll 74%". Ore-oversigten viser kun Ore fra åbne Floors, og et level, der koster Ore fra et låst Floor, viser kun "Floor 2".
   import {
     FORGE, GEMS, ORES, canForge, fmt, forge, forgeCost, forgeLevel, forgeMult, gemFloor, mergeCap, openSlots, socketGem, socketOpen,
     type GemId, type SlotId,
@@ -14,9 +15,9 @@
   import { showHint } from './hint.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { hdGemUrl, veinLook } from './art/hd';
-  import { FORGE_HINT, MERGE_CAP_HINT, ORE_COLOR, gemRange, gemText, gradeColor, tierClass } from './labels';
+  import { FORGE_HINT, MERGE_CAP_HINT, ORE_COLOR, gemLine, gemRangeText, tierClass } from './labels';
   import { pulse } from './pulse';
-  import RollTag from './RollTag.svelte';
+  import RollStat from './RollStat.svelte';
   import SpriteIcon from './SpriteIcon.svelte';
 
   const SLOT_ICON: Record<SlotId, IconName> = { weapon: 'sword', armor: 'chest', amulet: 'amulet', shield: 'shield' };
@@ -111,8 +112,8 @@
         <button type="button" class="sock" aria-expanded={picking === sl.id} aria-label="{sl.name} Gem Socket. Change it" onclick={() => (picking = picking === sl.id ? null : sl.id)}>
           <small>Socket</small>
           {#if gem}
-            <span class="gm"><img class="gi" src={hdGemUrl(gem.id)} alt="" /><b>{GEMS.find(g => g.id === gem.id)!.name} T{gem.tier}</b><RollTag q={Math.max(gem.q, floor)} plain /></span>
-            <span class="gv">{gemText(gem, floor)}</span>
+            <span class="gm"><img class="gi" src={hdGemUrl(gem.id)} alt="" /><b>{GEMS.find(g => g.id === gem.id)!.name} T{gem.tier}</b></span>
+            <span class="gv"><RollStat line={gemLine(gem, floor)} /></span>
           {:else}
             <span class="gm none">Empty</span>
           {/if}
@@ -126,7 +127,7 @@
               {@const on = at === sl.id}
               <li>
                 <img class="gi" src={hdGemUrl(g.id)} alt="" />
-                <span class="what"><b>{g.name} T{have.tier}<RollTag q={Math.max(have.q, floor)} />{#if at && !on}<i>{slots.find(x => x.id === at)!.name}</i>{/if}</b><span>{gemText(have, floor)}</span></span>
+                <span class="what"><b>{g.name} T{have.tier}{#if at && !on}<i>{slots.find(x => x.id === at)!.name}</i>{/if}</b><span><RollStat line={gemLine(have, floor)} /></span></span>
                 <button type="button" class="btn sm" class:primary={!on} onclick={() => setGem(sl.id, on ? null : g.id)}>{on ? 'Remove' : 'Socket'}</button>
               </li>
             {:else}
@@ -149,13 +150,8 @@
         <img class="gi" src={hdGemUrl(g.id)} alt="" />
         <span class="what">
           <b>{g.name}{#if have}&nbsp;T{have.tier}{/if}{#if at}<i>{slots.find(x => x.id === at)!.name}</i>{/if}</b>
-          <span>{have ? gemText(have, floor) : `${g.desc} · ${gemRange(g.id, 1)}`}</span>
-          {#if have}
-            {@const q = Math.max(have.q, floor)}
-            <span class="bar" style="--g:{gradeColor(q)}"><i style="width:{q * 100}%"></i></span>
-          {/if}
+          <span>{#if have}<RollStat line={gemLine(have, floor)} />{:else}{gemRangeText(g.id, 1)}{/if}</span>
         </span>
-        {#if have}<RollTag q={Math.max(have.q, floor)} />{/if}
       </li>
     {/each}
   </ul>
@@ -211,7 +207,7 @@
   .sock small { grid-row: span 2; align-self: center; }
   .gm { display: inline-flex; align-items: center; gap: 7px; font: 700 12px var(--f-mono); min-width: 0; }
   .gm.none { color: var(--muted); font-weight: 600; }
-  .gv { grid-column: 2; font: 600 11px var(--f-mono); color: var(--hero); }
+  .gv { grid-column: 2; font: 600 12px var(--f-ui); color: var(--ink); }
   .sock svg { grid-column: 3; grid-row: 1 / span 2; color: var(--muted); }
   .gi { width: 24px; height: 24px; object-fit: contain; image-rendering: pixelated; flex: none; }
 
@@ -219,16 +215,15 @@
   .sec h2 { margin: 0; }
   .found { font: 700 11px var(--f-mono); color: var(--muted); }
   .gems { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-  .gems li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--rule); }
+  .gems li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--rule); }
   .gems li:last-child { border-bottom: 0; }
   .gems.pickl { border-top: 1px dashed var(--rule); }
-  .gems.pickl li { padding: 8px 0; }
+  .gems.pickl li { padding: 8px 0; grid-template-columns: auto minmax(0, 1fr) auto; }
   .what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .what b { font: 700 12px var(--f-mono); display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
   .what b i { font: 600 9px var(--f-mono); font-style: normal; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--rule); border-radius: 5px; padding: 0 5px; }
-  .what > span { font-size: 12px; color: var(--muted); }
-  .bar { display: block; height: 4px; border-radius: 2px; background: var(--rule); overflow: hidden; margin-top: 2px; }
-  .bar i { display: block; height: 100%; background: var(--g); }
+  .what > span { font-size: 13px; color: var(--ink); }
+  .missing .what > span { font-size: 12px; color: var(--muted); }
   .missing .gi { filter: brightness(0) invert(.45); opacity: .7; }
   .missing .what b { color: var(--muted); }
   .nogem { grid-template-columns: 1fr !important; font-size: 12px; color: var(--muted); }

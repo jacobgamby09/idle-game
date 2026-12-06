@@ -23,7 +23,7 @@ import { bossDamageMult, doubleDropChance } from './perks';
 import { gainMount, isMountEnemy, mountChance, mountDef, mountEnemyId, mountFor, mountsUnlocked, wardenMount } from './mount';
 import { rand, randRange } from './rng';
 import { mineBossLose, mineBossWin, mineSpawn, mineWalk, openMine, tickVein } from './mining';
-import { boneMult, cooldownSpeed, keepRoll, relicValue, rollQuality, stoneValue, zdCollected, zdOpenFor, zdUniques } from './relics';
+import { boneMult, cooldownSpeed, keepRoll, relicValue, rollOf, rollQuality, stoneValue, zdCollected, zdOpenFor, zdUniques } from './relics';
 import { clearSpoils, dungeonGreed, goldMult, keyMult, masteryTempo, rareChance, respawnTime, runStart, scavengerChance, studyMult, vanguardShield, walkHeal, walkTime } from './shop';
 import { itemKey, type Fight, type Gem, type GameState, type Hero, type ItemKey } from './state';
 
@@ -92,7 +92,7 @@ export type GameEvent =
   | { t: 'key'; hero: string }
   /** Et run i en Zone Dungeon er slut. `won` er sat ved sejr: så står lootet her (Relics, der blev fundet, med deres nye level, og en Keystone). */
   /** Core Loop 2.0: en Relic og en Keystone har et roll (`q`, kvaliteten 0 til 1), og `best` er sat, når fundet er det første eller bedre end det, man havde. */
-  | { t: 'delve'; hero: string; id: ZdId; room: number; won?: true; gold: number; scrolls: number; gear?: ItemKey; shard?: ShardId; relics: { id: RelicId; level: number; q?: number; best?: boolean }[]; keystone?: KeystoneId; stone?: { q: number; best: boolean }; free?: true }
+  | { t: 'delve'; hero: string; id: ZdId; room: number; won?: true; gold: number; scrolls: number; gear?: ItemKey; shard?: ShardId; relics: { id: RelicId; level: number; q?: number; best?: boolean; was?: number }[]; keystone?: KeystoneId; stone?: { q: number; best: boolean; was?: number }; free?: true }
   /** En åre i minen er flækket (se mining.ts). `kept` er, om en Gem var bedre end den, man havde (ellers blev den til Ore). */
   | { t: 'vein'; hero: string; depth: number; kind: VeinKind; ore: number; gem?: Gem; kept?: boolean; double?: boolean }
   /** Et forsøg mod en Mine Boss er slut. Ved et tab er `wall` de årer, der stod tilbage i barrikaden, og `left` andelen af bossens liv. */
@@ -977,10 +977,11 @@ function delveWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
     if (r.dungeon !== id || !(rand(s) < r.chance)) continue;
     if (LOOP2.on) {
       // Roll Range med Auto-Keep Best: et fund, der ikke er bedre end det, man har, bliver til Scrolls.
-      const had = (z.relics[r.id] ?? 0) > 0, q = rollQuality(s), best = keepRoll(s, r.id, q, had);
+      // `was` er det roll, man havde før fundet (til "+5% → +8%" på skærmen). Det ændrer intet i reglerne.
+      const had = (z.relics[r.id] ?? 0) > 0, was = had ? rollOf(s, r.id) : undefined, q = rollQuality(s), best = keepRoll(s, r.id, q, had);
       z.relics[r.id] = 1;
       if (!best) done.scrolls += gainScrolls(s, LOOP2.salvage.relic, 'dungeon');
-      done.relics.push({ id: r.id, level: 1, q, best });
+      done.relics.push({ id: r.id, level: 1, q, best, ...(was !== undefined ? { was } : {}) });
       continue;
     }
     if ((z.relics[r.id] ?? 0) < r.max) z.relics[r.id] = (z.relics[r.id] ?? 0) + 1;
@@ -993,8 +994,8 @@ function delveWin(s: GameState, h: Hero, ev?: GameEvent[]): void {
     const had = z.keystones[k.id];
     if (k.dungeon !== id || (had && !LOOP2.on) || !(rand(s) < k.chance)) continue;
     if (LOOP2.on) {
-      const q = rollQuality(s), best = keepRoll(s, k.id, q, had);
-      done.stone = { q, best };
+      const was = had ? rollOf(s, k.id) : undefined, q = rollQuality(s), best = keepRoll(s, k.id, q, had);
+      done.stone = { q, best, ...(was !== undefined ? { was } : {}) };
       if (!best) done.scrolls += gainScrolls(s, LOOP2.salvage.keystone, 'dungeon');
     }
     z.keystones[k.id] = true;
