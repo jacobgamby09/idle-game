@@ -2,13 +2,15 @@
   // Nodens ark på Atlas (ui.atlasNode), strammet op i version 85, så det fylder mindst muligt:
   //  - hovedet på én linje: nodens ikon, navn, et diskret mærke for Notable og Landmark, og et lille kryds
   //  - kamp-rækken: fjendens figur, navn, dens ægte Mob Level, runnets længde og dens egenskaber (et tryk forklarer en egenskab), og til højre Best eller clears
-  //  - loot-linjen: gearet, en Notables Clear Bonus og chancen for en Booster Pack
+  //  - loot-linjen: gearet, XP pr. kamp, og på en Notable chancen for en Key og en Booster Pack pr. clear
+  // Version 92: de fire slags noder vises hver på sin måde. En lille node er ét mob på ét level ("Lv 11"), "1 kill to conquer" eller "✓ N kills",
+  // gearet med sin dropchance ("Sword T1 · 12%") og "XP 14 / kill". En Notable er en gauntlet ("15 fights", "Best 6/15") med Keys og Packs.
   //  - talent-boksen: trinnet, det, noden giver (og det næste trin), én linje om, hvad det gør, og den gyldne Upgrade-knap
   //  - handlingerne nederst: en række pr. helt med Send (helten går derhen nu, og dens kø ryddes) og Queue (noden lægges sidst i heltens rute-kø, eller tages ud igen)
   // En Landmark-node har Challenge i stedet, og når den er erobret, en genvej til det, den åbnede. En node i tågen viser ingenting om sig selv, men kan lægges i kø.
   import {
-    ATLAS, RUNS, abilitiesOf, atlasBossId, atlasNode, bossDef, bossLevel, canChallenge, canQueue, canUpgradeNode, cardsUnlocked, challenge, fmt, killXp, mobDef, mobLevels, nodeCost, nodeMax, nodeRank,
-    nodeState, nodeTalent, packChance, queueNode, runLen, runLevel, setTarget, unqueueNode, upgradeNode, zdDef, type BossDef, type CardStat, type Hero,
+    ATLAS, RUNS, abilitiesOf, atlasBossId, atlasNode, bossDef, bossLevel, canChallenge, canQueue, canUpgradeNode, cardsUnlocked, challenge, clearKeyChance, fmt, heroStats, killXp, mobDef, mobLevels, nodeCost, nodeMax, nodeRank,
+    nodeState, nodeTalent, packChance, queueNode, runLen, runLevel, setTarget, unqueueNode, upgradeNode, zdDef, type BossDef, type CardStat, type Hero, type MobDef,
   } from '../../core/index';
   import EnemyTags from '../EnemyTags.svelte';
   import { game, go, save, ui } from '../game.svelte';
@@ -25,6 +27,8 @@
   const st = $derived(nodeState(game, node.id));
   const fog = $derived(st === 'fog');
   const mark = $derived(node.size === 'landmark');
+  /** En lille node: ét mob på ét level, som erobres med ét kill og derefter kommer igen (version 92). */
+  const small = $derived(node.size === 'small');
   /** En Landmark-node, der åbner en Dungeon, hedder Dungeon i hovedet og siger, hvad Dungeonen åbner. */
   const dungeon = $derived(isDungeonNode(node));
   const got = $derived(st === 'conquered');
@@ -43,7 +47,18 @@
   const can = $derived(canUpgradeNode(game, node.id));
   const best = $derived(Math.min(len, game.runs.best[node.id] ?? 0));
   const clears = $derived(game.runs.clears[node.id] ?? 0);
+  /** Kills på en lille node (den har intet run, så det er kills, der tælles). */
+  const kills = $derived(game.kills[node.id] ?? 0);
   const pct = (v: number): string => `${+(v * 100).toFixed(2)}%`;
+  /** Chancen for nodens gear pr. kill på en lille node, med heltens og kontoens gear drops regnet med ("12%"). */
+  const dropPct = $derived.by(() => {
+    const h = game.heroes[ui.hero] ?? game.heroes[0];
+    if (!small || !h) return '';
+    return `${+((foe as MobDef).drop.chance * heroStats(game, h).lootMult * 100).toFixed(1)}%`;
+  });
+  /** Chancen for en Key og en Booster Pack fra et clear på en Notable (0, til en Dungeon med Keys og Cards er åbne). */
+  const keyPct = $derived(node.size === 'notable' ? clearKeyChance(game, node.id) : 0);
+  const packPct = $derived(node.size === 'notable' && cardsUnlocked(game) ? packChance(game, 'notable') * (len / RUNS.len) : 0);
   /**
    * XP pr. kamp gennem runnet: fra det første møde til det sidste, med alt regnet med (mobbens level i runnet, startnodens tillæg, til den er erobret,
    * og kontoens Hero XP), så tallet er det, der tikker ind i banen. En Landmark-node er én kamp mod en vogter og har ikke noget spænd.
@@ -151,26 +166,29 @@
             <b>{foeName(foeId)}</b>
             <span class="lv">{level}</span>
             {#if mark}<BossTag />{/if}
-            <span class="len">{mark ? 'One fight' : `${len} fights`}</span>
+            {#if !small}<span class="len">{mark ? 'One fight' : `${len} fights`}</span>{/if}
             <EnemyTags enemy={foe} tips />
           </div>
-          {#if !mark}
-            <span class="prog" class:ok={clears > 0}>{#if clears > 0}<svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5.2 4.3 8.5 11 1.5" /></svg>{clears} {clears === 1 ? 'clear' : 'clears'}{:else}Best {best}/{len}{/if}</span>
+          {#if small}
+            <!-- En lille node: ét kill erobrer den, og derefter tælles de kills, mobben har givet. -->
+            <span class="prog" class:ok={got}>{#if got}<svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5.2 4.3 8.5 11 1.5" /></svg><span>{#if kills}{fmt(kills)} {kills === 1 ? 'kill' : 'kills'}{:else}Conquered{/if}</span>{:else}1 kill to conquer{/if}</span>
+          {:else if !mark}
+            <span class="prog" class:ok={clears > 0}>{#if clears > 0}<svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5.2 4.3 8.5 11 1.5" /></svg><span>{clears} {clears === 1 ? 'clear' : 'clears'}</span>{:else}Best {best}/{len}{/if}</span>
           {/if}
         </div>
         <!-- Det, noden giver ved et clear: gearet, en Notables tillæg til Clear Bonus, og chancen for en Booster Pack. -->
         <div class="loot">
           {#if node.drop}
-            <span class="gear t{Math.min(5, node.drop.tier)}" title="Dropped by every clear"><Icon name={node.drop.slot === 'weapon' ? 'sword' : node.drop.slot === 'armor' ? 'chest' : node.drop.slot} size={14} />{itemName(node.drop.slot, node.drop.tier)}</span>
+            <span class="gear t{Math.min(5, node.drop.tier)}" title={small ? 'Chance of this gear from every kill' : 'From milestones and every clear'}><Icon name={node.drop.slot === 'weapon' ? 'sword' : node.drop.slot === 'armor' ? 'chest' : node.drop.slot} size={14} />{itemName(node.drop.slot, node.drop.tier)}{#if dropPct}<i> · {dropPct}</i>{/if}</span>
           {/if}
-          {#if xp}<span class="lb xp" title="Hero XP from each fight, first to last">XP {xp} / fight</span>{/if}
-          {#if node.size === 'notable'}
-            <span class="lb gold" title="Clear Bonus on a Notable">+{Math.round((ATLAS.notable.gold - 1) * 100)}% Gold · +{Math.round((ATLAS.notable.key - 1) * 100)}% Keys</span>
+          {#if xp}<span class="lb xp" title={small ? 'Hero XP from each kill' : 'Hero XP from each fight, first to last'}>XP {xp} / {small ? 'kill' : 'fight'}</span>{/if}
+          {#if keyPct > 0}
+            <span class="lb keyc" title="Chance of a Key from a clear"><Icon name="key" size={14} />{pct(+keyPct.toFixed(4))} Key</span>
           {/if}
           {#if mark && !got}
             <span class="lb pk"><Icon name="cards" size={14} />{node.opens === 'cards' ? 'Starter Pack' : 'Booster Pack'}</span>
-          {:else if !mark && cardsUnlocked(game)}
-            <span class="lb pk" title="Chance of a Booster Pack from a clear"><Icon name="cards" size={14} />{pct(packChance(game, node.size === 'notable' ? 'notable' : 'small'))} Pack</span>
+          {:else if packPct > 0}
+            <span class="lb pk" title="Chance of a Booster Pack from a clear"><Icon name="cards" size={14} />{pct(+packPct.toFixed(4))} Pack</span>
           {/if}
         </div>
       {/if}
@@ -268,6 +286,8 @@
   .lb { display: inline-flex; align-items: center; gap: 4px; font: 600 12px var(--f-ui); white-space: nowrap; font-variant-numeric: tabular-nums; }
   .lb.xp { color: var(--xp); font-weight: 700; }
   .lb.gold { color: var(--gold); }
+  .lb.keyc { color: var(--key); }
+  .gear i { font-style: normal; font-weight: 600; opacity: .85; }
   .lb.pk { color: #d9d2f5; }
   .loot:empty { display: none; }
 

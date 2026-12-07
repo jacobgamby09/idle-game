@@ -1,6 +1,6 @@
 import Decimal from 'break_eternity.js';
 import { bossScrolls, fillSlots, guardScrolls, syncAbilities } from './ability';
-import { ATLAS, ATLAS_NODES, atlasBossId, runLen, RUNS, CARDS, CARD_LIST, PACKS, type CardId, ABILITIES, ABILITY, BOSSES, FORGE, BOUNTY_CHAIN, CHEST, DUNGEON, KEYSTONES, MAX_TIER, RELICS, ZD, ZDUNGEONS, type KeystoneId, type ZdId, MOBS, MOUNTS, OLD_UNLOCK_FLOORS, PERKS, RARITIES, SHARDS, SHOP, SKILLS, SLOTS, STAR_MAX, ZONES, DEPTHS, GEMS, LOOP2, MINE, MINE_UPS, ORES, abilityMaxLevel, levelCap, rollValue, shopStep, unlockFloor, xpToNext, type GemId, type MineUpId, type AbilityId, type BountyKind, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
+import { ATLAS, ATLAS_NODES, atlasBossId, nodeLen, runLen, RUNS, CARDS, CARD_LIST, PACKS, type CardId, ABILITIES, ABILITY, BOSSES, FORGE, BOUNTY_CHAIN, CHEST, DUNGEON, KEYSTONES, MAX_TIER, RELICS, ZD, ZDUNGEONS, type KeystoneId, type ZdId, MOBS, MOUNTS, OLD_UNLOCK_FLOORS, PERKS, RARITIES, SHARDS, SHOP, SKILLS, SLOTS, STAR_MAX, ZONES, DEPTHS, GEMS, LOOP2, MINE, MINE_UPS, ORES, abilityMaxLevel, levelCap, rollValue, shopStep, unlockFloor, xpToNext, type GemId, type MineUpId, type AbilityId, type BountyKind, type PerkId, type ShardId, type ShopId, type SkillId, type SlotId } from './data';
 import { atlasNode, conquered, isAtlasNode } from './atlas';
 import { floorFromOld, rewardChests, syncRecruits } from './dungeon';
 import { seatMounts, wardenMount } from './mount';
@@ -15,7 +15,7 @@ import { mobOpen } from './zones';
 // Kampen gemmes ikke. Helten starter på vej mod sin mob med fuldt liv, og et bossforsøg eller et forsøg i dungeonen i gang er afbrudt (det er gratis at prøve igen).
 
 /** Hæves, når formatet ændres på en måde, der kræver en omskrivning i `migrate`. */
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 
 export interface SavedHero {
   id: string;
@@ -432,7 +432,41 @@ function migrate(file: Obj): Obj {
     if (ATLAS.on && isObj(file.state)) atlasMigrate(file.state);
     file.v = 19;
   }
+  if (file.v === 19) {
+    // Version 92 (7. dec. 2026): Hero Level uden skill points, og fire slags noder. Heltens level og XP står, og dens level giver nu sin faste bonus,
+    // så de points, den havde sat, falder væk. En lille node er ét mob uden run, og en Notables gauntlet kan være kortere end 20.
+    // Omregningen gælder kun spillets egen model (ATLAS.on): uden den er formatet bare det samme.
+    if (ATLAS.on && isObj(file.state)) nodesMigrate(file.state);
+    file.v = 20;
+  }
   return file;
+}
+
+/**
+ * Version 19 → 20: skill points er væk, og de små noder har ikke længere et run. Heltenes level, XP, stjerner og ascensions er urørt
+ * (levellet giver sin faste bonus fra første øjeblik), og de points, der var sat, og Repeat last build ryddes. Det, der er erobret, er stadig erobret.
+ * Det bedste trin på en Notable følger dens nye længde (en gauntlet på 10 eller 15 i de inderste ringe): et run, der var længere inde end det,
+ * står lige før mål, medmindre noden allerede er erobret. De små noders gamle trin og clears falder væk.
+ */
+function nodesMigrate(st: Obj): void {
+  if (Array.isArray(st.heroes)) for (const h of st.heroes) {
+    if (!isObj(h)) continue;
+    h.build = { order: [], last: [], queue: [], repeat: false };
+    // Sikkerhedslinen talte trin i et run: den begynder forfra.
+    if (isObj(h.route)) h.route = { ...h.route, fails: 0, best: 0 };
+  }
+  const runs = isObj(st.runs) ? st.runs : {}, was = counts(runs.best), wasClears = counts(runs.clears);
+  const best: Record<string, number> = {}, clears: Record<string, number> = {};
+  const rank = isObj(st.atlas) ? counts(st.atlas.rank) : {};
+  for (const [id, n] of Object.entries(was)) {
+    const node = ATLAS_NODES.find(x => x.id === id);
+    if (node?.size === 'small') continue;
+    if (!node) { best[id] = n; continue; }
+    const len = nodeLen(node);
+    best[id] = (rank[id] ?? 0) > 0 ? len : Math.min(n, len - 1);
+  }
+  for (const [id, n] of Object.entries(wasClears)) if (ATLAS_NODES.find(x => x.id === id)?.size !== 'small') clears[id] = n;
+  st.runs = { best, clears, total: int(runs.total, 0) };
 }
 
 /**

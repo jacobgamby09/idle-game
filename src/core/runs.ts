@@ -6,7 +6,7 @@ import { loadout, plunderGold, rushWalk, windHeal } from './ability';
 import { estimate } from './combat';
 import {
   ABILITY, ATLAS, ATLAS_NODES, BOSSES, BURROW, CARDS, CHARM, DEPTHS, HERO_BASE, LOOP2, RELICS, RUNS, SKILLS, TEMPO, ZONES,
-  atlasBossId, atlasPower, makeBoss, makeMob, mobDef, registerFoes, resetMineBosses, runLen, runLevel, runReward, unregisterFoes,
+  atlasBossId, atlasPower, idleMob, makeBoss, makeMob, mobDef, nodeLen, registerFoes, resetMineBosses, runLen, runLevel, runReward, unregisterFoes,
   type BossDef, type MobDef, type RelicDef, type SkillDef,
 } from './data';
 import { heroStats, type HeroStats } from './hero';
@@ -113,8 +113,13 @@ export function setAtlas(on: boolean): void {
   ATLAS.on = on;
   if (!on) { if (RUNS.on) setRuns(true); return; }
   setCards(true);
-  const mobs = ATLAS_NODES.filter(n => n.size !== 'landmark').map((n): MobDef =>
-    ({ ...makeMob(n.id, n.name, n.zone, atlasPower(n), n.drop!.slot, n.drop!.tier, n.props), look: n.look, len: n.size === 'small' ? ATLAS.small : RUNS.len, ...(n.per ? { per: n.per } : {}) })).map(m => { const k = ATLAS_NODES.find(n => n.id === m.id)?.xp; return k ? { ...m, boost: k } : m; });
+  // En lille node er et idle-spot: ét mob uden run, med sin egen dropchance og sine egne faktorer på Gold og XP (ATLAS.idle). En Notable er en gauntlet.
+  const mobs = ATLAS_NODES.filter(n => n.size !== 'landmark').map((n): MobDef => {
+    const m: MobDef = { ...makeMob(n.id, n.name, n.zone, atlasPower(n), n.drop!.slot, n.drop!.tier, n.props), look: n.look, len: nodeLen(n), ...(n.per ? { per: n.per } : {}), ...(n.xp ? { boost: n.xp } : {}) };
+    if (n.size === 'small') { m.gold *= ATLAS.idle.gold; m.xp *= ATLAS.idle.xp; m.drop = { ...m.drop, chance: ATLAS.idle.drop }; }
+    else { const k = ATLAS.notable.kill; m.gold *= k.gold; m.xp *= k.xp; m.drop = { ...m.drop, chance: k.drop }; }
+    return m;
+  });
   const bosses = ATLAS_NODES.filter(n => n.size === 'landmark' && !n.boss).map((n): BossDef =>
     ({ ...makeBoss(atlasBossId(n), n.guard ?? n.name, n.zone, atlasPower(n), n.props), look: n.look }));
   registerFoes(mobs, bosses);
@@ -142,6 +147,7 @@ export interface RunEstimate {
  * Vanguards skjold fra start og Second Wind på sin cooldown. Bruges af simulatorens bot (og senere af skærmene) til at vælge mob.
  */
 export function runEstimate(s: GameState, h: Hero, mobId: string, hs: HeroStats = heroStats(s, h)): RunEstimate {
+  if (idleMob(mobId)) return idleEstimate(s, h, mobId, hs);
   const m = mobDef(mobId), start = runStart(s, mobId), mb = masteryBonus(s), ab = loadout(s, h, 'zones'), ap = 1 + hs.ap, len = runLen(mobId);
   const walkT = walkTime(s, h), stepT = walkT * (ab?.rush ? 1 - Math.min(ABILITY.rush.most, rushWalk(ab.rush) * ap) : 1), heal = hs.maxHp * walkHeal(s);
   const wind = ab?.wind ? hs.maxHp * windHeal(ab.wind) * ap : 0, windCd = ABILITY.wind.cd / cooldownSpeed(s);
@@ -165,9 +171,37 @@ export function runEstimate(s: GameState, h: Hero, mobId: string, hs: HeroStats 
     if (k < len) { t += stepT; hp = Math.min(hs.maxHp, hp + heal); }
   }
   const clears = !fallsAt;
-  if (clears) gold += m.gold * runReward(runLevel(len, mobId)) * RUNS.clear.gold * (len / RUNS.len) * (ATLAS.on && len >= RUNS.len ? ATLAS.notable.gold : 1) * (1 + clearSpoils(s)) * goldK;
+  if (clears) gold += m.gold * runReward(runLevel(len, mobId)) * RUNS.clear.gold * (len / RUNS.len) * (ATLAS.on ? ATLAS.notable.gold : 1) * (1 + clearSpoils(s)) * goldK;
   else t += respawnTime(s);
   return { kills, clears, fallsAt, time: t, gold, xp, left: clears ? hp / hs.maxHp : -(len - start + 1 - kills) / len };
+}
+
+/**
+ * Skønnet over et idle-spot (en lille node på Atlas): ét mob på ét level, som kommer igen og igen. Helten starter med fuldt liv, heler på turen mellem to kampe
+ * (Rest) og falder, når mobben tager mere, end den heler. `clears` er, om den vinder den første kamp (det, der erobrer noden), og `left` er dens liv bagefter.
+ * `kills`, `time`, `gold` og `xp` gælder en hel omgang: til helten falder (med ventetiden efter død), eller IDLE_FIGHTS kampe, når den kan blive stående.
+ */
+const IDLE_FIGHTS = 40;
+function idleEstimate(s: GameState, h: Hero, mobId: string, hs: HeroStats): RunEstimate {
+  const m = mobDef(mobId), mb = masteryBonus(s), ab = loadout(s, h, 'zones'), ap = 1 + hs.ap, e = estimate(s, h, mobId, hs, 1);
+  const walkT = walkTime(s, h), stepT = walkT * (ab?.rush ? 1 - Math.min(ABILITY.rush.most, rushWalk(ab.rush) * ap) : 1), heal = hs.maxHp * walkHeal(s);
+  if (!Number.isFinite(e.damageTaken)) return { kills: 0, clears: false, fallsAt: 1, time: walkT + 20 + respawnTime(s), gold: 0, xp: 0, left: -1 };
+  const wind = ab?.wind ? hs.maxHp * windHeal(ab.wind) * ap : 0, windCd = ABILITY.wind.cd / cooldownSpeed(s);
+  let hp = hs.maxHp, shield = hs.maxHp * vanguardShield(s), t = walkT, windAt = 0, kills = 0, first = -1, fell = false;
+  for (let k = 0; k < IDLE_FIGHTS; k++) {
+    const absorbed = Math.min(shield, e.damageTaken), dmg = e.damageTaken - absorbed, before = hp;
+    shield -= absorbed;
+    hp -= dmg;
+    if (wind > 0 && t >= windAt && hp < hs.maxHp * ABILITY.wind.below && hp > 0) { hp = Math.min(hs.maxHp, hp + wind); windAt = t + windCd; }
+    if (hp <= 0) { fell = true; t += e.timeToKill * Math.min(1, before / Math.max(dmg, 1e-9)) + respawnTime(s); break; }
+    t += e.timeToKill + stepT;
+    kills++;
+    if (k === 0) first = hp / hs.maxHp;
+    hp = Math.min(hs.maxHp, hp + heal);
+  }
+  const goldK = (1 + mb.gold) * goldMult(s) * (ab?.plunder ? 1 + plunderGold(ab.plunder) * ap : 1);
+  const xpK = RUNS.xp * (1 + mb.xp) * (1 + relicValue(s, 'charm')) * studyMult(s);
+  return { kills, clears: kills > 0, fallsAt: fell ? kills + 1 : 0, time: t, gold: kills * m.gold * goldK, xp: kills * m.xp * xpK, left: kills > 0 ? first : -1 };
 }
 
 /** Mini-milestones på en mob (RUNS.milestones): hvilke af dem der er hentet. De følger det bedste trin, et run på mobben har nået. */

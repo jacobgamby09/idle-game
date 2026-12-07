@@ -129,9 +129,10 @@ export const packChance = (s: GameState, from: PackSource): number => (from === 
  * Landmark-node, som altid giver én). Packen er en Standard Pack eller, med ATLAS.packs.focused, en Focused Pack fra et tilfældigt åbent sæt.
  * Den lægges på lageret og åbnes af spilleren selv. Før Cards er åben, dropper kun Landmark-nodernes packs (de venter på lageret).
  */
-export function dropPack(s: GameState, from: PackSource, ev?: GameEvent[], hero = ''): PackId | null {
+export function dropPack(s: GameState, from: PackSource, ev?: GameEvent[], hero = '', share = 1): PackId | null {
   if (!ATLAS.on || (from !== 'landmark' && !cardsUnlocked(s))) return null;
-  if (from !== 'landmark' && !(rand(s) < packChance(s, from))) return null;
+  // `share` er runnets længde mod et fuldt run (en Notable med 10 mobs har halv chance pr. clear).
+  if (from !== 'landmark' && !(rand(s) < packChance(s, from) * share)) return null;
   const sets = openSets(s);
   const pack: PackId = rand(s) < ATLAS.packs.focused && sets.length ? sets[Math.floor(rand(s) * sets.length)]! : 'standard';
   stockPack(s, pack);

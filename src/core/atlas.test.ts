@@ -7,6 +7,7 @@ import {
   packChance, packsStored, runLen, runLevel, runStart, setAtlas, setCards, setRuns, setTarget, slotOpen, stockPack, talentFx, upgradeNode, zdOpen, Decimal,
   SAVE_VERSION, advanceQueue, canQueue, clearQueue, fromSave, offlineProgress, queueNode, toSave, unqueueNode,
   bossLevel, killXp, levelStep, mobLevel, mobLevels, powerLevel, routeFail,
+  addPoint, autoLevels, clearKeyChance, idleMob, levelBonus, levelMult, nodeLen, pointsFree, pointsToPlace, runEstimate, starsFree,
   ABILITIES, abilitiesOf, abilityCost, abilityGate, abilityList, abilityOpen, canUpgradeAbility, equipAbility, keyDungeon, upgradeAbility, zdRing,
   type AtlasNode, type GameEvent, type GameState, type Hero,
 } from './index';
@@ -91,7 +92,7 @@ describe('kortet', () => {
   });
   it('en nodes power læses af kurven for dens størrelse, og startnoden er en Slime på power 0', () => {
     expect(atlasPower(atlasNode('glade'))).toBe(0);
-    expect(mobDef('glade')).toMatchObject({ power: 0, look: 'slime', len: 10 });
+    expect(mobDef('glade')).toMatchObject({ power: 0, look: 'slime', len: 1 });
     for (const n of ATLAS_NODES) {
       if (n.size === 'landmark') expect(bossDef(atlasBossId(n)).power, n.id).toBeCloseTo(atlasPower(n), 6);
       else expect(mobDef(n.id).power, n.id).toBeCloseTo(atlasPower(n), 6);
@@ -155,74 +156,121 @@ describe('tågen', () => {
 });
 
 describe('minut 0', () => {
-  it('helten fælder Lv 1 Slime (1/10), får sit første Weapon og falder på 2/10, på alle seeds', () => {
+  it('det første kill fælder Lv 1 Slime, giver det første Weapon og erobrer Slime Glade, på alle seeds', () => {
     for (let seed = 1; seed <= 40; seed++) {
-      const s = newGame(seed);
-      const ev = until(s, e => e.some(x => x.t === 'death'), 60);
-      const kills = of(ev, 'kill'), death = of(ev, 'death')[0]!;
-      expect(kills.length, 'seed ' + seed).toBe(1);
-      expect(kills[0]).toMatchObject({ mob: 'glade', lv: 1, step: 1, drop: 'weapon:1' });
-      expect(death.step, 'seed ' + seed).toBe(2);
-      expect(s.time).toBeLessThan(20);
-      const next = until(s, e => e.some(x => x.t === 'death'), 120);
-      expect(of(next, 'death')[0]!.step!, 'seed ' + seed).toBeGreaterThanOrEqual(3);
-      // Der er intet at bruge Gold på og ingen Cards, før noden er erobret.
-      expect(of([...ev, ...next], 'unlock').length).toBe(0);
+      const s = newGame(seed), h = s.heroes[0]!;
+      const ev = until(s, e => e.some(x => x.t === 'kill'), 60);
+      const kill = of(ev, 'kill')[0]!;
+      expect(kill, 'seed ' + seed).toMatchObject({ mob: 'glade', lv: 1, drop: 'weapon:1' });
+      // En lille node har intet run, så killet har intet trin.
+      expect(kill.step).toBeUndefined();
+      expect(s.time).toBeLessThan(10);
+      expect(of(ev, 'conquer')).toEqual([{ t: 'conquer', hero: h.id, node: 'glade' }]);
+      // Erobringen heler helten helt, og de fire naboer kan angribes.
+      expect(h.fight.hp).toBeCloseTo(heroStats(s, h).maxHp, 6);
+      expect(atlasFrontier(s).length).toBe(4);
+      // Cards åbner først på sin Landmark-node.
       expect(cardsUnlocked(s)).toBe(false);
     }
   });
 });
 
 describe('erobring', () => {
-  it('en lille node er et 10/10 run på Lv 1 til 5, og en Notable et 20/20 run på Lv 1 til 10', () => {
-    expect(runLen('glade')).toBe(10);
-    expect(runLen('lodge')).toBe(20);
-    expect([1, 2, 3, 9, 10].map(k => runLevel(k))).toEqual([1, 1, 2, 5, 5]);
+  it('en lille node er ét mob på ét level uden run, og en Notable er en gauntlet, hvis længde følger ringen', () => {
+    expect(runLen('glade')).toBe(1);
+    expect(idleMob('brook')).toBe(true);
+    expect(idleMob('lodge')).toBe(false);
+    expect(runLen('lodge')).toBe(ATLAS.gauntlet[1]);
+    expect(runLen('slayer')).toBe(ATLAS.gauntlet[2]);
+    expect(runLen('smith')).toBe(ATLAS.gauntlet[3]);
+    expect(ATLAS.gauntlet[1]!).toBeLessThan(ATLAS.gauntlet[3]!);
+    for (const n of ATLAS_NODES) if (n.size !== 'landmark') expect(runLen(n.id), n.id).toBe(nodeLen(n));
     const { s, h } = strong();
     take(s, 'glade');
     setTarget(s, h, 'brook');
-    const ev = until(s, e => e.some(x => x.t === 'clear'));
-    const kills = of(ev, 'kill');
-    expect(kills.length).toBe(10);
-    expect(kills.map(k => k.lv)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5]);
-    // Mini-milestonen ved 5/10 gives, men ikke ved 10 (det er selve clearet).
-    expect(of(ev, 'milestone').map(m => m.step)).toEqual([5]);
+    const ev = until(s, e => of(e, 'kill').length >= 6);
+    expect(of(ev, 'kill').every(k => k.lv === 1 && k.step === undefined)).toBe(true);
+    expect(of(ev, 'clear')).toEqual([]);
+    expect(of(ev, 'milestone')).toEqual([]);
+    expect(h.fight.run ?? 0).toBe(0);
+    // En Notable: mobben stiger et level for hvert andet møde, og milestones gives undervejs.
+    take(s, 'wolfden');
+    setTarget(s, h, 'lodge');
+    const run = until(s, e => e.some(x => x.t === 'clear'));
+    const lvs = of(run, 'kill').map(k => k.lv);
+    expect(lvs.length).toBe(runLen('lodge'));
+    expect(lvs).toEqual(lvs.map((_, i) => runLevel(i + 1)));
+    expect(of(run, 'milestone').map(m => m.step)).toEqual(RUNS.milestones.at.filter(a => a < runLen('lodge')));
   });
-  it('det første 10/10 erobrer noden på 1/4: talentet virker, naboerne åbner, og Mastery åbner', () => {
+  it('det første kill erobrer en lille node på 1/4: talentet virker, naboerne åbner, og Mastery åbner', () => {
     const { s, h } = strong();
     const before = heroStats(s, h).damage;
     expect(masteryUnlocked(s)).toBe(false);
-    const ev = until(s, e => e.some(x => x.t === 'clear'));
+    const ev = until(s, e => e.some(x => x.t === 'kill'));
     expect(of(ev, 'conquer')).toEqual([{ t: 'conquer', hero: h.id, node: 'glade' }]);
     expect(nodeRank(s, 'glade')).toBe(1);
     expect(talentFx(s).dmg).toBeCloseTo(0.03, 6);
     expect(heroStats(s, h).damage).toBeCloseTo(before * 1.03, 6);
     expect(atlasFrontier(s).length).toBe(4);
     expect(masteryUnlocked(s)).toBe(true);
-    // Det næste clear erobrer ikke igen.
-    const more = until(s, e => e.some(x => x.t === 'clear'));
+    // De næste kills erobrer ikke igen: det samme mob kommer bare igen, og helten bliver stående.
+    const more = until(s, e => of(e, 'kill').length >= 5);
     expect(of(more, 'conquer').length).toBe(0);
     expect(atlasConquered(s)).toBe(1);
+    expect(h.target).toBe('glade');
   });
   it('kills på en node tæller mod trofæet for den figur, noden låner', () => {
     const { s } = strong();
-    until(s, e => e.some(x => x.t === 'clear'));
-    expect(s.mastery.kills.slime).toBe(10);
-    expect(s.kills.glade).toBe(10);
+    until(s, e => of(e, 'kill').length >= 10);
+    expect(s.kills.glade).toBeGreaterThanOrEqual(10);
+    expect(s.mastery.kills.slime).toBe(s.kills.glade);
   });
-  it('et clear på en lille node giver den halve Clear Bonus i Gold, og en Notable giver sit tillæg oven i', () => {
-    const a = strong(), b = strong();
-    take(a.s, 'glade');
-    take(b.s, 'glade', 'wolfrun', 'thicket');
-    // Samme power for de to, så kun længden skiller dem.
-    setTarget(a.s, a.h, 'brook');
-    // Kortenes og talenternes Gold-bonus, før clearet erobrer noden (Mossy Brooks eget talent er Gold).
-    const fa = 1 + cardFx(a.s).gold, fb = 1 + cardFx(b.s).gold;
-    const small = until(a.s, e => e.some(x => x.t === 'clear'));
-    setTarget(b.s, b.h, 'battlefield');
-    const notable = until(b.s, e => e.some(x => x.t === 'clear'));
-    const g = (ev: GameEvent[], id: string) => of(ev, 'clear')[0]!.gold / (mobDef(id).gold * Math.pow(RUNS.reward, runLevel(runLen(id), id) - 1));
-    expect(g(notable, 'battlefield') / g(small, 'brook')).toBeCloseTo(2 * ATLAS.notable.gold * fb / fa, 1);
+  it('en lille node giver hverken Clear Bonus, Keys eller Booster Packs, og dens gear dropper med sin chance pr. kill', () => {
+    const { s, h } = strong();
+    take(s, 'glade', 'brook', 'sunny', 'cards', 'skeletonroad', 'crypt');
+    expect(zdOpen(s, 'crypt')).toBe(true);
+    expect(mobDef('brook').drop.chance).toBe(ATLAS.idle.drop);
+    expect(clearKeyChance(s, 'brook')).toBe(0);
+    expect(clearKeyChance(s, 'lodge')).toBeGreaterThan(0);
+    const keys = s.zd.keys, stock = packsStored(s);
+    setTarget(s, h, 'brook');
+    const ev = until(s, e => of(e, 'kill').length >= 400, 3000);
+    expect(of(ev, 'clear')).toEqual([]);
+    expect(of(ev, 'key')).toEqual([]);
+    expect(of(ev, 'pack')).toEqual([]);
+    expect(s.zd.keys).toBe(keys);
+    expect(packsStored(s)).toBe(stock);
+    const drops = of(ev, 'kill').filter(k => k.drop).length / of(ev, 'kill').length;
+    expect(drops).toBeGreaterThan(ATLAS.idle.drop * 0.6);
+    expect(drops).toBeLessThan(ATLAS.idle.drop * 1.6);
+  });
+  it('en Notables Clear Bonus følger gauntletens længde, og dens mobs giver mindre pr. kill og intet gear', () => {
+    const k = ATLAS.notable.kill;
+    expect(k.gold).toBeLessThan(1);
+    expect(k.xp).toBeLessThan(1);
+    expect(mobDef('lodge').drop.chance).toBe(k.drop);
+    const { s, h } = strong();
+    take(s, 'glade', 'wolfden');
+    // Spillets allerførste kill giver altid sit drop, så det er taget.
+    s.lifetime.kills = 1;
+    setTarget(s, h, 'lodge');
+    const f = 1 + cardFx(s).gold;
+    const ev = until(s, e => e.some(x => x.t === 'clear'));
+    const clear = of(ev, 'clear')[0]!, len = runLen('lodge');
+    expect(clear.gold).toBeCloseTo(mobDef('lodge').gold * Math.pow(RUNS.reward, runLevel(len, 'lodge') - 1) * RUNS.clear.gold * (len / RUNS.len) * ATLAS.notable.gold * f, 4);
+    // Gearet kommer fra milestones og Clear Bonus, ikke fra de enkelte kills.
+    expect(of(ev, 'kill').every(x => !x.drop)).toBe(true);
+    expect(clear.drop).toBe('weapon:1');
+    expect(of(ev, 'conquer')).toEqual([{ t: 'conquer', hero: h.id, node: 'lodge' }]);
+  });
+  it('de små noder er stedet for XP og Gold: samme styrke giver mere pr. kill end en Notables mobs', () => {
+    const power = 5;
+    const at = (size: 'small' | 'notable') => ATLAS_NODES.filter(n => n.size === size).map(n => mobDef(n.id)).sort((a, b) => Math.abs(a.power - power) - Math.abs(b.power - power))[0]!;
+    const sm = at('small'), nt = at('notable');
+    const norm = (m: typeof sm, v: number, growth: number) => v / Math.pow(growth, m.power);
+    expect(norm(sm, sm.xp, 1.5) / norm(nt, nt.xp, 1.5)).toBeCloseTo(ATLAS.idle.xp / ATLAS.notable.kill.xp, 6);
+    expect(ATLAS.idle.xp / ATLAS.notable.kill.xp).toBeGreaterThan(1.3);
+    expect(ATLAS.idle.gold / ATLAS.notable.kill.gold).toBeGreaterThan(2);
   });
 });
 
@@ -263,8 +311,8 @@ describe('Gold på kortet', () => {
     expect(atlasPower(w)).toBeCloseTo(curveAt(ATLAS.curve.landmark, w.at) + ATLAS.adj.warden! + ATLAS.ring[w.band]!, 6);
     expect(ATLAS.adj[plain.id]).toBeUndefined();
     expect(atlasPower(plain)).toBeCloseTo(curveAt(ATLAS.curve.small, plain.at), 6);
-    // Tillægget står kun på noder, der har egenskaber (eller en vogter).
-    for (const id of Object.keys(ATLAS.adj)) { const n = atlasNode(id); expect(n.size === 'landmark' || Object.keys(n.props).length > 0, id).toBe(true); }
+    // Tillægget står kun på noder, der har egenskaber (eller en vogter), og på Notables med en kortere gauntlet end de 20, kurven er målt med.
+    for (const id of Object.keys(ATLAS.adj)) { const n = atlasNode(id); expect(n.size === 'landmark' || Object.keys(n.props).length > 0 || (n.size === 'notable' && nodeLen(n) < RUNS.len), id).toBe(true); }
   });
   it('de sidste trin har et gulv, så en tidlig node ikke bliver gratis at fylde ud', () => {
     const g = atlasNode('glade');
@@ -399,16 +447,15 @@ describe('Booster Packs som drops', () => {
     expect(canBuyPack(s, 'standard')).toBe(false);
     expect(buyPack(s, 'standard')).toBeNull();
   });
-  it('chancen følger kilden: lav på en lille node, over fire gange højere på en Notable, højere i en Dungeon og sikker på en Landmark-node', () => {
+  it('chancen følger kilden: ingen på en lille node, en chance pr. clear på en Notable, højere i en Dungeon og sikker på en Landmark-node', () => {
     const { s } = strong();
-    expect(packChance(s, 'small')).toBe(ATLAS.packs.small);
-    // En Notable er dobbelt så lang som en lille node, og dens chance er over fire gange så høj: den er klart bedre at farme pr. kill.
-    expect(packChance(s, 'notable')).toBeGreaterThan(packChance(s, 'small') * 4);
-    expect(packChance(s, 'dungeon')).toBeGreaterThan(packChance(s, 'notable') * 3);
+    expect(packChance(s, 'small')).toBe(0);
+    expect(packChance(s, 'notable')).toBe(ATLAS.packs.notable);
+    expect(packChance(s, 'dungeon')).toBeGreaterThan(packChance(s, 'notable'));
     expect(packChance(s, 'landmark')).toBe(1);
     // Et talent kan hæve chancen (Card Sharp's Table).
     take(s, 'cardsharp');
-    expect(packChance(s, 'small')).toBeCloseTo(ATLAS.packs.small * 1.15, 6);
+    expect(packChance(s, 'notable')).toBeCloseTo(ATLAS.packs.notable * 1.15, 6);
   });
   it('før Cards er åben, dropper der kun packs fra Landmark-noder, og de venter på lageret', () => {
     const { s } = strong();
@@ -448,33 +495,35 @@ describe('Booster Packs som drops', () => {
     expect(s.cards.packs.standard).toBe(1);
     expect(openPack(s, 'offense')).toBeNull();
   });
-  it('et clear kan droppe en pack, og et run i en Dungeon har sin egen chance', () => {
+  it('et clear på en Notable kan droppe en pack, og chancen følger gauntletens længde', () => {
     const { s, h } = strong();
-    take(s, 'cards');
+    take(s, 'glade', 'brook', 'sunny', 'cards', 'wolfden');
+    setTarget(s, h, 'lodge');
     const was = { ...ATLAS.packs };
-    ATLAS.packs.small = 1;
+    // En gauntlet på 10 har halv chance pr. clear: med dobbelt chance er den sikker.
+    ATLAS.packs.notable = RUNS.len / runLen('lodge');
     try {
       const ev = until(s, e => e.filter(x => x.t === 'clear').length >= 3);
       expect(of(ev, 'pack').length).toBe(3);
-      expect(of(ev, 'pack')[0]).toMatchObject({ from: 'small', hero: h.id });
+      expect(of(ev, 'pack')[0]).toMatchObject({ from: 'notable', hero: h.id });
       expect(packsStored(s)).toBe(3);
     } finally { Object.assign(ATLAS.packs, was); }
   });
 });
 
 describe('resten af spillet', () => {
-  it('Fast Track lader højst et run starte 40 % inde', () => {
+  it('Fast Track lader højst en gauntlet starte 40 % inde, og en lille node har intet run at springe ind i', () => {
     const { s } = strong();
     take(s, 'glade', 'fasttrack');
-    s.runs.clears.glade = 1;
     s.runs.clears.lodge = 1;
-    expect(runStart(s, 'glade')).toBe(2);
+    s.runs.clears.smith = 1;
+    expect(runStart(s, 'lodge')).toBe(2);
     s.atlas.rank.fasttrack = 3;
     s.atlas.rev++;
-    expect(runStart(s, 'glade')).toBe(4);
-    expect(runStart(s, 'lodge')).toBe(6);
+    expect(runStart(s, 'lodge')).toBe(Math.round(runLen('lodge') * ATLAS.fast));
+    expect(runStart(s, 'smith')).toBe(6);
     // En node, der ikke er klaret, starter altid på 1.
-    expect(runStart(s, 'brook')).toBe(1);
+    expect(runStart(s, 'gilded')).toBe(1);
   });
   it('en kopi af tilstanden har kortet og lageret med', () => {
     const { s } = strong();
@@ -493,29 +542,32 @@ describe('resten af spillet', () => {
 
 // Version 84 (Jacobs grønne lys 4. dec. 2026): rute-køen, en blødere Slime Glade, Notables som farm-noder og gemmets version 19.
 describe('version 84: Slime Glade og Notables', () => {
-  it('Slime Glade er blød: mobben stiger kun til Lv 2, og dens XP er tredoblet, til noden er erobret', () => {
-    expect(mobDef('glade').per).toBe(5);
-    expect(mobDef('glade').boost).toBe(3);
-    const { s } = strong();
-    const ev = until(s, e => e.some(x => x.t === 'clear'));
-    const kills = of(ev, 'kill');
-    expect(kills.map(k => k.lv)).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 2, 2]);
-    // Efter erobringen giver den samme mob på samme trin en tredjedel: noden er ikke et sted at stå og farme XP.
-    const after = of(until(s, e => e.some(x => x.t === 'kill')), 'kill')[0]!;
-    expect(after.lv).toBe(1);
-    expect(kills[0]!.xp / after.xp).toBeCloseTo(3, 1);
+  it('et niveau af små noder har samme styrke, og det næste niveau er et tydeligt trin op', () => {
+    const small = ATLAS_NODES.filter(n => n.size === 'small' && n.id !== ATLAS.start);
+    const tiers = [...new Set(small.map(n => n.at))].sort((a, b) => a - b);
+    // 41 noder i 13 niveauer: de fleste niveauer har tre eller fire noder.
+    expect(tiers.length).toBeLessThanOrEqual(14);
+    expect(small.filter(n => small.filter(x => x.at === n.at).length >= 2).length).toBeGreaterThanOrEqual(small.length - 2);
+    const plain = (at: number) => small.filter(n => n.at === at && !Object.keys(n.props).length).map(n => mobDef(n.id).power);
+    for (const at of tiers) for (const p of plain(at)) expect(p).toBeCloseTo(plain(at)[0]!, 6);
+    // Uden egenskaber stiger styrken fra niveau til niveau.
+    const steps = tiers.map(at => plain(at)[0]).filter((x): x is number => x !== undefined);
+    for (let i = 1; i < steps.length; i++) expect(steps[i]!, 'niveau ' + i).toBeGreaterThan(steps[i - 1]!);
+    expect(steps[1]! - steps[0]!).toBeGreaterThan(0.5);
   });
-  it('de andre små noder har den almindelige stige, og ingen anden node har Slime Glades tillæg', () => {
-    for (const n of ATLAS_NODES) if (n.id !== 'glade' && n.size !== 'landmark') { expect(mobDef(n.id).per, n.id).toBeUndefined(); expect(mobDef(n.id).boost, n.id).toBeUndefined(); }
+  it('ingen node har sin egen stige eller et XP-tillæg længere, heller ikke Slime Glade', () => {
+    for (const n of ATLAS_NODES) if (n.size !== 'landmark') { expect(mobDef(n.id).per, n.id).toBeUndefined(); expect(mobDef(n.id).boost, n.id).toBeUndefined(); }
   });
-  it('en Notable er værd at farme: langt større chance for en Booster Pack, og mere Gold og flere Keys i Clear Bonus', () => {
+  it('Keys og Booster Packs dropper kun på Notables: chancen pr. clear følger længden og Notablens tillæg', () => {
     const { s } = strong();
-    take(s, 'glade', 'brook', 'sunny', 'cards');
-    expect(packChance(s, 'notable')).toBeGreaterThanOrEqual(0.012);
-    expect(packChance(s, 'notable')).toBeLessThanOrEqual(0.015);
-    expect(packChance(s, 'notable')).toBeGreaterThan(packChance(s, 'small') * 4);
-    expect(ATLAS.notable.gold).toBeGreaterThan(1);
+    take(s, 'glade', 'brook', 'sunny', 'cards', 'skeletonroad', 'crypt');
+    expect(packChance(s, 'notable')).toBeGreaterThan(0);
+    expect(packChance(s, 'small')).toBe(0);
     expect(ATLAS.notable.key).toBeGreaterThan(1);
+    const full = RUNS.clear.key * ATLAS.notable.key;
+    expect(clearKeyChance(s, 'smith')).toBeCloseTo(full, 9);
+    expect(clearKeyChance(s, 'lodge')).toBeCloseTo(full * (runLen('lodge') / RUNS.len), 9);
+    for (const n of ATLAS_NODES) if (n.size === 'small') expect(clearKeyChance(s, n.id), n.id).toBe(0);
   });
 });
 
@@ -599,7 +651,7 @@ describe('version 84: rute-køen', () => {
 
 describe('version 84: gemmets version 19', () => {
   it('kortet, køen og lageret af packs gemmes og læses igen', () => {
-    expect(SAVE_VERSION).toBe(19);
+    expect(SAVE_VERSION).toBe(20);
     const { s, h } = strong();
     take(s, 'glade', 'brook', 'sunny', 'cards');
     upgradeOnce(s, 'glade');
@@ -678,13 +730,13 @@ function upgradeOnce(s: GameState, id: string): void {
 
 describe('version 85: ægte Mob Level', () => {
   const mobs = ATLAS_NODES.filter(n => n.size !== 'landmark');
-  it('startnoden er Lv 1, et level i runnet er +1, og en lille node spænder over runnets levels', () => {
+  it('startnoden er Lv 1, en lille node har ét level, og en Notable spænder over gauntletens levels', () => {
     expect(mobLevel(ATLAS.start)).toBe(1);
-    expect(mobLevel('brook', 3)).toBe(mobLevel('brook') + 2);
-    expect(mobLevels('brook', runLen('brook'))).toEqual([mobLevel('brook'), mobLevel('brook') + runLevel(ATLAS.small) - 1]);
-    // Slime Glade stiger kun ét level gennem sit run.
-    expect(mobLevels(ATLAS.start, runLen(ATLAS.start))).toEqual([1, 2]);
-    expect(mobLevels('gilded', runLen('gilded'))[1] - mobLevels('gilded', runLen('gilded'))[0]).toBe(runLevel(RUNS.len) - 1);
+    expect(mobLevels(ATLAS.start, runLen(ATLAS.start))).toEqual([1, 1]);
+    expect(mobLevels('brook', runLen('brook'))).toEqual([mobLevel('brook'), mobLevel('brook')]);
+    expect(mobLevel('gilded', 3)).toBe(mobLevel('gilded') + 2);
+    expect(mobLevels('gilded', runLen('gilded'))[1] - mobLevels('gilded', runLen('gilded'))[0]).toBe(runLevel(runLen('gilded')) - 1);
+    expect(mobLevels('smith', runLen('smith'))[1] - mobLevels('smith', runLen('smith'))[0]).toBe(runLevel(RUNS.len) - 1);
   });
   it('to mobs med samme level har samme liv og slag, og et højere level er altid stærkere', () => {
     for (const a of mobs) for (const b of mobs) {
@@ -762,9 +814,9 @@ describe('version 85: rute-køens sikkerhedsline', () => {
     expect(h.queue).toEqual(['mouth']);
     expect(h.route).toBeNull();
     expect(conquered(s, 'nook')).toBe(false);
-    // Helten farmer videre: den klarer Slime Glade igen og går så til den næste node i køen.
+    // Helten farmer videre: efter det næste kill på Slime Glade går den til den næste node i køen.
     const more = until(s, e => of(e, 'route').length >= 1, 600);
-    expect(of(more, 'clear').length).toBeGreaterThanOrEqual(1);
+    expect(of(more, 'kill').length).toBeGreaterThanOrEqual(1);
     expect(h.target).toBe('mouth');
   });
   it('en helt, spilleren selv har sendt, bliver ved med at prøve', () => {
@@ -789,7 +841,7 @@ describe('version 85: rute-køens sikkerhedsline', () => {
   it('mens man er væk, spildes tiden ikke på en for hård node, og rapporten siger, at helten gik tilbage', () => {
     const { s, h } = weak();
     queueNode(s, h, 'nook'); queueNode(s, h, 'gilded');
-    const clears = s.runs.total;
+    const kills = s.lifetime.kills;
     const r = offlineProgress(s, 3600);
     expect(r.atlas.retreats).toEqual([{ hero: h.id, node: 'nook', to: 'glade' }]);
     // Skiftet til Spider Nook tæller, og Gilded Hollow, der røg ud af køen, gør ikke.
@@ -797,32 +849,31 @@ describe('version 85: rute-køens sikkerhedsline', () => {
     expect(h.target).toBe('glade');
     expect(h.queue).toEqual([]);
     // Resten af timen farmer helten Slime Glade.
-    expect(s.runs.total - clears).toBeGreaterThan(20);
+    expect(s.lifetime.kills - kills).toBeGreaterThan(300);
   });
 });
 
 describe('version 87: killXp er den XP, et kill giver', () => {
-  it('killXp rammer hvert kills XP gennem et run, og XP stiger med mobbens level', () => {
-    const s = newGame(5), h = s.heroes[0]!;
-    h.level = 12;
-    s.gear.weapon.best = 3;
-    s.gear.armor.best = 3;
-    take(s, 'glade');
-    expect(setTarget(s, h, 'brook')).toBe(true);
+  it('killXp rammer hvert kills XP gennem en gauntlet, og XP stiger med mobbens level', () => {
+    const { s, h } = strong(5);
+    take(s, 'glade', 'wolfden');
+    expect(setTarget(s, h, 'lodge')).toBe(true);
     const kills = of(until(s, e => of(e, 'kill').length >= 6, 600), 'kill');
     expect(kills.length).toBeGreaterThanOrEqual(6);
-    for (const k of kills) expect(k.xp, `trin ${k.step}`).toBe(killXp(s, h, 'brook', k.lv));
-    const last = runLevel(runLen('brook'), 'brook');
-    expect(killXp(s, h, 'brook', last)).toBeGreaterThan(killXp(s, h, 'brook', 1));
+    for (const k of kills) expect(k.xp, `trin ${k.step}`).toBe(killXp(s, h, 'lodge', k.lv));
+    const last = runLevel(runLen('lodge'), 'lodge');
+    expect(killXp(s, h, 'lodge', last)).toBeGreaterThan(killXp(s, h, 'lodge', 1));
   });
-  it('startnodens tillæg er med, til noden er erobret', () => {
-    const s = newGame(1), h = s.heroes[0]!, boost = mobDef(ATLAS.start).boost ?? 1;
-    expect(boost).toBeGreaterThan(1);
+  it('en lille node giver ét tal pr. kill, før og efter erobringen', () => {
+    const s = newGame(1), h = s.heroes[0]!;
     const before = killXp(s, h, ATLAS.start, 1);
     const first = of(until(s, e => of(e, 'kill').length >= 1, 60), 'kill')[0]!;
     expect(first.xp).toBe(before);
-    s.runs.clears[ATLAS.start] = 1;
-    expect(killXp(s, h, ATLAS.start, 1)).toBeCloseTo(before / boost, 9);
+    expect(conquered(s, ATLAS.start)).toBe(true);
+    expect(killXp(s, h, ATLAS.start, 1)).toBe(before);
+    // De små noders XP har deres egen faktor oven i mobbens.
+    expect(mobDef('brook').xp).toBeGreaterThan(0);
+    expect(ATLAS.idle.xp).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -877,5 +928,120 @@ describe('version 89: abilities åbner gennem de fire Dungeons', () => {
     expect(keyDungeon('lode', 'caves')?.id).toBe('crypt');
     expect(keyDungeon('batroost', 'caves')?.id).toBe('grove');
     expect(keyDungeon('vaultapproach', 'caves')?.id).toBe('vault');
+  });
+});
+
+// Version 92 (Jacobs plan 7. dec. 2026): Hero Level uden skill points, og fire slags noder med hvert sit job.
+describe('version 92: Hero Level uden skill points', () => {
+  it('der er ingen points at sætte, og heltens level giver en fast bonus til Damage og Health', () => {
+    const s = newGame(1), h = s.heroes[0]!;
+    expect(autoLevels()).toBe(true);
+    h.level = 30;
+    expect(pointsFree(h)).toBe(0);
+    expect(pointsToPlace(h)).toBe(0);
+    expect(starsFree(h)).toBe(0);
+    expect(addPoint(h, 'might')).toBe(0);
+    const lb = levelBonus(30);
+    expect(lb.dmg).toBeCloseTo(levelMult(30) * (1 + ATLAS.level.dmg * 29), 9);
+    expect(lb.hp).toBeCloseTo(levelMult(30) * (1 + ATLAS.level.hp * 29), 9);
+    expect(levelBonus(1)).toEqual({ dmg: 1, hp: 1 });
+    const one = newGame(1), base = heroStats(one, one.heroes[0]!);
+    const hs = heroStats(s, h);
+    expect(hs.damage).toBeCloseTo(base.damage * lb.dmg, 6);
+    expect(hs.maxHp).toBeCloseTo(base.maxHp * lb.hp, 6);
+    // Points, et gammelt gem har sat, tæller ikke længere.
+    h.build.points.might = 20;
+    expect(heroStats(s, h).damage).toBeCloseTo(hs.damage, 6);
+  });
+  it('hvert level gør helten stærkere end det forrige, og bonussen falder væk, når Atlas slukkes', () => {
+    for (let lv = 2; lv <= 120; lv++) {
+      expect(levelBonus(lv).dmg).toBeGreaterThan(levelBonus(lv - 1).dmg);
+      expect(levelBonus(lv).hp).toBeGreaterThan(levelBonus(lv - 1).hp);
+    }
+    setAtlas(false);
+    expect(autoLevels()).toBe(false);
+    expect(levelBonus(30)).toEqual({ dmg: levelMult(30), hp: levelMult(30) });
+    const s = newGame(1), h = s.heroes[0]!;
+    h.level = 5;
+    expect(pointsFree(h)).toBe(4);
+    expect(addPoint(h, 'might')).toBe(1);
+    setAtlas(true);
+  });
+  it('et gem fra version 19 beholder sit level, mister sine points og får sine runs regnet om', () => {
+    const { s, h } = strong();
+    h.level = 42;
+    h.xp = 123;
+    take(s, 'glade', 'brook', 'wolfden', 'lodge');
+    s.runs.best = { glade: 10, brook: 10, hollow: 6, lodge: 20, gilded: 14, smith: 7 };
+    s.runs.clears = { glade: 12, brook: 3, lodge: 2 };
+    const file = JSON.parse(JSON.stringify(toSave(s, 1000)));
+    file.v = 19;
+    file.state.heroes[0].build = { order: ['might', 'might', 'vigor'], last: ['might'], queue: ['haste'], repeat: true };
+    const back = fromSave(file)!.state, bh = back.heroes[0]!;
+    expect(bh.level).toBe(42);
+    expect(bh.xp).toBe(123);
+    expect(bh.build.order).toEqual([]);
+    expect(bh.build.repeat).toBe(false);
+    expect(heroStats(back, bh).damage).toBeCloseTo(heroStats(s, h).damage, 6);
+    // Det, der er erobret, er stadig erobret, og de små noders gamle trin er væk.
+    expect(back.atlas.rank).toEqual(s.atlas.rank);
+    expect(back.runs.best.glade).toBeUndefined();
+    expect(back.runs.best.hollow).toBeUndefined();
+    expect(back.runs.clears.brook).toBeUndefined();
+    // En erobret Notable står på sin nye længde, og et run, der var længere inde end den nye gauntlet, står lige før mål.
+    expect(back.runs.best.lodge).toBe(runLen('lodge'));
+    expect(back.runs.clears.lodge).toBe(2);
+    expect(back.runs.best.gilded).toBe(runLen('gilded') - 1);
+    expect(back.runs.best.smith).toBe(7);
+    expect(conquered(back, 'gilded')).toBe(false);
+  });
+});
+
+describe('version 92: små noder som idle-spots', () => {
+  it('en erobring heler helten helt, så rute-køen kan rydde et niveau i ét stræk', () => {
+    const { s, h } = strong();
+    take(s, 'glade');
+    expect(queueNode(s, h, 'brook')).toBe(true);
+    expect(queueNode(s, h, 'wolfrun')).toBe(true);
+    expect(queueNode(s, h, 'hollow')).toBe(true);
+    const ev = until(s, e => of(e, 'conquer').length >= 3, 120);
+    expect(of(ev, 'conquer').map(c => c.node)).toEqual(['brook', 'wolfrun', 'hollow']);
+    // Ét kill på Slime Glade, og så ét kill pr. node i køen.
+    expect(of(ev, 'kill').map(k => k.mob)).toEqual(['glade', 'brook', 'wolfrun', 'hollow']);
+    expect(of(ev, 'death')).toEqual([]);
+    expect(h.target).toBe('hollow');
+    expect(h.queue).toEqual([]);
+    expect(h.fight.hp).toBeCloseTo(heroStats(s, h).maxHp, 6);
+  });
+  it('skønnet over en lille node er en omgang kampe: liv efter den første, og hvor mange kills helten holder til', () => {
+    const { s, h } = strong();
+    take(s, 'glade');
+    const easy = runEstimate(s, h, 'glade');
+    expect(easy.clears).toBe(true);
+    expect(easy.fallsAt).toBe(0);
+    expect(easy.left).toBeGreaterThan(0.9);
+    expect(easy.kills).toBeGreaterThan(10);
+    expect(easy.xp).toBeCloseTo(easy.kills * killXp(s, h, 'glade', 1), 6);
+    // En node, helten ikke kan fælde én gang, kan den hverken erobre eller farme.
+    const weak = newGame(2), wh = weak.heroes[0]!;
+    take(weak, 'glade', 'brook', 'sunny');
+    const hard = runEstimate(weak, wh, 'thicket');
+    expect(hard.clears).toBe(false);
+    expect(hard.kills).toBe(0);
+    expect(hard.left).toBeLessThan(0);
+  });
+  it('falder helten på en lille node, er der intet trin, og sikkerhedslinen tæller faldene', () => {
+    const s = newGame(4), h = s.heroes[0]!;
+    take(s, 'glade', 'brook', 'sunny');
+    h.target = 'glade';
+    expect(queueNode(s, h, 'thicket')).toBe(true);
+    const ev = until(s, e => of(e, 'retreat').length >= 1, 900);
+    expect(of(ev, 'route')[0]).toMatchObject({ node: 'thicket' });
+    const deaths = of(ev, 'death');
+    expect(deaths.length).toBeGreaterThanOrEqual(ATLAS.retreat);
+    expect(deaths.every(d => d.step === undefined)).toBe(true);
+    expect(of(ev, 'retreat')[0]).toMatchObject({ hero: h.id, node: 'thicket', to: 'glade' });
+    expect(conquered(s, 'thicket')).toBe(false);
+    expect(h.target).toBe('glade');
   });
 });

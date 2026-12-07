@@ -3,7 +3,7 @@
 // En ascension nulstiller både level og points, så helten kan bygges om, og "Repeat last build" sætter dem i samme rækkefølge
 // som sidst, efterhånden som levels kommer. Uden for en ascension koster det Gold at starte forfra.
 // Tallene ligger i SKILLS, STAR og ASCENSION i data.ts.
-import { ASCENSION, RUNS, SKILLS, STAR, STAR_MAX, type SkillDef, type SkillId } from './data';
+import { ASCENSION, RUNS, SKILLS, STAR, STAR_MAX, autoLevels, type SkillDef, type SkillId } from './data';
 import { emptyPoints, type GameState, type Hero } from './state';
 
 const BY = new Map(SKILLS.map(k => [k.id, k]));
@@ -18,8 +18,8 @@ export function skillDef(id: SkillId): SkillDef {
 // 20-mobs runs: alle seks skills er åbne fra start, for Ascension er sat på pause.
 export const skillOpen = (h: Hero, id: SkillId): boolean => RUNS.on || h.ascensions >= skillDef(id).opens;
 
-/** Points, helten har i alt: ét pr. level over 1. */
-export const pointsTotal = (h: Hero): number => h.level - 1;
+/** Points, helten har i alt: ét pr. level over 1. Version 92: uden skill points (Atlas) er der ingen, og heltens level giver sin faste bonus i stedet. */
+export const pointsTotal = (h: Hero): number => (autoLevels() ? 0 : h.level - 1);
 export const pointsSpent = (h: Hero): number => h.build.order.length;
 export const pointsFree = (h: Hero): number => Math.max(0, pointsTotal(h) - pointsSpent(h));
 
@@ -35,7 +35,7 @@ export const skillRoom = (h: Hero, id: SkillId): number => (skillOpen(h, id) ? s
 export const starsTotal = (h: Hero): number => h.ascensions;
 export const starsPlaced = (h: Hero): number => SKILLS.reduce((n, k) => n + h.stars[k.id], 0);
 /** Stjerner, der venter på at blive sat. 0, når alle åbne skills er fulde af stjerner. */
-export const starsFree = (h: Hero): number => (SKILLS.some(k => skillOpen(h, k.id) && h.stars[k.id] < STAR_MAX) ? Math.max(0, starsTotal(h) - starsPlaced(h)) : 0);
+export const starsFree = (h: Hero): number => (!autoLevels() && SKILLS.some(k => skillOpen(h, k.id) && h.stars[k.id] < STAR_MAX) ? Math.max(0, starsTotal(h) - starsPlaced(h)) : 0);
 export const canAddStar = (h: Hero, id: SkillId): boolean => starsPlaced(h) < starsTotal(h) && skillOpen(h, id) && h.stars[id] < STAR_MAX;
 /** Sætter en stjerne i en åben skill. Den nulstilles aldrig. */
 export function addStar(h: Hero, id: SkillId): boolean {
@@ -43,7 +43,7 @@ export function addStar(h: Hero, id: SkillId): boolean {
   h.stars[id]++;
   return true;
 }
-export const canAddPoint = (h: Hero, id: SkillId): boolean => pointsFree(h) > 0 && skillRoom(h, id) > 0;
+export const canAddPoint = (h: Hero, id: SkillId): boolean => !autoLevels() && pointsFree(h) > 0 && skillRoom(h, id) > 0;
 
 /** Sætter op til `n` points i en skill. Returnerer, hvor mange der blev sat. */
 export function addPoint(h: Hero, id: SkillId, n = 1): number {
@@ -79,7 +79,7 @@ export function setRepeat(h: Hero, on: boolean): void {
 /** Prisen i Gold for at få alle heltens points tilbage uden at ascende. Den vokser med heltens ascension. */
 export const respecCost = (h: Hero): number => ASCENSION.respec * pointsSpent(h) * (h.ascensions + 1);
 export const canRespec = (s: GameState, h: Hero): boolean =>
-  pointsSpent(h) > 0 && h.fight.mode === 'farm' && s.gold.gte(respecCost(h));
+  !autoLevels() && pointsSpent(h) > 0 && h.fight.mode === 'farm' && s.gold.gte(respecCost(h));
 
 /** Giver helten alle sine points tilbage, så de kan sættes forfra. Repeat last build slås fra, for spilleren vil noget andet end sidst. */
 export function respec(s: GameState, h: Hero): boolean {

@@ -5,7 +5,7 @@
 // Siden version 81 står liv som tal ved begge liv-bjælker ("48/50"), og hvert slag og hver heling er et tal, der flyver op:
 // hvidt for et slag, gyldent og større for et crit, orange for en ability, rødt over helten (isblåt, når Vanguards skjold tog det) og mint for heling.
 import {
-  ATLAS, MINE, ORES, RARITIES, RUNS, foeLook, mobLevel, runLen, runLevel, runStart, vanguardShield, bossDef, dungeonFoe, gemDef, guardDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, isVein, mobDef, mountDef, parseItem, parseVein, walkTime, xpToNext,
+  ATLAS, MINE, ORES, RARITIES, RUNS, foeLook, idleMob, mobLevel, runLen, runLevel, runStart, vanguardShield, bossDef, dungeonFoe, gemDef, guardDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, isVein, mobDef, mountDef, parseItem, parseVein, walkTime, xpToNext,
   type GameEvent, type GameState, type Hero,
 } from '../../core/index';
 import { G, LANE_H, LAYER_W, R, getScene } from '../art/biomes';
@@ -329,7 +329,7 @@ export function laneEvent(e: GameEvent): void {
       burst(fx, fx.ex, G - 10, [WHITE, GOLD], 14, 70);
       coins(fx, 5);
       if (fx.fly.length < MAX_FLY) fx.fly.push({ kind: 'item', t: 0, x0: fx.ex, y0: G - 10, x1: Math.round((fx.hx + fx.ex) / 2) + rnd(-8, 8), y1: G - 6, d1: .42, arc: 15, wait: .75, x2: fx.W - 18, y2: LANE_H + 5, d2: .3, icon: itemIcon(p.slot, p.tier) });
-      fx.banner = { text: `MILESTONE ${e.step}/${RUNS.len} · +${fmt(e.gold)} Gold · ${itemNameOf(e.drop)}${e.double ? ' ×2' : ''}`, t: 2.2 };
+      fx.banner = { text: `MILESTONE ${e.step}/${runLen(e.mob)} · +${fmt(e.gold)} Gold · ${itemNameOf(e.drop)}${e.double ? ' ×2' : ''}`, t: 2.2 };
       break;
     }
     case 'clear': {
@@ -340,10 +340,20 @@ export function laneEvent(e: GameEvent): void {
       burst(fx, fx.hx, G - 10, [WHITE, GOLD, MINT], 22, 85);
       coins(fx, 8);
       if (fx.fly.length < MAX_FLY) fx.fly.push({ kind: 'item', t: 0, x0: fx.ex, y0: G - 10, x1: Math.round((fx.hx + fx.ex) / 2) + rnd(-8, 8), y1: G - 6, d1: .42, arc: 15, wait: .75, x2: fx.W - 18, y2: LANE_H + 5, d2: .3, icon: itemIcon(p.slot, p.tier) });
-      float(fx, `${RUNS.len}/${RUNS.len} CLEAR`, GOLD, Math.round((fx.hx + fx.ex) / 2), G - 34, true);
+      float(fx, `${runLen(e.mob)}/${runLen(e.mob)} CLEAR`, GOLD, Math.round((fx.hx + fx.ex) / 2), G - 34, true);
       fx.banner = { text: `CLEAR BONUS · +${fmt(e.gold)} Gold · ${itemNameOf(e.drop)}${e.double ? ' ×2' : ''}${e.key ? ' · Key' : ''}${e.scrolls ? ' · Scroll' : ''}`, t: 2.6 };
       break;
     }
+    case 'conquer':
+      // En lille node er erobret med ét kill (version 92): helten heler helt (lysringen), og "CONQUERED" står over banen.
+      // En Notable og en Landmark har deres egne effekter (clear og bossWin).
+      if (idleMob(e.node)) {
+        fx.glow = 1;
+        fx.ring = 1;
+        burst(fx, fx.hx, G - 10, [WHITE, MINT], 18, 80);
+        float(fx, 'CONQUERED', MINT, Math.round((fx.hx + fx.ex) / 2), G - 34, true);
+      }
+      break;
     case 'bossWin':
       burst(fx, fx.ex, G - 12, [...enemyArt(e.boss).colors, WHITE], 26, 90);
       coins(fx, 6);
@@ -761,7 +771,8 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
       c.font = `700 10px ${MONO}`;
       const half = c.measureText(text).width / 2 + 3, x = Math.max(half, Math.min(W - half, tagX)), y = lvY;
       c.lineWidth = 3; c.strokeText(text, x, y);
-      c.fillStyle = lv >= top ? GOLD : WHITE; c.fillText(text, x, y);
+      // En lille node har kun ét level, så dér er tallet aldrig gyldent.
+      c.fillStyle = lv >= top && !idleMob(h.target) ? GOLD : WHITE; c.fillText(text, x, y);
     }
     for (const flTxt of fx.floats) {
       const u = flTxt.t / flTxt.life;
@@ -797,7 +808,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
     if (dead && !plain) {
       c.fillStyle = WHITE; c.font = `700 13px ${MONO}`;
       // I et run står der, hvor langt helten nåede, så det næste run har noget at slå.
-      const over = fx.fell > 0 && f.mode === 'farm' ? `FELL AT ${fx.fell}/${RUNS.len}` : 'DEFEATED';
+      const over = fx.fell > 0 && f.mode === 'farm' ? `FELL AT ${fx.fell}/${runLen(h.target)}` : 'DEFEATED';
       c.lineWidth = 3; c.strokeText(over, W / 2, Hc / 2 - 6);
       c.fillText(over, W / 2, Hc / 2 - 6);
       c.font = `600 10px ${MONO}`;

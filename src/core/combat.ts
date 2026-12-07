@@ -9,7 +9,7 @@ import {
   FLOOR_PREFIX, type DungeonUnlockId, type EnemyStats, type FloorDef, type RareKind,
   KEYSTONES, RELICS, SHARDS, ZD, ZDUNGEONS, ZONES, isZdEnemy, keystoneDef, zdDef, zdEnemy, zdEnemyId, type KeystoneId, type RelicId, type SlotId, type ZdId,
   BURROW, LOOP2, isMineBoss, isVein, mineBossDef, zdRoomCount, type VeinKind,
-  RUNS, runDmg, runHp, runLen, runLevel, runReward, type MobDef,
+  RUNS, idleMob, runDmg, runHp, runLen, runLevel, runReward, type MobDef,
   ATLAS, isBossId, type PackId, type PackSource,
 } from './data';
 import { advanceQueue, conquer, keyDungeon, nodeOfBoss, routeFail } from './atlas';
@@ -252,9 +252,11 @@ export function tickHero(s: GameState, h: Hero, dt: number, ev?: GameEvent[]): v
         f.atk = 0;
       } else {
         // 20-mobs runs: heltens mob møder den på det level, trinnet i runnet giver. Et nyt run starter på 1/20 (eller længere inde med Fast Track).
-        const runs = RUNS.on && f.mode === 'farm';
-        if (runs && !f.run) f.run = runStart(s, h.target);
-        spawn(f, f.mode === 'boss' && f.boss ? f.boss : f.mode === 'dungeon' ? dungeonEnemyId(f) : h.target, undefined, runs ? runLevel(f.run!, h.target) : undefined);
+        // Et idle-spot (en lille node på Atlas) har intet run: det samme mob på sit ene level kommer igen og igen.
+        const runs = RUNS.on && f.mode === 'farm', idle = runs && idleMob(h.target);
+        if (idle) f.run = 0;
+        else if (runs && !f.run) f.run = runStart(s, h.target);
+        spawn(f, f.mode === 'boss' && f.boss ? f.boss : f.mode === 'dungeon' ? dungeonEnemyId(f) : h.target, undefined, runs ? (idle ? 1 : runLevel(f.run!, h.target)) : undefined);
       }
       f.next = null;
     }
@@ -454,6 +456,8 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   const m = mobDef(e.id);
   // 20-mobs runs: mobbens level i runnet ganger dens Gold og XP, og trinnet afgør, om runnet er klaret.
   const runs = RUNS.on, step = runs ? Math.max(1, f.run ?? 1) : 0, rw = runs ? runReward(e.lv ?? 1) : 1, len = runLen(m.id);
+  // Et idle-spot (en lille node på Atlas): ét mob uden run. Det giver hverken Keys, Booster Packs eller en Clear Bonus.
+  const idle = runs && len <= 1;
   // En Elite tæller som flere kills og giver mere, og en Golden Mob giver mere Gold (RARE i data.ts).
   const kind = e.rare, rare = kind ? RARE[kind] : null;
   // Hunter's Fang: en chance for, at killet tæller dobbelt. Der slås kun med terningen, når den er fundet.
@@ -503,7 +507,7 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   // Shards til kisterne: alle mobs kan give dem, og Elites og Golden Mobs deres egne (chest.ts). I 20-mobs runs er kister og Shards sat på pause.
   if (!runs) shardDrops(s, h, m, kind, ev);
   // Keys til Zone Dungeons dropper i zonerne, når den første Dungeon er åben: en lille chance pr. kill og en høj pr. Elite (Crypt Signet hæver den).
-  if (ZD.on && ZDUNGEONS.some(d => !d.free && zdOpenFor(s, d))) {
+  if (ZD.on && !idle && ZDUNGEONS.some(d => !d.free && zdOpenFor(s, d))) {
     // Collection Log: er alle tre unikke drops fra zonens Dungeon fundet, dropper der flere Keys i zonen.
     const own = keyDungeon(m.id, m.zone), full = own && zdCollected(s, own.id) >= zdUniques(own.id) ? 1 + ZD.collection : 1;
     const chance = (kind === 'elite' ? ZD.keys.elite * (1 + relicValue(s, 'signet')) : runs ? RUNS.keys : ZD.keys.mob) * full * keyMult(s);
@@ -521,7 +525,7 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   const kill: GameEvent & { t: 'kill' } = { t: 'kill', hero: h.id, mob: m.id, xp, gold, drop };
   if (double) kill.double = true;
   if (kind) kill.rare = kind;
-  if (runs) { kill.lv = e.lv ?? 1; kill.step = step; }
+  if (runs) { kill.lv = e.lv ?? 1; if (!idle) kill.step = step; }
   ev?.push(kill);
   // Mastery Tempo (Gold Shop 2.0): en chance for, at killet tæller dobbelt mod trofæerne. Der slås kun med terningen, når den er købt.
   const tempo = masteryTempo(s);
@@ -530,7 +534,8 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   if (hasMastery(trophy)) addMastery(s, trophy, ev, n * (tempo > 0 && rand(s) < tempo ? 2 : 1));
 
   grantXp(s, h, xp, ev);
-  if (runs) {
+  if (idle) idleKill(s, h, m, ev);
+  else if (runs) {
     if (step > (s.runs.best[m.id] ?? 0)) {
       s.runs.best[m.id] = Math.min(len, step);
       // Mini-milestones: første gang et run på mobben når 5/20, 10/20 og 15/20 (på en lille node i Atlas kun 5/10).
@@ -545,6 +550,27 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   if (ab?.rush && f.mode === 'farm' && f.phase === 'walk') {
     f.rush = Math.min(ABILITY.rush.most, rushWalk(ab.rush) * ap);
     f.timer *= 1 - f.rush;
+  }
+}
+
+/**
+ * Atlas, en lille node (et idle-spot): mobben er fældet. Det første kill erobrer noden (dens talent virker, og dens naboer kan angribes) og heler helten helt,
+ * så et niveau af noder kan ryddes i ét stræk. Har helten en rute-kø, går den videre til den næste node. Ellers kommer det samme mob igen.
+ */
+function idleKill(s: GameState, h: Hero, m: MobDef, ev?: GameEvent[]): void {
+  const f = h.fight;
+  f.run = 0;
+  if (!ATLAS.on) return;
+  if (conquer(s, m.id)) {
+    ev?.push({ t: 'conquer', hero: h.id, node: m.id });
+    if (!s.mastery.open) { s.mastery.open = true; ev?.push({ t: 'unlock', feature: 'mastery' }); }
+    const hs = heroStats(s, h);
+    f.hp = hs.maxHp;
+    f.shield = hs.maxHp * vanguardShield(s);
+  }
+  if (h.queue.length || h.route) {
+    const next = advanceQueue(s, h);
+    if (next) ev?.push({ t: 'route', hero: h.id, node: next, left: h.queue.length });
   }
 }
 
@@ -563,6 +589,16 @@ function milestone(s: GameState, h: Hero, m: MobDef, step: number, kills: number
 }
 
 /**
+ * Chancen for en Key fra et clear på en mob: 0, når ingen Dungeon, der koster en Key, er åben, og på et idle-spot (en lille node har intet run).
+ * Den følger runnets længde, en Notables tillæg, Crypt Signet, en fuld samling i nodens ring og kortenes og talenternes Keys.
+ */
+export function clearKeyChance(s: GameState, mobId: string): number {
+  if (!RUNS.on || !ZD.on || idleMob(mobId) || !ZDUNGEONS.some(d => !d.free && zdOpenFor(s, d))) return 0;
+  const m = mobDef(mobId), own = keyDungeon(m.id, m.zone), full = own && zdCollected(s, own.id) >= zdUniques(own.id) ? 1 + ZD.collection : 1;
+  return RUNS.clear.key * (runLen(mobId) / RUNS.len) * (ATLAS.on ? ATLAS.notable.key : 1) * (1 + relicValue(s, 'signet')) * full * keyMult(s);
+}
+
+/**
  * 20-mobs runs: runnet er klaret 20/20. Helten heler helt, får sin Clear Bonus (Gold, ét sikkert gear-drop fra mobben, en chance for en Key, når en
  * Dungeon med Keys er åben, og med Scroll Scavenger en chance for en Scroll) og starter et nyt run. Første gang en mob klares, åbner zonens næste mob
  * (og med Boar intro-dungeonen), og spillets første clear åbner Mastery. Zonens sidste mob gør bossen klar (reqProgress i zones.ts).
@@ -571,8 +607,8 @@ function zoneClear(s: GameState, h: Hero, m: MobDef, ev?: GameEvent[]): void {
   const f = h.fight, R = s.runs, first = !((R.clears[m.id] ?? 0) > 0), hs = heroStats(s, h);
   // Et kortere run (en lille node i Atlas: 10/10) giver en tilsvarende mindre Clear Bonus: Gold og chancen for en Key og en Scroll følger længden.
   const len = runLen(m.id), share = len / RUNS.len;
-  // Atlas: en Notable (20/20) giver en bedre Clear Bonus end en lille node, så den er værd at farme, når den er erobret.
-  const notable = ATLAS.on && len >= RUNS.len ? ATLAS.notable : null;
+  // Atlas: kun Notables har et run (en gauntlet). Deres Clear Bonus giver mere Gold og er stedet, Keys og Booster Packs dropper.
+  const notable = ATLAS.on ? ATLAS.notable : null;
   R.clears[m.id] = (R.clears[m.id] ?? 0) + 1;
   R.total++;
   const gold = m.gold * runReward(runLevel(len, m.id)) * RUNS.clear.gold * share * (notable?.gold ?? 1) * (1 + clearSpoils(s)) * (1 + masteryBonus(s).gold) * goldMult(s);
@@ -585,10 +621,9 @@ function zoneClear(s: GameState, h: Hero, m: MobDef, ev?: GameEvent[]): void {
   const done: GameEvent & { t: 'clear' } = { t: 'clear', hero: h.id, mob: m.id, gold, drop: itemKey(m.drop.slot, m.drop.tier), scrolls: 0 };
   if (first) done.first = true;
   if (double) done.double = true;
-  if (ZD.on && ZDUNGEONS.some(d => !d.free && zdOpenFor(s, d))) {
-    // Crypt Signet giver flere Keys fra clears (før: fra Elites), og en fuld samling flere Keys i Dungeonens zone.
-    const own = keyDungeon(m.id, m.zone), full = own && zdCollected(s, own.id) >= zdUniques(own.id) ? 1 + ZD.collection : 1;
-    if (rand(s) < RUNS.clear.key * share * (notable?.key ?? 1) * (1 + relicValue(s, 'signet')) * full * keyMult(s)) {
+  {
+    const chance = clearKeyChance(s, m.id);
+    if (chance > 0 && rand(s) < chance) {
       s.zd.keys++;
       s.zd.found++;
       done.key = true;
@@ -601,7 +636,7 @@ function zoneClear(s: GameState, h: Hero, m: MobDef, ev?: GameEvent[]): void {
   // Atlas: det første clear erobrer noden (dens talent virker, og dens naboer kan angribes), og ethvert clear kan droppe en Booster Pack.
   if (ATLAS.on) {
     if (first && conquer(s, m.id)) ev?.push({ t: 'conquer', hero: h.id, node: m.id });
-    dropPack(s, len < RUNS.len ? 'small' : 'notable', ev, h.id);
+    dropPack(s, 'notable', ev, h.id, share);
   }
   if (first) {
     const next = ATLAS.on ? undefined : mobAfter(m.id);
@@ -847,13 +882,14 @@ function die(s: GameState, h: Hero, ev?: GameEvent[]): void {
   const death: GameEvent & { t: 'death' } = { t: 'death', hero: h.id };
   // En Elite, der fælder helten, er væk bagefter: det næste møde afgøres forfra.
   if (f.enemy?.rare) death.rare = f.enemy.rare;
-  // 20-mobs runs: runnet er slut. Helten starter forfra på 1/20, når den er på benene igen.
-  if (RUNS.on && f.mode === 'farm' && f.run) death.step = f.run;
+  // 20-mobs runs: runnet er slut. Helten starter forfra på 1/20, når den er på benene igen. På et idle-spot er der intet run og intet trin.
+  const farming = RUNS.on && f.mode === 'farm' && !f.delve;
+  if (farming && f.run) death.step = f.run;
   f.run = 0;
   f.shield = 0;
   ev?.push(death);
   // Atlas: falder helten for ofte på en node, rute-køen har ført den til, går den tilbage til noden, den kom fra (den starter dér, når den er på benene igen).
-  if (ATLAS.on && death.step) {
+  if (ATLAS.on && farming) {
     const back = routeFail(s, h);
     if (back) ev?.push({ t: 'retreat', hero: h.id, node: back.node, to: back.to });
   }

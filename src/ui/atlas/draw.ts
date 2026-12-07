@@ -1,8 +1,8 @@
 // Atlas-kortet som canvas i stilen "Astral Constellation" (Jacobs valg 4. dec. 2026): et dybt midnats-indigo stjernekort med bløde nebula-skær,
 // svage astrolabium-ringe om de fire bånd og diskrete stjerner. Noderne er stjernebilledets punkter:
-//  - en lille node (10/10) er en cirkel, en Notable (20/20) en større cirkel med dobbelt ring, og en Landmark en roteret diamant, der lyser gennem tågen
+//  - en lille node (ét mob) er en cirkel, en Notable (en gauntlet) en større cirkel med dobbelt ring, og en Landmark en roteret diamant, der lyser gennem tågen
 //  - erobret er mint, fyldt ud (4/4) er guld, en node, der kan angribes, er varm rød, og det, der ligger i tågen, er en mørk silhuet
-//  - inde i noden står kun dens bonus-ikon, og under den kun "1/4" (eller "6/10" på en node, der kan angribes). Kun Landmarks har en label.
+//  - inde i noden står kun dens bonus-ikon, og under den kun "1/4" (eller "Lv 12" og "6/15" på en node, der kan angribes). Kun Landmarks har en label.
 // Stierne: lysende mint tråde mellem erobrede noder, bløde violette linjer ud til det, der kan angribes, svage prikker ind i tågen,
 // og en stiplet rute fra en helt gennem dens kø. Alt andet (navn, fjende, talent, knapper) står i nodens ark.
 import {
@@ -307,7 +307,7 @@ export function drawAtlas(canvas: HTMLCanvasElement, s: GameState, v: AtlasView,
       });
     } else if (labels && st === 'open') {
       // En node, ingen har kæmpet på endnu, viser sit start-level ("Lv 9"), så en ny sti kan vurderes med ét blik (version 89).
-      // Efter det første forsøg står det bedste trin ("3/10"), og ved erobring talentets trin ("1/4").
+      // Efter det første forsøg på en Notable står det bedste trin ("3/15"), og ved erobring talentets trin ("1/4"). En lille node har intet run og viser altid sit level.
       const best = Math.min(runLen(n.id), s.runs.best[n.id] ?? 0);
       const text = best > 0 ? `${best}/${runLen(n.id)}` : `Lv ${mobLevel(n.id)}`;
       texts.push(() => {

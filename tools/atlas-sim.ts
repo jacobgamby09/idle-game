@@ -15,7 +15,11 @@
 //   --psmall, --pnotable, --pdungeon, --pfocused   chancen for en Booster Pack pr. kilde
 //   --zd=crypt:6.5:7.5:8   en Dungeons power (første rum, sidste rum, boss), --mine=8.3,14.6,17.7 er Mine Bossernes
 //   --queue=3      rute-køen (kernens egen, ATLAS.queue): botten lægger op til 3 noder i kø efter den, helten sendes til (dem, den stod til at klare ved besøget).
-//                  Standard er 3 ved besøg sjældnere end hvert 10. minut og ellers 0 (en spiller, der kigger forbi hele tiden, sender selv helten videre).
+//                  Standard er 3 (siden version 92 erobres en lille node med ét kill, så et niveau ryddes i ét stræk).
+//   --nshare=3     hvert N. besøg farmer helten en Notable (Keys og Booster Packs dropper kun dér), ellers de små noder (XP, Gold og gear)
+//   --idle=drop:0.1,gold:1.8,xp:1   de små noders dropchance og faktorer på Gold og XP, --nkey=5 og --pnotable=0.03 er Notables' Key-faktor og pack-chance
+//   --lvl=0.04,0.024   den faste bonus pr. level til Damage og Health
+//   --nkill=gold:0.4,xp:0.8,drop:0   det, en Notables mobs giver pr. kill i forhold til en almindelig mob
 //   --gladeper=5   hvor mange møder startnodens mob står på hvert level (standard er nodens eget tal), --at=brook:5,wolfrun:7 flytter en nodes tidspunkt
 //   --nonotable    botten farmer ikke Notables for deres bonus (til sammenligning)
 //   --route=east|west   botten holder sig til den ene arm i bånd 2 og 3
@@ -30,7 +34,7 @@ import {
   abilitiesUnlocked, abilityCost, abilitySlots, addPoint, advance, atlasBossId, atlasConquered, atlasFrontier, atlasNode, atlasSteps, autoOpen, bossStatus, buyMineUp,
   canBuyMineUp, canChallengeMineBoss, canForge, canMerge, canOpenPack, canUpgradeAbility, canUpgradeNode, cardFx, cardLevel, cardOwned, cardsReady, cardsUnlocked,
   challenge, challengeMineBoss, conquered, deck, deckLocked, deckSlots, depthDef, doubleOre, enterDelve, estimate, fmt, forge, forgeCost, forgeLevel, heroStats,
-  leaveMine, makeBoss, makeMob, merge, mergeCap, mineBossClear, mineBossStatus, mineHit, mineOpen, mineSpeed, mineUpCost, mineUpPrice, mineWalkTime, newGame, nodeCost, nodeOpen,
+  idleMob, leaveMine, makeBoss, makeMob, merge, mergeCap, mineBossClear, mineBossStatus, mineHit, mineOpen, mineSpeed, mineUpCost, mineUpPrice, mineWalkTime, newGame, nodeCost, nodeLen, nodeOpen,
   nodeRank, openMobs, openPack, clearQueue, queueNode, oreYield, pointsFree, pointsSpent, registerFoes, resetMineBosses, resetZd, richChance, runEstimate, runLen, sendToMine, setAtlas, setAuto,
   setDeck, setTarget, skillRoom, slotsOf, socketGem, socketOpen, totalHeroLevels, unregisterFoes, upgradeAbility, upgradeCard, upgradeNode, veinHp, zdClear, zdFree,
   zdOpen, zdWait, zdWins,
@@ -46,7 +50,7 @@ const has = (name: string): boolean => args.includes('--' + name);
 const hours = Number(args.find(a => !a.startsWith('--')) ?? 24);
 const every = num('every', 120), seed = num('seed', 1), seeds = num('seeds', 0);
 const quiet = has('quiet'), asJson = has('json'), pace = has('pace'), probeOn = has('probe') || pace, noGold = has('nogold');
-const minerPolicy = str('miner') ?? 'rel:0.6', soloShare = num('solomine', 0.4), MARGIN = num('margin', 0.1), QUEUE = Math.min(ATLAS.queue, num('queue', every >= 600 ? ATLAS.queue : 0)), ROUTE = str('route'), noNotable = has('nonotable'), NOTABLE_AT = num('notableat', 0.75);
+const minerPolicy = str('miner') ?? 'rel:0.6', soloShare = num('solomine', 0.4), MARGIN = num('margin', 0.1), QUEUE = Math.min(ATLAS.queue, num('queue', ATLAS.queue)), ROUTE = str('route'), noNotable = has('nonotable'), NSHARE = Math.max(1, num('nshare', 3));
 /** --route=east|west: botten holder sig til den ene arm i bånd 2 og 3 og rører ikke den anden (til sammenligning: hvad koster det ikke at udforske?). */
 const offRoute = (n: AtlasNode): boolean => !!ROUTE && (n.band === 2 || n.band === 3) && Math.abs(n.x) > 0.5 && (n.x > 0) !== (ROUTE === 'east');
 
@@ -92,6 +96,11 @@ if (str('gladexp')) (ATLAS_NODES.find(n => n.id === ATLAS.start) as AtlasNode).x
   ATLAS.cost.rate = ATLAS.cost.rate.map(([t, g]) => [t, g * k]);
   for (const part of (str('rmin') ?? '').split(',').filter(Boolean)) { const [size, ...m] = part.split(':'); ATLAS.cost.minutes[size as 'small' | 'notable'] = m.map(Number); }
   ATLAS.packs.small = num('psmall', ATLAS.packs.small);
+  ATLAS.notable.key = num('nkey', ATLAS.notable.key);
+  for (const part of (str('nkill') ?? '').split(',').filter(Boolean)) { const [k, v] = part.split(':'); (ATLAS.notable.kill as Record<string, number>)[k!] = Number(v); }
+  for (const part of (str('idle') ?? '').split(',').filter(Boolean)) { const [k, v] = part.split(':'); (ATLAS.idle as Record<string, number>)[k!] = Number(v); }
+  const lvl = str('lvl')?.split(',').map(Number);
+  if (lvl) { ATLAS.level.dmg = lvl[0]!; ATLAS.level.hp = lvl[1] ?? lvl[0]!; }
   ATLAS.packs.notable = num('pnotable', ATLAS.packs.notable);
   ATLAS.packs.dungeon = num('pdungeon', ATLAS.packs.dungeon);
   ATLAS.packs.focused = num('pfocused', ATLAS.packs.focused);
@@ -116,6 +125,8 @@ interface Result {
   route: { order: string[]; waits: Record<string, number>; around: number; arms2: string; arms3: string; walls: string[] };
   atopen: { bosses: string[]; guards: string[]; zd: string[]; mine: string[] };
   end: Record<string, number | string>; hourly: { conq: number[]; clears: number[]; deaths: number[]; keys: number[] };
+  /** Pr. time: den bedste lille node mod den bedste Notable (XP og Gold pr. sekund, som forhold), og hvor mange kampe helten holder på den lille node. */
+  farm?: { xp: number[]; gold: number[]; lives: number[] };
   probe: number[][]; zprobe: Record<string, number>[]; log: string[];
   tune?: { curve: Record<AtlasSize, number[][]>; rate: number[][]; adj: Record<string, number>; zd: Record<string, number[]>; mine: number[] };
 }
@@ -164,7 +175,8 @@ function runOne(): Result {
   const atopen = { bosses: [] as string[], guards: [] as string[], zd: [] as string[], mine: [] as string[] };
   const conq: Record<string, number> = {}, steps: Record<string, [number, number]> = {};
   const probeLog: number[][] = [], zprobeLog: Record<string, number>[] = [];
-  let bossFails = 0, delveWon = 0, delveLost = 0, routed = 0, retreated = 0;
+  let bossFails = 0, delveWon = 0, delveLost = 0, routed = 0, retreated = 0, idleKills = 0, gauntletKills = 0;
+  const farmLog: { xp: number[][]; gold: number[][]; lives: number[][] } = { xp: [], gold: [], lives: [] };
 
   // ----- hændelser -----
   function pass(seconds: number): void {
@@ -178,6 +190,7 @@ function runOne(): Result {
   }
   function handle(e: GameEvent): void {
     if (e.t === 'kill' && s.lifetime.kills === 1) { tset('kill1'); T.kill1drop = e.drop === 'weapon:1' ? 1 : 0; }
+    if (e.t === 'kill') { if (idleMob(e.mob)) idleKills++; else gauntletKills++; }
     if (e.t === 'death') { bump(hourly.deaths); if (!('death1' in T)) { tset('death1'); T.death1step = e.step ?? 0; } }
     if (e.t === 'clear') bump(hourly.clears);
     if (e.t === 'key') bump(hourly.keys);
@@ -341,12 +354,12 @@ function runOne(): Result {
       s.heroes.forEach((h, i) => {
         const b = base[i]!;
         if (h.fight.mode === 'mine') { if (!h.fight.boss && b.ore > 0) v += oreRate(Math.max(1, h.mine)) / b.ore; return; }
-        const e = runEstimate(s, h, h.target), len = runLen(h.target);
+        const e = runEstimate(s, h, h.target), len = idleMob(h.target) ? 40 : runLen(h.target);
         if (b.xp > 0) v += e.xp / e.time / b.xp;
         if (b.gold > 0) v += e.gold / e.time / b.gold;
         v += (e.clears ? 20 : 0) + (4 * e.kills) / len;
       });
-      if (front) { const e = runEstimate(s, top, front.id); v += (e.clears && e.left >= MARGIN ? 1000 + e.left : 0) + e.kills / runLen(front.id); }
+      if (front) { const e = runEstimate(s, top, front.id); v += (e.clears && e.left >= MARGIN ? 1000 + e.left : 0) + (idleMob(front.id) ? Math.max(0, e.left) : e.kills / runLen(front.id)); }
       const fx = cardFx(s);
       v += fx.scav * 1 + fx.ddrop * 0.5 + fx.tempo * 0.2 + fx.forgeOre * 0.5 + fx.forgeGold * 0.5 + fx.rich * 2 + fx.geode * 0.1;
       if (zdKeys) v += fx.keys * 0.6 + fx.freeRun * 0.6;
@@ -377,7 +390,7 @@ function runOne(): Result {
         const options = farm.map(m => ({ m, e: runEstimate(s, h, m.id, hs) })).filter(o => o.e.kills > 0);
         if (!options.length) continue;
         const kps = (o: (typeof options)[number]): number => o.e.kills / Math.max(1, o.e.time);
-        const drops = (o: (typeof options)[number]): number => (o.e.kills * o.m.drop.chance * hs.lootMult + (o.e.clears ? 1 : 0)) / Math.max(1, o.e.time);
+        const drops = (o: (typeof options)[number]): number => (o.e.kills * o.m.drop.chance * hs.lootMult + (o.e.clears && !idleMob(o.m.id) ? 1 : 0)) / Math.max(1, o.e.time);
         let best: (typeof options)[number] | undefined;
         // To ud af tre besøg grinder den gear: den slot, der er længst bagud, på den node, der dropper den højeste tier af den.
         if (visits % 3 !== 0) {
@@ -390,11 +403,22 @@ function runOne(): Result {
         }
         const xps = (o: (typeof options)[number]): number => o.e.xp / o.e.time;
         best ??= options.reduce((a, b) => (xps(b) > xps(a) ? b : a));
-        // En erobret Notable er bedre at farme (flere Booster Packs, mere Gold og flere Keys pr. clear): står helten til at klare en med et tempo tæt på
-        // det bedste, tager den Notablen.
-        if (!noNotable && visits % 3 === 0) {
-          const top = xps(best);
-          const nt = options.filter(o => atlasNode(o.m.id).size === 'notable' && o.e.clears && xps(o) >= top * NOTABLE_AT).sort((a, b) => xps(b) - xps(a))[0];
+        if (h === lead()) {
+          const sm = options.filter(o => idleMob(o.m.id)), nt = options.filter(o => !idleMob(o.m.id) && o.e.clears);
+          if (sm.length && nt.length) {
+            const gps = (o: (typeof options)[number]): number => o.e.gold / o.e.time, top = sm.reduce((a, b) => (xps(b) > xps(a) ? b : a));
+            (farmLog.xp[hr()] ??= []).push(xps(top) / Math.max(...nt.map(xps)));
+            (farmLog.gold[hr()] ??= []).push(Math.max(...sm.map(gps)) / Math.max(...nt.map(gps)));
+            (farmLog.lives[hr()] ??= []).push(top.e.kills);
+          }
+        }
+        // Keys og Booster Packs dropper kun på Notables (version 92): hvert N. besøg farmer helten den Notable, den klarer flest runs på pr. minut
+        // (chancen følger runnets længde), når Cards eller en Dungeon med Keys er åben.
+        if (!noNotable && visits % NSHARE === 0 && (cardsUnlocked(s) || ZDUNGEONS.some(d => !d.free && zdOpen(s, d.id)))) {
+          const rate = (o: (typeof options)[number]): number => runLen(o.m.id) / RUNS.len / Math.max(1, o.e.time);
+          const nts = options.filter(o => atlasNode(o.m.id).size === 'notable' && o.e.clears);
+          const top = Math.max(0, ...nts.map(rate));
+          const nt = nts.filter(o => rate(o) >= top * 0.8).sort((a, b) => xps(b) - xps(a))[0];
           if (nt) best = nt;
         }
         target = best.m.id;
@@ -611,8 +635,9 @@ function runOne(): Result {
     for (const n of ATLAS_NODES) {
       if (n.size === 'landmark' || n.at > t || pinned.has(n.id)) continue;
       pinned.add(n.id);
-      if (conquered(s, n.id) || !Object.keys(n.props).length) continue;
-      const len = n.size === 'small' ? ATLAS.small : RUNS.len;
+      // Kurverne er målt med ét mob (små noder) og et run på 20 (Notables): en node uden egenskaber følger kurven, medmindre dens gauntlet er kortere.
+      const len = nodeLen(n);
+      if (conquered(s, n.id) || (!Object.keys(n.props).length && len === (n.size === 'small' ? ATLAS.small : RUNS.len))) continue;
       let lo = -8, hi = 34;
       for (let i = 0; i < 16; i++) {
         const mid = (lo + hi) / 2;
@@ -728,12 +753,13 @@ function runOne(): Result {
     route: { order: route.order, waits: route.waits, around: route.around, arms2: arms(2), arms3: arms(3), walls },
     atopen,
     end: {
-      conquered: atlasConquered(s), bought: st.bought, open: st.open, kills: s.lifetime.kills, deaths: s.lifetime.deaths, clears: s.runs.total, bossFails, routed, retreated,
+      conquered: atlasConquered(s), bought: st.bought, open: st.open, kills: s.lifetime.kills, deaths: s.lifetime.deaths, clears: s.runs.total, bossFails, routed, retreated, idleKills, gauntletKills, drops: s.lifetime.drops,
       scrolls: s.abilities.earned, keys: s.zd.found, delves: delveWon, delveLost, levels: s.heroes.map(h => h.level).join('/'), thl: totalHeroLevels(s),
       gear: SLOTS.map(sl => s.gear[sl.id].best).join('/'), forge: SLOTS.map(sl => forgeLevel(s, sl.id)).join('/'), deck: deck(s).join('.'),
       abilities: A_IDS.map(id => s.abilities.level[id]).join('/'), packsLeft: Object.values(s.cards.stock).reduce((a, b) => a + b, 0),
     },
     hourly: { conq: hourly.conq, clears: hourly.clears, deaths: hourly.deaths, keys: hourly.keys },
+    farm: { xp: farmLog.xp.map(a => +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2)), gold: farmLog.gold.map(a => +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2)), lives: farmLog.lives.map(a => +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(1)) },
     probe: probeLog, zprobe: zprobeLog, log,
     ...(pace ? { tune: { curve: paceKnots, rate: rateKnots, adj: Object.fromEntries(ATLAS_NODES.filter(n => n.adj).map(n => [n.id, n.adj ?? 0])), zd: { ...ATLAS.zd }, mine: [...ATLAS.mine] } } : {}),
   };
@@ -756,7 +782,7 @@ function report(rs: Result[]): void {
   console.log(`\n===== ATLAS · ${n} seed${n > 1 ? 's' : ''} × ${hours} timer · besøg hver ${every}. sek · miner ${minerPolicy} =====`);
   console.log('\nMinut 0');
   line('Første kill', `${span(rs.map(r => r.T.kill1 ?? NaN), x => x + ' s')} · T1 Weapon på ${rs.filter(r => r.T.kill1drop === 1).length} af ${n} seeds`);
-  line('Første død', `${span(rs.map(r => r.T.death1 ?? NaN), x => x + ' s')} · på trin ${[...new Set(rs.map(r => r.T.death1step))].join(', ')} af 10`);
+  line('Første død', `${span(rs.map(r => r.T.death1 ?? NaN), x => x + ' s')}`);
   line('Slime Glade erobret', when('c:glade'));
 
   console.log('\nErobringsrytme (noder erobret af 71)');
@@ -822,11 +848,16 @@ function report(rs: Result[]): void {
   line('Gear (W/C/A/S)', rs.map(r => r.end.gear).slice(0, 6).join('  '));
   line('Forge (W/C/A/S)', rs.map(r => r.end.forge).slice(0, 6).join('  '));
   line('Kills · clears · død', `${span(rs.map(r => Number(r.end.kills)))} · ${span(rs.map(r => Number(r.end.clears)))} · ${span(rs.map(r => Number(r.end.deaths)))}`);
+  line('Kills: små noder · Notables', `${span(rs.map(r => Number(r.end.idleKills ?? 0)))} · ${span(rs.map(r => Number(r.end.gauntletKills ?? 0)))} · gear drops ${span(rs.map(r => Number(r.end.drops ?? 0)))}`);
   line('Scrolls · Keys · runs', `${span(rs.map(r => Number(r.end.scrolls)))} · ${span(rs.map(r => Number(r.end.keys)))} · ${span(rs.map(r => Number(r.end.delves)))} (tabt ${span(rs.map(r => Number(r.end.delveLost)))})`);
   line('Abilities (level)', rs[0]!.end.abilities as string);
   line('Tabte bossforsøg', span(rs.map(r => Number(r.end.bossFails))));
   line('Rute-køen: skift', span(rs.map(r => Number(r.end.routed ?? 0))));
   line('Rute-køen: gik tilbage', span(rs.map(r => Number(r.end.retreated ?? 0))));
+  const perHourF = (pick: (r: Result) => number[]): string => Array.from({ length: Math.ceil(hours) }, (_, i) => { const xs = rs.map(r => pick(r)[i]).filter((x): x is number => typeof x === 'number' && Number.isFinite(x)); return xs.length ? med(xs).toFixed(1) : '-'; }).join(' ');
+  line('Lille node / Notable: XP', perHourF(r => r.farm?.xp ?? []));
+  line('Lille node / Notable: Gold', perHourF(r => r.farm?.gold ?? []));
+  line('Kampe pr. liv (lille node)', perHourF(r => r.farm?.lives ?? []));
   line('Clears pr. time', perHour(r => r.hourly.clears));
   line('Dødsfald pr. time', perHour(r => r.hourly.deaths));
   line('Keys pr. time', perHour(r => r.hourly.keys));

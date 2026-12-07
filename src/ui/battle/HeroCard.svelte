@@ -1,9 +1,10 @@
 <script lang="ts">
   // Heltens kort på Overview. Siden version 80 er det skåret ind til benet: én linje øverst med navn, level, de små mærker for det, der venter,
   // og hvor helten er som ren tekst ("Meadow · Slime"), så banen, runnets linje og 20 trin, XP-bjælken og heltens abilities.
+  // Version 92: på en lille node (ét mob uden run) er der ingen run-linje og ingen trin, kun banen og den blå XP-bjælke. Mærkerne for skill points er væk.
   // Feltet med zone og mob er ikke længere en knap: helten sendes fra Zones (zonens ark), Mining og Dungeons.
   import { onMount } from 'svelte';
-  import { ABILITIES, ABILITY, ATLAS, RUNS, runLen, runStart, abilitiesUnlocked, abilityLevel, abilitySlots, activeSet, cooldownSpeed, slotsOf, type AbilityId, ascensionUnlocked, atCap, bossDef, canAscend, dungeonFoe, fmt, leaveDelve, leaveDungeon, zdDef, zdRoomCount, abilityMaxLevel, DEPTHS, MINE, leaveMine, mineBossDef, levelCap, pointsToPlace, starsFree, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, xpToNext, zoneDef, type GameEvent } from '../../core/index';
+  import { ABILITIES, ABILITY, ATLAS, RUNS, runLen, runStart, abilitiesUnlocked, abilityLevel, abilitySlots, activeSet, cooldownSpeed, slotsOf, type AbilityId, ascensionUnlocked, atCap, bossDef, canAscend, dungeonFoe, fmt, leaveDelve, leaveDungeon, zdDef, zdRoomCount, abilityMaxLevel, DEPTHS, MINE, idleMob, leaveMine, mineBossDef, levelCap, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, xpToNext, zoneDef, type GameEvent } from '../../core/index';
   import { emit, game, go, onFrame, save } from '../game.svelte';
   import Icon from '../Icon.svelte';
   import { ABILITY_DESC, ABILITY_ICON, abilityText } from '../labels';
@@ -58,17 +59,17 @@
    */
   const run = $derived.by(() => {
     const f = hero.fight;
-    if (!RUNS.on || f.mode !== 'farm') return null;
-    // Et run er 20 møder, eller 10 på en lille node i Atlas.
+    // En lille node på Atlas er ét mob uden run: ingen trin og intet Best.
+    if (!RUNS.on || f.mode !== 'farm' || idleMob(hero.target)) return null;
+    // En Notables gauntlet er 10 til 20 møder.
     const step = f.run || runStart(game, hero.target), cleared = (game.runs.clears[hero.target] ?? 0) > 0, len = runLen(hero.target);
     return { step, len, cleared, best: cleared ? len : game.runs.best[hero.target] ?? 0, shield: f.phase === 'dead' ? 0 : f.shield ?? 0 };
   });
   const cap = $derived(levelCap(hero.ascensions));
-  /** Beslutninger, der venter på helten: points at sætte, og om den kan ascende. Vises som små mærker ved navnet. */
-  const toPlace = $derived(pointsToPlace(hero));
+  /** Om helten kan ascende (Ascension er sat på pause i spillets model). Vises som et lille mærke ved navnet. */
   const canAsc = $derived(ascensionUnlocked(game) && canAscend(hero));
-  /** Stjerner, der venter på at blive sat. */
-  const stars = $derived(starsFree(hero));
+  /** På en lille node er der ingen run-linje, så rute-køen står som et mærke i hovedet. */
+  const idleQueue = $derived(!run && hero.fight.mode === 'farm' && !hero.fight.delve ? hero.queue.length : 0);
   /**
    * Heltens abilities står i en bjælke under XP-bjælken (Jacobs ønske 28. nov. 2026: den afløser tællerne Kills, XP/min, Gold/min og Last drop).
    * Bjælken er skjult, til Abilities er låst op. Der er ét felt pr. åbent slot i det opsæt, helten bruger lige nu, og stregen i feltet viser,
@@ -145,8 +146,7 @@
     </span>
     {#if floor}<button type="button" class="flag out" onclick={retreat}>Retreat</button>{/if}
     {#if mining && !mineBoss}<button type="button" class="flag out" onclick={recall}>Recall</button>{/if}
-    {#if toPlace > 0}<button type="button" class="flag" aria-label="{toPlace} skill points to place" onclick={() => go('hero', index)}>{toPlace} {toPlace === 1 ? 'point' : 'points'}</button>{/if}
-    {#if stars > 0}<button type="button" class="flag star" aria-label="{stars} {stars === 1 ? 'star' : 'stars'} to place" onclick={() => go('hero', index)}>{stars} ★</button>{/if}
+    {#if idleQueue > 0}<span class="queued" title="Route Queue">+{idleQueue} queued</span>{/if}
     {#if canAsc}<button type="button" class="flag ready" aria-label="At the level cap. Ready to ascend" onclick={() => go('ascension', index)}>Ascend</button>{/if}
     <span class="hc-where"><b>{where.place}</b> · {where.detail}</span>
   </div>
@@ -218,7 +218,6 @@
   .flag { font: 700 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; line-height: 1; border-radius: 5px; padding: 3px 6px; border: 1.5px solid var(--accent); background: none; color: var(--accent); cursor: pointer; white-space: nowrap; }
   .flag.ready { color: var(--essence); border-color: var(--essence); }
   .flag.out { color: var(--muted); border-color: var(--rule); }
-  .flag.star { color: var(--gold); border-color: var(--gold); }
   .lv.capped { color: var(--essence); }
   .xp.capped .xbar i { background: var(--essence); }
   .hc-name { font: 700 14px var(--f-mono); display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; }

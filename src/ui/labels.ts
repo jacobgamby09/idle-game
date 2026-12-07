@@ -303,7 +303,7 @@ const pc = (v: number): string => `${Math.round(v * 100)}%`;
 const RELIC_TPL: Record<RelicId, () => string> = {
   charm: () => '+{v} Hero XP',
   bone: () => '+{v} Damage against Armor',
-  signet: () => (RUNS.on ? `+{v} Keys from ${RUNS.len}/${RUNS.len} clears` : '+{v} Keys from Elites'),
+  signet: () => (ATLAS.on ? '+{v} Keys from Notable clears' : RUNS.on ? `+{v} Keys from ${RUNS.len}/${RUNS.len} clears` : '+{v} Keys from Elites'),
   fang: () => (RUNS.on ? '{v} chance a kill counts twice for trophies' : '{v} chance a kill counts twice'),
   dew: () => (RUNS.on ? '+{v} healing between fights' : 'Chests arrive {v} faster'),
   cloak: () => 'Abilities recharge {v} faster',
@@ -448,7 +448,7 @@ export const STAT_HINT: Record<CardStat, string> = {
   hp: 'More Health for all heroes', rest: 'HP recovered between fights in a run', walk: 'Shorter walk between two fights', respawn: 'Shorter wait after a hero falls',
   armor: 'Takes more off every hit a hero takes', shield: 'Absorbs damage at the start of each node run', xp: 'More Hero XP from every kill',
   fast: 'Skips early fights on conquered nodes', gold: 'More Gold from every kill', spoils: 'Extra Gold when finishing all fights in a node',
-  tempo: 'Chance a kill counts twice for trophies', scrolls: 'More Scrolls from Dungeon runs', keys: 'More Keys from clears and kills', scav: 'Chance of a Scroll from each clear',
+  tempo: 'Chance a kill counts twice for trophies', scrolls: 'More Scrolls from Dungeon runs', keys: 'More Keys from Notable nodes', scav: 'Chance of a Scroll from each clear',
   ddrop: 'Chance a gear drop becomes two', polish: 'Raises the lowest roll on Relics and Keystones', freeRun: 'Chance a Dungeon run costs no Key',
   ore: 'More Ore from every vein', mdmg: 'Harder pickaxe swings in the mine', veinWalk: 'Shorter walk between two veins', swing: 'More pickaxe swings per second',
   rich: 'More Rich Veins, worth triple Ore', geode: 'More Crystal Geodes, each holding a Gem', forgeOre: 'Forge levels cost less Ore', forgeGold: 'Forge levels cost less Gold',
@@ -460,7 +460,8 @@ const STAT_TITLE: Partial<Record<CardStat, string>> = { shield: 'Run shield', fa
 export const statTitle = (stat: CardStat): string => STAT_TITLE[stat] ?? CARD_STAT_NAME[stat] ?? stat;
 /** Heltens egne tal på Heroes: hvad de gør, til boblen. */
 export const HERO_STAT_HINT = {
-  damage: 'What each hit deals, before enemy Armor. Gear sets the base, and level, skills, cards and talents multiply it.',
+  level: 'Every level makes the hero stronger on its own: more Damage and more Health, multiplied on what gear gives. There are no points to place.',
+  damage: 'What each hit deals, before enemy Armor. Gear sets the base, and level, cards and talents multiply it.',
   health: 'How much damage the hero can take. Rest heals a part of it between two fights.',
   speed: 'Hits per second. More hits do not help against Armor, which takes a fixed amount off each one.',
   armor: 'Taken off every hit the hero takes. Strong against Swift enemies, whose hits are small and many.',

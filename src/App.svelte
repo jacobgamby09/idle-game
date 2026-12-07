@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ATLAS, abilitiesOf, type ZdId, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, packPrice, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, pointsToPlace, starsFree, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, gemFloor, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
+  import { ATLAS, abilitiesOf, type ZdId, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, packPrice, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, gemFloor, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AtlasScreen from './ui/AtlasScreen.svelte';
@@ -62,8 +62,6 @@
     !ATLAS.on && BOSSES.some(b => bossStatus(game, b.id) === 'ready') && !game.heroes.some(h => h.fight.mode === 'boss'),
   );
   const nodeBuys = $derived(ATLAS.on ? atlasAffordable(game) : 0);
-  /** Skill points og stjerner, der venter på at blive sat. */
-  const points = $derived(game.heroes.reduce((n, h) => n + pointsToPlace(h) + starsFree(h), 0));
   /** En helt står til at slå rekorden i Endless Dungeon. */
   const dungeonCall = $derived(game.dungeon.seen && dungeonReady(game));
   /** Systemerne åbnes af floors i dungeonen. Et låst felt i menuen viser sit floor. */
@@ -145,7 +143,7 @@
   const badges = $derived<Partial<Record<Screen, string>>>({
     dungeon: dungeonCall ? 'READY' : undefined,
     ascension: ui.fresh.ascension ? 'NEW' : ascendReady ? 'READY' : undefined,
-    hero: ui.fresh.hero ? 'NEW' : points ? String(points) : undefined,
+    hero: ui.fresh.hero ? 'NEW' : undefined,
     mastery: ui.fresh.mastery ? 'NEW' : undefined,
     mounts: ui.fresh.mounts ? 'NEW' : undefined,
     abilities: ui.fresh.abilities ? 'NEW' : slotFree ? '!' : scrollBuys ? String(scrollBuys) : undefined,
@@ -161,7 +159,7 @@
     gear: merges ? String(merges) : undefined,
     zones: bossReady ? '!' : undefined,
   });
-  const waiting = $derived(dungeonCall || merges > 0 || bossReady || points > 0 || ascendReady || buys > 0 || ready > 0 || perks > 0 || slotFree || scrollBuys > 0 || stored > 0 || mineReady || oreBuys > 0 || forgeBuys > 0 || cardsUp > 0 || starter || packs > 0 || Object.keys(ui.fresh).length > 0);
+  const waiting = $derived(dungeonCall || merges > 0 || bossReady || ascendReady || buys > 0 || ready > 0 || perks > 0 || slotFree || scrollBuys > 0 || stored > 0 || mineReady || oreBuys > 0 || forgeBuys > 0 || cardsUp > 0 || starter || packs > 0 || Object.keys(ui.fresh).length > 0);
 
   // En bounty, der bliver klar, mens man står et andet sted end Battle og Bounties, får en besked. Den hentes kun på Bounties.
   // Det første tal er udgangspunktet (fx efter en genindlæsning) og giver ingen besked.
@@ -306,7 +304,7 @@
     // 20-mobs runs: zonens sidste mob er klaret 20/20 første gang, så bossen kan udfordres. (En mob, der åbner den næste, har sin egen besked.)
     if (e.t === 'clear' && e.first) {
       const m = mobDef(e.mob), z = zoneDef(m.zone);
-      if (z.mobs.at(-1)!.id === m.id && bossStatus(game, z.boss.id) === 'ready') toast(`<b>${m.name} ${RUNS.len}/${RUNS.len}</b> · ${z.boss.name} is ready`, 6000);
+      if (z.mobs.at(-1)!.id === m.id && bossStatus(game, z.boss.id) === 'ready') toast(`<b>${m.name} cleared</b> · ${z.boss.name} is ready`, 6000);
     }
     if (e.t === 'mobOpen') {
       const m = mobDef(e.mob);
