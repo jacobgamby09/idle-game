@@ -54,13 +54,22 @@
 
 * { box-sizing: border-box; }
 html, body { height: 100%; overflow: hidden; background: var(--outer); }
+/* I en fane er 100dvh det, der faktisk kan ses (100vh kan være højere end det synlige, når browserens bjælker er fremme). */
+@supports (height: 100dvh) { html, body { height: 100dvh; } }
+/* Som web-app på hjemmeskærmen (version 96): iOS regner 100 %, 100dvh og en fast boks for korte med statuslinjens højde, når statuslinjen er
+   gennemsigtig, så der står et tomt bånd i bunden. 100vh er hele skærmen dér, og en rod på 100vh får iOS til at give siden den fulde højde lidt efter
+   start (WebKit-fejl 254868 og 301994; rettelsen er målt på iOS 18.2 af andre, ikke bekræftet på iOS 26). Skulle båndet blive stående, har det
+   bundbarens farve i stedet for sidens mørke bund, så det ligner en høj bundbar og ikke en sort stribe. */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  html, body { height: 100vh; }
+  html { background: var(--surface); }
+}
 body { margin: 0; color: var(--ink); font-family: var(--f-ui); font-size: 15px; line-height: 1.45; overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 /* Som web-app på hjemmeskærmen går siden helt ud til kanten (viewport-fit=cover og en gennemsigtig statuslinje). Spillet fylder altid hele skærmen
    fra øverste til nederste pixel (version 95): top-barens og bundbarens egne baggrunde går ind bag uret og hjemme-stregen, og det er dem og
    overlays og ark, der holder deres indhold fri med --safe-t og --safe-b. I en almindelig fane og i en artifact er afstandene 0. */
-#app { position: fixed; inset: 0; width: 100%; height: 100%; display: flex; justify-content: center; }
-/* Den synlige højde, hvor browseren kender den: på iOS kan en fast boks ellers blive regnet for kort, når statuslinjen er gennemsigtig. */
-@supports (height: 100dvh) { #app { height: 100dvh; } }
+/* Boksen følger skærmens kanter (ingen fast højde): så kan den aldrig blive højere end det, iOS lader siden tegne på, og bundbaren kan ikke blive skåret af. */
+#app { position: fixed; inset: 0; display: flex; justify-content: center; }
 button { font: inherit; color: inherit; }
 button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .muted { color: var(--muted); }

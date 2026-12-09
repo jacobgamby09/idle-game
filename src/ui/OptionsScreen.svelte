@@ -59,6 +59,30 @@
     toast('<b>Save loaded</b> · the game in this browser was replaced', 4000);
   }
 
+  // ---------- skærmens mål (kun til test) ----------
+  // Tallene, browseren selv giver: de bruges til at finde fejl i fuldskærm som web-app på en telefon (se "Version 96" i CLAUDE.md).
+  let probe = $state<HTMLDivElement | null>(null);
+  let dims = $state('');
+  function measure() {
+    if (!probe) return;
+    const unit = (h: string): number => { probe!.style.height = h; return Math.round(probe!.getBoundingClientRect().height); };
+    const app = document.getElementById('app')?.getBoundingClientRect(), bar = document.querySelector('nav.bar')?.getBoundingClientRect();
+    const mode = matchMedia('(display-mode: standalone)').matches ? 'standalone' : matchMedia('(display-mode: fullscreen)').matches ? 'fullscreen' : 'browser';
+    dims = [
+      `${mode} · screen ${screen.width}×${screen.height} · inner ${innerWidth}×${innerHeight}`,
+      `vh ${unit('100vh')} · dvh ${unit('100dvh')} · svh ${unit('100svh')} · lvh ${unit('100lvh')} · html ${document.documentElement.clientHeight}`,
+      `safe top ${unit('env(safe-area-inset-top, 0px)')} · bottom ${unit('env(safe-area-inset-bottom, 0px)')} · app ${Math.round(app?.top ?? 0)}–${Math.round(app?.bottom ?? 0)} · bar ends ${Math.round(bar?.bottom ?? 0)}`,
+    ].join('\n');
+    probe.style.height = '0';
+  }
+  $effect(() => {
+    measure();
+    // iOS kan give siden en ny højde et øjeblik efter start, så der måles igen.
+    const later = [setTimeout(measure, 600), setTimeout(measure, 2000)];
+    window.addEventListener('resize', measure);
+    return () => { later.forEach(clearTimeout); window.removeEventListener('resize', measure); };
+  });
+
   let confirming = $state(false);
   function reset() {
     confirming = false;
@@ -121,6 +145,14 @@
   </section>
 
   <section class="card box">
+    <h2>Display</h2>
+    <p class="sub">What this device reports about the screen. Only for testing.</p>
+    <pre class="dims">{dims}</pre>
+    <div class="probe" bind:this={probe} aria-hidden="true"></div>
+    <button type="button" class="btn sm" style="align-self:flex-start" onclick={measure}>Measure again</button>
+  </section>
+
+  <section class="card box">
     <h2>Reset</h2>
     <p class="sub">Starts a new game. Heroes, gear, trophies and everything else is deleted, and it cannot be undone.</p>
     {#if confirming}
@@ -148,6 +180,8 @@
   .code::placeholder { color: var(--muted); }
   .code:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   .found b { color: var(--hero); }
+  .dims { margin: 0; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--rule); background: var(--bg); color: var(--ink); font: 500 10.5px/1.6 var(--f-mono); white-space: pre-wrap; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .probe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none; }
   .bad { color: var(--enemy); }
   .danger { background: var(--enemy); border-color: var(--enemy); color: var(--on-accent); }
   .danger-quiet { align-self: flex-start; border-color: var(--enemy); color: var(--enemy); }

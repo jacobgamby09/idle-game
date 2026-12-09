@@ -503,9 +503,9 @@
   .app { position: relative; width: 100%; max-width: 440px; height: 100%; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
   @media (min-width: 480px) { .app { border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); } }
 
-  /* Top-barens baggrund går helt op bag uret og Dynamic Island, og indholdet står lige under (med lidt mindre luft, når statuslinjen giver den). */
+  /* Top-barens baggrund går helt op bag uret og Dynamic Island, og indholdet står under den med samme luft som ellers. */
   .hud { flex: none; background: var(--surface); border-bottom: 1.5px solid var(--ink); padding-top: var(--safe-t); }
-  .hud-in { padding: max(4px, calc(10px - var(--safe-t))) var(--gutter-r) 10px var(--gutter-l); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .hud-in { padding: 10px var(--gutter-r) 10px var(--gutter-l); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .cur { display: inline-flex; align-items: center; gap: 6px; font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; }
   .cur.gold { color: var(--gold); }
   .cur.gold b { color: var(--ink); }
