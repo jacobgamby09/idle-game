@@ -2,7 +2,7 @@
   // Mastery, del 1: en lang liste, der viser fremskridtet mod hvert trofæ.
   // Listen bliver længere, når zoner og aktiviteter låses op (se masteryVisible i kernen).
   import {
-    MASTERY, TIER_NAMES, WORLDS, ZONES, fmt, masteryBonus, masteryCount, masteryDef, masteryTier, masteryTotals, masteryVisible, setMobs,
+    MASTERY, TIER_NAMES, WORLDS, ZONES, fmt, masteryBonus, masteryCount, masteryDef, masteryTier, masteryTotals, masteryVisible, masteryZone, setMobs,
     type BonusKind, type MasteryDef,
   } from '../../core/index';
   import PixelIcon from '../PixelIcon.svelte';
@@ -24,8 +24,10 @@
       const items = seen.filter(d => d.world === w.id);
       if (items.length) out.push({ title: w.name, items });
     }
+    // En mob står under den zone (på Atlas: den ring), den hører til nu (masteryZone), med zonens sæt sidst.
     for (const z of ZONES) {
-      const items = seen.filter(d => d.zone === z.id);
+      const here = seen.filter(d => masteryZone(d) === z.id);
+      const items = [...here.filter(d => d.group === 'mob'), ...here.filter(d => d.group !== 'mob')];
       if (items.length) out.push({ title: zoneLabel(z.id), items });
     }
     const gear = seen.filter(d => d.group === 'gear'), asc = seen.filter(d => d.group === 'ascension');

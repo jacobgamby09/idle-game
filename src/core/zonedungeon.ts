@@ -9,6 +9,7 @@
 import { endDelve, startDelve } from './combat';
 import { ATLAS, ATLAS_NODES, ZD, ZDUNGEONS, bossDef, mobDef, resetZd, zdDef, zdEnemyId, zdRoomCount, type KeystoneId, type ZdId } from './data';
 import { runClear } from './dungeon';
+import { leaveMine } from './mining';
 import { isMountEnemy } from './mount';
 import { zdOpenFor } from './relics';
 import { walkTime } from './shop';
@@ -46,16 +47,25 @@ export const zdRooms = (id: ZdId): string[] => Array.from({ length: zdRoomCount(
 /** Hvordan helten står til at klare et run, regnet uden tilfældighed: de rum, den klarer, og andelen af dens liv bagefter (negativ, når den falder). */
 export const zdClear = (s: GameState, h: Hero, id: ZdId): { rooms: number; left: number } => runClear(s, h, zdRooms(id));
 
-/** Om en helt kan gå ind nu: Dungeonen er åben, helten farmer og er i live, der er intet mount i banen, og der er en Key, som ingen anden helt er på vej til at bruge. */
+/** Om helten hakker på årer i minen (ikke i et forsøg mod en Mine Boss) og altså kan sendes videre direkte derfra. */
+const mining = (h: Hero): boolean => h.fight.mode === 'mine' && !h.fight.boss;
+/**
+ * Om en helt kan gå ind nu: Dungeonen er åben, helten farmer (eller hakker på årer i minen) og er i live, der er intet mount i banen, og der er en Key,
+ * som ingen anden helt er på vej til at bruge. Kun et forsøg mod en Mine Boss, et bossforsøg og en anden Dungeon holder helten tilbage.
+ */
 export function canEnterDelve(s: GameState, h: Hero, id: ZdId): boolean {
   const f = h.fight;
-  if (!zdOpen(s, id) || f.mode !== 'farm' || f.phase === 'dead') return false;
+  if (!zdOpen(s, id) || !(f.mode === 'farm' || mining(h)) || f.phase === 'dead') return false;
   if ((f.next && isMountEnemy(f.next)) || (f.enemy && isMountEnemy(f.enemy.id))) return false;
   if (zdFree(id)) return zdWait(s, id) <= 0;
   return s.zd.keys > s.heroes.filter(x => x.fight.delve && !zdFree(x.fight.delve)).length;
 }
-/** Starter et run. */
-export const enterDelve = (s: GameState, h: Hero, id: ZdId): boolean => canEnterDelve(s, h, id) && startDelve(s, h, id);
+/** Starter et run. En helt i minen forlader den først (version 93: før skulle den kaldes tilbage), og går til sin node på kortet, når runnet er slut. */
+export function enterDelve(s: GameState, h: Hero, id: ZdId): boolean {
+  if (!canEnterDelve(s, h, id)) return false;
+  if (mining(h)) leaveMine(s, h);
+  return startDelve(s, h, id);
+}
 
 /** Sætter eller fjerner heltens stående ordre. Den kan kun sættes på en Dungeon, der er klaret én gang. */
 export function setAuto(s: GameState, h: Hero, to: ZdId | null): boolean {

@@ -1,5 +1,5 @@
 // Bindeleddet mellem kernen og UI'et: spillets tilstand, game loop, hændelser, gemning og offline-tid.
-import { ATLAS, CARDS, CHEST, LOOP2, RARE, conquer, stockPack, giveCard, type PackId, type CardId, type CardSetId, advance, chestTuning, cloneState, dungeonRunner, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, startOpening, STEP, toSave, type GameEvent, type GameState, type OfflineReport, type PackResult, type ShardId, type ZdId } from '../core/index';
+import { ATLAS, CARDS, CHEST, LOOP2, RARE, conquer, stockPack, giveCard, type PackId, type CardId, type CardSetId, advance, chestTuning, cloneState, dungeonRunner, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, startOpening, STEP, toSave, SAVE_VERSION, type GameEvent, type GameState, type OfflineReport, type PackResult, type ShardId, type ZdId } from '../core/index';
 import { duration } from './labels';
 import { TITLES, type Screen } from './screens';
 import { toast } from './toasts.svelte';
@@ -259,6 +259,52 @@ export function startLoop(): () => void {
     window.removeEventListener('pagehide', save);
     running = false;
   };
+}
+
+// ---------- eksport og import af gemmet ----------
+// Gemmet kan tages med som en kode (version 93): den samme JSON, som ligger i browserens lager, pakket som base64 med et mærke foran.
+// Koden bruges til backup og til at flytte spillet til en anden browser, enhed eller adresse (fx fra en artifact til GitHub Pages).
+const CODE_MARK = 'WARDEN1:';
+/** Spillets gem som en kode, der kan kopieres. */
+export function exportSave(): string {
+  const json = JSON.stringify(toSave(game, simulatedTo, Object.keys(ui.fresh)));
+  let bin = '';
+  for (const b of new TextEncoder().encode(json)) bin += String.fromCharCode(b);
+  return CODE_MARK + btoa(bin);
+}
+/** Et gem læst fra en kode, eller grunden til, at koden ikke kan bruges: tom, ikke en save-kode, eller fra en nyere version af spillet. */
+export type SaveCode = { ok: true; state: GameState; at: number; fresh: string[] } | { ok: false; why: 'empty' | 'format' | 'newer' };
+/** Læser en save-kode uden at røre spillet. Koden må have mellemrum og linjeskift i sig, og gemmets rå JSON kan også bruges. */
+export function readSaveCode(code: string): SaveCode {
+  const text = code.trim();
+  if (!text) return { ok: false, why: 'empty' };
+  let json = text;
+  if (!text.startsWith('{')) {
+    try {
+      const bin = atob(text.replace(/^WARDEN\d+:/i, '').replace(/\s+/g, ''));
+      json = new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, c => c.charCodeAt(0)));
+    } catch { return { ok: false, why: 'format' }; }
+  }
+  let file: unknown;
+  try { file = JSON.parse(json); } catch { return { ok: false, why: 'format' }; }
+  const v = (file as { v?: unknown } | null)?.v;
+  if (typeof v === 'number' && v > SAVE_VERSION) return { ok: false, why: 'newer' };
+  const loaded = fromSave(file);
+  return loaded ? { ok: true, ...loaded } : { ok: false, why: 'format' };
+}
+/**
+ * Indlæser et gem fra en kode og afløser spillet i denne browser. Spillet, der stod her, lægges til side under `…:before-import`.
+ * Tiden, siden koden blev lavet, spilles som offline-tid, som når et gem åbnes igen.
+ */
+export function importSave(code: string): boolean {
+  const r = readSaveCode(code);
+  if (!r.ok) return false;
+  writeStore(SAVE_KEY + ':before-import', JSON.stringify(toSave(game, simulatedTo, Object.keys(ui.fresh))));
+  resetGame(r.state);
+  ui.fresh = Object.fromEntries(r.fresh.filter(k => k in TITLES).map(k => [k, true])) as Partial<Record<Screen, true>>;
+  if (r.at > 0) simulatedTo = Math.min(r.at, Date.now());
+  save();
+  return true;
 }
 
 /** Starter helt forfra. Det gamle gem bliver overskrevet. En skitse kan give sin egen tilstand at starte fra. */

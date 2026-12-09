@@ -62,6 +62,8 @@ export function leaveMine(s: GameState, h: Hero): boolean {
   f.atk = 0;
   f.phase = 'walk';
   f.timer = walkTime(s, h);
+  // Atlas (version 93): helten kommer tilbage til kortet med fuldt liv.
+  if (ATLAS.on) f.hp = heroStats(s, h).maxHp;
   return true;
 }
 

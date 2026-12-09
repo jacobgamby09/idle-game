@@ -570,7 +570,11 @@ function idleKill(s: GameState, h: Hero, m: MobDef, ev?: GameEvent[]): void {
   }
   if (h.queue.length || h.route) {
     const next = advanceQueue(s, h);
-    if (next) ev?.push({ t: 'route', hero: h.id, node: next, left: h.queue.length });
+    if (next) {
+      // Helten starter på den næste node med fuldt liv (version 93), også når noden, den forlader, allerede var erobret.
+      f.hp = heroStats(s, h).maxHp;
+      ev?.push({ t: 'route', hero: h.id, node: next, left: h.queue.length });
+    }
   }
 }
 

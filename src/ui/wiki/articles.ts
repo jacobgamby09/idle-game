@@ -20,7 +20,7 @@ import {
   rollOf, shopMiningOpen, totalAscensions, veinHp, zdRoomCount, depthOpen,
   RUNS, accountOpen, keyMult, mobLevel, runLevel, totalHeroLevels,
   ATLAS, ATLAS_NODES, atlasBossId, atlasConquered, atlasNode, autoLevels, conquered, heroStats, levelBonus, nodeLen, nodeState, packChance, packsStored, type AtlasNode,
-  CARDS, CARD_LIST, CARD_RARITIES, CARD_SETS, cardEffects, cardLevel, cardNeed, cardOwned, cardsUnlocked, scavengerChance, setOpen, vanguardShield, walkTime,
+  CARDS, CARD_LIST, CARD_RARITIES, CARD_SETS, cardEffects, cardLevel, cardNeed, cardOwned, cardsUnlocked, scavengerChance, setMobs, setOpen, vanguardShield, walkTime,
 } from '../../core/index';
 import type { IconName } from '../Icon.svelte';
 import { ABILITY_DESC, MINE_UP_DESC, cardStatText, trophyName, abilitySource, abilityText, gemRange, keystoneRollText, keystoneText, lineText, masteryBonusText, relicLine, relicRangeText, relicText, shardSource, slotDef, stoneLine } from '../labels';
@@ -164,7 +164,7 @@ export const ARTICLES: readonly Article[] = [
       when(!ATLAS.on, { p: `**Milestones.** The first time a run on a mob reaches ${RUNS.milestones.at.map(a => `${a}/${RUNS.len}`).join(', ').replace(/, ([^,]*)$/, ' and $1')}, it pays Gold worth ${RUNS.milestones.gold.join(', ').replace(/, ([^,]*)$/, ' and $1')} kills on that mob and one sure gear drop from it. Each mob pays each milestone once. The small diamonds under the run bar on Overview fill in as they are collected.` }),
       when(ATLAS.on, { p: `**Clear Bonus.** A cleared gauntlet of ${RUNS.len} fights gives Gold worth ${Math.round(RUNS.clear.gold * ATLAS.notable.gold * 10) / 10} kills on the mob at its highest level, and a shorter gauntlet gives its share. Every clear gives one sure gear drop from the node.${ZDUNGEONS.some(d => !d.free && zdOpen(g, d.id)) ? ` While a Dungeon that costs a Key is open, a clear of ${RUNS.len} also has a ${fine(RUNS.clear.key * ATLAS.notable.key * keyMult(g))} chance of a Key.` : ''} A small node has no Clear Bonus: its mob pays on every kill.` }),
       when(!ATLAS.on, { p: `**Clear Bonus.** Every ${RUNS.len}/${RUNS.len} gives Gold worth ${RUNS.clear.gold} kills on the mob at its highest level, and one sure gear drop from the mob.${ZDUNGEONS.some(d => !d.free && zdOpen(g, d.id)) ? ` While a Dungeon that costs a Key is open, it also has a ${pct(RUNS.clear.key * keyMult(g))} chance of a Key.` : ''}` }),
-      { p: `The furthest a ${ATLAS.on ? 'gauntlet' : 'mob'} has been taken in one run is remembered, for example "Best 12/${RUNS.len}". A hero sent ${ATLAS.on ? 'to another node' : 'to another mob'} starts ${ATLAS.on ? 'there' : 'a new run there'} with the Health it has: only a clear${ATLAS.on ? ', a conquest' : ''} and a death give full Health. Every hit lands within ${pct(DAMAGE_SPREAD)} above or below its number.` },
+      { p: `The furthest a ${ATLAS.on ? 'gauntlet' : 'mob'} has been taken in one run is remembered, for example "Best 12/${RUNS.len}". ${ATLAS.on ? 'A hero sent to another node starts there with **full Health**, and so does a hero that moves on in its route or comes back from the mine. Run Shield only comes from a clear and after a death.' : 'A hero sent to another mob starts a new run there with the Health it has: only a clear and a death give full Health.'} Every hit lands within ${pct(DAMAGE_SPREAD)} above or below its number.` },
       when(vanguardShield(g) > 0, { p: `**Vanguard${CARDS.on ? ' Shield' : ''}** gives a shield of ${pct(vanguardShield(g))} of the hero's Health at the start of a run. It takes the hits first.` }),
     ),
   },
@@ -635,7 +635,8 @@ export const ARTICLES: readonly Article[] = [
         { head: 'Tiers for a mob', rows: tiers.map((n, i): [string, string] => [TIER_NAMES[i] ?? `Tier ${i + 1}`, `${whole(n)} kills`]) },
         { head: 'Per tier', rows: mobs.map((d): [string, string] => [d.name, masteryBonusText(d.bonus, d.step)]) },
         { p: 'A mob with a trait gives the answer to that trait.' },
-        when(sets.length > 0, { head: 'Sets, per tier', rows: sets.map((d): [string, string] => [trophyName(d), `${masteryBonusText(d.bonus, d.step)}. Follows the lowest ${d.unit}.`]) }),
+        when(ATLAS.on, { p: 'A mob stands in the ring where it is first met on the Atlas, and it shows up here as soon as one of its nodes can be attacked.' }),
+        when(sets.length > 0, { head: 'Sets, per tier', rows: sets.map((d): [string, string] => [trophyName(d), `${masteryBonusText(d.bonus, d.step)}. Follows the lowest ${ATLAS.on && d.zone ? `tier on its ${setMobs(d).length} mobs` : d.unit}.`]) }),
         when(acts.length > 0, { head: 'Other trophies', rows: acts.map((d): [string, string] => [d.name, `${masteryBonusText(d.bonus, d.step)} per tier, at ${d.thresholds.map(whole).join(', ')} ${d.unit}`]) }),
         { p: 'Bonuses from trophies are added together.' },
       );
@@ -694,7 +695,7 @@ export const ARTICLES: readonly Article[] = [
         { p: `The mine is built in **Floors**. Each Floor has its own Ore and its own Mine Boss, and the boss opens the Floor below. The Mining screen shows the Floors you have opened${more ? ' and the next one, locked' : ''}.` },
         { head: 'Your Floors', rows: depths.map((d): [string, string] => [`Floor ${d.depth} · ${d.name}`, `${fmt(g.mine.ores[d.depth - 1] ?? 0)} ${d.name} in stock${mineBossStatus(g, d.depth) === 'defeated' ? ' · cleared' : ''}`]) },
         { p: `Mining uses **the account's numbers**, not the hero's: any hero mines equally well, and a hero earns no XP in the mine. Sending a hero down is a choice between Ore and everything ${ATLAS.on ? 'the Atlas gives' : 'the zones give'}.` },
-        { p: `A hero in the mine can be sent **straight to ${ATLAS.on ? 'a node** from the Atlas' : 'a mob** from Zones'}, and can challenge a ${ATLAS.on ? 'Landmark' : 'zone boss'} from there. After a boss attempt, won or lost, it goes back to its vein. Only an attempt on a Mine Boss cannot be left.` },
+        { p: `A hero in the mine can be sent **straight to ${ATLAS.on ? 'a node** from the Atlas' : 'a mob** from Zones'}, and can challenge a ${ATLAS.on ? 'Landmark' : 'zone boss'} from there. After a boss attempt, won or lost, it goes back to its vein.${zdAnyOpen(g) ? ' It can also walk **straight into a Dungeon**: it leaves the mine, and goes to its ' + (ATLAS.on ? 'node' : 'mob') + ' when the run is over.' : ''} Only an attempt on a Mine Boss cannot be left.` },
         { head: 'Your mining numbers', rows: [
           ['Damage per swing', fmt(mineDamage(g))],
           ['Swings per second', mineSpeed(g).toFixed(2)],
@@ -800,6 +801,8 @@ export const ARTICLES: readonly Article[] = [
       { p: 'The game saves by itself every 10 seconds, when the page is hidden or closed, and when something important happens.' },
       { p: 'The save lives **in this browser on this device**. A phone and a computer each have their own game, also on the same link.' },
       { p: 'The fight itself is not saved: a hero starts on its way to its mob with full Health, and a boss attempt in progress is over.' },
+      { p: 'To take your game with you, use **Export / Import** in Options. Copy save code puts your whole game on the clipboard as text. Paste that code into the field on another browser, device or address and choose Load this save: it replaces the game there, and the time since the code was made counts as time away.' },
+      { p: 'On a phone the game can be added to the home screen from the Share menu of the browser. It then opens in full screen like an app. A game on the home screen keeps its own save, so move your game there with a save code.' },
       { p: 'Options shows when the game was last saved, and has Save now and Reset.' },
     ],
   },

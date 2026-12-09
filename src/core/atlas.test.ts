@@ -9,6 +9,7 @@ import {
   bossLevel, killXp, levelStep, mobLevel, mobLevels, powerLevel, routeFail,
   addPoint, autoLevels, clearKeyChance, idleMob, levelBonus, levelMult, nodeLen, pointsFree, pointsToPlace, runEstimate, starsFree,
   ABILITIES, abilitiesOf, abilityCost, abilityGate, abilityList, abilityOpen, canUpgradeAbility, equipAbility, keyDungeon, upgradeAbility, zdRing,
+  canEnterDelve, challengeMineBoss, enterDelve, leaveMine, masteryDef, masteryVisible, masteryZone, openMine, sendToMine, setMobs,
   type AtlasNode, type GameEvent, type GameState, type Hero,
 } from './index';
 
@@ -1043,5 +1044,111 @@ describe('version 92: små noder som idle-spots', () => {
     expect(of(ev, 'retreat')[0]).toMatchObject({ hero: h.id, node: 'thicket', to: 'glade' });
     expect(conquered(s, 'thicket')).toBe(false);
     expect(h.target).toBe('glade');
+  });
+});
+
+describe('version 93: Mastery følger ringene', () => {
+  it('en mob står i den ring, dens figur først ses i: Spider i Ring 1, Golem i Ring 2', () => {
+    const zone = (id: string) => masteryZone(masteryDef('mob:' + id));
+    expect(['slime', 'wolf', 'boar', 'spider'].map(zone)).toEqual(['meadow', 'meadow', 'meadow', 'meadow']);
+    expect(['bear', 'treant', 'golem'].map(zone)).toEqual(['forest', 'forest', 'forest']);
+    expect(['bat', 'wraith'].map(zone)).toEqual(['caves', 'caves']);
+    expect(setMobs(masteryDef('set:meadow')).map(m => m.id)).toEqual(['slime', 'wolf', 'boar', 'spider']);
+    expect(setMobs(masteryDef('set:forest')).map(m => m.id)).toEqual(['bear', 'treant', 'golem']);
+    expect(setMobs(masteryDef('set:caves')).map(m => m.id)).toEqual(['bat', 'wraith']);
+    // Alle ni mobs står i præcis én ring.
+    expect(['meadow', 'forest', 'caves'].flatMap(z => setMobs(masteryDef('set:' + z))).length).toBe(MOBS.length);
+    // Uden Atlas står mobben i sin egen zone.
+    setAtlas(false);
+    expect(zone('spider')).toBe('forest');
+    expect(setMobs(masteryDef('set:meadow')).map(m => m.id)).toEqual(['slime', 'wolf', 'boar']);
+  });
+  it('en mob viser sig i Mastery, når en node med den kan angribes, eller den første er fældet', () => {
+    const s = newGame(1), see = (id: string) => masteryVisible(s, masteryDef(id));
+    expect(see('mob:slime')).toBe(true);
+    expect(see('mob:wolf')).toBe(false);
+    expect(see('mob:spider')).toBe(false);
+    take(s, 'glade');
+    expect(see('mob:wolf')).toBe(true);
+    expect(see('mob:boar')).toBe(false);
+    // Spider Nook ligger i Ring 1 bag Dewy Hollow og Bramble Path: den ses, længe før Meadow Brute er faldet.
+    take(s, 'hollow', 'bramble');
+    expect(nodeOpen(s, 'nook')).toBe(true);
+    expect(see('mob:spider')).toBe(true);
+    expect(see('set:meadow')).toBe(true);
+    expect(see('mob:bear')).toBe(false);
+    expect(see('set:forest')).toBe(false);
+    s.mastery.kills.bear = 1;
+    expect(see('mob:bear')).toBe(true);
+    expect(see('set:forest')).toBe(true);
+  });
+});
+
+describe('version 93: fuldt liv ved en ny node, og direkte fra minen', () => {
+  it('en helt, der sendes til en ny node, starter dér med fuldt liv', () => {
+    const { s, h } = strong();
+    take(s, 'glade', 'brook');
+    const max = heroStats(s, h).maxHp;
+    h.fight.hp = 1;
+    expect(setTarget(s, h, 'brook')).toBe(true);
+    expect(h.fight.hp).toBe(max);
+    // Samme node igen er ikke et skift.
+    h.fight.hp = 1;
+    expect(setTarget(s, h, 'brook')).toBe(true);
+    expect(h.fight.hp).toBe(1);
+  });
+  it('rute-køen giver fuldt liv på den næste node, også fra en node, der allerede er erobret', () => {
+    const s = newGame(3), h = s.heroes[0]!;
+    h.level = 80;
+    s.gear.weapon.best = 8;
+    take(s, 'glade');
+    expect(queueNode(s, h, 'brook')).toBe(true);
+    h.fight.hp = 1;
+    const ev = until(s, e => of(e, 'route').length >= 1, 60);
+    expect(of(ev, 'route')[0]).toMatchObject({ node: 'brook' });
+    expect(h.target).toBe('brook');
+    expect(of(ev, 'death')).toEqual([]);
+    expect(h.fight.hp).toBeCloseTo(heroStats(s, h).maxHp, 6);
+  });
+  it('en helt, der kaldes tilbage fra minen, har fuldt liv, og den kan sendes direkte til en node', () => {
+    const { s, h } = strong();
+    take(s, 'glade', 'brook');
+    openMine(s);
+    const max = heroStats(s, h).maxHp;
+    expect(sendToMine(s, h, 1)).toBe(true);
+    h.fight.hp = 1;
+    expect(leaveMine(s, h)).toBe(true);
+    expect(h.fight.mode).toBe('farm');
+    expect(h.fight.hp).toBe(max);
+    expect(sendToMine(s, h, 1)).toBe(true);
+    h.fight.hp = 1;
+    expect(setTarget(s, h, 'brook')).toBe(true);
+    expect(h.fight.mode).toBe('farm');
+    expect(h.mine).toBe(0);
+    expect(h.target).toBe('brook');
+    expect(h.fight.hp).toBe(max);
+  });
+  it('en helt, der hakker på årer, går direkte ind i en Dungeon, men ikke midt i et forsøg mod en Mine Boss', () => {
+    const { s, h } = strong();
+    take(s, 'glade', 'burrow');
+    openMine(s);
+    expect(zdOpen(s, 'burrow')).toBe(true);
+    expect(sendToMine(s, h, 1)).toBe(true);
+    expect(canEnterDelve(s, h, 'burrow')).toBe(true);
+    expect(enterDelve(s, h, 'burrow')).toBe(true);
+    expect(h.fight.mode).toBe('dungeon');
+    expect(h.fight.delve).toBe('burrow');
+    // Helten går til sin node på kortet bagefter, ikke tilbage i minen.
+    expect(h.mine).toBe(0);
+
+    const b = strong(2);
+    take(b.s, 'glade', 'burrow');
+    openMine(b.s);
+    b.s.mine.veins[0] = 1e6;
+    expect(challengeMineBoss(b.s, b.h, 1)).toBe(true);
+    expect(canEnterDelve(b.s, b.h, 'burrow')).toBe(false);
+    expect(enterDelve(b.s, b.h, 'burrow')).toBe(false);
+    expect(setTarget(b.s, b.h, 'glade')).toBe(false);
+    expect(b.h.fight.mode).toBe('mine');
   });
 });

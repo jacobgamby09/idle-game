@@ -171,9 +171,9 @@
           </div>
           {#if small}
             <!-- En lille node: ét kill erobrer den, og derefter tælles de kills, mobben har givet. -->
-            <span class="prog" class:ok={got}>{#if got}<svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5.2 4.3 8.5 11 1.5" /></svg><span>{#if kills}{fmt(kills)} {kills === 1 ? 'kill' : 'kills'}{:else}Conquered{/if}</span>{:else}1 kill to conquer{/if}</span>
+            <span class="prog" class:ok={got}>{#if got}<svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5.2 4.3 8.5 11 1.5" /></svg><span>{kills ? `${fmt(kills)} ${kills === 1 ? 'kill' : 'kills'}` : 'Conquered'}</span>{:else}1 kill to conquer{/if}</span>
           {:else if !mark}
-            <span class="prog" class:ok={clears > 0}>{#if clears > 0}<svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5.2 4.3 8.5 11 1.5" /></svg><span>{clears} {clears === 1 ? 'clear' : 'clears'}</span>{:else}Best {best}/{len}{/if}</span>
+            <span class="prog" class:ok={clears > 0}>{#if clears > 0}<svg viewBox="0 0 12 10" aria-hidden="true"><path d="M1 5.2 4.3 8.5 11 1.5" /></svg><span>{`${clears} ${clears === 1 ? 'clear' : 'clears'}`}</span>{:else}Best {best}/{len}{/if}</span>
           {/if}
         </div>
         <!-- Det, noden giver ved et clear: gearet, en Notables tillæg til Clear Bonus, og chancen for en Booster Pack. -->
@@ -276,7 +276,7 @@
   .ft b { font: 700 13px var(--f-mono); white-space: nowrap; }
   .lv { font: 700 11.5px var(--f-mono); color: var(--ink); background: color-mix(in srgb, var(--enemy) 16%, transparent); border-radius: 5px; padding: 1px 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .len { font: 600 11px var(--f-mono); color: var(--muted); white-space: nowrap; }
-  .prog { display: inline-flex; align-items: center; gap: 5px; font: 700 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .prog { display: inline-flex; align-items: center; gap: 6px; font: 700 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .prog.ok { color: var(--hero); }
   .prog svg { width: 10px; height: 9px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 

@@ -3,7 +3,8 @@
 // Hvert trofæ har trin (Wood, Bronze, Silver, Gold), og hvert trin giver en lille, permanent bonus.
 // Tællerne ligger for sig (state.mastery), så de kan overleve en prestige, selv om kills til bossernes krav nulstilles.
 // Nye aktiviteter kan få deres egne trofæer ved at tilføje en definition her.
-import { BOSSES, LOOP2, RUNS, MOBS, WORLDS, ZONES, unlockFloor } from './data';
+import { ATLAS, ATLAS_NODES, BOSSES, LOOP2, RUNS, MOBS, WORLDS, ZONES, unlockFloor } from './data';
+import { conquered, nodeOpen } from './atlas';
 import type { GameEvent } from './combat';
 import type { GameState } from './state';
 
@@ -81,9 +82,27 @@ const tierOf = (count: number, thresholds: readonly number[]): number => {
   return t;
 };
 
-/** De mobs, et sæt dækker: zonens tre, eller alle i verdenen. */
+/**
+ * Atlas: den ring, en mobs figur først ses i på kortet (blandt små noder og Notables). Spider står i Ring 1 (Spider Nook), selv om den hørte til Forest.
+ * En figur, ingen node bruger, har ingen ring.
+ */
+const FIRST_RING = new Map<string, number>();
+for (const n of ATLAS_NODES) if (n.size !== 'landmark') FIRST_RING.set(n.look, Math.min(FIRST_RING.get(n.look) ?? Infinity, n.band));
+/**
+ * Zonen, et trofæ står under i Mastery. Uden Atlas er det mobbens egen zone. På Atlas står en mob i den ring, dens figur først ses i
+ * (version 93, Jacobs ønske: ringen vises som worldens zone med samme nummer, og sættet for en ring følger de mobs, der står i den).
+ */
+export function masteryZone(d: MasteryDef): string | undefined {
+  if (!ATLAS.on || d.group !== 'mob' || !d.zone) return d.zone;
+  const ring = FIRST_RING.get(d.art ?? ''), home = ZONES.find(z => z.id === d.zone);
+  if (!ring || !home) return d.zone;
+  const zones = ZONES.filter(z => z.world === home.world);
+  return zones[Math.min(zones.length, ring) - 1]?.id ?? d.zone;
+}
+
+/** De mobs, et sæt dækker: zonens (på Atlas: ringens), eller alle i verdenen. */
 export function setMobs(d: MasteryDef) {
-  if (d.zone) return MOBS.filter(m => m.zone === d.zone);
+  if (d.zone) return MOBS.filter(m => masteryZone(masteryDef('mob:' + m.id)) === d.zone);
   const zones = new Set(ZONES.filter(z => z.world === d.world).map(z => z.id));
   return MOBS.filter(m => zones.has(m.zone));
 }
@@ -128,6 +147,12 @@ export const masteryUnlocked = (s: GameState): boolean => (RUNS.on ? s.mastery.o
 
 /** Om et trofæ skal vises endnu. Listen bliver længere, når zoner og aktiviteter låses op. */
 export function masteryVisible(s: GameState, d: MasteryDef): boolean {
+  // Atlas: en mob viser sig, så snart en node med dens figur kan angribes eller er erobret (eller den første er fældet),
+  // og en rings sæt, når en af dens mobs gør.
+  if (ATLAS.on && d.zone) {
+    if (d.group === 'set') return setMobs(d).some(m => masteryVisible(s, masteryDef('mob:' + m.id)));
+    return (s.mastery.kills[d.art ?? ''] ?? 0) > 0 || ATLAS_NODES.some(n => n.size !== 'landmark' && n.look === d.art && (conquered(s, n.id) || nodeOpen(s, n.id)));
+  }
   if (d.zone) {
     const z = ZONES.find(x => x.id === d.zone);
     return !z?.unlockedBy || !!s.defeated[z.unlockedBy];

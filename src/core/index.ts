@@ -35,7 +35,7 @@ export {
   type ReqProgress, type BossStatus, type MobGate,
 } from './zones';
 export {
-  MASTERY, TIER_NAMES, addMastery, hasMastery, masteryBonus, masteryCount, masteryDef, masteryTier, masteryTotals, masteryUnlocked, masteryVisible, setMobs,
+  MASTERY, TIER_NAMES, addMastery, hasMastery, masteryBonus, masteryCount, masteryDef, masteryTier, masteryTotals, masteryUnlocked, masteryVisible, masteryZone, setMobs,
   type BonusKind, type MasteryDef, type MasteryGroup,
 } from './mastery';
 export {

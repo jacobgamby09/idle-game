@@ -55,7 +55,8 @@
     if (f.mode === 'dungeon') return `${h.name} is already inside.`;
     if (f.phase === 'dead') return `${h.name} is down and will be back in a moment.`;
     if ((f.next && isMountEnemy(f.next)) || (f.enemy && isMountEnemy(f.enemy.id))) return 'A mount is in the lane. Catch it first.';
-    if (f.mode === 'mine') return `${h.name} is in the mine.`;
+    // En helt, der hakker på årer, går direkte ind (kun et forsøg mod en Mine Boss holder den tilbage).
+    if (f.mode === 'mine' && f.boss) return `${h.name} is fighting a Mine Boss.`;
     if (free) return null;
     if (game.zd.keys <= game.heroes.filter(x => x.fight.delve && !zdFree(x.fight.delve)).length) return 'No Key.';
     return null;

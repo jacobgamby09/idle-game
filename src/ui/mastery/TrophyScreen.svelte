@@ -5,7 +5,7 @@
   // Rammer, tekst og former er almindeligt UI, så de står skarpt, og kun figurerne er pixel art i en hel skala.
   // Titel, antal trofæer, felterne og en linje med tal ligger i ét kort, så et skærmbillede står for sig selv.
   import {
-    WORLDS, ZONES, fmt, masteryBonus, masteryCount, masteryDef, masteryTier, masteryTotals, masteryVisible,
+    WORLDS, ZONES, fmt, masteryBonus, masteryCount, masteryDef, masteryTier, masteryTotals, masteryVisible, setMobs,
     type BonusKind, type MasteryDef,
   } from '../../core/index';
   import PixelIcon from '../PixelIcon.svelte';
@@ -68,16 +68,18 @@
       {#each ZONES as z (z.id)}
         {@const set = masteryDef('set:' + z.id)}
         {@const st = tier(set)}
-        {@const open = masteryVisible(game, set)}
+        {@const mobs = setMobs(set)}
         <div class="zhead">
           <span>{zoneLabel(z.id)}</span>
           <span class="setchip m{st}">{st ? `SET · ${masteryTierName(set, st).toUpperCase()}` : 'NO SET'}</span>
         </div>
-        <div class="grid">
-          {#each z.mobs as m (m.id)}
+        <!-- Zonens (på Atlas: ringens) mobs: så mange kolonner, som der er mobs, så en ring med fire eller to står på én række. -->
+        <div class="grid" class:four={mobs.length > 3} style="grid-template-columns:repeat({mobs.length}, minmax(0, 1fr))">
+          {#each mobs as m (m.id)}
             {@const d = masteryDef('mob:' + m.id)}
             {@const t = tier(d)}
             {@const n = masteryCount(game, d)}
+            {@const open = masteryVisible(game, d)}
             <div class="frame tile m{t}">
               <div class="inner">
                 <PixelIcon src={mobArt(m.id, t)} scale={3} />
@@ -140,6 +142,8 @@
   .setchip { font: 700 8px var(--f-mono); letter-spacing: .1em; color: #1a1330; background: var(--tc); border-radius: 999px; padding: 2px 7px; }
   .setchip.m0 { background: transparent; color: var(--muted); border: 1px dashed var(--rule); }
   .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .grid.four { gap: 6px; }
+  .grid.four .plate b { font-size: 10px; }
   .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .two.one { grid-template-columns: minmax(0, 1fr); }
 

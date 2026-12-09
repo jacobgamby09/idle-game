@@ -146,6 +146,9 @@ export function setTarget(s: GameState, h: Hero, mobId: string, keepQueue = fals
   const f = h.fight;
   // 20-mobs runs: på en ny mob starter et nyt run fra 1/20, med det liv helten har (kun et clear og en død giver fuldt liv).
   if (RUNS.on && moved) { f.run = 0; f.shield = 0; }
+  // Atlas (version 93, Jacobs ønske): en helt, der sendes til en ny node, starter dér med fuldt liv, så den ikke går halvdød ind i den næste kamp.
+  // Run Shield følger ikke med: det gives stadig kun ved et clear og efter en død.
+  if (ATLAS.on && moved) f.hp = heroStats(s, h).maxHp;
   if (f.phase === 'fight' && (moved || !RUNS.on)) {
     // Et mount eller en kiste, helten står over for, bliver stående som det næste møde, så det ikke kan mistes ved at skifte mob.
     f.next = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : null;
