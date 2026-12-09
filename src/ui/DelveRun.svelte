@@ -171,8 +171,8 @@
 </div>
 
 <style>
-  .run { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 24px var(--gutter-r) 24px var(--gutter-l); background: #0f0a1d; overflow-y: auto; }
-  .tag { position: absolute; top: 10px; right: var(--gutter-r); font: 600 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); background: none; border: 1px dashed var(--rule); border-radius: 6px; padding: 3px 6px; cursor: pointer; }
+  .run { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: calc(24px + var(--safe-t)) var(--gutter-r) calc(24px + var(--safe-b)) var(--gutter-l); background: #0f0a1d; overflow-y: auto; }
+  .tag { position: absolute; top: calc(10px + var(--safe-t)); right: var(--gutter-r); font: 600 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); background: none; border: 1px dashed var(--rule); border-radius: 6px; padding: 3px 6px; cursor: pointer; }
   header { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
   .kick { font: 700 11px var(--f-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
   header b { font: 700 24px var(--f-mono); font-stretch: 112.5%; }

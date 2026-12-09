@@ -200,7 +200,7 @@
 <style>
   .po { position: absolute; inset: 0; z-index: 35; background: radial-gradient(120% 70% at 50% 38%, #2c2352 0%, #150f29 62%, #0d0919 100%); overflow: hidden; animation: in .18s ease-out; }
   @keyframes in { from { opacity: 0; } to { opacity: 1; } }
-  .shell { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px var(--gutter-r) 20px var(--gutter-l); }
+  .shell { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: calc(18px + var(--safe-t)) var(--gutter-r) calc(20px + var(--safe-b)) var(--gutter-l); }
   .head { display: flex; align-items: center; gap: 8px; font: 700 13px var(--f-mono); letter-spacing: .06em; }
   .head img { width: 22px; height: auto; image-rendering: pixelated; }
 

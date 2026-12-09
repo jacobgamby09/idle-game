@@ -444,7 +444,7 @@
 
   <UnlockCard />
 
-  <div class="toast-box" aria-live="polite" style:bottom={unlocks.cardH ? `${unlocks.cardH + 92}px` : undefined}>
+  <div class="toast-box" aria-live="polite" style:bottom={unlocks.cardH ? `calc(${unlocks.cardH + 92}px + var(--safe-b))` : undefined}>
     {#each toasts as t (t.id)}
       <div class="toast">{@html t.html}</div>
     {/each}
@@ -503,8 +503,9 @@
   .app { position: relative; width: 100%; max-width: 440px; height: 100%; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
   @media (min-width: 480px) { .app { border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); } }
 
-  .hud { flex: none; background: var(--surface); border-bottom: 1.5px solid var(--ink); }
-  .hud-in { padding: 10px var(--gutter-r) 10px var(--gutter-l); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  /* Top-barens baggrund går helt op bag uret og Dynamic Island, og indholdet står lige under (med lidt mindre luft, når statuslinjen giver den). */
+  .hud { flex: none; background: var(--surface); border-bottom: 1.5px solid var(--ink); padding-top: var(--safe-t); }
+  .hud-in { padding: max(4px, calc(10px - var(--safe-t))) var(--gutter-r) 10px var(--gutter-l); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
   .cur { display: inline-flex; align-items: center; gap: 6px; font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; }
   .cur.gold { color: var(--gold); }
   .cur.gold b { color: var(--ink); }
@@ -518,16 +519,17 @@
 
   .view { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
 
-  .bar { flex: none; background: var(--surface); border-top: 1.5px solid var(--ink); }
-  .bar-in { padding: 8px var(--gutter-r) 10px var(--gutter-l); display: flex; justify-content: center; gap: 12px; }
+  /* Bundbarens baggrund går helt ned til skærmens bund bag hjemme-stregen, som i en native app. */
+  .bar { flex: none; background: var(--surface); border-top: 1.5px solid var(--ink); padding-bottom: var(--safe-b); }
+  .bar-in { padding: 8px var(--gutter-r) max(4px, calc(10px - var(--safe-b))) var(--gutter-l); display: flex; justify-content: center; gap: 12px; }
   .navbtn { position: relative; flex: 1; max-width: 170px; height: 52px; border-radius: 12px; border: 1.5px solid var(--ink); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; font: 600 11px var(--f-mono); letter-spacing: .04em; }
   .navbtn[aria-current="page"] { background: var(--ink); color: var(--surface); }
   .dot { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
   .count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; display: grid; place-items: center; background: var(--gold); color: #181330; border: 2px solid var(--surface); font: 700 10px var(--f-mono); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 
   @keyframes up { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
-  .toast-box { position: absolute; left: 0; right: 0; bottom: 76px; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 var(--gutter-r) 0 var(--gutter-l); pointer-events: none; }
-  .toast-box.low { bottom: 16px; }
+  .toast-box { position: absolute; left: 0; right: 0; bottom: calc(76px + var(--safe-b)); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 var(--gutter-r) 0 var(--gutter-l); pointer-events: none; }
+  .toast-box.low { bottom: calc(16px + var(--safe-b)); }
   .toast { background: var(--ink); color: var(--surface); border-radius: 10px; padding: 9px 12px; font-size: 13px; max-width: 100%; animation: up .2s ease-out; }
   .toast :global(b) { font-family: var(--f-mono); font-size: 12px; }
   @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }

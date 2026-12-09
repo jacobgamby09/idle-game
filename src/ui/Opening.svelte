@@ -92,7 +92,7 @@
   .meter.foe i { display: block; height: 100%; background: var(--enemy); transition: width .12s linear; }
   .goal { font-size: 13px; color: var(--muted); }
   .goal b { color: var(--accent); }
-  .opening { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 24px var(--gutter-r) 24px var(--gutter-l); background: #0f0a1d; }
+  .opening { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: calc(24px + var(--safe-t)) var(--gutter-r) calc(24px + var(--safe-b)) var(--gutter-l); background: #0f0a1d; }
   header { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .kick { font: 700 11px var(--f-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
   header b { font: 700 26px var(--f-mono); font-stretch: 112.5%; font-variant-numeric: tabular-nums; }

@@ -244,8 +244,8 @@
 </div>
 
 <style>
-  .scrim { position: absolute; inset: 0; z-index: 35; display: flex; align-items: flex-end; background: rgba(8, 7, 18, .38); animation: fade .16s ease-out; }
-  .sheet { width: 100%; max-height: 78%; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 7px var(--gutter-r) 13px var(--gutter-l); background: var(--surface); border-top: 1.5px solid var(--ink); border-radius: 18px 18px 0 0; animation: rise .22s cubic-bezier(.2, .9, .3, 1); }
+  .scrim { position: absolute; inset: 0; padding-top: var(--safe-t); z-index: 35; display: flex; align-items: flex-end; background: rgba(8, 7, 18, .38); animation: fade .16s ease-out; }
+  .sheet { width: 100%; max-height: 78%; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; padding: 7px var(--gutter-r) calc(13px + var(--safe-b)) var(--gutter-l); background: var(--surface); border-top: 1.5px solid var(--ink); border-radius: 18px 18px 0 0; animation: rise .22s cubic-bezier(.2, .9, .3, 1); }
   @keyframes fade { from { opacity: 0; } }
   @keyframes rise { from { transform: translateY(60%); } }
   @media (prefers-reduced-motion: reduce) { .scrim, .sheet { animation: none; } }
