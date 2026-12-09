@@ -14,11 +14,11 @@
   import { game, save } from './game.svelte';
   import { showHint } from './hint.svelte';
   import Icon, { type IconName } from './Icon.svelte';
-  import { hdGemUrl, veinLook } from './art/hd';
+  import { hdGemUrl } from './art/hd';
   import { FORGE_HINT, MERGE_CAP_HINT, ORE_COLOR, gemLine, gemRangeText, tierClass } from './labels';
   import { pulse } from './pulse';
   import RollStat from './RollStat.svelte';
-  import SpriteIcon from './SpriteIcon.svelte';
+  import OreIcon from './OreIcon.svelte';
 
   const SLOT_ICON: Record<SlotId, IconName> = { weapon: 'sword', armor: 'chest', amulet: 'amulet', shield: 'shield' };
   const slots = $derived(openSlots(game));
@@ -55,7 +55,7 @@
     <!-- Kun Ore fra åbne Floors: en Ore, minen ikke har vist endnu, står her ikke. -->
     {#each ORES as o, i (o.id)}
       {#if i < game.mine.depth}
-        <div class="ore" style="--ore:{ORE_COLOR[i]}"><SpriteIcon id={veinLook(i + 1)} scale={1.2} /><span><small>{o.name}</small><b>{fmt(game.mine.ores[i] ?? 0)}</b></span></div>
+        <div class="ore" style="--ore:{ORE_COLOR[i]}"><OreIcon ore={i} size={24} /><span><small>{o.name}</small><b>{fmt(game.mine.ores[i] ?? 0)}</b></span></div>
       {/if}
     {/each}
   </div>
@@ -103,7 +103,7 @@
         <button type="button" class="btn buy block" class:primary={can} disabled={!can} style="--ore:{ORE_COLOR[cost.ore]}"
           aria-label="Forge {sl.name} to level {lv + 1} for {fmt(cost.amount)} {ORES[cost.ore]!.name} and {fmt(cost.gold)} Gold"
           onclick={e => lift(sl.id, (e.currentTarget as HTMLElement).closest('.fs') as HTMLElement | null)}>
-          Forge {lv + 1}<span class="pr"><i class="pip"></i>{fmt(cost.amount)}</span><span class="pr"><Icon name="coin" size={14} />{fmt(cost.gold)}</span>
+          Forge {lv + 1}<span class="pr"><OreIcon ore={cost.ore} size={16} />{fmt(cost.amount)}</span><span class="pr"><Icon name="coin" size={14} />{fmt(cost.gold)}</span>
         </button>
       {/if}
 
@@ -160,7 +160,9 @@
 <style>
   small { display: block; font: 600 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
   .ores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .ore { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); }
+  .ore { display: flex; align-items: center; gap: 6px; min-width: 0; padding: 6px 7px; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); }
+  /* Navnet skal kunne stå ved siden af ikonet i en tredjedel af 360 px: "Deepstone" er det længste. */
+  .ore small { font-size: 9px; letter-spacing: .01em; white-space: nowrap; }
   .ore span { min-width: 0; }
   .ore b { font: 700 15px var(--f-mono); font-variant-numeric: tabular-nums; color: var(--ore); }
 
@@ -198,7 +200,6 @@
   .buy { display: flex; align-items: center; justify-content: center; gap: 12px; font: 700 13px var(--f-mono); font-variant-numeric: tabular-nums; }
   .buy:not(.primary) { border-color: var(--rule); color: var(--muted); opacity: 1; }
   .pr { display: inline-flex; align-items: center; gap: 5px; }
-  .pip { width: 9px; height: 9px; border-radius: 2px; background: var(--ore); transform: rotate(45deg); flex: none; }
   .need { display: inline-flex; align-items: center; justify-content: center; gap: 5px; font: 600 10px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 8px 0; }
   .max { align-self: flex-start; font: 700 10px var(--f-mono); letter-spacing: .1em; color: var(--hero); border: 1.5px solid currentColor; border-radius: 6px; padding: 3px 8px; }
 

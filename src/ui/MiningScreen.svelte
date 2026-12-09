@@ -21,6 +21,7 @@
   import { MINE_UP_DESC, ORE_COLOR, mineUpValue } from './labels';
   import { pulse } from './pulse';
   import SpriteIcon from './SpriteIcon.svelte';
+  import OreIcon from './OreIcon.svelte';
   import { toast } from './toasts.svelte';
   import SceneStrip from './zones/SceneStrip.svelte';
 
@@ -112,10 +113,9 @@
         {#if depthOpen(game, x.depth) && x.depth !== d.depth}
           {@const st = depthStatus(x.depth)}
           <button type="button" class="frow" style="--ore:{ORE_COLOR[x.depth - 1]}" onclick={() => (ui.depth = x.depth)} aria-label="Floor {x.depth}, {x.name}. Open it">
-            <SpriteIcon id={veinLook(x.depth)} scale={1.2} />
             <span class="fn"><b>Floor {x.depth}</b><span>{x.name}</span></span>
             <span class="fst {st.kind}">{st.kind === 'ok' ? '✓ ' : ''}{st.text}</span>
-            <span class="fam" aria-label="{fmt(game.mine.ores[x.depth - 1] ?? 0)} {ORES[x.depth - 1]!.name}"><i class="pip"></i>{fmt(game.mine.ores[x.depth - 1] ?? 0)}</span>
+            <span class="fam" aria-label="{fmt(game.mine.ores[x.depth - 1] ?? 0)} {ORES[x.depth - 1]!.name}"><OreIcon ore={x.depth - 1} size={20} />{fmt(game.mine.ores[x.depth - 1] ?? 0)}</span>
           </button>
         {:else if x.depth === d.depth}
           <section class="card dn" aria-label="Floor {d.depth}, {d.name}" style="--ore:{ORE_COLOR[d.depth - 1]}">
@@ -124,7 +124,7 @@
             <!-- Floor-nummeret og Ore på lager. -->
             <div class="fhd">
               <div class="ftl"><b>Floor {d.depth}</b><small>{d.name}</small></div>
-              <div class="stock" aria-label="{fmt(game.mine.ores[d.depth - 1] ?? 0)} {ORES[d.depth - 1]!.name} in stock"><b><i class="pip"></i>{fmt(game.mine.ores[d.depth - 1] ?? 0)}</b><small>{ORES[d.depth - 1]!.name} in stock</small></div>
+              <div class="stock" aria-label="{fmt(game.mine.ores[d.depth - 1] ?? 0)} {ORES[d.depth - 1]!.name} in stock"><b><OreIcon ore={d.depth - 1} size={24} />{fmt(game.mine.ores[d.depth - 1] ?? 0)}</b><small>{ORES[d.depth - 1]!.name} in stock</small></div>
             </div>
 
             <div class="foe">
@@ -190,7 +190,7 @@
       {#each ORES as o, i (o.id)}
         <!-- Kun Ore fra åbne Floors: en Ore, der ikke er fundet endnu, står her ikke. -->
         {#if i < game.mine.depth}
-          <span style="--ore:{ORE_COLOR[i]}"><i class="pip"></i>{o.name}<b>{fmt(game.mine.ores[i] ?? 0)}</b></span>
+          <span style="--ore:{ORE_COLOR[i]}"><OreIcon ore={i} size={18} />{o.name}<b>{fmt(game.mine.ores[i] ?? 0)}</b></span>
         {/if}
       {/each}
     </div>
@@ -235,7 +235,7 @@
           {:else}
             <button type="button" class="buy" class:can disabled={!can} aria-label="Buy {u.name} level {n + 1} for {fmt(cost.amount)} {ORES[cost.ore]!.name}"
               onclick={e => buy(u, (e.currentTarget as HTMLElement).closest('.up') as HTMLElement | null)}>
-              <span class="amt"><i class="pip"></i>{fmt(cost.amount)}</span>
+              <span class="amt"><OreIcon ore={cost.ore} size={16} />{fmt(cost.amount)}</span>
               <span class="ore">{ORES[cost.ore]!.name}</span>
             </button>
           {/if}
@@ -247,7 +247,6 @@
 
 <style>
   small { display: block; font: 600 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-  .pip { width: 8px; height: 8px; border-radius: 2px; background: var(--ore); transform: rotate(45deg); flex: none; }
 
   /* Fanerne: tallet på Upgrades er køb, der er råd til. */
   .seg button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
@@ -255,7 +254,7 @@
 
   /* Floors: det valgte er et kort, de andre åbne er smalle rækker, og ét låst Floor står stiplet under dem. */
   .floors { display: flex; flex-direction: column; gap: 8px; }
-  .frow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 8px 12px; border: 1.5px solid var(--rule); border-radius: 12px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
+  .frow { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 8px 12px; border: 1.5px solid var(--rule); border-radius: 12px; background: var(--surface); color: var(--ink); text-align: left; cursor: pointer; }
   .fn { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
   .fn b { font: 700 13px var(--f-mono); white-space: nowrap; }
   .fn span { font: 600 11px var(--f-mono); color: var(--ore); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -329,7 +328,6 @@
   .buy .ore { font: 700 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ore); }
   .buy.can { border-color: var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; }
   .buy.can .ore { color: var(--on-accent); opacity: .85; }
-  .buy.can .pip { box-shadow: 0 0 0 1.5px var(--on-accent); }
   .need { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; min-width: 86px; color: var(--muted); }
   .need span { font: 700 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
   .max { min-width: 86px; text-align: center; font: 700 10px var(--f-mono); letter-spacing: .1em; color: var(--hero); }

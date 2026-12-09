@@ -98,6 +98,9 @@ import iconShardHero from './assets/icons/icon-shard-hero.webp';
 import iconShardScroll from './assets/icons/icon-shard-scroll.webp';
 
 // Batch 5A — minens årer
+import iconOreCopper from './assets/icons/icon-ore-copper.webp';
+import iconOreDeepstone from './assets/icons/icon-ore-deepstone.webp';
+import iconOreIron from './assets/icons/icon-ore-iron.webp';
 import veinCopper from './assets/mining/vein-copper.webp';
 import veinDeepstone from './assets/mining/vein-deepstone.webp';
 import veinGeode from './assets/mining/vein-geode.webp';
@@ -192,6 +195,9 @@ const VEIN_BY_DEPTH = ['vein-copper', 'vein-iron', 'vein-deepstone'] as const;
 /** Billedet for en åre: Rich Vein og Geode har deres egne, og resten følger dybdens Ore (barrikaden foran en Mine Boss er dybdens åre). */
 export const veinLook = (depth: number, kind: 'vein' | 'rich' | 'geode' | 'wall' = 'vein'): string =>
   (kind === 'rich' ? 'vein-rich' : kind === 'geode' ? 'vein-geode' : VEIN_BY_DEPTH[Math.max(1, Math.min(3, depth)) - 1]!);
+/** Ore som materiale (Batch 7A): ikonerne til beholdning og priser, i samme rækkefølge som ORES (Copper, Iron, Deepstone). Årerne i minen er veinLook. */
+const ORE_URLS = [iconOreCopper, iconOreIron, iconOreDeepstone] as const;
+export const hdOreUrl = (ore: number): string => ORE_URLS[Math.max(0, Math.min(ORE_URLS.length - 1, ore))]!;
 const GEM_URLS: Record<GemId, string> = { ruby: iconGemRuby, topaz: iconGemTopaz, emerald: iconGemEmerald, sapphire: iconGemSapphire, amethyst: iconGemAmethyst };
 export const hdGemUrl = (id: GemId): string => GEM_URLS[id];
 
@@ -248,6 +254,9 @@ export const ICON_URLS: Record<string, string> = {
   aplunder: iconAbilityPlunder,
   // Mining og Gems
   pick: iconPickaxe,
+  'ore-copper': iconOreCopper,
+  'ore-iron': iconOreIron,
+  'ore-deepstone': iconOreDeepstone,
   'gem-ruby': iconGemRuby,
   'gem-topaz': iconGemTopaz,
   'gem-emerald': iconGemEmerald,

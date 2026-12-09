@@ -146,6 +146,12 @@ Placering: `public/assets/vertical-slice/`
   - **Fortune & Loot Set:** `card-gold-pouch`, `card-quick-study`, `card-clear-spoils`, `card-dungeon-greed`, `card-scroll-scavenger`, `card-relic-polish`
   - **Mining Set:** `card-ore-cart`, `card-heavy-pick`, `card-miners-stride`, `card-vein-radar`, `card-forge-craft`, `card-motherlode`
 
-### Batch 7 — Fremtidige Sprints
+### Batch 7A — Dedikerede Mining Ore UI-ikoner (3 stk.) ✅ Færdig (9. dec. 2026) → `public/assets/icons/` & `src/ui/art/assets/icons/`
+- **3 knivskarpe High-Craft Pixel Art Ore-ikoner** (erstatter den farvede 45°-CSS-firkant `.pip` og nedskalerede mine-klipper på Mining, Upgrades og The Forge; `128px` master PNG + `64px` lossless WebP, 0 halo på `#121026`):
+  - `icon-ore-copper`: `icons/icon-ore-copper.webp` (`64×56`) — varm metallisk kobberklump (`#d08a52`)
+  - `icon-ore-iron`: `icons/icon-ore-iron.webp` (`64×62`) — tung sølv-blå jernklump (`#aab7c8`)
+  - `icon-ore-deepstone`: `icons/icon-ore-deepstone.webp` (`58×64`) — ametyst-violet krystalklynge (`#8f7bea`)
+
+### Batch 8 — Fremtidige Sprints
 - **Fishing & Hero 3:** Fiskesø-baggrund, fisk, fiskestang, Hero 3 sprite
 - **Companions (Pets):** Fysiske ledsager-sprites til kamp/mining

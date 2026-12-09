@@ -5,8 +5,9 @@
   import { ATLAS, atlasNode, CARDS, KEYSTONES, LOOP2, ORES, RUNS, RARITIES, RELICS, SHARDS, ZDUNGEONS, bossDef, fmt, masteryDef, mobDef, mountDef, offlineCap, zoneDef, type OfflineReport } from '../core/index';
   import { freshScreen, game, go } from './game.svelte';
   import Icon from './Icon.svelte';
+  import OreIcon from './OreIcon.svelte';
   import { PACK_NAME } from './cards/open';
-  import { RARITY_COLOR, duration, itemName, masteryTierName, relicLine, slotDef, stoneLine, tierClass, trophyName, zoneLabel } from './labels';
+  import { ORE_COLOR, RARITY_COLOR, duration, itemName, masteryTierName, relicLine, slotDef, stoneLine, tierClass, trophyName, zoneLabel } from './labels';
   import { TITLES, type Screen } from './screens';
 
   let { report, onclose }: { report: OfflineReport; onclose: () => void } = $props();
@@ -50,7 +51,7 @@
   /** De sjældne møder hver for sig, så man kan se, hvad ens unlocks gav imens: antal og udbytte. */
   const finds = $derived.by(() => {
     const sc = report.scrolls, parts = (xs: [number, string][]) => xs.filter(x => x[0] > 0).map(x => `${x[1]} ${fmt(x[0])}`).join(' · ');
-    type Find = { kind: string; label: string; main: string; sub: string; bits?: { text: string; color?: string }[]; to?: Screen };
+    type Find = { kind: string; label: string; main: string; sub: string; bits?: { text: string; color?: string; ore?: number }[]; to?: Screen };
     // Kisterne ligger på lageret med deres rarity, før noget er åbnet. Det, der ikke var plads til, blev til et dryp af Chest XP.
     const stored = report.chestsBy.map((n, i) => ({ text: `${n} ${RARITIES[i]!.name}`, color: RARITY_COLOR[i] as string, n })).filter(x => x.n > 0);
     const shards = SHARDS.map(d => [report.shards[d.id], d.name] as [number, string]), shardsTotal = shards.reduce((n, x) => n + x[0], 0);
@@ -92,7 +93,13 @@
       // Minen: årer og Ore pr. slags, og Gems (dem, der var bedre end dem, man havde).
       ...(report.mine.veins > 0 ? [{
         kind: 'mine', label: 'Mining', main: `${fmt(report.mine.veins)} ${report.mine.veins === 1 ? 'vein' : 'veins'}`,
-        sub: [parts(ORES.map((o, i) => [report.mine.ore[i] ?? 0, o.name] as [number, string])), report.mine.gems > 0 ? `${report.mine.gems} ${report.mine.gems === 1 ? 'Gem' : 'Gems'}${report.mine.kept > 0 ? ` (${report.mine.kept} kept)` : ''}` : ''].filter(Boolean).join(' · '), to: 'mining' as Screen,
+        sub: '',
+        // Hver Ore med sit ikon og sin farve, og så Gems.
+        bits: [
+          ...ORES.map((o, i) => ({ text: `${fmt(report.mine.ore[i] ?? 0)} ${o.name}`, color: ORE_COLOR[i] as string, ore: i, n: report.mine.ore[i] ?? 0 })).filter(x => x.n > 0),
+          ...(report.mine.gems > 0 ? [{ text: `${report.mine.gems} ${report.mine.gems === 1 ? 'Gem' : 'Gems'}${report.mine.kept > 0 ? ` (${report.mine.kept} kept)` : ''}` }] : []),
+        ],
+        to: 'mining' as Screen,
       }] : []),
       ...(report.elites.n > 0 ? [{ kind: 'elite', label: 'Elites', main: fmt(report.elites.n), sub: `+${fmt(report.elites.drops)} ${report.elites.drops === 1 ? 'drop' : 'drops'}` }] : []),
       ...(report.goldens.n > 0 ? [{ kind: 'golden', label: 'Golden Mobs', main: fmt(report.goldens.n), sub: `+${fmt(report.goldens.gold)} Gold` }] : []),
@@ -133,7 +140,7 @@
             {@const to = f.to}
             <button type="button" class="find {f.kind}" onclick={() => open(to)}>
               <span>{f.label}</span><b>{f.main}</b>
-              <small>{#if f.bits}{#each f.bits as bit, i (bit.text)}{i ? ' · ' : ''}<em style:color={bit.color}>{bit.text}</em>{/each}{:else}{f.sub}{/if}</small>
+              <small>{#if f.bits}{#each f.bits as bit, i (bit.text)}{i ? ' · ' : ''}<em style:color={bit.color}>{#if bit.ore !== undefined}<OreIcon ore={bit.ore} size={14} />{' '}{/if}{bit.text}</em>{/each}{:else}{f.sub}{/if}</small>
             </button>
           {:else}
             <div class="find {f.kind}"><span>{f.label}</span><b>{f.main}</b><small>{f.sub}</small></div>
