@@ -32,3 +32,21 @@ export function merge(s: GameState, slot: SlotId, tier: number, ev?: GameEvent[]
   addMastery(s, 'gear:merges', ev);
   return tier + 1;
 }
+
+/** Så mange merges kan et slot lave lige nu, når hvert nyt item går videre til næste tier (det, Merge all gør). */
+export function mergesReady(s: GameState, slot: SlotId): number {
+  const top = Math.min(MAX_TIER, mergeCap(s, slot));
+  let n = 0, carry = 0;
+  for (let t = 1; t < top; t++) {
+    carry = Math.floor(((s.gear[slot].stash[t] ?? 0) + carry) / mergeCost(t));
+    n += carry;
+  }
+  return n;
+}
+
+/** Merge all for ét slot: merger nedefra og op, til intet mere kan merges. Resten under prisen bliver liggende. Returnerer antal merges. */
+export function mergeAll(s: GameState, slot: SlotId, ev?: GameEvent[]): number {
+  let n = 0;
+  for (let t = 1; t < MAX_TIER; t++) while (merge(s, slot, t, ev)) n++;
+  return n;
+}

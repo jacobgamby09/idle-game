@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ATLAS, FORGE, MAX_TIER, MOBS, canMerge, forgeLevel, forgeMult, merge, mergeCap, mergeCost, openSlots, zoneOpen, type GameEvent, type SlotId } from '../core/index';
+  import { ATLAS, FORGE, MAX_TIER, MOBS, canMerge, forgeLevel, forgeMult, merge, mergeAll, mergeCap, mergeCost, mergesReady, openSlots, zoneOpen, type GameEvent, type SlotId } from '../core/index';
   import BountyStrip from './bounty/BountyStrip.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { emit, game } from './game.svelte';
@@ -31,10 +31,30 @@
     const best = game.gear[slot].best > before;
     toast(`<b>Merged</b> · ${mergeCost(tier)}× ${itemName(slot, tier)} → ${itemName(slot, nt)}${best ? ' · <b>New best!</b>' : ''}`);
   }
+
+  /** Alle merges, der er klar på tværs af slots, talt med dem, der følger af de nye items. */
+  const ready = $derived(openSlots(game).reduce((n, sl) => n + mergesReady(game, sl.id), 0));
+
+  /** Merge all: alle slots, nedefra og op. Intet går tabt, for den bedste tier er altid låst op. */
+  function doMergeAll() {
+    const ev: GameEvent[] = [], best: string[] = [];
+    let n = 0;
+    for (const sl of openSlots(game)) {
+      const before = game.gear[sl.id].best;
+      n += mergeAll(game, sl.id, ev);
+      if (game.gear[sl.id].best > before) best.push(itemName(sl.id, game.gear[sl.id].best));
+    }
+    if (!n) return;
+    ev.forEach(emit);
+    toast(`<b>Merged all</b> · ${n} merge${n > 1 ? 's' : ''}${best.length ? ` · <b>New best:</b> ${best.join(', ')}` : ''}`);
+  }
 </script>
 
 <div class="view-in">
-  <div class="shead"><h1>Gear</h1><span class="sub">Upgrades</span></div>
+  <div class="shead top">
+    <span class="ttl"><h1>Gear</h1><span class="sub">Upgrades</span></span>
+    <button type="button" class="btn sm" class:primary={ready > 0} disabled={!ready} onclick={doMergeAll}>Merge all{ready ? ` · ${ready}` : ''}</button>
+  </div>
   <BountyStrip screen="gear" />
   <p class="sub">Gear is shared by all heroes. Each slot always uses the best tier you have ever found or merged, and a hero's level multiplies what it gives.</p>
   <p class="sub">Items of the same tier merge into 1 of the next tier. Higher tiers need more items.</p>
@@ -75,6 +95,8 @@
 </div>
 
 <style>
+  .top { align-items: center; }
+  .ttl { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
   .slot { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
   .s-head { display: flex; gap: 10px; align-items: center; }
   .s-title { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }

@@ -3,7 +3,7 @@ import {
   RESPAWN_TIME, addHero, addItems, advance, ascend, bossStatus, canAscend, canChallenge, canMerge, challenge,
   ASCENSION, BREAKPOINTS, Decimal, HERO_BASE, SKILLS, STAR, STAR_MAX, addMastery, addPoint, addStar, ascensionPending, ascensionPowerAt, ascensionUnlocked, atCap, autoFill, canAddPoint, levelCap, skillDef, skillMax, starsFree,
   canRespec, estimate, fromSave, gainXp, pointsFree, pointsToPlace, pointsTotal, respec, respecCost, setRepeat, skillOpen, toSave, xpBoost,
-  MASTERY, MOBS, mobGate, mobOpen, openMobs, masteryBonus, masteryDef, masteryTier, masteryTotals, masteryUnlocked, masteryVisible, gearStat, heroStats, levelMult, merge, mergeCost, mobDef, newGame, reqProgress, setTarget, tick, unlockFloor, xpMult, xpToNext, zoneLevels, zoneDef, zoneOpen,
+  MASTERY, MOBS, mobGate, mobOpen, openMobs, masteryBonus, masteryDef, masteryTier, masteryTotals, masteryUnlocked, masteryVisible, gearStat, heroStats, levelMult, merge, mergeAll, mergeCost, mergesReady, mobDef, newGame, reqProgress, setTarget, tick, unlockFloor, xpMult, xpToNext, zoneLevels, zoneDef, zoneOpen,
   type GameEvent, type GameState, type Hero,
 } from './index';
 
@@ -55,6 +55,28 @@ describe('gear-spor', () => {
     expect(s.gear.weapon.stash[2]).toBe(1);
     expect(canMerge(s, 'weapon', 1)).toBe(false);
     expect(merge(s, 'weapon', 1)).toBe(0);
+  });
+
+  it('Merge all merger nedefra og op og lader resten ligge', () => {
+    const s = newGame();
+    // 11 T1 giver 3 T2 (2 T1 tilbage), og med 2 T2 i forvejen er der 5 T2: ét T3.
+    addItems(s, 'weapon', 1, 11);
+    addItems(s, 'weapon', 2, 2);
+    addItems(s, 'armor', 1, 2);
+    expect(mergeCost(1)).toBe(3);
+    expect(mergeCost(2)).toBe(5);
+    expect(mergesReady(s, 'weapon')).toBe(4);
+    expect(mergesReady(s, 'armor')).toBe(0);
+    const before = s.mastery.merges;
+    expect(mergeAll(s, 'weapon')).toBe(4);
+    expect(s.gear.weapon.stash[1]).toBe(2);
+    expect(s.gear.weapon.stash[2]).toBe(0);
+    expect(s.gear.weapon.stash[3]).toBe(1);
+    expect(s.gear.weapon.best).toBe(3);
+    expect(s.mastery.merges).toBe(before + 4);
+    expect(mergesReady(s, 'weapon')).toBe(0);
+    expect(mergeAll(s, 'armor')).toBe(0);
+    expect(s.gear.armor.stash[1]).toBe(2);
   });
 
   it('beholder den højeste tier, selv når den merges væk', () => {

@@ -70,6 +70,9 @@ body { margin: 0; color: var(--ink); font-family: var(--f-ui); font-size: 15px; 
    overlays og ark, der holder deres indhold fri med --safe-t og --safe-b. I en almindelig fane og i en artifact er afstandene 0. */
 /* Boksen følger skærmens kanter (ingen fast højde): så kan den aldrig blive højere end det, iOS lader siden tegne på, og bundbaren kan ikke blive skåret af. */
 #app { position: fixed; inset: 0; display: flex; justify-content: center; }
+/* Hurtige tryk efter hinanden (fx Merge flere gange) må ikke zoome siden: manipulation slår browserens dobbelttryk-zoom fra og beholder scroll og knib.
+   Den står på alle elementer, fordi touch-action ikke arves; elementer med deres egen (Atlas-kortet, Hold to ascend) vinder over stjernen. */
+* { touch-action: manipulation; }
 button { font: inherit; color: inherit; }
 button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .muted { color: var(--muted); }

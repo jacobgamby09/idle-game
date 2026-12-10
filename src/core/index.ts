@@ -3,7 +3,7 @@ export { default as Decimal } from 'break_eternity.js';
 export * from './data';
 export * from './state';
 export { rand, randRange } from './rng';
-export { slotStat, addItems, canMerge, merge } from './gear';
+export { slotStat, addItems, canMerge, merge, mergeAll, mergesReady } from './gear';
 export { heroStats, findHero, addHero, gainXp, type HeroStats } from './hero';
 export { ascend, ascensionPending, ascensionPower, ascensionPowerAt, ascensionUnlocked, atCap, canAscend, homeMob, xpBoost, xpBoostAt } from './ascension';
 export {

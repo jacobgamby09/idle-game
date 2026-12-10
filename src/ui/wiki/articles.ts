@@ -471,7 +471,7 @@ export const ARTICLES: readonly Article[] = [
       return [
         { p: 'Items of the same tier merge into **one of the next tier**. Spare items are only fuel for merging.' },
         { head: 'What a merge costs', rows: Array.from({ length: top }, (_, i): [string, string] => [`T${i + 1} → T${i + 2}`, `${mergeCost(i + 1)} items`]) },
-        { p: 'The first step is quick. After that every tier takes a lot more farming, and the outer rings of the Atlas drop higher tiers to help. Merging is always done by hand.' },
+        { p: 'The first step is quick. After that every tier takes a lot more farming, and the outer rings of the Atlas drop higher tiers to help. Nothing merges by itself: you press **Merge** on a tier, or **Merge all** at the top of Gear, which merges every slot from the lowest tier up and passes each new item on to the next tier.' },
       ];
     },
   },
