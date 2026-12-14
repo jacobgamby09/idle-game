@@ -1,9 +1,14 @@
 <script lang="ts" module>
-  // Pladsholder-ikoner fra wireframen. Rigtige assets kommer senere.
+  // Tegnede navigationsikoner. Udstyr og valuta bruger spillets illustrationer fra hd.ts.
   const PATHS = {
     grid: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
     battle: '<path d="M4 4l11 11M12 18l6-6M16 16l3.5 3.5"/><path d="M20 4L9 15M6 12l6 6M8 16l-3.5 3.5"/>',
-    overview: '<rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/><path d="M7 7.5h5M7 16.5h5"/>',
+    overview: '<path d="M3 3l4 1 11 12-2 2L4 7zM14 20l6-6m-2.5 3.5L21 21M14.4 8.3 17 4l4-1-1 4-4.1 3.6M9 15l-2.5 2.5M4 14l6 6M3 21l3.5-3.5"/>',
+    orbit: '<circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 4.3A9.2 9.2 0 0 1 20.5 15M17 19.7A9.2 9.2 0 0 1 3.5 9"/>',
+    arrow: '<path d="M4 12h16m-7-7 7 7-7 7"/>',
+    chevron: '<path d="m9 5 7 7-7 7"/>',
+    rows: '<rect x="3" y="3" width="18" height="7" rx="1.5"/><rect x="3" y="14" width="18" height="7" rx="1.5"/>',
+    roster: '<rect x="3" y="3" width="18" height="9" rx="1.5"/><path d="M3 16h2m4 0h12M3 20h2m4 0h12"/>',
     coin: '<circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 10.5h4a1.5 1.5 0 0 1 0 3h-3"/>',
     lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     key: '<circle cx="8" cy="8" r="4"/><path d="M11 11l9 9M16 16l2.5-2.5M13.5 13.5l2-2"/>',
@@ -67,10 +72,10 @@
 {#if hd}
   <img class="hd" src={hd} width={size} height={size} alt="" aria-hidden="true" />
 {:else}
-  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" stroke-width="1.9"
+  <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" stroke-width="1.7"
     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{@html PATHS[name]}</svg>
 {/if}
 
 <style>
-  .hd { display: inline-block; flex: none; object-fit: contain; image-rendering: pixelated; vertical-align: middle; }
+  .hd { display: inline-block; flex: none; object-fit: contain; vertical-align: middle; }
 </style>

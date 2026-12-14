@@ -14,15 +14,19 @@ npm run dev
 
 Åbn derefter http://localhost:5173.
 
+Stjerneatlas kan også prøves med [én helt](http://localhost:5173/art/stjerneatlas.html?heroes=1), [to helte](http://localhost:5173/art/stjerneatlas.html?heroes=2) eller [en layoutprøve med fire](http://localhost:5173/art/stjerneatlas.html?heroes=4). Prøverne kører med isolerede testdata og nulstilles ved genindlæsning.
+
 | Kommando | Hvad den gør |
 |---|---|
 | `npm run dev` | Starter spillet lokalt og genindlæser ved ændringer |
-| `npm test` | Kører kernens tests |
+| `npm test` | Kører testene for kernen og UI'et |
 | `npm run check` | Typetjekker UI og kerne (og fanger, hvis kernen rører DOM'en) |
 | `npm run sim -- 8` | Simulerer 8 timers spil i Node |
 | `npm run build` | Bygger én selvstændig `dist/index.html` |
+| `npm exec -- vite build --config art/stjerneatlas/vite.config.ts` | Bygger den isolerede prøve som `dist-bud/stjerneatlas.html` |
 
 ## Mapper
+- `AGENTS.md` – arbejdsform, aktiv spilmodel og visuelle beslutninger.
 - `CLAUDE.md` – kontekst til nye Claude-sessioner (læses automatisk af Claude Code).
 - `src/core/` – spillets kerne: ren TypeScript uden DOM, så den kan køre i både browser og Node.
 - `src/App.svelte`, `src/ui/` – UI'et: HUD, skærme, menu og ikoner.

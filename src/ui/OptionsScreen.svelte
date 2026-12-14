@@ -1,7 +1,8 @@
 <script lang="ts">
   // Options: gemning, eksport og import af gemmet som en kode, offline-tid og nulstilling af spillet.
   import { ATLAS, ATLAS_NODES, atlasConquered, offlineCap, type GameState } from '../core/index';
-  import { SAVE_EVERY, exportSave, game, importSave, readSaveCode, resetGame, save, saveInfo } from './game.svelte';
+  import fontLicense from './art/fonts/OFL.txt?raw';
+  import { SPEEDS, ui, SAVE_EVERY, exportSave, game, importSave, readSaveCode, resetGame, save, saveInfo } from './game.svelte';
   import { duration } from './labels';
   import { toast } from './toasts.svelte';
 
@@ -145,6 +146,15 @@
   </section>
 
   <section class="card box">
+    <h2>Test speed</h2>
+    <div class="seg" role="group" aria-label="Test speed">
+      {#each SPEEDS as speed}
+        <button type="button" aria-pressed={ui.speed === speed} onclick={() => ui.speed = speed}>×{speed}</button>
+      {/each}
+    </div>
+  </section>
+
+  <section class="card box">
     <h2>Display</h2>
     <p class="sub">What this device reports about the screen. Only for testing.</p>
     <pre class="dims">{dims}</pre>
@@ -164,6 +174,11 @@
       <button type="button" class="btn danger-quiet" onclick={() => (confirming = true)}>Reset game</button>
     {/if}
   </section>
+
+  <details class="sub">
+    <summary>Font credits</summary>
+    <p class="dims">{fontLicense}</p>
+  </details>
 </div>
 
 <style>

@@ -1,5 +1,7 @@
 # Idle-spil: kontekst til nye sessioner
 
+**Lokal gren 14. dec. 2026** · På `codex/stjerneatlas` er det nye design bygget i spillet. Se [AGENTS.md](AGENTS.md) for aktuelle designvalg og playtest og [PROGRESS.md](PROGRESS.md) for status. Atlas-mål og holdvisning er lokale UI-valg. Version 97 er fortsat den udgivne version.
+
 Jeg (Jacob) designer mit eget idle/incremental-spil og fortsætter arbejdet fra tidligere chats. Læs denne fil, `README.md` og `docs/04-design-v2-screens.md`, og kig på `src/` (spillet) og `wireframe/index.html` (den gamle wireframe, som stil og skærmstruktur kommer fra). Bekræft kort din forståelse, før du bygger noget.
 
 Projektet ligger i `C:\dev\idle-game` og er et git-repo, der pushes til https://github.com/jacobgamby09/idle-game (branch `main`). **Repoet er offentligt siden 9. dec. 2026** (for at GitHub Pages kunne slås til), og hvert push til `main` lægger spillet på https://jacobgamby09.github.io/idle-game/. Den gamle kopi i OneDrive bruges ikke længere.

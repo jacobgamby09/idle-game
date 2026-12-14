@@ -3,6 +3,7 @@ import { ATLAS, CARDS, CHEST, LOOP2, RARE, conquer, stockPack, giveCard, type Pa
 import { duration } from './labels';
 import { TITLES, type Screen } from './screens';
 import { toast } from './toasts.svelte';
+import { pinGoal } from './preferences.svelte';
 import { announceAway, unlocks } from './unlocks.svelte';
 
 // ---------- gemning ----------
@@ -309,6 +310,7 @@ export function importSave(code: string): boolean {
 
 /** Starter helt forfra. Det gamle gem bliver overskrevet. En skitse kan give sin egen tilstand at starte fra. */
 export function resetGame(state: GameState = newGame(newSeed())): void {
+  pinGoal(null);
   Object.assign(game, state);
   begin(game);
   simulatedTo = Date.now();
@@ -318,6 +320,7 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.zone = null;
   ui.zoneSheet = null;
   ui.atlasNode = null;
+  ui.atlasBonuses = false;
   ui.run = null;
   ui.delve = null;
   ui.depth = 1;
@@ -348,6 +351,7 @@ export function go(screen: Screen, hero?: number) {
 /** Menu-knappen: åbner menuen, og et tryk mere lukker den og går tilbage til skærmen, man kom fra. */
 export function toggleMenu() {
   ui.atlasNode = null;
+  ui.atlasBonuses = false;
   if (ui.screen === 'menu') {
     ui.screen = ui.back;
   } else {

@@ -1,0 +1,31 @@
+# Warden · fælles arbejdsnoter
+
+Vi taler dansk med Jacob og bruger de engelske spiltermer. Tekst i spillet er på engelsk. Det aktive projekt er Git-repoet i `C:\dev\idle-game`. OneDrive-kopien er historisk.
+
+## Retning
+
+Et originalt, langsigtet idle-spil til telefonen. Inspirationen omfatter Idle Obelisk Miner, Unnamed Space Idle og CIFI. En spiller, der vender tilbage, skal hurtigt kunne se hvad hver helt har lavet, hvad der er klar, og hvilket valg der bringer kontoen videre. World 1 lægger fundamentet. Forslag til senere worlds, prestige og flere helte skal behandles som designidéer, indtil de er aftalt.
+
+Læs [PROGRESS.md](PROGRESS.md) for nuværende status og [README.md](README.md) for opsætning. [CLAUDE.md](CLAUDE.md) indeholder historik, beslutninger, målinger og ældre spilmodeller. Kontrollér den aktive model i kildekoden, hvis dokumenter er uenige.
+
+## Det aktive spil
+
+- Vite, Svelte 5, TypeScript og Node 24+. `src/main.ts` aktiverer Atlas via `src/ui/loop2-on.ts` før spillet indlæses. Ældre modeller findes stadig til tests og simuleringer.
+- `src/core/` er ren TypeScript uden DOM. Her ligger regler, progression, økonomi, gem og offline-tid. World 1 har 71 forbundne noder i fire ringe. Små noder er til farming, Notables er gauntlets, og Landmarks låser systemer og nye ringe op.
+- Gameplayet omfatter to helte, fælles Gear, Cards, Mining, Forge, Dungeons, Abilities, Relics og Mastery. Hold fast i den aktive models unlock-krav. Læs tilstand og muligheder fra kernen.
+- `src/ui/game.svelte.ts` forbinder UI, loop, navigation og gem. `src/App.svelte` styrer topbar, navigation, skærme, beskeder og fælles mærker. Brug disse tal til status i Menu og Overview.
+
+## Stjerneatlas
+
+- `src/ui/theme.css` er udgangspunktet. Mørk marineblå baggrund, varme guldmarkeringer, mint til fremgang og blå til XP. Brug Crimson Pro til overskrifter, DM Sans til handlinger og almindelige tal. Skrifter og illustrationer pakkes med spillet.
+- Overview viser én stor scene eller to samtidige scener. Ved flere helte vises en scene med faste holdrækker, hvor et tryk skifter fokus. Bevar adgang til detaljer og kø. `battle/lane.ts` tegner kampene. `battle/stats.svelte.ts` måler hver helts seneste minut i spiltid.
+- Atlas viser den valgte node, ellers målet fra Overview. Den gyldne vej er vejledning. Kun spillerens egne handlinger må flytte helte og ændre køer. Mål og layout er lokale visningsvalg uden for save-formatet.
+- Menu adskiller illustrerede Modes fra Upgrades. Vis handlinger og konkrete krav ved låste funktioner. Bevar sikre skærmkanter på iPhone, touch, fokusmarkering og reduceret bevægelse.
+
+## Arbejdsform og kontrol
+
+- Når Jacob vil drøfte noget, så drøft det først. Ved visuelle beslutninger er en spilbar prøve nyttig. Hold balance og save-format adskilt fra visuelle ændringer.
+- Start med `git status`. Respektér andre lokale ændringer. Push til `main` udgiver på GitHub Pages. Skeln mellem lokalt arbejde og det, der er udgivet.
+- Kør `npm run check`, `npm test` og `npm run build`. Buildet skal kunne åbnes som én selvstændig `dist/index.html`. Tjek den relevante navigation og små skærme manuelt.
+- Med `npm run dev` kan `/art/stjerneatlas.html?heroes=1`, `?heroes=2` og `?heroes=4` bruges til visuel kontrol. De starter med særskilte testdata og deaktiveret lager. Fire helte er kun en layoutprøve. Undgå at bruge spillerens eget gem som testdata.
+- Opdater status og den korte log i `PROGRESS.md` med det nyeste øverst, når noget bygges. Hold historiske noter adskilt fra nye beslutninger.

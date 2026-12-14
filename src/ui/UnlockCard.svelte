@@ -7,7 +7,8 @@
   import { dismiss, unlocks } from './unlocks.svelte';
   import { TITLES } from './screens';
 
-  const card = $derived(away.report ? undefined : unlocks.queue[0]);
+  // Kortet venter i kø, når et nodeark ligger over den nederste del af Atlas.
+  const card = $derived(away.report || ui.atlasNode || ui.atlasBonuses ? undefined : unlocks.queue[0]);
   let canvas: HTMLCanvasElement | undefined = $state();
   let h = $state(0);
   $effect(() => { unlocks.cardH = card ? h : 0; });
@@ -61,18 +62,18 @@
 {/if}
 
 <style>
-  .unlock { flex: none; margin: 0 var(--gutter-r) 10px var(--gutter-l); padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); border: 2px solid var(--accent); border-radius: 14px; box-shadow: 0 0 0 4px var(--accent-soft), 0 -8px 24px rgba(10, 6, 24, .55); animation: rise .28s cubic-bezier(.2, .9, .3, 1.2), glow 1.1s ease-out; }
+  .unlock { flex: none; margin: 0 var(--gutter-r) 10px var(--gutter-l); padding: 12px; display: flex; flex-direction: column; gap: 10px; background: var(--sheet); border: 1px solid var(--rim); border-radius: 9px; box-shadow: 0 -8px 24px #02061b88; animation: rise .28s cubic-bezier(.2, .9, .3, 1.2), glow 1.1s ease-out; }
   @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
-  @keyframes glow { from { box-shadow: 0 0 0 14px rgba(142, 150, 255, .45), 0 -8px 24px rgba(10, 6, 24, .55); } }
+  @keyframes glow { from { box-shadow: 0 0 0 8px #f4cb7940, 0 -8px 24px rgba(10, 6, 24, .55); } }
   @media (prefers-reduced-motion: reduce) { .unlock { animation: none; } }
   .top { display: flex; gap: 12px; align-items: flex-start; }
-  .pic { flex: none; width: 58px; height: 58px; border: 1.5px solid var(--ink); border-radius: 14px; background: var(--bg); display: grid; place-items: center; color: var(--accent); }
-  .pic.art { background: #120c22; }
+  .pic { flex: none; width: 58px; height: 58px; border: 1px solid var(--rule); border-radius: 8px; background: var(--bg); display: grid; place-items: center; color: var(--accent); }
+  .pic.art { background: var(--bg); }
   .pic canvas { image-rendering: pixelated; display: block; }
   .txt { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .kick { font: 700 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); display: flex; justify-content: space-between; gap: 8px; }
+  .kick { font: 700 11px var(--f-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--accent); display: flex; justify-content: space-between; gap: 8px; }
   .kick em { font-style: normal; color: var(--muted); letter-spacing: .06em; }
-  .txt b { font: 700 18px var(--f-mono); font-stretch: 112.5%; letter-spacing: .03em; line-height: 1.15; }
+  .txt b { font: 600 23px/1.1 var(--f-title); }
   .txt p { margin: 2px 0 0; font-size: 13px; color: var(--muted); text-wrap: pretty; }
   .row { display: flex; gap: 8px; }
   .row .btn { padding: 9px 14px; }

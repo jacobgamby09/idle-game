@@ -35,13 +35,13 @@
 
 <style>
   .pop { position: fixed; z-index: 90; max-width: min(270px, calc(100vw - 20px)); display: flex; flex-direction: column; gap: 3px; padding: 9px 12px 10px; border-radius: 11px;
-    background: #120f26; border: 1px solid rgba(160, 150, 240, .55); box-shadow: 0 8px 26px rgba(0, 0, 0, .55); opacity: 0; pointer-events: none; }
+    background: var(--panel); border: 1px solid var(--rim); box-shadow: 0 8px 26px rgba(0, 0, 0, .55); opacity: 0; pointer-events: none; }
   .pop.ready { opacity: 1; animation: in .12s ease-out; }
   @keyframes in { from { opacity: 0; transform: translateY(3px); } }
   @media (prefers-reduced-motion: reduce) { .pop.ready { animation: none; } }
-  .pop::after { content: ''; position: absolute; left: var(--tail); bottom: -6px; width: 10px; height: 10px; margin-left: -5px; rotate: 45deg; background: #120f26;
-    border-right: 1px solid rgba(160, 150, 240, .55); border-bottom: 1px solid rgba(160, 150, 240, .55); }
-  .pop.under::after { bottom: auto; top: -6px; border: 0; border-left: 1px solid rgba(160, 150, 240, .55); border-top: 1px solid rgba(160, 150, 240, .55); }
+  .pop::after { content: ''; position: absolute; left: var(--tail); bottom: -6px; width: 10px; height: 10px; margin-left: -5px; rotate: 45deg; background: var(--panel);
+    border-right: 1px solid var(--rim); border-bottom: 1px solid var(--rim); }
+  .pop.under::after { bottom: auto; top: -6px; border: 0; border-left: 1px solid var(--rim); border-top: 1px solid var(--rim); }
   b { font: 700 11px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--ink); }
-  span { font: 500 12.5px/1.4 var(--f-ui); color: #cfc8ea; text-wrap: pretty; }
+  span { font: 500 12.5px/1.4 var(--f-ui); color: #cbd6ef; text-wrap: pretty; }
 </style>

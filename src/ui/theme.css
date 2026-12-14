@@ -1,25 +1,31 @@
-/* Farver, typografi og fælles komponenter. Formerne (kort, knapper, mærker) er porteret fra wireframe/index.html.
-   Farverne er "Let + mørk" fra art/ui-bud.html (valgt 10. nov. 2026): banens Blend-palet på en mørk bund.
-   Spillet har ét udseende, så telefonens lyse eller mørke tema ændrer ikke noget. */
+/* Stjerneatlas. Lokale variable skrifter holder det selvstændige build uafhængigt af netværket. */
+@font-face { font-family: "DM Sans"; src: url("./art/fonts/dm-sans.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Crimson Pro"; src: url("./art/fonts/crimson-pro.woff2") format("woff2"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: "Martian Mono"; src: url("./art/fonts/martian-mono.woff2") format("woff2"); font-weight: 100 800; font-stretch: 75% 112.5%; font-display: swap; }
+
 :root {
-  --outer: #121026;
-  --bg: #1a1330;
-  --surface: #271f45;
-  --ink: #f0eaff;
-  --muted: #a99fc8;
-  --rule: #41366a;
-  /* Heltens mint fra banen: XP, health og alt, der er klaret. */
-  --hero: #4fe0a8;
-  /* XP på heltens kort og i node-arket (version 88): en klar blå, så XP skiller sig fra de mint run-trin lige over. */
-  --xp: #5aa9ff;
-  /* Varm rød som fjenderne: bosser og fare. */
-  --enemy: #ff7f5f;
-  /* Handling: primære knapper, links og mærker for noget, der venter. */
-  --accent: #8e96ff;
-  --accent-soft: #322c66;
-  --on-accent: #17112b;
-  --gold: #ffcf4a;
-  /* Essence fra ascension: isblå som krystallerne i Caves. */
+  --outer: #060a16;
+  --bg: #090f21;
+  --panel: #101831;
+  --surface: #141f39;
+  --edge: #283451;
+  --rule: #374664;
+  --ink: #f7f3eb;
+  --muted: #a6b5d2;
+  --teal: #7debcc;
+  --hero: var(--teal);
+  --xp: #78baff;
+  --enemy: #ff887b;
+  --blue: #8ebeff;
+  --gold: #ffda90;
+  --accent: var(--gold);
+  --accent-soft: #3a3031;
+  --on-accent: #251b14;
+  --nav-h: 68px;
+  --action: linear-gradient(#ffe5a7, #eec17b);
+  --sheet: linear-gradient(160deg, #1b2949, #101931 56%, #0c142a);
+  --rim: #caa97680;
+  --scrim: #030717b8;
   --essence: #6fd8ff;
   --essence-soft: #1b3350;
   /* Marks fra Bounties: rosa, så de ikke ligner Gold, Essence eller handling. */
@@ -42,7 +48,8 @@
   --r3: #c98aff;
   --r4: #ff9a3c;
   --r5: #ff4d64;
-  --f-ui: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-title: "Crimson Pro", Georgia, serif;
+  --f-ui: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "Martian Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
   --gutter-l: max(16px, env(safe-area-inset-left, 0px));
   --gutter-r: max(16px, env(safe-area-inset-right, 0px));
@@ -73,19 +80,25 @@ body { margin: 0; color: var(--ink); font-family: var(--f-ui); font-size: 15px; 
 /* Hurtige tryk efter hinanden (fx Merge flere gange) må ikke zoome siden: manipulation slår browserens dobbelttryk-zoom fra og beholder scroll og knib.
    Den står på alle elementer, fordi touch-action ikke arves; elementer med deres egen (Atlas-kortet, Hold to ascend) vinder over stjernen. */
 * { touch-action: manipulation; }
-button { font: inherit; color: inherit; }
+button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+button:not(:disabled):active { filter: brightness(.9); }
+@media (hover: hover) { button:not(:disabled):hover { filter: brightness(1.1); } }
+button, body { font-variant-numeric: tabular-nums; }
+.north-star { display: inline-block; flex: none; width: var(--size, 11px); aspect-ratio: 1; background: currentColor; clip-path: polygon(50% 0,61% 36%,100% 50%,61% 62%,50% 100%,38% 62%,0 50%,38% 36%); }
+.hero-portrait { position: relative; display: block; flex: none; width: 36px; height: 36px; overflow: hidden; border-radius: 50%; background: radial-gradient(ellipse at bottom, #397063, #283857 66%, #101834); box-shadow: 0 0 0 1.5px #10192f, 0 0 0 2.5px #d5bd85; }
+.hero-portrait img { position: absolute; width: 59px; left: -13px; top: -2px; }
 button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .muted { color: var(--muted); }
 .mono { font-family: var(--f-mono); }
 
 .view-in { padding: 14px var(--gutter-r) 28px var(--gutter-l); display: flex; flex-direction: column; gap: 12px; }
 .shead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.shead h1 { font: 700 18px var(--f-mono); font-stretch: 112.5%; letter-spacing: .04em; margin: 0; text-wrap: balance; }
+.shead h1 { font: 600 30px/1.1 var(--f-title); letter-spacing: -.02em; margin: 0; text-wrap: balance; }
 .sub { font-size: 13px; color: var(--muted); margin: 0; text-wrap: pretty; }
-h2 { font: 600 11px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; margin: 6px 0 0; color: var(--muted); }
+h2 { font: 700 11px var(--f-ui); letter-spacing: .14em; text-transform: uppercase; margin: 6px 0 0; color: var(--muted); }
 
-.btn { font: 600 14px var(--f-ui); padding: 10px 14px; border-radius: 9px; border: 1.5px solid var(--ink); background: var(--surface); color: var(--ink); cursor: pointer; }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.btn { font: 700 14px var(--f-ui); padding: 10px 14px; border-radius: 6px; border: 1px solid #495875; background: #1b2947; color: var(--ink); cursor: pointer; }
+.btn.primary { background: var(--action); border-color: #e4b979; color: var(--on-accent); box-shadow: inset 0 1px #fff3cc, 0 1px 0 #916138; }
 .btn.sm { padding: 5px 9px; font-size: 12px; border-radius: 7px; }
 .btn.block { width: 100%; }
 .btn:disabled { opacity: .4; cursor: not-allowed; }
@@ -108,21 +121,21 @@ h2 { font: 600 11px var(--f-mono); letter-spacing: .14em; text-transform: upperc
 .m4 { --tc: #ffd447; --td: #b98a12; --tl: #fff3b0; --tm: linear-gradient(135deg, #fff6c4 0%, #ffd447 24%, #c8960f 52%, #ffd447 76%, #fff6c4 100%); }
 
 /* segmentvælger (fx valg af helt) */
-.seg { display: flex; border: 1.5px solid var(--ink); border-radius: 9px; overflow: hidden; }
-.seg button { flex: 1; border: 0; background: transparent; padding: 8px 10px; font: 600 12px var(--f-mono); cursor: pointer; }
-.seg button + button { border-left: 1.5px solid var(--ink); }
-.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.seg { display: flex; border: 1px solid var(--rule); border-radius: 7px; overflow: hidden; background: var(--panel); }
+.seg button { flex: 1; border: 0; background: transparent; padding: 9px 10px; font: 700 13px var(--f-ui); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--rule); }
+.seg button[aria-pressed="true"] { background: var(--action); color: var(--on-accent); }
 
-/* fremskridtsbjælker */
-.meter { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
-.meter > i { display: block; height: 100%; background: var(--ink); }
-.meter.accent > i { background: var(--accent); }
-.meter.xp > i { background: var(--hero); }
+/* Fremskridt. Blå er XP, mint er gennemført, guld er en handling. */
+.meter { height: 6px; background: #253250; border-radius: 2px; overflow: hidden; }
+.meter > i { display: block; height: 100%; background: var(--ink); box-shadow: inset 0 1px #ffffff42; }
+.meter.accent > i { background: var(--action); }
+.meter.xp > i { background: linear-gradient(90deg, #415cde, #66aaff 80%, #a1ebff); }
 .meter.done > i { background: var(--hero); }
 
 /* Marks, der flyver fra en Claim-knap op til tælleren i HUD'en (src/ui/bounty/claim.ts). */
 .mark-fly { position: absolute; z-index: 40; width: 10px; height: 10px; background: var(--mark); transform: rotate(45deg); border-radius: 2px; pointer-events: none; }
 
-.card { background: var(--surface); border: 1.5px solid var(--ink); border-radius: 12px; }
+.card { background: var(--surface); border: 1px solid var(--rule); border-radius: 9px; }
 .card.soft { border: 1px solid var(--rule); }
 .card.dashed { background: transparent; border: 1.5px dashed var(--rule); color: var(--muted); }

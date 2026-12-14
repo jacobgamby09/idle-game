@@ -1,11 +1,14 @@
 // High-Craft Pixel Art asset registry — komplet World 1 (Batches 1-4: alle 68 assets) og Batch 5A (Mining: minen, årerne, Mine Bosserne, Gems og de fire nye abilities).
-// Importeret statisk som optimerede Retina WebP, så Vite + vite-plugin-singlefile automatisk indlejrer dem i dist/index.html.
+// Importeret statisk som WebP og PNG, så Vite + vite-plugin-singlefile automatisk indlejrer dem i dist/index.html.
 import { foeLook, type GemId, type RareKind, type ShardId, type ZdId } from '../../core/index';
 
 import bgCaves from './assets/backgrounds/bg-caves.webp';
 import bgForest from './assets/backgrounds/bg-forest.webp';
 import bgHollowGrove from './assets/backgrounds/bg-hollow-grove.webp';
-import bgMeadow from './assets/backgrounds/bg-meadow.webp';
+import bgMeadow from './assets/backgrounds/bg-starlit-meadow.png';
+import bgTwilight from './assets/backgrounds/bg-twilight.png';
+import bgMeadowWide from './assets/backgrounds/bg-starlit-meadow-wide.png';
+import bgTwilightWide from './assets/backgrounds/bg-twilight-wide.png';
 import bgMine from './assets/backgrounds/bg-mine.webp';
 import bgSunkenCrypt from './assets/backgrounds/bg-sunken-crypt.webp';
 import bgTheSpire from './assets/backgrounds/bg-the-spire.webp';
@@ -13,6 +16,9 @@ import bgWyrmsVault from './assets/backgrounds/bg-wyrms-vault.webp';
 
 import heroAric from './assets/heroes/hero-aric.webp';
 import heroBryn from './assets/heroes/hero-bryn.webp';
+// Kun til visningsprøven med fire helte. Rekruttering styres fortsat af kernen.
+import heroLuma from './assets/heroes/hero-luma.png';
+import heroRowan from './assets/heroes/hero-rowan.png';
 
 import heroAricStag from './assets/mounts/hero-aric-stag.webp';
 import heroBrynStag from './assets/mounts/hero-bryn-stag.webp';
@@ -108,10 +114,13 @@ import veinIron from './assets/mining/vein-iron.webp';
 import veinRich from './assets/mining/vein-rich.webp';
 import { PACK_ART } from './cards';
 
-export type HdBgId = 'meadow' | 'forest' | 'caves' | 'crypt' | 'grove' | 'vault' | 'spire' | 'mine';
+export type HdBgId = 'meadow' | 'twilight' | 'meadow-wide' | 'twilight-wide' | 'forest' | 'caves' | 'crypt' | 'grove' | 'vault' | 'spire' | 'mine';
 
 const BG_URLS: Record<HdBgId, string> = {
   meadow: bgMeadow,
+  twilight: bgTwilight,
+  'meadow-wide': bgMeadowWide,
+  'twilight-wide': bgTwilightWide,
   forest: bgForest,
   caves: bgCaves,
   crypt: bgSunkenCrypt,
@@ -121,7 +130,7 @@ const BG_URLS: Record<HdBgId, string> = {
   mine: bgMine,
 };
 
-const HERO_URLS: readonly string[] = [heroAric, heroBryn];
+const HERO_URLS: readonly string[] = [heroAric, heroBryn, heroLuma, heroRowan];
 
 const MOUNT_URLS: Record<string, { ride: string; wild: string; mounted: readonly string[] }> = {
   stag: { ride: mountStag, wild: mountStagWild, mounted: [heroAricStag, heroBrynStag] },
@@ -425,7 +434,7 @@ export function hdRareSprite(img: HTMLImageElement, rare: RareKind): HTMLCanvasE
 }
 
 /**
- * Tegner en 16:9 HD-baggrund på et canvas, så gulvlinjen (82,5 % nede i kunstværket)
+ * Tegner en HD-baggrund på et canvas, så gulvlinjen
  * altid lander præcis på `floorY` uden forvrængning.
  * Med `scrollPx > 0` (zoner i bevægelse) ruller baggrunden sømløst ved spejlet gentagelse.
  */
@@ -439,12 +448,13 @@ export function drawHdBg(
 ): void {
   const iw = img.naturalWidth, ih = img.naturalHeight;
   const scaleW = w / iw;
-  const scaleTop = floorY / (ih * 0.825);
-  const scaleBot = (h - floorY) / (ih * 0.175);
+  const ground = img === imgCache.get(bgMeadow) || img === imgCache.get(bgTwilight) ? 216 / 254 : 0.825;
+  const scaleTop = floorY / (ih * ground);
+  const scaleBot = (h - floorY) / (ih * (1 - ground));
   const scale = Math.max(scaleW, scaleTop, scaleBot);
   const dw = Math.ceil(iw * scale);
   const dh = Math.ceil(ih * scale);
-  const dy = Math.round(floorY - dh * 0.825);
+  const dy = Math.round(floorY - dh * ground);
 
   ctx.imageSmoothingEnabled = false;
   if (scrollPx === 0) {

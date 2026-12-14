@@ -1,17 +1,17 @@
 <script lang="ts" module>
   // Udsnittet huskes, mens spillet er åbent, så kortet står, hvor man slap det, når man kommer tilbage til skærmen.
   import type { AtlasView } from './atlas/draw';
-  const view: AtlasView & { set: boolean } = { x: 0, y: 0, k: 0.64, set: false };
+  const view: AtlasView & { set: boolean } = { x: 0, y: 0, k: 0.55, set: false };
 </script>
 
 <script lang="ts">
-  // Atlas (version 84): World 1 som ét stort kort, der kan trækkes rundt og zoomes (træk, knib og scroll). Kortet er talent-træet:
-  // hver node er en kamp, og en erobret node er et talent, der løftes for Gold. Selve kortet tegnes i atlas/draw.ts.
-  // På kortet står kun bonus-ikoner og trin. Et tryk på en node åbner dens ark (atlas/AtlasSheet.svelte, ui.atlasNode) med alt andet.
-  // Øverst ligger en smal bjælke med, hvor mange noder der er erobret, hvor mange trin der er råd til, og knappen Center.
+  // Kortet tegnes i atlas/draw.ts, og et tryk åbner nodens ark i atlas/AtlasSheet.svelte.
   import { onMount } from 'svelte';
-  import { ATLAS_NODES, atlasConquered, atlasNode, canUpgradeNode, nodeCost, nodeOfBoss } from '../core/index';
+  import { ATLAS_NODES, atlasConquered, atlasNode, canUpgradeNode, nodeCost } from '../core/index';
   import { UNIT, ZOOM, clampView, drawAtlas, fitZoom, nodeAt } from './atlas/draw';
+  import { panel } from './atlas/AtlasPanel.svelte';
+  import { atlasLocation, currentRing } from './goal';
+  import { pathToNode, trackedNode } from './tracking.svelte';
   import { game, onFrame, ui } from './game.svelte';
 
   let canvas: HTMLCanvasElement;
@@ -19,29 +19,28 @@
   const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const done = $derived(atlasConquered(game));
+  const ring = $derived(ui.atlasNode ? atlasNode(ui.atlasNode).band : currentRing(game));
+  const tracked = $derived(trackedNode()?.id);
+  const target = $derived(ui.atlasNode ?? tracked);
+  const route = $derived(target ? pathToNode(target) : []);
+  // Giv plads til begge sider af første ring på telefonen.
+  const homeZoom = () => Math.min(ZOOM.home, Math.max(.41, (canvas.clientWidth - 66) / 670), Math.max(.41, (canvas.clientHeight - 130) / 820));
   /** De noder, der er råd til at løfte et trin, de billigste først. */
   const buys = $derived(ATLAS_NODES.filter(n => canUpgradeNode(game, n.id)).sort((a, b) => nodeCost(game, a.id) - nodeCost(game, b.id)));
 
-  /** Noden, en helt står på (en boss' Landmark-node, mens den kæmper mod den). */
-  const seat = (i: number) => {
-    const h = game.heroes[i % game.heroes.length]!, f = h.fight;
-    return (f.mode === 'boss' && f.boss ? nodeOfBoss(f.boss) : undefined) ?? atlasNode(h.target);
-  };
+  const seat = (i: number) => atlasLocation(game.heroes[i % game.heroes.length]!);
 
   // En blød tur hen til et punkt (Center, og når et ark åbnes for en node uden for skærmen).
   let fly: { x0: number; y0: number; k0: number; x1: number; y1: number; k1: number; p: number } | null = null;
   function flyTo(x: number, y: number, k = Math.max(view.k, ZOOM.home)) {
     fly = { x0: view.x, y0: view.y, k0: view.k, x1: x, y1: y, k1: k, p: still ? 1 : 0 };
   }
-  /** Flyver, så et punkt står i den øverste del af kortet (over et åbent ark). */
-  function above(x: number, y: number) {
-    flyTo(x, y + (canvas.clientHeight * 0.22) / view.k, view.k);
-  }
   let turn = 0;
   /** Center: kortet flyver hen til en helt. Med flere helte skifter den mellem dem. */
   function center() {
+    ui.atlasNode = null;
     const n = seat(turn++);
-    flyTo(n.x * UNIT, n.y * UNIT, ZOOM.home);
+    flyTo(n.x * UNIT, n.y * UNIT, homeZoom());
   }
   let buyTurn = 0;
   /** Guldprikken i bjælken: hen til en node, der kan løftes, og åbn dens ark. */
@@ -49,7 +48,6 @@
     const n = buys[buyTurn++ % Math.max(1, buys.length)];
     if (!n) return;
     ui.atlasNode = n.id;
-    above(n.x * UNIT, n.y * UNIT);
   }
 
   // ----- træk, knib og tryk -----
@@ -91,10 +89,9 @@
     pts.delete(e.pointerId);
     if (pts.size < 2) pinch = 0;
     // Et tryk (ikke et træk) åbner arket for den node, der ligger under fingeren, og kortet glider, så noden står frit over arket.
-    if (at && pts.size === 0 && moved < 9 && performance.now() - downAt < 600) {
+    if (e.type !== 'pointercancel' && at && pts.size === 0 && moved < 9 && performance.now() - downAt < 600) {
       const n = nodeAt(view, canvas.clientWidth, canvas.clientHeight, at.x, at.y);
       ui.atlasNode = n ? n.id : null;
-      if (n) above(n.x * UNIT, n.y * UNIT);
     }
   }
   function wheel(e: WheelEvent) {
@@ -118,12 +115,29 @@
   }
 
   onMount(() => {
-    // Første gang står kortet om den første helt. Et ark, der er bedt om udefra (fx fra "While you were away"), får sin node i midten.
-    if (!view.set) { const n = seat(0); view.x = n.x * UNIT; view.y = n.y * UNIT; view.k = ZOOM.home; view.set = true; }
-    if (ui.atlasNode) { const n = atlasNode(ui.atlasNode); view.x = n.x * UNIT; view.y = n.y * UNIT; }
+    if (!view.set) {
+      const n = seat(0);
+      view.x = n.x * UNIT; view.y = n.y * UNIT - 55; view.k = homeZoom(); view.set = true;
+    }
+    let previous: string | null = null;
+    let previousHeight = 0;
+    let initial = true;
+    let lastDraw = -1;
     canvas.addEventListener('wheel', wheel, { passive: false });
     const off = onFrame((_dt, real) => {
       t += real;
+      // En valgt node placeres midt mellem overskriften og arket, også når man kommer fra Overview.
+      const sheetHeight = ui.atlasNode ? panel.height : 0;
+      if (ui.atlasNode && (previous !== ui.atlasNode || sheetHeight !== previousHeight)) {
+        const n = atlasNode(ui.atlasNode);
+        const k = initial ? homeZoom() : Math.max(view.k, homeZoom());
+        const x = n.x * UNIT, y = n.y * UNIT + (sheetHeight - 64) / (2 * k);
+        if (initial) { view.x = x; view.y = y; view.k = k; }
+        else flyTo(x, y, k);
+      }
+      previous = ui.atlasNode;
+      previousHeight = sheetHeight;
+      initial = false;
       if (fly) {
         fly.p = Math.min(1, fly.p + real / 0.32);
         const e = 1 - Math.pow(1 - fly.p, 3);
@@ -131,7 +145,10 @@
         if (fly.p >= 1) fly = null;
       }
       clampView(view, canvas.clientWidth, canvas.clientHeight);
-      drawAtlas(canvas, game, view, { selected: ui.atlasNode, t, still });
+      // Panorering og zoom følger hvert frame. Et kort i ro behøver kun opdatere glød og status.
+      if (!fly && !pts.size && t - lastDraw < (still ? .1 : 1 / 30)) return;
+      lastDraw = t;
+      drawAtlas(canvas, game, view, { selected: ui.atlasNode, tracked, route, t, still });
     });
     return () => { off(); canvas.removeEventListener('wheel', wheel); };
   });
@@ -141,32 +158,51 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions, a11y_no_interactive_element_to_noninteractive_role -->
   <canvas bind:this={canvas} tabindex="0" role="application" aria-label="Atlas of World 1. {done} of {ATLAS_NODES.length} nodes conquered. Drag to move, pinch or scroll to zoom, tap a node for details."
     onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} onkeydown={key}></canvas>
-  <div class="top">
-    <button type="button" class="chip count" onclick={() => { ui.atlasNode = null; ui.atlasBonuses = true; }} aria-label="{done} of {ATLAS_NODES.length} nodes conquered. Show Atlas Bonuses"><b>{done}</b><span>/{ATLAS_NODES.length}</span><svg viewBox="0 0 8 8" aria-hidden="true"><path d="M2.5 1.2 5.5 4 2.5 6.8" /></svg></button>
-    {#if buys.length}
-      <button type="button" class="chip buy" onclick={nextBuy} aria-label="{buys.length} {buys.length === 1 ? 'node' : 'nodes'} can be upgraded. Show the next"><i></i>{buys.length}</button>
-    {/if}
-    <button type="button" class="chip ctr" onclick={center}>Center</button>
-  </div>
+  <header>
+    <h1>Atlas</h1>
+    <span class="chapter">Ring {ring}</span>
+    <div class="controls">
+      {#if buys.length}
+        <button type="button" class="buy" onclick={nextBuy} title="Next affordable upgrade" aria-label="{buys.length} {buys.length === 1 ? 'node' : 'nodes'} can be upgraded. Show the next">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15V4m-5 5 5-5 5 5M5 18h10" /></svg>
+          {buys.length}
+        </button>
+      {/if}
+      <button type="button" onclick={center} title="Center on hero" aria-label="Center on {game.heroes.length > 1 ? 'next hero' : 'hero'}">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.8" /><path d="M10 1v4m9 5h-4m-5 9v-4m-9-5h4" /><circle cx="10" cy="10" r="1.25" fill="currentColor" /></svg>
+      </button>
+      <button type="button" class="count" onclick={() => { ui.atlasNode = null; ui.atlasBonuses = true; }} aria-label="{done} of {ATLAS_NODES.length} nodes conquered. Show Atlas Bonuses">
+        <i style:--progress="{100 * done / ATLAS_NODES.length}%" aria-hidden="true"></i>{done}/{ATLAS_NODES.length}
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
+      </button>
+    </div>
+  </header>
 </div>
 
 <style>
-  .atlas { position: relative; height: 100%; overflow: hidden; background: #0c0b19; }
+  .atlas { position: relative; height: 100%; overflow: hidden; background: #080f24; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; outline: none; }
   canvas:active { cursor: grabbing; }
   canvas:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
-  /* Den smalle bjælke øverst: tallene til venstre og Center til højre. Den ligger oven på kortet og lader resten være frit. */
-  .top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: 8px var(--gutter-r) 8px var(--gutter-l); pointer-events: none;
-    background: linear-gradient(180deg, rgba(12, 11, 25, .92), rgba(12, 11, 25, 0)); }
-  .top > * { pointer-events: auto; }
-  /* Tælleren er en pille som Center, så noderne ikke står oven i den, når kortet trækkes. Et tryk åbner Atlas Bonuses. */
-  .chip.count { display: inline-flex; align-items: center; gap: 1px; padding: 0 9px 0 11px; font: 700 12px/1 var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-  /* Tallet og "/71" har samme størrelse og linjehøjde, så de står snorlige som "Center" (version 89). Kun farven skiller dem. */
-  .count b, .count span { font: inherit; line-height: 1; }
-  .count b { color: var(--hero); }
-  .count svg { flex: none; width: 8px; height: 8px; margin-left: 5px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-  .chip { height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(160, 150, 240, .35); background: rgba(16, 14, 34, .86); color: var(--ink); font: 700 11px var(--f-mono); letter-spacing: .04em; cursor: pointer; }
-  .ctr { margin-left: auto; }
-  .buy { display: inline-flex; align-items: center; gap: 6px; border-color: color-mix(in srgb, var(--gold) 60%, transparent); color: var(--gold); font-variant-numeric: tabular-nums; }
-  .buy i { width: 7px; height: 7px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+  header { position: absolute; inset: 0 0 auto; display: flex; align-items: center; padding: 0 var(--gutter-r) 12px var(--gutter-l); height: 76px; gap: 12px; pointer-events: none;
+    background: linear-gradient(180deg, #0b1229fa, #0b1229da 49%, #0b122900); }
+  h1 { margin: 0; font: 600 33px/1 var(--f-title); letter-spacing: -.025em; }
+  .chapter { padding-left: 12px; border-left: 1px solid #596078; color: var(--gold); font: 700 11px/1 var(--f-ui); text-transform: uppercase; letter-spacing: .14em; white-space: nowrap; }
+  .controls { display: flex; align-items: center; margin-left: auto; gap: 3px; pointer-events: auto; }
+  button { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 40px; padding: 0; color: #cad5eb;
+    font: 700 13px/1 var(--f-ui); font-variant-numeric: tabular-nums; background: transparent; border: 0; cursor: pointer; }
+  svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  .count { gap: 6px; margin-left: 5px; }
+  .count svg { width: 15px; height: 15px; margin-left: -3px; }
+  i { width: 20px; height: 20px; position: relative; border-radius: 50%; background: conic-gradient(var(--teal) var(--progress), #394562 0); box-shadow: 0 0 6px #93fae422; }
+  i::before { content: ''; inset: 3px; position: absolute; border-radius: 50%; background: #0e152c; }
+  .buy { color: var(--gold); gap: 3px; }
+  .buy svg { width: 15px; height: 15px; stroke-width: 2; }
+  @media (max-width: 355px) {
+    header { gap: 8px; }
+    h1 { font-size: 29px; }
+    .chapter { padding-left: 8px; font-size: 10px; }
+    .controls { gap: 0; }
+    .count { gap: 4px; margin-left: 0; }
+  }
 </style>

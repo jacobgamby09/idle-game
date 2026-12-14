@@ -41,7 +41,10 @@
   import WikiScreen from './ui/WikiScreen.svelte';
   import { UNLOCKS, announce, announceEvent, unlocks } from './ui/unlocks.svelte';
   import ZonesScreen from './ui/ZonesScreen.svelte';
-  import { SPEEDS, away, freshScreen, game, go, onEvent, onFrame, onJump, startLoop, toggleMenu, ui } from './ui/game.svelte';
+  import { hdHeroUrl } from './ui/art/hd';
+  import { currentRing } from './ui/goal';
+  import { preferences, togglePair } from './ui/preferences.svelte';
+  import { away, freshScreen, game, go, onEvent, onFrame, onJump, startLoop, toggleMenu, ui } from './ui/game.svelte';
   import { bonusText, bountyGoto, cardStatText, gemLine, itemName, lineText, masteryBonusText, masteryTierName, relicLine, stoneLine, trophyName, zoneLabel } from './ui/labels';
   import MasteryScreen from './ui/mastery/MasteryScreen.svelte';
   import TrophyScreen from './ui/mastery/TrophyScreen.svelte';
@@ -329,10 +332,9 @@
     }
   }
 
-  function cycleSpeed() {
-    const i = SPEEDS.indexOf(ui.speed as (typeof SPEEDS)[number]);
-    ui.speed = SPEEDS[(i + 1) % SPEEDS.length]!;
-  }
+  const party = $derived(game.heroes.length > 1);
+  const first = $derived(game.heroes[0]!);
+  const ring = $derived(currentRing(game));
 
   // Gold i HUD'en tæller op i stedet for at springe, og mønten hopper, når mønter fra banen lander.
   let shownGold = $state(0);
@@ -379,11 +381,28 @@
   {:else}
   <header class="hud">
     <div class="hud-in">
-      <span class="cur gold" title="Gold" bind:this={goldEl}><Icon name="coin" size={18} /><b>{fmt(shownGold)}</b></span>
-      {#if abilitiesOpen}<span class="cur scroll" title="Scrolls"><Icon name="scroll" size={18} /><b>{fmt(game.abilities.scrolls - ui.hold.scrolls)}</b></span>{/if}
-      {#if bountiesOpen}<span class="cur mark" id="hud-marks" title="Marks"><Icon name="mark" size={18} /><b>{fmt(game.bounties.marks)}</b></span>{/if}
-      {#if keysShown}<span class="cur key" title="Keys"><Icon name="key" size={18} /><b>{fmt(game.zd.keys)}</b></span>{/if}
-      <button type="button" class="tag" title="Test speed (only for testing)" onclick={cycleSpeed}>Speed ×{ui.speed}</button>
+      <button type="button" class="profile" onclick={() => party ? go('atlas') : go('hero', 0)}>
+        {#if party}
+          <span class="compass"><i class="north-star"></i></span>
+          <span>World 1<small>Ring {ring}</small></span>
+        {:else}
+          <span class="hero-portrait"><img src={hdHeroUrl(0)} alt="" /></span>
+          <span>{first.name}<small>Lv {first.level}</small></span>
+        {/if}
+      </button>
+      {#if game.heroes.length === 2 && ui.screen === 'battle'}
+        <button type="button" class="layout" aria-label="Compact party view" title={preferences.compactPair ? 'Show both scenes' : 'Show party list'}
+          aria-pressed={preferences.compactPair} onclick={togglePair}><Icon name={preferences.compactPair ? 'rows' : 'roster'} size={18} /></button>
+      {/if}
+      <div class="wallet" class:fast={ui.speed !== 1}>
+        {#if ui.speed !== 1}
+          <button type="button" class="speed" title="Reset test speed" onclick={() => ui.speed = 1}>×{ui.speed}</button>
+        {/if}
+        <span class="cur gold" title="Gold" bind:this={goldEl}><Icon name="coin" size={22} />{fmt(shownGold)}</span>
+        {#if abilitiesOpen}<span class="cur" title="Scrolls"><Icon name="scroll" size={21} />{fmt(game.abilities.scrolls - ui.hold.scrolls)}</span>{/if}
+        {#if bountiesOpen}<span class="cur" id="hud-marks" title="Marks"><Icon name="mark" size={20} />{fmt(game.bounties.marks)}</span>{/if}
+        {#if keysShown}<span class="cur" title="Keys"><Icon name="key" size={21} />{fmt(game.zd.keys)}</span>{/if}
+      </div>
     </div>
   </header>
 
@@ -391,7 +410,7 @@
     {#if ui.screen === 'menu'}
       <Menu onopen={s => { if (s === 'abilities') ui.abilitySet = 'zones'; go(s); }} {badges} locked={lockedAll} {hidden} />
     {:else if ui.screen === 'battle'}
-      <Battle />
+      <Battle {merges} {packs} {cardsOpen} {cardsUp} />
     {:else if ui.screen === 'dungeon'}
       <DungeonScreen />
     {:else if ui.screen === 'hero'}
@@ -476,20 +495,20 @@
   <nav class="bar" aria-label="Navigation">
     <div class="bar-in">
       <button type="button" class="navbtn" aria-current={ui.screen === 'battle' ? 'page' : undefined} onclick={() => go('battle')}>
-        <Icon name="overview" size={22} />
+        <i class="north-star"></i><Icon name="overview" size={23} />
         <span>Overview</span>
       </button>
       <!-- Genvej til kortet (Jacobs ønske 5. dec. 2026). Tallet er de trin på kortet, der er råd til, som på feltet i menuen. -->
       {#if ATLAS.on}
         <button type="button" class="navbtn" aria-current={ui.screen === 'atlas' ? 'page' : undefined} onclick={() => go('atlas')}>
-          <Icon name="map" size={22} />
+          <i class="north-star"></i><Icon name="orbit" size={23} />
           <span>Atlas</span>
           {#if nodeBuys && ui.screen !== 'atlas'}<span class="count" aria-label="{nodeBuys} upgrades you can afford">{nodeBuys}</span>{/if}
         </button>
       {/if}
       <button type="button" class="navbtn" aria-current={ui.screen === 'menu' ? 'page' : undefined}
         aria-expanded={ui.screen === 'menu'} onclick={toggleMenu}>
-        <Icon name="grid" size={22} />
+        <i class="north-star"></i><Icon name="grid" size={23} />
         <span>Menu</span>
         {#if waiting && ui.screen !== 'menu'}<span class="dot" role="img" aria-label="Something is waiting"></span>{/if}
       </button>
@@ -504,33 +523,46 @@
   @media (min-width: 480px) { .app { border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); } }
 
   /* Top-barens baggrund går helt op bag uret og Dynamic Island, og indholdet står under den med samme luft som ellers. */
-  .hud { flex: none; background: var(--surface); border-bottom: 1.5px solid var(--ink); padding-top: var(--safe-t); }
-  .hud-in { padding: 10px var(--gutter-r) 10px var(--gutter-l); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-  .cur { display: inline-flex; align-items: center; gap: 6px; font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; }
-  .cur.gold { color: var(--gold); }
-  .cur.gold b { color: var(--ink); }
-  .cur.scroll { color: var(--scroll); }
-  .cur.scroll b { color: var(--ink); }
-  .cur.key { color: var(--key); }
-  .cur.key b { color: var(--ink); }
-  .cur.mark { color: var(--mark); }
-  .cur.mark b { color: var(--ink); }
-  .tag { margin-left: auto; font: 600 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); background: none; border: 1px dashed var(--rule); border-radius: 6px; padding: 3px 6px; cursor: pointer; }
+  .hud { flex: none; position: relative; z-index: 1; background: linear-gradient(#121b34, #0b1227); box-shadow: 0 1px #eac57845; padding-top: var(--safe-t); }
+  .hud-in { min-height: 59px; padding: 5px var(--gutter-r) 5px var(--gutter-l); display: flex; align-items: center; gap: 6px; }
+  .hud button { border: 0; cursor: pointer; background: none; display: flex; align-items: center; justify-content: center; min-height: 42px; }
+  .profile { text-align: left; padding: 0; gap: 11px; font: 600 20px/1 var(--f-title); white-space: nowrap; }
+  .profile small { display: block; font: 600 12px/1.35 var(--f-ui); color: var(--gold); margin-top: 2px; }
+  .compass { display: grid; place-items: center; position: relative; width: 35px; height: 35px; border-radius: 50%; border: 1px solid #d5bd85; color: var(--gold); background: radial-gradient(#405581,#172040); }
+  .compass::before { content: ''; position: absolute; inset: 3px; border: 1px dotted #f4cb7999; border-radius: 50%; }
+  .compass .north-star { --size: 25px; }
+  .layout { color: var(--muted); width: 36px; flex-shrink: 0; }
+  .layout[aria-pressed=true], .speed, .gold { color: var(--gold); }
+  .wallet { margin-left: auto; display: flex; align-items: center; justify-content: flex-end; gap: 1px 13px; flex-wrap: wrap; font: 700 14px/1.25 var(--f-ui); font-variant-numeric: tabular-nums; }
+  .speed { padding: 0; font-size: 12px; }
+  .wallet.fast { column-gap: 6px; font-size: 12px; }
+  .wallet.fast .cur { gap: 2px; }
+  .wallet.fast :global(img) { width: 18px; }
+  .cur { display: inline-flex; align-items: center; gap: 4px; }
+  @media (max-width: 380px) {
+    .wallet { gap: 1px 7px; font-size: 12px; }
+    .profile { gap: 8px; font-size: 18px; }
+    .hud-in { gap: 2px; }
+    .cur { gap: 2px; }
+  }
+  .view { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
 
-  .view { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
-
-  /* Bundbarens baggrund går helt ned til skærmens bund bag hjemme-stregen, som i en native app. */
-  .bar { flex: none; background: var(--surface); border-top: 1.5px solid var(--ink); padding-bottom: var(--safe-b); }
-  .bar-in { padding: 8px var(--gutter-r) max(4px, calc(10px - var(--safe-b))) var(--gutter-l); display: flex; justify-content: center; gap: 12px; }
-  .navbtn { position: relative; flex: 1; max-width: 170px; height: 52px; border-radius: 12px; border: 1.5px solid var(--ink); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; font: 600 11px var(--f-mono); letter-spacing: .04em; }
-  .navbtn[aria-current="page"] { background: var(--ink); color: var(--surface); }
-  .dot { position: absolute; top: -4px; right: -4px; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); }
-  .count { position: absolute; top: -6px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; display: grid; place-items: center; background: var(--gold); color: #181330; border: 2px solid var(--surface); font: 700 10px var(--f-mono); letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  .bar { flex: none; position: relative; background: linear-gradient(#121b34,#0a1021); box-shadow: 0 -1px #57617c67; padding-bottom: var(--safe-b); }
+  .bar-in { display: flex; height: var(--nav-h); }
+  .navbtn { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; background: none; border: 0; cursor: pointer; color: #a4b5d3; font: 600 12px var(--f-ui); }
+  .navbtn[aria-current] { color: var(--gold); background: radial-gradient(ellipse at 50% 0%, #eac27622, transparent 71%); }
+  .navbtn[aria-current]::before { content: ''; position: absolute; top: -1px; width: 78%; height: 1px; background: linear-gradient(90deg, transparent, #ffe7a5 38%, #ffe7a5 62%, transparent); box-shadow: 0 3px 12px #ffe4a333; }
+  .navbtn .north-star { display: none; position: absolute; top: -7px; --size: 13px; }
+  .navbtn[aria-current] .north-star { display: block; }
+  .navbtn:focus-visible { outline-offset: -3px; }
+  .dot, .count { position: absolute; top: 10px; left: calc(50% + 10px); background: var(--gold); color: var(--on-accent); border-radius: 9px; box-shadow: 0 0 0 2px #121a31; }
+  .dot { width: 7px; height: 7px; top: 14px; }
+  .count { min-width: 15px; padding: 0 4px; font: 800 10px/15px var(--f-ui); }
 
   @keyframes up { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
   .toast-box { position: absolute; left: 0; right: 0; bottom: calc(76px + var(--safe-b)); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 var(--gutter-r) 0 var(--gutter-l); pointer-events: none; }
   .toast-box.low { bottom: calc(16px + var(--safe-b)); }
-  .toast { background: var(--ink); color: var(--surface); border-radius: 10px; padding: 9px 12px; font-size: 13px; max-width: 100%; animation: up .2s ease-out; }
-  .toast :global(b) { font-family: var(--f-mono); font-size: 12px; }
+  .toast { background: var(--sheet); color: var(--ink); border: 1px solid var(--rim); box-shadow: 0 5px 16px #03081699; border-radius: 7px; padding: 9px 12px; font-size: 13px; max-width: 100%; animation: up .2s ease-out; }
+  .toast :global(b) { color: var(--gold); }
   @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
 </style>

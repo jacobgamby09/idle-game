@@ -196,8 +196,8 @@
 </div>
 
 <style>
-  .scrim { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: calc(16px + var(--safe-t)) var(--gutter-r) calc(16px + var(--safe-b)) var(--gutter-l); background: rgba(17, 12, 32, .78); animation: fade .18s ease-out; }
-  .sheet { width: 100%; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--surface); border: 1.5px solid var(--ink); border-radius: 14px; animation: rise .22s ease-out; }
+  .scrim { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: calc(16px + var(--safe-t)) var(--gutter-r) calc(16px + var(--safe-b)) var(--gutter-l); background: var(--scrim); animation: fade .18s ease-out; }
+  .sheet { width: 100%; max-height: 100%; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--sheet); border: 1px solid var(--rim); box-shadow: 0 -6px 24px #04081b66; border-radius: 14px; animation: rise .22s ease-out; }
   @keyframes fade { from { opacity: 0; } }
   @keyframes rise { from { transform: translateY(14px); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .scrim, .sheet { animation: none; } }

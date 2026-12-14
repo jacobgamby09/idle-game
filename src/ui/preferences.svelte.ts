@@ -1,0 +1,23 @@
+// Lokale visningsvalg følger browseren. De ændrer hverken save-koden eller heltenes ruter.
+const sketch = !!(globalThis as { __wardenSketch?: boolean }).__wardenSketch;
+const prefix = 'warden-prototype:view:';
+function read(key: string) {
+  try { return sketch ? null : localStorage.getItem(prefix + key); } catch { return null; }
+}
+function write(key: string, value: string | null) {
+  if (sketch) return;
+  try {
+    if (value === null) localStorage.removeItem(prefix + key);
+    else localStorage.setItem(prefix + key, value);
+  } catch { /* Privat vindue uden lager. Valget gælder stadig i denne session. */ }
+}
+
+export const preferences = $state({ goal: read('goal'), compactPair: read('pair') === 'compact' });
+export function pinGoal(id: string | null) {
+  preferences.goal = id;
+  write('goal', id);
+}
+export function togglePair() {
+  preferences.compactPair = !preferences.compactPair;
+  write('pair', preferences.compactPair ? 'compact' : null);
+}

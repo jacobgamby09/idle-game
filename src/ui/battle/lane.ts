@@ -5,7 +5,7 @@
 // Siden version 81 står liv som tal ved begge liv-bjælker ("48/50"), og hvert slag og hver heling er et tal, der flyver op:
 // hvidt for et slag, gyldent og større for et crit, orange for en ability, rødt over helten (isblåt, når Vanguards skjold tog det) og mint for heling.
 import {
-  ATLAS, MINE, ORES, RARITIES, RUNS, foeLook, idleMob, mobLevel, runLen, runLevel, runStart, vanguardShield, bossDef, dungeonFoe, gemDef, guardDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, isVein, mobDef, mountDef, parseItem, parseVein, walkTime, xpToNext,
+  ATLAS, ORES, RARITIES, RUNS, foeLook, idleMob, mobLevel, runLen, runLevel, runStart, vanguardShield, bossDef, dungeonFoe, gemDef, guardDef, fmt, heroMount, heroStats, isChestEnemy, isMountEnemy, isRareKind, isVein, mineWalkTime, mobDef, mountDef, parseItem, parseVein, walkTime, xpToNext,
   type GameEvent, type GameState, type Hero,
 } from '../../core/index';
 import { G, LANE_H, LAYER_W, R, getScene } from '../art/biomes';
@@ -436,6 +436,7 @@ export function stepFx(s: GameState, real: number, dt: number): void {
 const frameAt = <T>(frames: readonly T[], i: number): T => frames[((Math.floor(i) % frames.length) + frames.length) % frames.length || 0]!;
 const reduceMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MONO = '"Martian Mono", ui-monospace, monospace';
+const LABEL = '"DM Sans", "Segoe UI", sans-serif';
 type Ctx = CanvasRenderingContext2D;
 
 const FLYING_MOBS = new Set(['bat', 'wraith', 'grove-hornet']);
@@ -470,6 +471,13 @@ function bar(b: Ctx, x: number, y: number, w: number, h: number, p: number, bg: 
   b.fillStyle = col; b.fillRect(Math.round(x), Math.round(y), Math.round(w * Math.max(0, Math.min(1, p))), Math.round(h));
 }
 
+function shadow(c: Ctx, x: number, y: number, width: number) {
+  c.fillStyle = '#070c1fbf';
+  c.beginPath();
+  c.ellipse(x, y, width * .37, Math.max(2, width * .035), 0, 0, Math.PI * 2);
+  c.fill();
+}
+
 /**
  * Tegner heltens bane i High-Craft Pixel Art.
  * `plain` udelader teksten over en død helt (åbningen har sin egen besked).
@@ -501,17 +509,22 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
   const enemyId = mining ? (vein ? veinLook(vein.depth, vein.kind) : f.boss ?? veinLook(h.mine || 1))
     : f.delve && fl ? delveEnemyLook(f.delve, f.room ?? 1, fl.guard) : fl ? fl.look : foeLook(inBoss ? f.boss! : h.target);
   // Turens længe: minen har sin egen, og Rush gør turen efter et drab kortere.
-  const walkLen = mining ? MINE.walk : walkTime(s, h) * (1 - (f.rush ?? 0));
+  const walkLen = mining ? mineWalkTime(s) : walkTime(s, h) * (1 - (f.rush ?? 0));
   if (fl) fx.foe = enemyArt(fl.look).colors;
 
-  const hx = Math.max(30, Math.round(Wi * .22)), ex = hx + Math.min(110, Math.round(Wi * .45));
+  // Kun Overview har stednavn i himlen. Åbningen og fuldskærmskampe har stadig det oprindelige udsnit.
+  const overview = !plain && !hold;
+  const compact = overview && Hc < 220;
+  const hx = overview ? Math.round(Wi * .25) : Math.max(30, Math.round(Wi * .22));
+  const ex = overview ? Math.round(Wi * (mining ? .70 : .75)) : hx + Math.min(110, Math.round(Wi * .45));
   fx.W = Wi; fx.hx = hx; fx.ex = ex; fx.xp = h.xp / xpToNext(h.level);
 
-  const bgImg = hdBg(bgId);
+  // De to udsnit i Meadow har hver sin måne, så den stadig er rund i et bredt holdkort.
+  const scene = bgId === 'meadow' && ['sunny', 'brook', 'gilded'].includes(h.target) ? 'twilight' : bgId;
+  const bgImg = hdBg(compact && bgId === 'meadow' ? scene + '-wide' : scene);
   // Slås op på id, så et frosset billede af helten (DelveRun.svelte) får den rette dragt.
   const variant = Math.max(0, s.heroes.findIndex(x => x.id === h.id));
   const heroImg = hdHero(variant);
-  const sc = getScene(zoneId, Wi);
   const still = reduceMotion;
 
   // Hvis HD-baggrund & helt er afkodet, tegner vi hele banen i skarp Retina High-Craft Pixel Art!
@@ -521,14 +534,19 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
     c.imageSmoothingEnabled = false;
 
     const sx = W / Wi;
-    const floorY = Math.round(Hc * 0.825);
+    const meadow = overview && bgId === 'meadow';
+    const floorY = Math.round(Hc * (meadow ? .85 : .825));
     const sy = floorY / G;
     const HX = hx * sx;
     const EX = ex * sx;
 
     // 1. Baggrund (ruller sømløst i åbne zoner, står fast indrammet i Dungeons, Bosser & The Spire).
-    const scrollPx = !fl && !inBoss && !hold && !mining ? fx.dist * 54 : 0;
-    drawHdBg(c, bgImg, W, Hc, floorY, scrollPx);
+    // Månen er et fast pejlemærke i himlen og skal ikke spejles ved hver ny fjende.
+    if (meadow) c.drawImage(bgImg, 0, 0, W, Hc);
+    else {
+      const scrollPx = !fl && !inBoss && !hold && !mining && !still ? fx.dist * 54 : 0;
+      drawHdBg(c, bgImg, W, Hc, floorY, scrollPx);
+    }
 
     // 2. Helten (+ evt. ridende på Stag).
     const dead = f.phase === 'dead';
@@ -560,16 +578,18 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
     if (mountedImg) {
       if (!still && fx.rush > 0) hdx += Math.round(14 * fx.rush / .2);
       const gallop = f.phase === 'walk' && !still && !hold ? -Math.round(Math.abs(Math.sin(fx.t * 11)) * 5) : 0;
-      const mh = Math.round(Hc * 0.56);
+      const mh = Math.round(Hc * (overview ? compact ? .43 : .46 : .56));
       const mw = Math.round(mountedImg.naturalWidth * (mh / mountedImg.naturalHeight));
       const mx0 = Math.round(HX - mw * 0.52 + hdx);
       const my0 = floorY - mh + 3 + gallop;
       hTop = my0;
+      if (overview) shadow(c, HX + hdx, floorY, mw);
       c.drawImage(fx.hurt > .05 ? hdSolid(mountedImg, WHITE) : mountedImg, mx0, my0, mw, mh);
     } else {
-      const hh = Math.round(Hc * 0.42);
+      const hh = Math.round(Hc * (overview ? compact ? .38 : .365 : .42));
       const hw = Math.round(heroImg.naturalWidth * (hh / heroImg.naturalHeight));
       hTop = floorY - hh + 2 + hdy;
+      if (overview) shadow(c, HX + hdx, floorY, hw);
       c.drawImage(fx.hurt > .05 ? hdSolid(heroImg, WHITE) : heroImg, Math.round(HX - hw * 0.5 + hdx), hTop, hw, hh);
     }
     c.globalAlpha = 1;
@@ -607,7 +627,10 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
     } else {
       const foeImg = hdEnemy(enemyId);
       if (foeImg) {
-        const fh = Math.round(Hc * hdEnemyScaleRatio(enemyId, inBoss));
+        const ratio = hdEnemyScaleRatio(enemyId, inBoss);
+        const fh = overview
+          ? Math.round(Math.min(Hc * ratio * (compact ? .79 : .85), W * .40 * foeImg.naturalHeight / foeImg.naturalWidth))
+          : Math.round(Hc * ratio);
         const fw = Math.round(foeImg.naturalWidth * (fh / foeImg.naturalHeight));
         const flyLift = FLYING_MOBS.has(enemyId) ? 12 + (still ? 0 : Math.round(Math.sin(fx.t * 4.5) * 4)) : 0;
         const idleBob = !FLYING_MOBS.has(enemyId) && !vein && !still && f.phase === 'walk' ? Math.round(Math.abs(Math.sin(fx.t * 8)) * 3) : 0;
@@ -618,6 +641,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
           enemyCenterX = cx;
           enemyBarW = Math.max(36, Math.min(72, Math.round(fw * 0.72)));
           tagX = cx;
+          if (overview) shadow(c, cx, floorY, fw);
           if (rare) {
             const auraCol = rare === 'elite' ? RARE_COLORS.elite : GOLD;
             const aura = hdAura(foeImg, auraCol);
@@ -636,9 +660,9 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
         if (mining && f.boss && vein) {
           const bImg = hdEnemy(f.boss);
           if (bImg) {
-            const bh = Math.round(Hc * 0.62), bw = Math.round(bImg.naturalWidth * (bh / bImg.naturalHeight));
+            const bh = Math.round(Hc * (overview ? .50 : .62)), bw = Math.round(bImg.naturalWidth * (bh / bImg.naturalHeight));
             c.globalAlpha = .6;
-            c.drawImage(bImg, Math.round(EX + fw * 0.35), floorY - bh + 3, bw, bh);
+            c.drawImage(bImg, Math.round(overview ? W - bw * .88 : EX + fw * .35), floorY - bh + 3, bw, bh);
             c.globalAlpha = 1;
           }
         }
@@ -698,11 +722,18 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
       c.fillStyle = col; c.fillText(text, x, y);
     };
     const hp = (v: number): string => fmt(Math.max(0, Math.ceil(v)));
-    const hBarW = 38;
+    const hBarW = overview ? compact ? 56 : 69 : 38;
     const hBarY = Math.max(6, hTop - 9);
-    bar(c, HX - hBarW / 2 - 1, hBarY - 1, hBarW + 2, 6, 1, '#181330', '#181330');
-    bar(c, HX - hBarW / 2, hBarY, hBarW, 4, dead ? 0 : Number.isFinite(f.hp) ? f.hp / hs.maxHp : 1, '#2a2248', MINT);
-    bar(c, HX - hBarW / 2, floorY + 7, hBarW, 3, f.phase === 'fight' ? f.atk : 0, '#181330', WHITE);
+    const hpBar = (x: number, y: number, width: number, pct: number, color: string) => {
+      const height = overview && !compact ? 5 : 4;
+      bar(c, x - width / 2 - 1, y - 1, width + 2, height + 2, 1, '#090d20', '#090d20');
+      bar(c, x - width / 2, y, width, height, pct, '#201f34', color);
+      if (overview) bar(c, x - width / 2, y, width, 1, pct, '#0000', '#ffffff70');
+    };
+    const hpTextY = floorY + (compact ? 21 : 24);
+    const hpFont = overview ? `700 ${compact ? 11 : 12}px ${LABEL}` : `700 9px ${MONO}`;
+    hpBar(HX, hBarY, hBarW, dead ? 0 : Number.isFinite(f.hp) ? f.hp / hs.maxHp : 1, '#62f5c5');
+    bar(c, HX - hBarW / 2, floorY + 7, hBarW, overview ? 2 : 3, f.phase === 'fight' ? f.atk : 0, '#181330', WHITE);
     // Vanguard: skjoldet fra runnets start står som en isblå bjælke over heltens liv, til det er slået væk.
     const shielded = !dead && (f.shield ?? 0) > 0;
     if (shielded) {
@@ -710,31 +741,35 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
       bar(c, HX - hBarW / 2 - 1, hBarY - 5, hBarW + 2, 4, 1, '#181330', '#181330');
       bar(c, HX - hBarW / 2, hBarY - 4, hBarW, 2, full > 0 ? Math.min(1, f.shield! / full) : 1, '#2a2248', SHIELD);
     }
-    // Heltens liv som tal over bjælken ("48/50"), med skjoldet ved siden af i isblå ("+18").
+    if (overview && !compact && !dead) {
+      c.font = `700 12px ${LABEL}`;
+      c.textAlign = 'center';
+      small(h.name, HX, hBarY - (shielded ? 10 : 6), WHITE);
+    }
+    // På Overview står liv og skjold under angrebsbjælken, så der er plads til figurens navn foroven.
     if (!dead && Number.isFinite(f.hp)) {
-      c.font = `700 9px ${MONO}`;
+      c.font = hpFont;
       c.textAlign = 'left';
       const t1 = `${hp(f.hp)}/${hp(hs.maxHp)}`, t2 = shielded ? ` +${hp(f.shield!)}` : '';
       const w1 = c.measureText(t1).width, w2 = t2 ? c.measureText(t2).width : 0;
-      const x0 = Math.max(3, Math.min(W - 3 - w1 - w2, HX - (w1 + w2) / 2)), y0 = hBarY - (shielded ? 7 : 3);
+      const x0 = Math.max(3, Math.min(W - 3 - w1 - w2, HX - (w1 + w2) / 2));
+      const y0 = overview ? hpTextY : hBarY - (shielded ? 7 : 3);
       small(t1, x0, y0, WHITE);
       if (t2) small(t2, x0 + w1, y0, SHIELD);
     }
     fx.heroAt = { x: HX + 3, y: hTop + (floorY - hTop) * .52, lim: hBarY + 17 };
 
-    // Over fjenden står tingene stablet, nedefra og op: liv-bjælken, livet som tal og (i et run) "Lv 4 Slime". Intet af det overlapper.
     const showLv = RUNS.on && f.mode === 'farm' && !special && tagX > -99 && !dead;
-    const lvY = Math.max(11, enemyTop - 23);
-    const eHpY = Math.max(showLv ? lvY + 11 : 10, enemyTop - 12);
-    const eBarY = eHpY + 3;
+    const lvY = Math.max(11, enemyTop - (overview ? 15 : 23));
+    const eHpY = overview ? hpTextY : Math.max(showLv ? lvY + 11 : 10, enemyTop - 12);
+    const eBarY = overview ? enemyTop - 9 : eHpY + 3;
     if (f.phase === 'fight' && f.enemy && !special) {
-      bar(c, enemyCenterX - enemyBarW / 2 - 1, eBarY - 1, enemyBarW + 2, 6, 1, '#181330', '#181330');
-      bar(c, enemyCenterX - enemyBarW / 2, eBarY, enemyBarW, 4, f.enemy.hp / f.enemy.maxHp, '#2a2248', '#ff6a5a');
+      hpBar(enemyCenterX, eBarY, overview ? hBarW : enemyBarW, f.enemy.hp / f.enemy.maxHp, vein ? '#ffbf7e' : '#f86c65');
       // En åre slår ikke. I et forsøg mod en Mine Boss er bjælken bossens, mens den slår hen over barrikaden.
-      if (!vein || f.boss) bar(c, EX - 19, floorY + 7, 38, 3, vein ? f.foeAtk ?? 0 : f.enemy.atk, '#181330', '#ff6a5a');
-      // Fjendens liv som tal over dens bjælke (også en åre og en barrikade i minen).
+      if (!vein || f.boss) bar(c, EX - hBarW / 2, floorY + 7, hBarW, overview ? 2 : 3, vein ? f.foeAtk ?? 0 : f.enemy.atk, '#181330', '#ff6a5a');
+      // Fjendens liv, også for en åre eller barrikaden i minen.
       if (!dead && Number.isFinite(f.enemy.hp)) {
-        c.font = `700 9px ${MONO}`;
+        c.font = hpFont;
         c.textAlign = 'center';
         const text = `${hp(f.enemy.hp)}/${hp(f.enemy.maxHp)}`, half = c.measureText(text).width / 2 + 3;
         small(text, Math.max(half, Math.min(W - half, enemyCenterX)), eHpY, WHITE);
@@ -757,19 +792,26 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
     }
     // BOSS over fjenden (version 89): det samme mærke overalt, hvor Boss Damage virker: en Landmark-nodes boss eller vogter, en Dungeons boss og en Mine Boss
     // (når barrikaden er væk). Det står, hvor "Lv 4 Slime" står i et run.
-    if (f.phase === 'fight' && f.enemy && !dead && !special && (f.mode === 'boss' || (f.mode === 'mine' && !!f.boss && !vein) || (f.mode === 'dungeon' && !!fl?.guard))) {
-      c.font = `700 9px ${MONO}`;
-      const text = 'B\u200aO\u200aS\u200aS', half = c.measureText(text).width / 2 + 3, x = Math.max(half, Math.min(W - half, enemyCenterX)), y = Math.max(9, eHpY - 11);
-      c.lineWidth = 3; c.strokeText(text, x, y);
-      c.fillStyle = '#ff6a5a'; c.fillText(text, x, y);
+    const labelFont = `700 ${compact ? 11 : 12}px ${LABEL}`;
+    if (f.phase === 'fight' && f.enemy && !dead && !special) {
+      if (inBoss || (mining && f.boss && !vein) || fl?.guard) {
+        c.font = overview ? labelFont : `700 9px ${MONO}`;
+        small(overview ? 'Boss' : 'B O S S', enemyCenterX, overview ? lvY : Math.max(9, eHpY - 11), '#ff9988');
+      } else if (overview && (vein || fl)) {
+        c.font = labelFont;
+        const label = vein ? vein.kind === 'wall' ? 'Barricade' : vein.kind === 'geode' ? 'Geode'
+          : (vein.kind === 'rich' ? 'Rich ' : '') + ORES[vein.depth - 1]!.name : fl!.name;
+        const half = c.measureText(label).width / 2 + 3;
+        small(label, Math.min(W - half, enemyCenterX), lvY, WHITE);
+      }
     }
     // 20-mobs runs: mobbens level står over den ("Lv 4 Slime"), så man ser, at den bliver stærkere gennem runnet.
     if (showLv) {
       // Atlas: tallet er mobbens ægte level (version 85), som er det samme på alle noder med samme styrke. Det sidste level i runnet er gyldent.
       const lv = f.enemy?.lv ?? runLevel(f.run || runStart(s, h.target), h.target), top = ATLAS.on ? runLevel(runLen(h.target), h.target) : runLevel(RUNS.len);
       const text = `Lv ${ATLAS.on ? mobLevel(h.target, lv) : lv} ${foeName(h.target)}`;
-      c.font = `700 10px ${MONO}`;
-      const half = c.measureText(text).width / 2 + 3, x = Math.max(half, Math.min(W - half, tagX)), y = lvY;
+      c.font = overview ? labelFont : `700 10px ${MONO}`;
+      const half = c.measureText(text).width / 2 + 3, x = overview && f.phase === 'walk' ? tagX : Math.max(half, Math.min(W - half, tagX)), y = lvY;
       c.lineWidth = 3; c.strokeText(text, x, y);
       // En lille node har kun ét level, så dér er tallet aldrig gyldent.
       c.fillStyle = lv >= top && !idleMob(h.target) ? GOLD : WHITE; c.fillText(text, x, y);
@@ -790,7 +832,9 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
       const pop = flTxt.big ? 1 : 1 + .55 * Math.max(0, 1 - flTxt.t / .12);
       c.globalAlpha = Math.min(1, (1 - u) * 2.2);
       c.font = `700 ${Math.round((flTxt.big ? 12 : 11) * pop)}px ${MONO}`;
-      const x = flTxt.x * sx, y = Math.max(14, flTxt.y * sy - u * (flTxt.big ? 22 : 28));
+      const edge = c.measureText(flTxt.text).width / 2 + 4;
+      const x = Math.max(edge, Math.min(W - edge, flTxt.x * sx));
+      const y = Math.max(overview ? compact ? 76 : 96 : 14, flTxt.y * sy - u * (flTxt.big ? 22 : 28));
       c.lineWidth = 3; c.strokeText(flTxt.text, x, y);
       c.fillStyle = flTxt.col; c.fillText(flTxt.text, x, y);
     }
@@ -799,9 +843,10 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
     if (fx.banner) {
       const a = Math.min(1, fx.banner.t / .3, (2.6 - fx.banner.t) / .15);
       c.globalAlpha = Math.max(0, a);
-      c.fillStyle = '#181330'; c.fillRect(0, 0, W, 22);
-      c.fillStyle = GOLD; c.font = `700 10px ${MONO}`;
-      c.fillText(fx.banner.text, W / 2, 15);
+      const y = overview ? Hc - 24 : 0;
+      c.fillStyle = overview ? '#0d162d' : '#181330'; c.fillRect(0, y, W, 24);
+      c.fillStyle = GOLD; c.font = overview ? labelFont : `700 10px ${MONO}`;
+      c.fillText(fx.banner.text, W / 2, y + 16, W - 12);
       c.globalAlpha = 1;
     }
 
@@ -823,6 +868,7 @@ export function drawLane(cv: HTMLCanvasElement, s: GameState, h: Hero, plain = f
   if (!fx.buf || fx.buf.c.width !== Wi) fx.buf = mk(Wi, LANE_H);
   const b = fx.buf.x;
   b.clearRect(0, 0, Wi, LANE_H);
+  const sc = getScene(zoneId, Wi);
   b.drawImage(sc.sky, 0, 0);
   const off = fx.dist * 40;
   for (const L of sc.layers) {

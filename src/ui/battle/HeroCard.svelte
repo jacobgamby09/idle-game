@@ -1,80 +1,114 @@
 <script lang="ts">
-  // Heltens kort på Overview. Siden version 80 er det skåret ind til benet: én linje øverst med navn, level, de små mærker for det, der venter,
-  // og hvor helten er som ren tekst ("Meadow · Slime"), så banen, runnets linje og 20 trin, XP-bjælken og heltens abilities.
-  // Version 92: på en lille node (ét mob uden run) er der ingen run-linje og ingen trin, kun banen og den blå XP-bjælke. Mærkerne for skill points er væk.
-  // Feltet med zone og mob er ikke længere en knap: helten sendes fra Zones (zonens ark), Mining og Dungeons.
   import { onMount } from 'svelte';
-  import { ABILITIES, ABILITY, ATLAS, RUNS, runLen, runStart, abilitiesUnlocked, abilityLevel, abilitySlots, activeSet, cooldownSpeed, slotsOf, type AbilityId, ascensionUnlocked, atCap, bossDef, canAscend, dungeonFoe, fmt, leaveDelve, leaveDungeon, zdDef, zdRoomCount, abilityMaxLevel, DEPTHS, MINE, idleMob, leaveMine, mineBossDef, levelCap, isChestEnemy, isMountEnemy, isRareKind, mobDef, mountDef, xpToNext, zoneDef, type GameEvent } from '../../core/index';
-  import { emit, game, go, onFrame, save } from '../game.svelte';
-  import Icon from '../Icon.svelte';
-  import { ABILITY_DESC, ABILITY_ICON, abilityText } from '../labels';
+  import {
+    ABILITIES, ABILITY, ATLAS, MINE, RUNS, abilitiesUnlocked, abilityLevel, abilityMaxLevel, abilitySlots, activeSet,
+    ascensionUnlocked, atCap, atlasNode, bossDef, canAscend, cooldownSpeed, depthDef, dungeonFoe, fmt, heroStats,
+    idleMob, isAtlasNode, isChestEnemy, isMountEnemy, leaveDelve, leaveDungeon, leaveMine, levelCap, mineBossDef,
+    mineDamage, mineSpeed, mobDef, mountDef, nodeOfBoss, runLen, runStart, slotsOf, xpToNext, zdDef, zdRoomCount,
+    zdWins, zoneDef, type AbilityId, type GameEvent,
+  } from '../../core/index';
+  import { emit, game, go, onFrame, save, ui } from '../game.svelte';
+  import Icon, { type IconName } from '../Icon.svelte';
+  import { hdOreUrl } from '../art/hd';
+  import { ABILITY_DESC, ABILITY_ICON, abilityText, foeName, itemNameOf } from '../labels';
   import { pulse } from '../pulse';
   import { drawLane } from './lane';
   import { signals } from './signals.svelte';
+  import { lastDrop, rates } from './stats.svelte';
 
-  let { index }: { index: number } = $props();
+  let { index, condensed = false }: { index: number; condensed?: boolean } = $props();
 
   const hero = $derived(game.heroes[index]!);
-  const inBoss = $derived(hero.fight.mode === 'boss' && !!hero.fight.boss);
-  /** Det floor, helten står på i Endless Dungeon, eller null uden for den. */
-  const floor = $derived(hero.fight.mode === 'dungeon' && (hero.fight.floor > 0 || hero.fight.delve) ? dungeonFoe(hero.fight) : null);
-  /** Zone Dungeonen, helten er i (et run på Auto-Repeat kører her på kortet), eller null. */
-  const delve = $derived(hero.fight.delve ? zdDef(hero.fight.delve) : null);
-  const mob = $derived(mobDef(hero.target));
-  /**
-   * Minen (Core Loop 2.0): helten hakker på årer på en dybde, eller er i gang med et forsøg mod dybdens Mine Boss
-   * (først barrikadens årer, så bossen selv).
-   */
-  const mining = $derived(hero.fight.mode === 'mine');
-  const mineBoss = $derived(mining && hero.fight.boss ? mineBossDef(hero.fight.boss) : null);
-  const depth = $derived(mining ? DEPTHS[Math.max(1, mineBoss ? mineBoss.depth : hero.mine) - 1]! : null);
-  /** Et særligt møde (et vildt mount eller en kiste), der er på vej ind i banen eller står foran helten. */
-  const wild = $derived.by(() => {
-    const f = hero.fight, id = f.enemy && (isMountEnemy(f.enemy.id) || isChestEnemy(f.enemy.id)) ? f.enemy.id : f.mode === 'farm' ? f.next : null;
-    if (!id || isRareKind(id)) return null;
-    return isMountEnemy(id) ? `${mountDef(id).name} · rare` : 'Chest';
+  const fight = $derived(hero.fight);
+  const boss = $derived(fight.mode === 'boss' && fight.boss ? bossDef(fight.boss) : null);
+  const floor = $derived(fight.mode === 'dungeon' && (fight.floor > 0 || fight.delve) ? dungeonFoe(fight) : null);
+  const delve = $derived(fight.delve ? zdDef(fight.delve) : null);
+  const mining = $derived(fight.mode === 'mine');
+  const mineBoss = $derived(mining && fight.boss ? mineBossDef(fight.boss) : null);
+  const picking = $derived(mining && (!mineBoss || !!fight.wall));
+  const depth = $derived(mining ? depthDef(mineBoss?.depth ?? hero.mine) : null);
+  const veins = $derived(depth ? game.mine.veins[depth.depth - 1] ?? 0 : 0);
+  const node = $derived.by(() => {
+    if (!ATLAS.on || depth || floor) return null;
+    if (boss) return nodeOfBoss(boss.id);
+    return isAtlasNode(hero.target) ? atlasNode(hero.target) : null;
   });
-  const zone = $derived(zoneDef(inBoss ? bossDef(hero.fight.boss!).zone : mob.zone));
-  /** Ved loftet for level stiger helten ikke mere: bjælken står fuld, til den ascender. */
-  const capped = $derived(atCap(hero));
-  const xpPct = $derived(capped ? 100 : Math.min(100, (hero.xp / xpToNext(hero.level)) * 100));
-  /**
-   * Hvor helten er, som to korte led: "Meadow · Slime", "Mine · Copper", "Sunken Crypt · Room 2/5" eller "Boss · Meadow Brute".
-   * Mobbens level står ikke her: "Lv 4 Slime" står over fjenden i banen.
-   */
-  const where = $derived.by((): { place: string; detail: string } => {
-    const f = hero.fight;
-    if (mineBoss) return (f.wall ?? 0) > 0 ? { place: 'Mine', detail: `Barricade ${MINE.wall.veins - (f.wall ?? 0) + 1}/${MINE.wall.veins}` } : { place: 'Boss', detail: mineBoss.name };
-    if (mining && depth) return { place: 'Mine', detail: `Floor ${depth.depth}` };
-    if (delve && floor) return { place: delve.name, detail: floor.guard ? 'Boss' : `Room ${f.room ?? 1}/${zdRoomCount(delve.id)}` };
-    if (floor) return { place: 'The Spire', detail: `Floor ${floor.floor}` };
-    if (inBoss) return { place: 'Boss', detail: bossDef(f.boss!).name };
-    // Atlas: helten står på en node på kortet.
-    if (ATLAS.on) return { place: 'Atlas', detail: mob.name };
-    return { place: zone.name, detail: wild ?? mob.name };
+  const place = $derived.by(() => {
+    if (depth) return mineBoss?.name ?? depth.name + ' Veins';
+    if (floor) return delve?.name ?? 'The Spire';
+    return boss?.name ?? node?.name ?? zoneDef(mobDef(hero.target).zone).name;
   });
-  /**
-   * 20-mobs runs: trinnet i runnet (1 til 20), det bedste trin, helten er nået til på mobben, og Vanguards skjold.
-   * null, når helten ikke farmer en mob (boss, Dungeon eller mine).
-   */
+  const special = $derived.by(() => {
+    if (fight.mode !== 'farm') return null;
+    const id = fight.enemy?.id ?? fight.next;
+    if (id && isMountEnemy(id)) return mountDef(id).name + ' · rare';
+    return id && isChestEnemy(id) ? 'Chest' : null;
+  });
+  const queued = $derived(fight.mode === 'farm' ? hero.queue.length : 0);
   const run = $derived.by(() => {
-    const f = hero.fight;
-    // En lille node på Atlas er ét mob uden run: ingen trin og intet Best.
-    if (!RUNS.on || f.mode !== 'farm' || idleMob(hero.target)) return null;
-    // En Notables gauntlet er 10 til 20 møder.
-    const step = f.run || runStart(game, hero.target), cleared = (game.runs.clears[hero.target] ?? 0) > 0, len = runLen(hero.target);
-    return { step, len, cleared, best: cleared ? len : game.runs.best[hero.target] ?? 0, shield: f.phase === 'dead' ? 0 : f.shield ?? 0 };
+    if (!RUNS.on || fight.mode !== 'farm' || idleMob(hero.target)) return null;
+    const len = runLen(hero.target), cleared = (game.runs.clears[hero.target] ?? 0) > 0;
+    return {
+      step: fight.run || runStart(game, hero.target), len, cleared,
+      best: cleared ? len : game.runs.best[hero.target] ?? 0,
+    };
   });
+
   const cap = $derived(levelCap(hero.ascensions));
-  /** Om helten kan ascende (Ascension er sat på pause i spillets model). Vises som et lille mærke ved navnet. */
+  const capped = $derived(atCap(hero));
   const canAsc = $derived(ascensionUnlocked(game) && canAscend(hero));
-  /** På en lille node er der ingen run-linje, så rute-køen står som et mærke i hovedet. */
-  const idleQueue = $derived(!run && hero.fight.mode === 'farm' && !hero.fight.delve ? hero.queue.length : 0);
-  /**
-   * Heltens abilities står i en bjælke under XP-bjælken (Jacobs ønske 28. nov. 2026: den afløser tællerne Kills, XP/min, Gold/min og Last drop).
-   * Bjælken er skjult, til Abilities er låst op. Der er ét felt pr. åbent slot i det opsæt, helten bruger lige nu, og stregen i feltet viser,
-   * hvor tæt abilityen er på at virke igen (Bloodlust: hvor højt den står). Et tryk folder feltets info ud: abilities ændres kun på deres egen skærm.
-   */
+  const xp = $derived({ label: 'Hero XP', value: hero.xp, max: xpToNext(hero.level), note: capped ? 'Max level' : '' });
+  const progress = $derived.by(() => {
+    if (depth && !mineBoss) {
+      const note = game.defeated[depth.boss.id] ? 'Defeated' : veins >= depth.veins ? 'Ready' : '';
+      return { label: 'Mine Boss', value: veins, max: depth.veins, note };
+    }
+    if (mineBoss && fight.wall) {
+      return { label: 'Barricade', value: MINE.wall.veins - fight.wall + 1, max: MINE.wall.veins, note: '' };
+    }
+    if (delve && !floor?.guard) return { label: 'Rooms', value: fight.room ?? 1, max: zdRoomCount(delve.id), note: '' };
+    if ((mineBoss || boss || floor?.guard) && fight.enemy) {
+      return { label: 'Boss HP', value: Math.ceil(fight.enemy.hp), max: Math.ceil(fight.enemy.maxHp), note: '' };
+    }
+    if (run) return { label: 'Gauntlet', value: run.step, max: run.len, note: '' };
+    return xp;
+  });
+  const pct = $derived(progress.note ? 100 : Math.min(100, Math.max(0, 100 * progress.value / progress.max)));
+  const stats = $derived(heroStats(game, hero));
+  const hp = $derived(fmt(Math.max(0, Math.ceil(Math.min(fight.hp, stats.maxHp)))));
+  const rate = $derived(rates[hero.id]);
+  const drop = $derived(lastDrop[hero.id]);
+  type Reading = { icon: IconName | 'xp' | 'ore'; value: string; label: string };
+  const readings = $derived.by((): Reading[] => {
+    const gold = { icon: 'coin', value: fmt(Math.round(rate?.gold ?? 0)), label: 'Gold / min' } as const;
+    if (depth) return [
+      { icon: 'ore', value: fmt(Math.round(rate?.ore ?? 0)), label: 'Ore / min' },
+      { icon: 'pick', value: fmt(game.mine.ores[depth.depth - 1] ?? 0), label: depth.name },
+      { icon: 'gem', value: fmt(veins), label: 'Veins mined' },
+    ];
+    if (floor || boss) {
+      const health = { icon: 'heart', value: hp, label: 'Hero HP' } as const;
+      if (delve) return [
+        { icon: 'trophy', value: fmt(zdWins(game, delve.id)), label: 'Wins' },
+        { icon: 'key', value: fmt(game.zd.keys), label: 'Keys left' }, health,
+      ];
+      return [health, { icon: 'sword', value: fmt(stats.damage), label: 'Damage' }, gold];
+    }
+    const kills = { icon: 'overview', value: fmt(Math.round(rate?.kills ?? 0)), label: 'Kills / min' } as const;
+    if (run) return [{ icon: 'trophy', value: run.cleared ? 'Cleared' : `${run.best} / ${run.len}`, label: 'Best run' }, gold, kills];
+    return [gold, { icon: 'xp', value: fmt(Math.round(rate?.xp ?? 0)), label: 'XP / min' }, kills];
+  });
+  const location = $derived(depth ? 'Mining' : delve ? 'Dungeons' : floor ? 'The Spire' : ATLAS.on ? 'Atlas' : 'Zones');
+  function visitLocation() {
+    details.close();
+    if (depth) { ui.depth = depth.depth; go('mining', index); }
+    else if (delve) { ui.dungeon = delve.id; go('dungeons', index); }
+    else if (floor) go('dungeon', index);
+    else if (ATLAS.on) { ui.atlasNode = node?.id ?? null; go('atlas', index); }
+    else go('zones', index);
+  }
+
+  // Abilities og deres aktuelle nedkøling følger det aktive opsæt.
   const slots = $derived.by(() => {
     if (!abilitiesUnlocked(game)) return [];
     const f = hero.fight, r = f.ab;
@@ -121,6 +155,7 @@
     if (hero.fight.delve ? leaveDelve(game, hero, ev) : leaveDungeon(game, hero, ev)) ev.forEach(emit);
   }
 
+  let details: HTMLDialogElement;
   let canvas: HTMLCanvasElement;
   let card: HTMLElement;
   let xpBar: HTMLElement;
@@ -137,60 +172,94 @@
   });
 </script>
 
-<article class="card hcard" class:boss={inBoss || !!mineBoss} class:dungeon={!!floor} class:mine={mining && !mineBoss} bind:this={card}>
-  <!-- Én linje: navn og level, de små mærker for det, der venter (og Recall eller Retreat), og til højre hvor helten er som ren tekst. -->
-  <div class="hc-head">
-    <span class="hc-name">
-      {hero.name} <span class="lv" class:capped>Lv {hero.level}{Number.isFinite(cap) ? `/${cap}` : ''}</span>
-      {#if hero.ascensions > 0 && !RUNS.on}<span class="stars" title="Ascension level">★{hero.ascensions}</span>{/if}
+{#snippet reading(r: Reading)}
+  <span class="rate">
+    <span class="icon">
+      {#if r.icon === 'xp'}
+        <svg viewBox="0 0 24 24" fill="none" stroke="#8ebeff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true">
+          <path d="M10 3c1.2 7 2 7.8 9 9-7 1.2-7.8 2-9 9-1.2-7-2-7.8-9-9 7-1.2 7.8-2 9-9ZM19 2v5m-2.5-2.5h5M20 17v4m-2-2h4" />
+        </svg>
+      {:else if r.icon === 'ore'}
+        <img src={hdOreUrl((depth?.depth ?? 1) - 1)} alt="" />
+      {:else}
+        <Icon name={r.icon} size={23} />
+      {/if}
     </span>
-    {#if floor}<button type="button" class="flag out" onclick={retreat}>Retreat</button>{/if}
-    {#if mining && !mineBoss}<button type="button" class="flag out" onclick={recall}>Recall</button>{/if}
-    {#if idleQueue > 0}<span class="queued" title="Route Queue">+{idleQueue} queued</span>{/if}
-    {#if canAsc}<button type="button" class="flag ready" aria-label="At the level cap. Ready to ascend" onclick={() => go('ascension', index)}>Ascend</button>{/if}
-    <span class="hc-where"><b>{where.place}</b> · {where.detail}</span>
-  </div>
+    <span><b>{r.value}</b><small>{r.label}</small></span>
+  </span>
+{/snippet}
 
-  <canvas bind:this={canvas} aria-label="{hero.name} {mining ? 'in the mine' : `fighting in ${delve ? delve.name : floor ? `the Spire, floor ${floor.floor}` : ATLAS.on ? `the Atlas, ${inBoss ? bossDef(hero.fight.boss!).name : mob.name}` : zone.name}`}"></canvas>
-
-  {#if run}
-    <!-- Runnet: en linje med trinnet lige nu og det bedste forsøg (og Vanguards skjold, mens det holder), og under den de 20 trin:
-         de klarede i mint, det nuværende lyst, og en guldstreg ved det bedste trin, mobben er nået til.
-         Mini-milestones (5, 10 og 15) har en lille rude under deres trin: tom, til den er hentet, og derefter guld. -->
-    <div class="run">
-      <div class="rs">
-        <b class="step" aria-label="Step {run.step} of {run.len}">{run.step}/{run.len}</b>
-        <span class="rr">
-          {#if run.shield > 0}<span class="shield" title="Vanguard shield">Shield {fmt(run.shield)}</span>{/if}
-          <span class="best" class:ok={run.cleared}>{run.cleared ? 'Cleared' : `Best ${run.best}/${run.len}`}</span>
-          {#if hero.queue.length}<span class="queued" title="Route Queue">+{hero.queue.length} queued</span>{/if}
-        </span>
-      </div>
-      <span class="pips" aria-hidden="true" style:grid-template-columns="repeat({run.len}, minmax(0, 1fr))">
-        {#each { length: run.len } as _, i (i)}
-          <i class:done={i + 1 < run.step} class:now={i + 1 === run.step} class:best={!run.cleared && run.best > 0 && i + 1 === run.best}
-            class:mark={i + 1 < run.len && RUNS.milestones.at.includes(i + 1)} class:got={RUNS.milestones.at.includes(i + 1) && run.best >= i + 1}></i>
-        {/each}
+<article class="hcard" class:condensed class:skilled={slots.length > 0 && !picking} class:boss={!!boss || !!mineBoss || !!floor?.guard} class:dungeon={!!floor} class:mine={mining} class:gauntlet={!!run} bind:this={card}>
+  <div class="frame">
+    <button class="scene" type="button" aria-label="View {hero.name}, level {hero.level}, at {place}" aria-haspopup="dialog" onclick={() => details.showModal()}>
+      <canvas bind:this={canvas} aria-hidden="true"></canvas>
+      <span class="title">
+        {#if condensed}
+          <span class="name">{hero.name}<span class="level">Lv {hero.level}</span></span>
+          <span class="place"><Icon name={mining ? 'pick' : floor ? 'key' : run ? 'shield' : 'overview'} size={15} />{place}</span>
+        {:else}
+          <span class="region">
+            {#if depth}Mining <i></i> Floor {depth.depth}
+            {:else if floor}Dungeon <i></i> {floor.guard ? 'Boss' : delve ? 'Room ' + (fight.room ?? 1) : 'Floor ' + floor.floor}
+            {:else if node}World 1 <i></i> Ring {node.band}
+            {:else}World 1 <i></i> {boss ? 'Boss' : foeName(hero.target)}{/if}
+          </span>
+          <span class="name">{place}</span>
+        {/if}
       </span>
+      {#if condensed}
+        <span class="expand" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2">
+            <path d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M3 3l6 6m6 0 6-6M3 21l6-6m6 0 6 6"/>
+          </svg>
+        </span>
+      {/if}
+    </button>
+    <div class="flags">
+      {#if floor}<button type="button" onclick={retreat}>Retreat</button>{/if}
+      {#if mining && !mineBoss}<button type="button" onclick={recall}>Recall</button>{/if}
+      {#if special}<span>{special}</span>{/if}
+      {#if queued}<span title="Route Queue">+{queued} queued</span>{/if}
+      {#if canAsc}<button type="button" onclick={() => go('ascension', index)}>Ascend</button>{/if}
     </div>
-  {/if}
-
-  <!-- XP: en linje som runnets ("XP" til venstre og "142 / 320" til højre) og bjælken under den, så den kan kendes som XP med ét blik (version 87). -->
-  <div class="xp" class:capped class:after={!!run} bind:this={xpBar}>
-    <div class="xs">
-      <b>XP</b>
-      <span>{capped ? 'Max level' : `${fmt(Math.floor(hero.xp))} / ${fmt(Math.ceil(xpToNext(hero.level)))}`}</span>
-    </div>
-    <span class="xbar" role="progressbar" aria-label="XP towards the next level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(xpPct)}><i style="width:{xpPct}%"></i></span>
   </div>
 
+  <button type="button" class="outputs" aria-haspopup="dialog" title="View {hero.name}’s stats" onclick={() => details.showModal()}>
+    <span class="readout" bind:this={xpBar}>
+      <span class="caption">
+        <b>{progress.label}</b>
+        <span>{#if progress.note}{progress.note}{:else}{fmt(progress.value)} <span class="muted">/ {fmt(progress.max)}</span>{/if}</span>
+      </span>
+      {#if run}
+        <span class="pips" aria-hidden="true" style:grid-template-columns="repeat({run.len}, minmax(0, 1fr))">
+          {#each { length: run.len } as _, i (i)}
+            {@const mark = i + 1 < run.len && RUNS.milestones.at.includes(i + 1)}
+            <i class:done={i + 1 < run.step} class:now={i + 1 === run.step} class:best={!run.cleared && i + 1 === run.best} class:mark class:got={mark && run.best >= i + 1}></i>
+          {/each}
+        </span>
+      {:else}
+        <span class="track"><i style:width="{pct}%"></i></span>
+      {/if}
+    </span>
+    {#if condensed}
+      {@render reading(readings[fight.mode === 'farm' && !run ? 2 : 0]!)}
+    {:else}
+      <span class="rates">{#each readings as r (r.label)}{@render reading(r)}{/each}</span>
+    {/if}
+  </button>
+
+  {#if !condensed && !picking}{@render abilities()}{/if}
+</article>
+
+{#snippet abilities()}
   {#if slots.length}
-    <div class="abil" style="grid-template-columns:repeat({slots.length}, minmax(0, 1fr))">
+    {#if picking}<p class="paused">Combat abilities are inactive while mining veins.</p>{/if}
+    <div class="abil" class:inactive={picking} style="grid-template-columns:repeat({slots.length}, minmax(0, 1fr))">
       {#each slots as c (c.i)}
         {#if c.id}
           <button type="button" class="ab" class:full={c.p >= 1} class:sel={open === c.i} aria-expanded={open === c.i} aria-label="{c.name}. Show what it does" onclick={() => (open = open === c.i ? null : c.i)}>
             <span class="ab-top"><Icon name={ABILITY_ICON[c.id]} size={16} /><b>{c.name}</b></span>
-            <span class="ab-bar"><i style="width:{c.p * 100}%"></i></span>
+            <span class="ab-bar"><i style="width:{picking ? 0 : c.p * 100}%"></i></span>
           </button>
         {:else}
           <div class="ab none"><span class="ab-top"><b>Empty</b></span><span class="ab-bar"></span></div>
@@ -200,66 +269,165 @@
     {#if shown && shown.id}
       {@const lv = abilityLevel(game, shown.id)}
       <div class="ab-info">
-        <div class="ai-head"><b>{shown.name}</b><span>Lv {lv}/{abilityMaxLevel()}</span><em>{status(shown.id)}</em></div>
+        <div class="ai-head"><b>{shown.name}</b><span>Lv {lv}/{abilityMaxLevel()}</span><em>{picking ? 'Inactive' : status(shown.id)}</em></div>
         <p>{ABILITY_DESC[shown.id]}. <span>{abilityText(shown.id, lv)}.</span></p>
       </div>
     {/if}
   {/if}
-</article>
+{/snippet}
+
+<dialog bind:this={details} aria-labelledby="name-{hero.id}" closedby="any">
+  <header>
+    <div>
+      <h2 id="name-{hero.id}">{hero.name} <span class="level">Lv {hero.level}{Number.isFinite(cap) ? '/' + cap : ''}</span>
+        {#if hero.ascensions > 0 && !RUNS.on}<span class="level">★{hero.ascensions}</span>{/if}
+      </h2>
+      <div class="subtitle">{place}{#if floor} · {floor.name}{:else if !mining && !boss} · {special ?? foeName(hero.target)}{/if}</div>
+    </div>
+    <button type="button" aria-label="Close" onclick={() => details.close()}>×</button>
+  </header>
+  <div class="rates">{#each readings as r (r.label)}{@render reading(r)}{/each}</div>
+  <dl>
+    <div><dt>Health</dt><dd>{hp} / {fmt(Math.ceil(stats.maxHp))}</dd></div>
+    {#if (fight.shield ?? 0) > 0}<div><dt>Vanguard shield</dt><dd>{fmt(fight.shield!)}</dd></div>{/if}
+    <div><dt>Hero XP</dt><dd>{capped ? 'Max level' : fmt(xp.value) + ' / ' + fmt(xp.max)}</dd></div>
+    {#if depth}
+      <div><dt>Pickaxe damage</dt><dd>{fmt(mineDamage(game))}</dd></div>
+      <div><dt>Swings / sec</dt><dd>{mineSpeed(game).toFixed(2)}</dd></div>
+      <div><dt>{depth.boss.name}</dt><dd>{game.defeated[depth.boss.id] ? 'Defeated' : veins >= depth.veins ? 'Ready' : fmt(depth.veins - veins) + ' veins left'}</dd></div>
+    {:else}
+      <div><dt>Damage</dt><dd>{fmt(stats.damage)}</dd></div>
+      <div><dt>Attacks / sec</dt><dd>{stats.speed.toFixed(2)}</dd></div>
+      <div><dt>Armor</dt><dd>{fmt(stats.block)}</dd></div>
+      {#if run}<div><dt>Gauntlet</dt><dd>{run.step} / {run.len}</dd></div>{/if}
+      {#if queued}<div><dt>Route queue</dt><dd>{hero.queue.map(id => atlasNode(id).name).join(' → ')}</dd></div>{/if}
+      {#if drop}<div><dt>Last drop</dt><dd>{itemNameOf(drop.key)}{drop.newTier ? ' · New best' : ''}</dd></div>{/if}
+    {/if}
+  </dl>
+  {#if condensed || picking}{@render abilities()}{/if}
+  <footer>
+    <button type="button" onclick={() => { details.close(); go('hero', index); }}>Heroes</button>
+    <button type="button" class="primary" onclick={visitLocation}>{location === 'Atlas' ? 'View on Atlas' : 'View ' + location} →</button>
+  </footer>
+</dialog>
 
 <style>
-  .hcard { overflow: hidden; }
-  .hcard.boss { border-color: var(--enemy); }
-  .hcard.dungeon { border-color: var(--accent); }
-  .hcard.mine { border-color: var(--key); }
-  /* Hovedet er én linje. Er der ikke plads til det hele (mange mærker og et langt sted), rykker stedet ned på sin egen linje. */
-  .hc-head { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 6px; padding: 9px 11px 8px; }
-  /* Små mærker i samme form som tier-mærkerne, så de ikke fylder en række for sig. */
-  .flag { font: 700 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; line-height: 1; border-radius: 5px; padding: 3px 6px; border: 1.5px solid var(--accent); background: none; color: var(--accent); cursor: pointer; white-space: nowrap; }
-  .flag.ready { color: var(--essence); border-color: var(--essence); }
-  .flag.out { color: var(--muted); border-color: var(--rule); }
-  .lv.capped { color: var(--essence); }
-  .xp.capped .xbar i { background: var(--essence); }
-  .hc-name { font: 700 14px var(--f-mono); display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; }
-  .lv { font-weight: 600; color: var(--muted); font-size: 12px; }
-  .stars { font-size: 12px; color: var(--gold); }
-  /* Hvor helten er: flad, rolig tekst uden ramme. Den er ikke en knap. */
-  .hc-where { margin-left: auto; font: 500 11px var(--f-mono); color: var(--muted); white-space: nowrap; text-align: right; }
-  .hc-where b { font-weight: 700; color: var(--ink); }
-  .boss .hc-where b { color: var(--enemy); }
-  /* Runnet: tallene og de 20 trin hører sammen lige under banen. */
-  .run { display: flex; flex-direction: column; gap: 5px; padding: 7px 10px 4px; border-top: 1.5px solid var(--ink); background: var(--bg); }
-  .rs { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .step { font: 700 13px/1 var(--f-mono); color: var(--hero); font-variant-numeric: tabular-nums; }
-  .rr { display: inline-flex; align-items: center; gap: 8px; }
-  .best { font: 600 11px/1 var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .best.ok { color: var(--hero); font-weight: 700; }
-  .queued { font: 700 9px var(--f-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); border: 1.5px solid currentColor; border-radius: 5px; padding: 2px 5px; line-height: 1; white-space: nowrap; }
-  .pips { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 2px; padding-bottom: 8px; }
+  .hcard, dialog { color: var(--ink); font: 500 14px/1.26 var(--f-ui); font-variant-numeric: tabular-nums; container-type: inline-size; }
+  .hcard {
+    --lo: #415cde;
+    --hi: #8ebeff;
+    --end: #a1ebff;
+    --pad: clamp(14px, 4.5vw, 18px);
+    flex: none;
+    width: 100%;
+    background: var(--bg);
+  }
+  .hcard.condensed { background: var(--panel); }
+  .gauntlet { --hi: var(--teal); }
+  .mine { --lo: #bc643c; --hi: #ffbd7d; --end: #ffde9e; }
+  .dungeon { --lo: #804dbf; --hi: #d2aeff; --end: #e6cdff; }
+  .boss { --lo: #c74057; --hi: #ff9988; --end: #ffb595; }
+  button { border: 0; cursor: pointer; background: transparent; padding: 0; text-align: left; }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+  .frame { position: relative; }
+  .scene { display: block; position: relative; width: 100%; height: var(--solo-height, clamp(232px, 64cqw, 254px)); overflow: hidden; background: #191e49; }
+  .skilled .scene { height: var(--solo-height, 236px); }
+  .condensed .scene { height: clamp(168px, 22dvh, 198px); }
+  canvas { display: block; width: 100%; height: 100%; font-variant-numeric: tabular-nums; }
+  .scene::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(180deg,transparent 90%,#0d162d80 97%,#0d162d),
+                radial-gradient(ellipse at top left,#090f25b0,#070e2030 34%,transparent 53%);
+    pointer-events: none;
+  }
+  .condensed .scene::after {
+    background: linear-gradient(180deg,#0b102b8c 0%,transparent 40%,transparent 90%,#0d162d80 97%,#0d162d),
+                radial-gradient(ellipse at top left,#090f27b8,transparent 58%);
+  }
+  .title { position: absolute; z-index: 1; left: var(--pad); top: 21px; display: grid; gap: 5px; text-shadow: 0 2px 6px #030724ad; }
+  .region, .name, .place { display: flex; align-items: center; gap: 6px; }
+  .region { font-size: 11px; color: var(--gold); font-weight: 700; text-transform: uppercase; letter-spacing: 2px; }
+  .region i, .track i::after {
+    width: 9px; height: 9px; background: currentColor;
+    clip-path: polygon(50% 0,62% 35%,100% 50%,62% 65%,50% 100%,38% 65%,0 50%,38% 35%);
+  }
+  .name, h2 { font: 600 clamp(26px,8.6cqw,35px)/1 var(--f-title); color: #fffaee; letter-spacing: -.65px; gap: 9px; align-items: baseline; }
+  .condensed .title { top: 12px; gap: 2px; }
+  .condensed .name, h2 { font-size: 27px; }
+  .level { font: 700 12px var(--f-ui); letter-spacing: 0; color: var(--gold); white-space: nowrap; }
+  .place, .subtitle { color: #e1e9fa; font-weight: 600; font-size: 13px; }
+  .place :global(svg) { color: var(--gold); }
+  .expand, .flags { position: absolute; z-index: 1; top: 15px; right: var(--pad); display: flex; gap: 5px; }
+  .expand, .flags > * { align-items: center; justify-content: center; height: 30px; border: 1px solid #f4e3b94a; background: #090e22a8; color: #fff3d3; }
+  .expand { width: 30px; border-radius: 50%; }
+  .condensed .flags { right: calc(var(--pad) + 37px); }
+  .flags > * { display: inline-flex; padding: 0 8px; border-radius: 7px; font-size: 11px; font-weight: 700; }
+  .flags { pointer-events: none; }
+  .flags button { pointer-events: auto; }
+  .outputs { display: block; width: 100%; padding: 10px var(--pad); background: linear-gradient(#0d162d,transparent); }
+  .condensed .outputs { display: grid; grid-template-columns: 58% 1fr; align-items: center; min-height: 65px; padding-bottom: 14px; gap: 14px; }
+  .readout { display: grid; gap: 8px; }
+  .caption { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .caption b { color: var(--hi); }
+  .condensed .caption { font-size: 12px; white-space: normal; }
+  .condensed .caption > span { text-align: right; }
+  .track { display: block; height: 6px; background: #253250; border-radius: 2px; }
+  .condensed .track { height: 5px; }
+  .track i { display: block; position: relative; height: 100%; border-radius: 2px; background: linear-gradient(90deg,var(--lo),var(--hi) 80%,var(--end)); box-shadow: inset 0 1px #bde8ff55,0 0 11px #4ba9ff22; }
+  .track i::after { content: ''; position: absolute; width: 14px; height: 14px; top: 50%; right: 0; transform: translate(50%,-50%); color: #eeffff; }
+  .condensed .track i::after { width: 12px; height: 12px; }
+  .pips { display: grid; gap: 2px; padding-bottom: 8px; }
   .pips i { height: 6px; border-radius: 1.5px; background: var(--rule); }
-  .pips i.done { background: var(--hero); }
+  .pips i.done { background: var(--teal); }
   .pips i.now { background: var(--ink); }
   .pips i.best { box-shadow: 0 -2px 0 var(--gold); }
   .pips i.mark { position: relative; }
   .pips i.mark::after { content: ''; position: absolute; left: 50%; top: 8px; width: 5px; height: 5px; margin-left: -2.5px; box-sizing: border-box; border: 1px solid var(--muted); transform: rotate(45deg); }
   .pips i.mark.got::after { border-color: var(--gold); background: var(--gold); }
-  .shield { flex: none; font: 700 9px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--essence); border: 1.5px solid var(--essence); border-radius: 5px; padding: 2px 5px; line-height: 1; font-variant-numeric: tabular-nums; }
-  canvas { display: block; width: 100%; height: 136px; border-top: 1.5px solid var(--ink); }
-  /* XP: samme opbygning som runnets linje og trin, så de to læses ens. Efter et run er skillelinjen blød, ellers er den kortets streg under banen. */
-  .xp { display: flex; flex-direction: column; gap: 5px; padding: 7px 10px 9px; border-top: 1.5px solid var(--ink); background: var(--bg); }
-  .xp.after { border-top: 1px solid var(--rule); padding-top: 6px; }
-  .xs { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .xs b { font: 700 11px/1 var(--f-mono); letter-spacing: .1em; color: var(--xp); }
-  .xs span { font: 600 11px/1 var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .xbar { display: block; height: 6px; border-radius: 3px; background: var(--rule); overflow: hidden; }
-  .xbar i { display: block; height: 100%; border-radius: 3px; background: var(--xp); transition: width .15s linear; }
-  .xp.capped .xs b { color: var(--essence); }
+  .rates { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin-top: 12px; }
+  .rate { display: flex; align-items: center; justify-content: center; position: relative; gap: 8px; height: 44px; }
+  .rate b, .rate small { display: block; white-space: nowrap; }
+  .rate b { font-size: 17px; line-height: 1.2; }
+  .rate small { font-size: 12px; color: var(--muted); }
+  .rates .rate:first-child { justify-content: flex-start; padding-left: 4px; }
+  .rates .rate:last-child { justify-content: flex-end; padding-right: 4px; }
+  .rate + .rate::before { content: ''; background: var(--edge); position: absolute; left: 0; width: 1px; height: 27px; }
+  .outputs > .rate { border-left: 1px solid #7380a64f; padding-left: 9px; height: 34px; gap: 7px; }
+  .outputs > .rate b { font-size: 16px; }
+  .icon { display: flex; width: 23px; color: var(--gold); }
+  .icon :global(svg), .icon :global(img) { width: 100%; height: auto; }
+  @container (max-width: 355px) {
+    .rate, .outputs > .rate { gap: 5px; }
+    .rate small, .condensed .caption { font-size: 11px; }
+    .icon { width: 19px; }
+    .rates .rate:first-child, .rates .rate:last-child { padding: 0; }
+    .condensed .outputs { gap: 8px; }
+  }
+  @container (max-width: 296px) {
+    .icon { display: none; }
+    .condensed .outputs { grid-template-columns: 62% 1fr; }
+  }
+  dialog { width: min(440px,100%); max-width: none; max-height: 85dvh; margin: auto auto 0; padding: 16px var(--gutter-r) calc(18px + var(--safe-b)) var(--gutter-l); background: var(--sheet); border: 0; border-top: 1px solid var(--rim); border-radius: 16px 16px 0 0; overscroll-behavior: contain; }
+  dialog::backdrop { background: var(--scrim); }
+  header, footer, dl div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  h2 { text-transform: none; margin: 0 0 4px; }
+  header button { font-size: 25px; width: 44px; height: 44px; text-align: center; color: var(--muted); }
+  dialog .rates { border-block: 1px solid var(--edge); padding: 9px 0; }
+  dl { display: grid; gap: 8px; font-size: 13px; margin: 14px 0 18px; }
+  dt { color: var(--muted); flex: none; }
+  dd { margin: 0; font-weight: 700; text-align: right; }
+  footer button { text-align: center; flex: 1; height: 44px; font-weight: 700; border: 1px solid var(--edge); border-radius: 6px; }
+  footer .primary { flex: 1.6; color: var(--on-accent); background: var(--action); }
   /* Heltens abilities: ét felt pr. åbent slot, med en streg for, hvor tæt den er på at virke igen. Et tryk folder info ud. */
   .abil { display: grid; border-top: 1px solid var(--rule); }
-  .ab { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 9px 10px 8px; background: none; border: 0; border-right: 1px solid var(--rule); color: var(--muted); text-align: left; cursor: pointer; }
+  .paused { font-size: 12px; color: var(--muted); margin: 0 0 8px; }
+  .inactive { opacity: .7; }
+  dialog .abil { border-bottom: 1px solid var(--rule); }
+  dialog footer { margin-top: 15px; }
+  .ab { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 7px 10px 6px; background: none; border: 0; border-right: 1px solid var(--rule); color: var(--muted); text-align: left; cursor: pointer; }
   .ab:last-child { border-right: 0; }
   .ab-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .ab-top b { font: 700 12px var(--f-mono); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ab-top b { font: 700 12px var(--f-ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ab-bar { display: block; height: 4px; border-radius: 2px; background: var(--rule); overflow: hidden; }
   .ab-bar i { display: block; height: 100%; background: var(--scroll); }
   .ab.full { color: var(--scroll); }
@@ -268,9 +436,9 @@
   .ab.none .ab-top b { color: var(--muted); font-weight: 600; }
   .ab-info { padding: 9px 12px 11px; border-top: 1px solid var(--rule); background: var(--bg); }
   .ai-head { display: flex; align-items: baseline; gap: 8px; }
-  .ai-head b { font: 700 13px var(--f-mono); }
-  .ai-head span { font: 600 11px var(--f-mono); color: var(--scroll); }
-  .ai-head em { margin-left: auto; font: 600 11px var(--f-mono); font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ai-head b { font: 700 13px var(--f-ui); }
+  .ai-head span { font: 600 11px var(--f-ui); color: var(--scroll); }
+  .ai-head em { margin-left: auto; font: 600 11px var(--f-ui); font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .ab-info p { margin: 4px 0 0; font-size: 12px; color: var(--muted); text-wrap: pretty; }
   .ab-info p span { color: var(--ink); }
 </style>

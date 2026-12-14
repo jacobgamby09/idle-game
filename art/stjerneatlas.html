@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1227">
+  <title>Warden · Stjerneatlas playtest</title>
+</head>
+<body>
+  <div id="app"></div>
+  <!-- Isoleret prøve i Vite. Sæt flaget før game.svelte.ts indlæses, så hverken gem eller visningsvalg læses eller skrives. -->
+  <script>window.__wardenSketch = true</script>
+  <script type="module">
+    import '../src/ui/loop2-on';
+    import { ATLAS_NODES, Decimal, addHero, conquer, enterDelve, fromSave, newGame, openMine, sendToMine, setTarget, stockPack, toSave } from '../src/core/index';
+    import { resetGame } from '../src/ui/game.svelte';
+
+    // ?heroes=1 viser Sunny Meadow, 2 er et åbent Ring 2, og 4 er kun en prøve af pladsen i holdlisten.
+    const count = Number(new URLSearchParams(location.search).get('heroes') ?? 2);
+    const s = newGame(29);
+    const solo = count === 1;
+    for (const n of ATLAS_NODES) {
+      if (count === 4 && n.id === 'gilded') continue;
+      if (solo ? n.at <= 14 : n.band === 1 || (n.band === 2 && n.at <= 150)) conquer(s, n.id);
+    }
+    s.gear.weapon.best = s.gear.armor.best = solo ? 2 : 4;
+    s.gold = new Decimal(solo ? 1284 : 9416);
+    s.mastery.open = true;
+    s.heroes[0].level = solo ? 14 : 27;
+    s.heroes[0].xp = solo ? 87 : 729;
+    setTarget(s, s.heroes[0], 'sunny');
+    stockPack(s, 'standard', 2);
+    if (!solo) {
+      s.abilities.scrolls = 47;
+      s.zd.keys = 8;
+      openMine(s);
+      const bryn = addHero(s, 'Bryn');
+      bryn.level = 12;
+      sendToMine(s, bryn, 1);
+      s.mine.veins[0] = 106;
+    }
+
+    // Samme genindlæsning som ved et almindeligt gem. De to ekstra figurer indgår kun i denne lokale prøve.
+    const copy = fromSave(toSave(s, Date.now())).state;
+    if (count === 4) {
+      const luma = addHero(copy, 'Luma', 'thicket');
+      luma.level = 19;
+      copy.zd.wins.crypt = 1;
+      luma.auto = 'crypt';
+      enterDelve(copy, luma, 'crypt');
+      addHero(copy, 'Rowan', 'gilded').level = 22;
+      copy.runs.best.gilded = 8;
+    }
+    resetGame(copy);
+    await import('../src/main.ts');
+  </script>
+</body>
+</html>
