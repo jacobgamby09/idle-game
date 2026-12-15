@@ -1,13 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { addItems, forge, mergeAll, newGame, openSlots, setAtlas, setCards, setRuns, slotStat } from '../../core/index';
+import { addItems, conquer, forge, mergeAll, newGame, openSlots, setAtlas, setCards, setRuns, slotStat } from '../../core/index';
 import { prepareGear } from '../../../art/stjerneatlas/gear';
 import { slotDef } from '../labels';
-import { stat, track } from './gear';
+import { dropSource, stat, track } from './gear';
 
 beforeEach(() => setAtlas(true));
 afterEach(() => { setAtlas(false); setCards(false); setRuns(false); });
 
-describe('Gear · forhåndsvisning i Armory og Paths', () => {
+describe('Gear · Armory', () => {
+  it('viser kun tilgængelige fundsteder og foretrækker en erobret node', () => {
+    const s = newGame(29);
+    expect(dropSource(s, 'weapon')?.id).toBe('glade');
+    expect(dropSource(s, 'armor')).toBeUndefined();
+    conquer(s, 'glade');
+    expect(dropSource(s, 'armor')?.id).toBe('wolfrun');
+    expect(dropSource(s, 'amulet')?.id).toBe('brook');
+    expect(dropSource(s, 'shield')).toBeUndefined();
+    conquer(s, 'hollow');
+    expect(dropSource(s, 'armor')?.id).toBe('hollow');
+  });
+
+  it('forudsiger alle ni merges fra T1 til T10, også når de øvre tiers mangler en kopi', () => {
+    const s = newGame(29);
+    prepareGear(s, true);
+    const weapon = track(s, slotDef('weapon'));
+    expect(weapon.ready).toBe(9);
+    expect(weapon.after).toBe(10);
+    expect(weapon.tiers[8]).toMatchObject({ available: false, chain: true });
+    expect(mergeAll(s, weapon.id)).toBe(weapon.ready);
+    expect(s.gear.weapon.best).toBe(weapon.after);
+    expect(s.gear.weapon.stash[10]).toBe(1);
+  });
+
   it('viser det samlede resultat af kæder uden at bruge udstyr i forhåndsvisningen', () => {
     const s = newGame(29);
     prepareGear(s);

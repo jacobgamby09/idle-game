@@ -1,5 +1,5 @@
 // Bindeleddet mellem kernen og UI'et: spillets tilstand, game loop, hændelser, gemning og offline-tid.
-import { ATLAS, CARDS, CHEST, LOOP2, RARE, conquer, stockPack, giveCard, type PackId, type CardId, type CardSetId, advance, chestTuning, cloneState, dungeonRunner, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, startOpening, STEP, toSave, SAVE_VERSION, type GameEvent, type GameState, type OfflineReport, type PackResult, type ShardId, type ZdId } from '../core/index';
+import { ATLAS, CARDS, CHEST, LOOP2, RARE, conquer, stockPack, giveCard, type PackId, type CardId, type CardSetId, advance, chestTuning, cloneState, dungeonRunner, fmt, fromSave, mountTuning, newGame, offlineProgress, slotOpen, startOpening, STEP, toSave, SAVE_VERSION, type GameEvent, type GameState, type OfflineReport, type PackResult, type ShardId, type SlotId, type ZdId } from '../core/index';
 import { duration } from './labels';
 import { TITLES, type Screen } from './screens';
 import { toast } from './toasts.svelte';
@@ -57,6 +57,8 @@ export const ui = $state({
   /** Når flere end tre aktiviteter er tilgængelige, kan hele listen stå åben i Menu. */
   allActivities: false,
   hero: 0,
+  /** Bevar valget, fx når man vender tilbage fra The Forge. Gemmes kun i denne session. */
+  gearSlot: 'weapon' as SlotId,
   /** En zone, Zones skal åbne arket for næste gang (sat af unlock-kortet for en ny zone). Zones nulstiller den. */
   zone: null as string | null,
   /** Zonen, hvis ark er åbent på Zones (zones/ZoneSheet.svelte), eller null. */
@@ -323,6 +325,7 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.allActivities = false;
   ui.abilitySlot = null;
   ui.hero = 0;
+  ui.gearSlot = 'weapon';
   ui.zone = null;
   ui.zoneSheet = null;
   ui.atlasNode = null;

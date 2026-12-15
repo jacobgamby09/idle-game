@@ -1,5 +1,5 @@
 import {
-  FORGE, MAX_TIER, canMerge, forgeLevel, forgeMult, gearStat, mergeCap, mergeCost, mergesReady,
+  ATLAS_NODES, FORGE, MAX_TIER, canMerge, conquered, forgeLevel, forgeMult, gearStat, mergeCap, mergeCost, mergesReady, nodeOpen,
   type GameState, type SlotDef, type SlotId,
 } from '../../core/index';
 import { hdBgUrl, hdIconUrl } from '../art/hd';
@@ -8,6 +8,12 @@ const scenes: Record<SlotId, string> = { weapon: 'spire', armor: 'vault', amulet
 export const gearArt = (slot: SlotId) => hdIconUrl('gear-' + slot)!;
 export const hall = (slot: SlotId) => hdBgUrl(scenes[slot])!;
 export const hue = (t: number) => t > 0 ? `var(--t${Math.min(5, t)})` : 'var(--muted)';
+
+/** Peg først på en erobret node, ellers en der kan angribes nu. Ingen nye mål eller køer. */
+export function dropSource(s: GameState, slot: SlotId) {
+  const nodes = ATLAS_NODES.filter(n => n.drop?.slot === slot);
+  return nodes.find(n => conquered(s, n.id)) ?? nodes.find(n => nodeOpen(s, n.id));
+}
 
 /** Bidraget fra selve udstyret, med Forge, før heltens egne bonusser. */
 export function stat(s: GameState, id: SlotId, tier: number, atForge?: number) {

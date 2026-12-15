@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { MAX_TIER, type SlotId } from '../../core/index';
-  import { game, go } from '../game.svelte';
+  import { ATLAS, MAX_TIER, atlasNode, mineOpen, type SlotId } from '../../core/index';
+  import { game, go, ui } from '../game.svelte';
   import { gearArt, hall, hue, stat, type Track } from './gear';
   import Icon from '../Icon.svelte';
 
@@ -18,9 +18,10 @@
     await tick();
     dialog.showModal();
   }
-  function forge() {
+  function showMine() {
     dialog.close();
-    go('forge');
+    go('atlas');
+    ui.atlasNode = 'mine';
   }
 </script>
 
@@ -58,12 +59,16 @@
         </button>
       {:else if row.needsForge}
         <p>At Forge Lv {row.needsForge}, merge {row.cost} copies of T{tier} to get the T{tier+1} bonus shown above.</p>
-        <button type="button" class="btn primary" onclick={forge}>Open The Forge <Icon name="arrow" size={16} /></button>
+        {#if mineOpen(game)}
+          <button type="button" class="btn primary" onclick={() => go('forge')}>Open The Forge <Icon name="arrow" size={16} /></button>
+        {/if}
       {:else}
         <p>You’ve reached the highest tier.</p>
       {/if}
-      {#if !row.needsForge}
-        <button type="button" class="forge" onclick={forge}>{item.name} · Forge Lv {item.forge} <span>+{item.boost}% <Icon name="chevron" size={14} /></span></button>
+      {#if !mineOpen(game) && ATLAS.on}
+        <button type="button" class="forge" onclick={showMine}>Unlock The Forge <span>{atlasNode('mine').name} <Icon name="chevron" size={14} /></span></button>
+      {:else if mineOpen(game) && !row.needsForge}
+        <button type="button" class="forge" onclick={() => go('forge')}>{item.name} · Forge Lv {item.forge} <span>+{item.boost}% <Icon name="chevron" size={14} /></span></button>
       {/if}
     </div>
   {/if}

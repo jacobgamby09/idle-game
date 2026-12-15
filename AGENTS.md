@@ -21,6 +21,7 @@ Læs [PROGRESS.md](PROGRESS.md) for nuværende status og [README.md](README.md) 
 - Overview viser én stor scene eller to samtidige scener. Ved flere helte vises en scene med faste holdrækker, hvor et tryk skifter fokus. Giv adgang til de samme oplysninger uanset antallet af helte. Brug scroll og udfoldning efter behov. Undlad produktionstal pr. tidsenhed. `battle/lane.ts` tegner kampene, og `battle/AbilityStrip.svelte` viser det aktive sæt med ringe, status og genvej til det valgte slot.
 - Atlas viser den valgte node, ellers målet fra Overview. Den gyldne vej er vejledning. Kun spillerens egne handlinger må flytte helte og ændre køer. Mål og layout er lokale visningsvalg uden for save-formatet.
 - Menu adskiller illustrerede aktiviteter fra Upgrades. Nye aktiviteter i `src/ui/modes.ts` får automatisk plads under All activities, når der er over tre. Spilleren vælger selv tre favoritter. Vis handlinger og konkrete krav ved låste funktioner. Bevar sikre skærmkanter på iPhone, touch, fokusmarkering og reduceret bevægelse.
+- Gear bruger Armory med én scene, fælles slots, tier-lager og Merge all. Vis forventede og faktiske tierløft. Når The Forge er låst, peger genvejen på The Deep Mine. Tomme slots må kun foreslå fundsteder, spilleren kan nå. Afprøv `/art/stjerneatlas.html?gear=early`, `?gear=armory` og `?gear=late` med Vite.
 
 ## Arbejdsform og kontrol
 

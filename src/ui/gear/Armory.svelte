@@ -1,14 +1,21 @@
 <script lang="ts">
-  import type { SlotId } from '../../core/index';
-  import { gearArt, hall, hue, type Track } from './gear';
+  import { ATLAS, MOBS, atlasNode, fmt, mineOpen, zoneOpen, type SlotId } from '../../core/index';
+  import { dropSource, gearArt, hall, hue, type Track } from './gear';
   import Icon from '../Icon.svelte';
-  import { go } from '../game.svelte';
+  import { game, go, ui } from '../game.svelte';
 
   let { tracks, chosen, select, one, inspect, burst }: {
     tracks: Track[]; chosen: SlotId; select: (id: SlotId) => void; burst: number;
     one: (id: SlotId, tier: number) => void; inspect: (id: SlotId, tier: number) => void;
   } = $props();
   const item = $derived(tracks.find(t => t.id === chosen) ?? tracks[0]!);
+  const source = $derived(!item.best && ATLAS.on ? dropSource(game, item.id) : undefined);
+  const forgeOpen = $derived(mineOpen(game));
+
+  function showNode(id: string) {
+    go('atlas');
+    ui.atlasNode = id;
+  }
 </script>
 
 <section class="armory" style:--tone={hue(item.best)} aria-label="Armory">
@@ -30,6 +37,8 @@
       </svg>
       {#key item.id + '-' + burst}
         <img class:empty={!item.best} alt="" src={gearArt(item.id)} />
+      {/key}
+      {#key burst}
         {#if burst}
           <div class="sparks" aria-hidden="true">
             {#each Array(12) as _, i}<i style:--angle={i * 30 + 'deg'}><span class="north-star"></span></i>{/each}
@@ -38,15 +47,19 @@
       {/key}
     </div>
     <div class="hero">
-      <h2>{item.item} <em>{item.best ? 'T' + item.best : '—'}</em></h2>
+      <h2>{item.item} {#if item.best}<em>T{item.best}</em>{/if}</h2>
       <div class="stats">
-        {#if item.best}<b>{item.value} {item.label}</b>{:else}Find on Atlas{/if}
-        {#if item.next && item.best < item.cap}
-          <Icon name="arrow" size={15}/><span>T{item.best + 1} · {item.next}</span>
-        {:else if item.lift}
-          <Icon name="lock" size={13}/><span>Needs Forge Lv {item.lift}</span>
+        {#if item.best}
+          <b>{item.value} {item.label}</b>
+          {#if item.next && item.best < item.cap}
+            <Icon name="arrow" size={15}/><span>T{item.best + 1} · {item.next}</span>
+          {:else if item.lift}
+            <Icon name="lock" size={13}/><span>Needs Forge Lv {item.lift}</span>
+          {:else}
+            <span>Highest tier</span>
+          {/if}
         {:else}
-          <span>Highest tier</span>
+          <span>T1 · {item.next} {item.label}</span>
         {/if}
       </div>
     </div>
@@ -55,7 +68,7 @@
   <div class="rack" role="group" aria-label="Shared gear slots">
     {#each tracks as slot (slot.id)}
       <button type="button" class="slot" aria-pressed={slot.id === item.id}
-        aria-label="{slot.name} T{slot.best}, {slot.ready} {slot.ready === 1 ? 'merge' : 'merges'} ready" onclick={() => select(slot.id)}>
+        aria-label="{slot.name} {slot.best ? 'T' + slot.best : 'empty'}, {slot.ready} {slot.ready === 1 ? 'merge' : 'merges'} ready" onclick={() => select(slot.id)}>
         {#if slot.ready}<i class="dot"></i>{/if}
         <img src={gearArt(slot.id)} alt="" class:empty={!slot.best} />
         <span>{slot.name} <b style:color={hue(slot.best)}>{slot.best ? 'T' + slot.best : '—'}</b></span>
@@ -64,19 +77,25 @@
   </div>
   <div class="stash">
     <div class="cap">
-      <h3><i class="north-star"></i> Tier stash</h3>
-      <button type="button" class="forge" onclick={() => go('forge')}>
-        Forge Lv {item.forge}{#if item.boost} · +{item.boost}%{/if} <Icon name="chevron" size={14} />
-      </button>
+      <h3><i class="north-star"></i> {item.best ? 'Tier stash' : 'First drop'}</h3>
+      {#if forgeOpen}
+        <button type="button" class="forge" onclick={() => go('forge')}>
+          Forge Lv {item.forge}{item.boost ? ' · +' + item.boost + '%' : ''} <Icon name="chevron" size={14} />
+        </button>
+      {:else if ATLAS.on}
+        <button type="button" class="forge" aria-label="Unlock The Forge at {atlasNode('mine').name}" onclick={() => showNode('mine')}>
+          <Icon name="lock" size={13} /> The Forge <Icon name="chevron" size={14} />
+        </button>
+      {/if}
     </div>
-    {#each item.tiers.slice(0, Math.max(item.best,1)) as row (row.t)}
+    {#each item.tiers.slice(0, item.best) as row (row.t)}
       {@const { t, owned, cost, available, blocked } = row}
       <div class="row" class:available style:--color={hue(t)}>
         <button type="button" class="peek" aria-label="{item.name} T{t}, {owned} owned. View details" onclick={() => inspect(item.id, t)}>
           <b class="tier">T{t}</b>
-          <span class="qty">{owned}{#if !blocked}<small> / {cost}</small>{/if}</span>
+          <span class="qty">{fmt(owned)}{#if !blocked}<small> / {cost}</small>{/if}</span>
           {#if blocked}
-            <span class="hint">{item.lift ? 'Forge Lv ' + item.lift : 'Max tier'}</span>
+            <span class="hint">{row.needsForge ? 'Forge Lv ' + row.needsForge : 'Max tier'}</span>
           {:else}
             <span class="rail" class:solid={cost > 18} style:--steps={cost}>
               <i style:width={row.progress * 100 + '%'}></i>
@@ -88,15 +107,33 @@
         {:else}
           <button type="button" class="more" onclick={() => inspect(item.id,t)}>
             {#if blocked}
-              {#if item.lift}<Icon name="lock" size={13}/> Capped{:else}Max{/if}
+              {#if row.needsForge}<Icon name="lock" size={13}/> Capped{:else}Max{/if}
             {:else}
               {cost - owned} more <Icon name="chevron" size={13}/>
             {/if}
           </button>
         {/if}
       </div>
+    {:else}
+      {#if source}
+        <button type="button" class="source" onclick={() => source && showNode(source.id)}>
+          <Icon name="map" size={22} />
+          <span>Find {item.item} at <b>{source.name}</b></span>
+          <Icon name="chevron" size={16} />
+        </button>
+      {:else if ATLAS.on}
+        <p>Conquer {atlasNode(ATLAS.start).name} to reveal more gear drops.</p>
+      {:else}
+        <p>Dropped by {MOBS.filter(m => m.drop.slot === item.id && zoneOpen(game, m.zone)).map(m => m.name).join(', ') || 'enemies in later zones'}.</p>
+      {/if}
     {/each}
-    <p>{item.lift ? 'Merge up to T' + item.cap + ' · Forge Lv ' + item.lift + ' raises the cap' : 'All tiers unlocked'}</p>
+    {#if item.best}
+      {#if !forgeOpen && ATLAS.on}
+        <p>Conquer {atlasNode('mine').name} to unlock The Forge.</p>
+      {:else}
+        <p>{item.lift ? 'Merge up to T' + item.cap + ' · Forge Lv ' + item.lift + ' raises the cap' : 'All tiers unlocked'}</p>
+      {/if}
+    {/if}
   </div>
 </section>
 
@@ -131,6 +168,9 @@
   .cap::before { order: 1; content: ''; flex: 1; height: 1px; margin: 0 11px; background: linear-gradient(90deg, var(--rim),transparent); }
   h3 { margin: 0; font: 700 11px var(--f-ui); letter-spacing: 1.5px; gap: 8px; color: var(--gold); text-transform: uppercase; }
   .forge { order: 2; min-height: 44px; font-size: 12px; color: #d3ddf2; font-weight: 600; gap: 5px; }
+  .source { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 62px; padding: 8px 14px; border: 1px solid var(--rim); border-radius: 7px; color: var(--gold); background: linear-gradient(120deg,#202f52,#141d35); }
+  .source span { flex: 1; text-align: left; font-size: 13px; color: var(--muted); }
+  .source b { display: block; color: var(--ink); font-size: 15px; }
   .row { border-top: 1px solid var(--edge); min-height: 49px; gap: 13px; }
   .peek { flex: 1; min-height: 47px; gap: 10px; text-align: left; }
   .tier { color: var(--color); text-align: center; font-size: 13px; background: color-mix(in srgb,var(--color) 12%,transparent); border: 1px solid color-mix(in srgb,var(--color) 38%,transparent); min-width: 33px; border-radius: 5px; padding: 4px 1px; }
@@ -141,16 +181,24 @@
   .rail i { display: block; height: 100%; background: var(--color); }
   .available .rail i { background: var(--teal); }
   .act, .more { font-size: 12px; width: 102px; gap: 5px; }
-  .act { font-weight: 800; border: 1px solid #70ebca72; color: #96fbe0; background: linear-gradient(#1b4147,#17313e); height: 37px; justify-content: center; border-radius: 6px; }
+  .act { font-weight: 800; border: 1px solid #70ebca72; color: #96fbe0; background: linear-gradient(#1b4147,#17313e); min-height: 44px; justify-content: center; border-radius: 6px; }
   .more { min-height: 45px; color: var(--muted); justify-content: flex-end; }
   p { color: var(--muted); font-size: 12px; text-align: center; margin: 6px 0 10px; }
   @container (max-width: 355px) {
-    .slot { font-size: 11px; min-height: 70px; }
+    .slot { min-height: 70px; font-size: clamp(10px,3.35cqw,11px); letter-spacing: -.3px; }
     .rack { gap: 4px; }
     .stats { gap: 5px; font-size: 12px; }
     .row, .peek { gap: 7px; }
     .act, .more { width: 88px; gap: 2px; }
     .hint { font-size: 11px; }
+  }
+  @media (max-height: 740px) {
+    .hall { height: clamp(148px,26dvh,188px); }
+    .hero { min-height: 54px; }
+    .orb { height: calc(100% - 55px); }
+    h2 { font-size: 26px; }
+    .slot { min-height: 64px; gap: 3px; }
+    .slot img { height: 33px; }
   }
   @media (prefers-reduced-motion: no-preference) {
     .orb img { animation: materialize .4s ease-out, hover 4s ease-in-out infinite .4s; }

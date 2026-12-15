@@ -16,7 +16,7 @@ npm run dev
 
 Stjerneatlas kan også prøves med [én helt](http://localhost:5173/art/stjerneatlas.html?heroes=1), [to helte](http://localhost:5173/art/stjerneatlas.html?heroes=2) eller [en layoutprøve med fire](http://localhost:5173/art/stjerneatlas.html?heroes=4). Prøverne kører med isolerede testdata og nulstilles ved genindlæsning.
 
-Gear har to spilbare forslag i [Armory](http://localhost:5173/art/stjerneatlas.html?gear=armory) og [Paths](http://localhost:5173/art/stjerneatlas.html?gear=paths). Knapperne øverst skifter visning på samme lager. Den runde pil nulstiller prøven. Begge visninger er isoleret fra spillerens gem.
+Gear bruger Armory. Afprøv [et tomt slot](http://localhost:5173/art/stjerneatlas.html?gear=early), [seks merges og The Forge](http://localhost:5173/art/stjerneatlas.html?gear=armory) eller [en kæde helt til T10](http://localhost:5173/art/stjerneatlas.html?gear=late). Alle tre åbner spillets Gear-skærm med isolerede testdata. Genindlæs siden for at starte prøven forfra.
 
 | Kommando | Hvad den gør |
 |---|---|

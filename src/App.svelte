@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, type Component } from 'svelte';
+  import { onMount } from 'svelte';
   import { ATLAS, abilitiesOf, type ZdId, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, packPrice, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, mergesReady, openSlots, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, gemFloor, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
@@ -52,8 +52,6 @@
   import { TITLES, type Screen } from './ui/screens';
   import { toast, toasts } from './ui/toasts.svelte';
 
-  // En isoleret visuel prøve kan udskifte Gear, mens resten af spillet kører som normalt.
-  let { Gear = GearScreen }: { Gear?: Component } = $props();
   let view: HTMLElement | undefined = $state();
 
   // Beslutninger, der venter. Vises som mærker i menuen og en prik på menuknappen.
@@ -444,7 +442,7 @@
     {:else if ui.screen === 'atlas'}
       <AtlasScreen />
     {:else if ui.screen === 'gear'}
-      <Gear />
+      <GearScreen />
     {:else if ui.screen === 'options'}
       <OptionsScreen />
     {:else if ui.screen === 'stats'}
@@ -461,7 +459,7 @@
 
   <UnlockCard />
 
-  <div class="toast-box" aria-live="polite" style:bottom={unlocks.cardH ? `calc(${unlocks.cardH + 92}px + var(--safe-b))` : undefined}>
+  <div class="toast-box" class:overGear={ui.screen === 'gear' && !unlocks.cardH} aria-live="polite" style:bottom={unlocks.cardH ? `calc(${unlocks.cardH + 92}px + var(--safe-b))` : undefined}>
     {#each toasts as t (t.id)}
       <div class="toast">{@html t.html}</div>
     {/each}
@@ -560,6 +558,7 @@
   @keyframes up { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
   .toast-box { position: absolute; left: 0; right: 0; bottom: calc(76px + var(--safe-b)); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 var(--gutter-r) 0 var(--gutter-l); pointer-events: none; }
   .toast-box.low { bottom: calc(16px + var(--safe-b)); }
+  .toast-box.overGear { top: calc(70px + var(--safe-t)); bottom: auto; }
   .toast { background: var(--sheet); color: var(--ink); border: 1px solid var(--rim); box-shadow: 0 5px 16px #03081699; border-radius: 7px; padding: 9px 12px; font-size: 13px; max-width: 100%; animation: up .2s ease-out; }
   .toast :global(b) { color: var(--gold); }
   @media (prefers-reduced-motion: reduce) { .toast { animation: none; } }
