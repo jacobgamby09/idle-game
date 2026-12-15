@@ -18,14 +18,14 @@ Læs [PROGRESS.md](PROGRESS.md) for nuværende status og [README.md](README.md) 
 ## Stjerneatlas
 
 - `src/ui/theme.css` er udgangspunktet. Mørk marineblå baggrund, varme guldmarkeringer, mint til fremgang og blå til XP. Brug Crimson Pro til overskrifter, DM Sans til handlinger og almindelige tal. Skrifter og illustrationer pakkes med spillet.
-- Overview viser én stor scene eller to samtidige scener. Ved flere helte vises en scene med faste holdrækker, hvor et tryk skifter fokus. Bevar adgang til detaljer og kø. `battle/lane.ts` tegner kampene. `battle/stats.svelte.ts` måler hver helts seneste minut i spiltid.
+- Overview viser én stor scene eller to samtidige scener. Ved flere helte vises en scene med faste holdrækker, hvor et tryk skifter fokus. Giv adgang til de samme oplysninger uanset antallet af helte. Brug scroll og udfoldning efter behov. Undlad produktionstal pr. tidsenhed. `battle/lane.ts` tegner kampene, og `battle/AbilityStrip.svelte` viser det aktive sæt med ringe, status og genvej til det valgte slot.
 - Atlas viser den valgte node, ellers målet fra Overview. Den gyldne vej er vejledning. Kun spillerens egne handlinger må flytte helte og ændre køer. Mål og layout er lokale visningsvalg uden for save-formatet.
-- Menu adskiller illustrerede Modes fra Upgrades. Vis handlinger og konkrete krav ved låste funktioner. Bevar sikre skærmkanter på iPhone, touch, fokusmarkering og reduceret bevægelse.
+- Menu adskiller illustrerede aktiviteter fra Upgrades. Nye aktiviteter i `src/ui/modes.ts` får automatisk plads under All activities, når der er over tre. Spilleren vælger selv tre favoritter. Vis handlinger og konkrete krav ved låste funktioner. Bevar sikre skærmkanter på iPhone, touch, fokusmarkering og reduceret bevægelse.
 
 ## Arbejdsform og kontrol
 
 - Når Jacob vil drøfte noget, så drøft det først. Ved visuelle beslutninger er en spilbar prøve nyttig. Hold balance og save-format adskilt fra visuelle ændringer.
 - Start med `git status`. Respektér andre lokale ændringer. Push til `main` udgiver på GitHub Pages. Skeln mellem lokalt arbejde og det, der er udgivet.
 - Kør `npm run check`, `npm test` og `npm run build`. Buildet skal kunne åbnes som én selvstændig `dist/index.html`. Tjek den relevante navigation og små skærme manuelt.
-- Med `npm run dev` kan `/art/stjerneatlas.html?heroes=1`, `?heroes=2` og `?heroes=4` bruges til visuel kontrol. De starter med særskilte testdata og deaktiveret lager. Fire helte er kun en layoutprøve. Undgå at bruge spillerens eget gem som testdata.
+- Med `npm run dev` kan `/art/stjerneatlas.html?heroes=1`, `?heroes=2` og `?heroes=4` bruges til visuel kontrol af ét, to og tre ability-slots. `?heroes=4&modes=6` åbner Menu med seks kort og Edit favorites. Prøverne bruger særskilte testdata og deaktiveret lager. Fire helte og seks aktiviteter er layoutprøver. Undgå at bruge spillerens eget gem som testdata.
 - Opdater status og den korte log i `PROGRESS.md` med det nyeste øverst, når noget bygges. Hold historiske noter adskilt fra nye beslutninger.

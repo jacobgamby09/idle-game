@@ -5,16 +5,16 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet lokalt** · 14. dec. 2026 · Stjerneatlas, fase 1 og 2. Den nye visuelle stil, Overview med helte og mål, Atlas med ruter og Menu med status er klar til playtest.
+- **Senest tilføjet lokalt** · 15. dec. 2026 · Stjerneatlas med abilities og fælles heltedetaljer på Overview. Menu har en spilbar prøve med seks aktiviteter og tre valgfrie favoritter.
 - **Online:** version 97 på **https://jacobgamby09.github.io/idle-game/** (GitHub Pages, bygget og lagt op af sig selv ved hvert push til `main`). [Artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) findes stadig.
 - **Git** · Stjerneatlas ligger på `codex/stjerneatlas`. Seneste udgivelse på `main` er version 97, "Merge all og ingen dobbelttryk-zoom".
-- **På vej** · Prøv solo og to samtidige helte på telefonen. Tjek især overblikket, læsbarheden på Atlas og højden som web-app på iPhone. Gear, Cards og de øvrige underskærme kan derefter få deres egne layouts. De åbne balancespørgsmål fra version 92 om Slime Glade, gear, gauntlets, fart og crit står stadig åbne.
-- **Tests** · 489 består, heraf syv nye om valgte mål, placering, ruter og produktion. Typetjek og build er grønne.
+- **På vej** · Afprøv abilities og valg af favoritter på telefonen. Gear, Cards og de øvrige underskærme kan derefter få deres egne layouts. De åbne balancespørgsmål fra version 92 om Slime Glade, gear, gauntlets, fart og crit står stadig åbne.
+- **Tests** · 495 består. Seneste kontrol dækker blandt andet status for abilities, gearfund og favoritter. Typetjek og begge builds er grønne.
 - **Gemmet:** version 20. Et gem fra version 19 beholder level, XP og alt, der er erobret: points tømmes, og de små noders trin falder væk.
 
 ## Det kan spilles i dag
 
-- **Overview** · Spillet starter på Slime Glade. Hver helt har en levende scene med en blå XP-linje eller aktivitetens fremdrift. Et tryk viser detaljer. To helte får hver sin scene eller en fælles holdliste. Tracked Goal viser næste ringboss eller det mål, spilleren selv vælger på Atlas.
+- **Overview** · Spillet starter på Slime Glade. Hver helt har en levende scene med en blå XP-linje eller aktivitetens fremdrift. Tryk på scenen for detaljer og på en ability for effekt, level og Manage. To helte får hver sin scene eller en fælles holdliste. Tracked Goal viser næste ringboss eller det mål, spilleren selv vælger på Atlas.
 - **Atlas (World 1):** ét kort på 71 noder (42 små, 14 Notables og 15 Landmarks) i fire bånd med Fog of War. Ét kill erobrer en lille node, og et clear af gauntleten en Notable, som et talent på trin 1, og Gold løfter det til 4/4. Små noder giver XP, Gold og gear, og Notables giver Keys og Booster Packs. Landmarks åbner Cards, Mossy Burrow, The Deep Mine, Hero 2, Dungeons, slots og det næste bånd, og bosserne er portene mellem båndene. Hver helt kan have tre noder i kø og går selv videre. Slime Glade er erobret med det første kill, Meadow Brute falder efter ca. 43 min og The Warden efter ca. 19 timer i simulatoren.
 - **Dungeons:** Mossy Burrow (gratis, med pause) åbner Abilities. Sunken Crypt, Hollow Grove og Wyrm's Vault koster Keys, som dropper på Notables. Relics og Keystones har et roll, og kun det bedste gemmes. Hver Dungeon har en Drop Table med interval, drop-chance og "Owned: +5%".
 - **Mining og The Forge:** åbner med Landmark-noden The Deep Mine. En helt hakker på årer med kontoens Mining-tal, Ore køber opgraderinger og Forge Levels, og tre Mine Bosser står bag barrikader. En helt i minen kan sendes direkte til en node, et Landmark eller en Dungeon.
@@ -26,6 +26,10 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 - **Lagt på hylden:** The Spire, Bounties, Gold-shoppen og skærmen Zones. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
 
 ## Log
+
+### 15. dec. 2026
+- **Overview og Abilities** · Fjernet de rullende produktionstal. Kamp, kø, XP, seneste gearfund og aktivitetens detaljer er tilgængelige i alle layouts. Ringe viser slag, nedkøling og aktive effekter. Manage åbner heltens aktuelle opsætning med det valgte slot. Abilities har fået samme ikoner og tydeligere markering af opsætningen.
+- **Menu** · Atlas, Dungeons og Mining står som før. Ved flere aktiviteter kan man folde listen ud og bytte favoritter. Prøven med seks kort bruger Forge, Cards og Mastery som eksempler. Kun prøven flytter de tre fra Upgrades. Valgene gemmes lokalt i det almindelige spil og kun i hukommelsen under prøven. Atlas, balance og save-format er uændrede.
 
 ### 14. dec. 2026
 - **Stjerneatlas, fase 1 og 2, lokal prøve** · Fælles tema, indlejrede skrifter, nye scener i Meadow, topbar, navigation, knapper og ark. Overview viser produktion pr. helt og et fælles mål. Atlas viser stjernehimmel, gylden rute, helte ved deres aktivitet og næste trin. Menu har illustrerede Modes og status under Upgrades. Test speed er flyttet til Options. [AGENTS.md](AGENTS.md) beskriver arbejdet og de isolerede prøver med en, to og fire helte. De to ekstra figurer indgår kun i layoutprøven. Spilregler og gem er uændrede.

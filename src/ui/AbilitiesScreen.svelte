@@ -4,11 +4,13 @@
   // En ability virker kun, mens den sidder i et slot. De kan skiftes frit, bare ikke midt i et bossforsøg eller i dungeonen.
   // Helten har to opsæt (26. nov. 2026): ét til zoner og bosser og ét til The Spire og Dungeons, valgt i vælgeren over dens slots (ui.abilitySet).
   // Dungeon-opsættet følger det til zonerne, til spilleren ændrer det for sig (28. nov. 2026): fanen viser "Follows zones" eller "Own setup".
+  import { untrack } from 'svelte';
   import { ATLAS, ATLAS_NODES, RUNS, BOSSES,
     ABILITIES, ABILITY, LOOP2, abilityGate, zdRing, abilityList, abilityMaxLevel, abilityCost, abilityEquipped, abilityLevel, abilitySlots, canUpgradeAbility, equipAbility, fmt, linkSets, setsLinked, slotWaiting, slotsOf, upgradeAbility,
     type AbilityDef, type AbilityId,
   } from '../core/index';
   import { game, save, ui } from './game.svelte';
+  import AbilityGem from './AbilityGem.svelte';
   import HeroSwitch from './HeroSwitch.svelte';
   import Icon from './Icon.svelte';
   import { ABILITY_DESC, ABILITY_ICON, abilityShort, abilitySource, abilityText } from './labels';
@@ -25,7 +27,12 @@
   const slots = $derived(slotsOf(hero, set));
   const firstEmpty = $derived(slots.slice(0, open).findIndex(x => !x));
   const slot = $derived(picked !== null && picked < open ? picked : firstEmpty >= 0 ? firstEmpty : 0);
-  $effect(() => { void ui.hero; void ui.abilitySet; picked = null; });
+  $effect(() => {
+    void ui.hero;
+    void ui.abilitySet;
+    picked = untrack(() => ui.abilitySlot);
+    ui.abilitySlot = null;
+  });
 
   const nameOf = (id: AbilityId) => ABILITIES.find(a => a.id === id)!.name;
 
@@ -51,7 +58,7 @@
 </script>
 
 <div class="view-in">
-  <div class="shead"><h1>Abilities</h1><span class="sub">Upgrades</span></div>
+  <div class="shead"><h1>Abilities</h1><span class="bal"><Icon name="scroll" size={20} />{fmt(game.abilities.scrolls)} Scrolls</span></div>
   <HeroSwitch mark={h => slotWaiting(game, h)} />
 
   <section class="card slots" aria-label="{hero.name}'s ability slots">
@@ -74,7 +81,7 @@
             aria-label="Slot {i + 1}: {id ? nameOf(id) : 'empty'}" onclick={() => (picked = i)}>
             <span class="num">{i + 1}</span>
             {#if id}
-              <Icon name={ABILITY_ICON[id]} size={24} />
+              <AbilityGem {id} />
               <span class="nm">{nameOf(id)}</span>
             {:else}
               <span class="plus" aria-hidden="true">+</span>
@@ -94,7 +101,7 @@
     </div>
   </section>
 
-  <div class="sec"><h2>Abilities</h2><span class="bal"><Icon name="scroll" size={14} />{fmt(game.abilities.scrolls)}</span></div>
+  <div class="sec"><h2>Ability library</h2></div>
   {#each abilityList() as a (a.id)}
     {@const lv = abilityLevel(game, a.id)}
     {@const cost = abilityCost(game, a.id)}
@@ -102,8 +109,8 @@
     {#if lv > 0}
       {@const on = abilityEquipped(game, hero, a.id, set)}
       {@const maxed = lv >= abilityMaxLevel()}
-      <section class="card ab" class:on class:can>
-        <span class="ic"><Icon name={ABILITY_ICON[a.id]} size={24} /></span>
+      <section class="card ab">
+        <AbilityGem id={a.id} />
         <div class="body">
           <div class="top"><b>{a.name}</b><span class="lv">Lv {lv}/{abilityMaxLevel()}</span></div>
           <span class="desc">{ABILITY_DESC[a.id]}</span>
@@ -129,8 +136,8 @@
         </div>
       </section>
     {:else if Number.isFinite(cost)}
-      <section class="card ab new" class:can>
-        <span class="ic"><Icon name={ABILITY_ICON[a.id]} size={24} /></span>
+      <section class="card ab">
+        <AbilityGem id={a.id} />
         <div class="body">
           <div class="top"><b>{a.name}</b></div>
           <span class="desc">{ABILITY_DESC[a.id]}</span>
@@ -158,56 +165,60 @@
 
 <style>
   .link { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 28px; }
-  .link span { font: 700 10px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--hero); }
+  .link span { font: 700 10px var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--hero); }
   .link span.own { color: var(--scroll); }
-  .slots { padding: 10px 12px 12px; border: 1px solid var(--rule); display: flex; flex-direction: column; gap: 10px; }
+  .slots {
+    padding: 12px; display: flex; flex-direction: column; gap: 10px;
+    background: linear-gradient(120deg,#1d2c50,#151d37 55%,#29213a);
+    border-color: var(--rim); border-radius: 8px;
+  }
   .shd { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-  .shd b { font: 700 14px var(--f-mono); }
-  .shd span { font: 600 10px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-  .row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .slot { position: relative; min-height: 74px; padding: 10px 4px 8px; border-radius: 12px; border: 1.5px solid var(--rule); background: var(--bg); color: var(--ink);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; cursor: pointer; min-width: 0; }
-  .slot.sel { border-color: var(--scroll); box-shadow: 0 0 0 2px var(--scroll-soft); }
-  .slot.empty { border-style: dashed; color: var(--muted); }
-  .slot.locked { border-style: dashed; color: var(--muted); cursor: default; background: transparent; }
-  .slot :global(svg) { color: var(--scroll); }
-  .slot.locked :global(svg) { color: var(--muted); }
-  .num { position: absolute; top: 5px; left: 8px; font: 700 9px var(--f-mono); color: var(--muted); }
-  .plus { font: 600 22px/24px var(--f-mono); }
-  .nm { font: 600 10px var(--f-mono); text-align: center; overflow-wrap: anywhere; line-height: 1.2; }
-
-  .sec { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
-  .sec h2 { margin: 0; }
-  .bal { display: inline-flex; align-items: center; gap: 5px; font: 700 12px var(--f-mono); color: var(--scroll); font-variant-numeric: tabular-nums; }
-
-  .ab { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--rule); }
-  .ab.on { border-color: var(--hero); }
-  .ab.can { border: 1.5px solid var(--scroll); }
-  .ic { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; background: var(--bg); border: 1px solid var(--rule); color: var(--muted); }
-  .on .ic { color: var(--hero); border-color: var(--hero); }
-  .body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .top { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-  .top b { font: 700 13px var(--f-mono); white-space: nowrap; }
-  .lv { font: 600 10px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+  .shd b { font: 600 23px/1 var(--f-title); color: #fff2d6; }
+  .shd span { font: 700 11px var(--f-ui); color: var(--muted); }
+  .row { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; }
+  .slot { position: relative; min-height: 87px; padding: 11px 2px 9px; border-radius: 6px; border: 1px solid transparent; background: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; cursor: pointer; min-width: 0; }
+  .slot.sel { border-color: var(--gold); background: linear-gradient(#d7b16908,#f4c77821); }
+  .slot.empty, .slot.locked { border-style: dashed; color: var(--muted); }
+  .slot.locked { border-color: var(--edge); cursor: default; }
+  .num { position: absolute; top: 4px; left: 6px; font-size: 10px; color: var(--muted); }
+  .sel .num { color: var(--gold); }
+  .plus { font: 600 24px/42px var(--f-ui); }
+  .nm { font: 700 12px/1.2 var(--f-ui); text-align: center; }
+  .sec { display: flex; gap: 12px; align-items: center; margin: 6px 0 0; }
+  .sec::after { content: ''; height: 1px; flex: 1; background: linear-gradient(90deg, var(--rim), transparent); }
+  .sec h2 { margin: 0; color: var(--gold); font: 700 11px/1.2 var(--f-ui); letter-spacing: 1.65px; text-transform: uppercase; }
+  .bal { display: inline-flex; align-items: center; gap: 5px; font: 700 13px var(--f-ui); color: var(--gold); font-variant-numeric: tabular-nums; }
+  .ab { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 2px 0 13px; border: 0; border-bottom: 1px solid var(--edge); border-radius: 0; background: transparent; }
+  .body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+  .top { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .top b { font: 700 14px var(--f-ui); }
+  .lv { font: 600 11px var(--f-ui); color: var(--muted); font-variant-numeric: tabular-nums; }
   .desc { font-size: 12px; color: var(--muted); }
-  .val { font: 600 12px var(--f-mono); font-variant-numeric: tabular-nums; }
+  .val { font: 600 12px var(--f-ui); font-variant-numeric: tabular-nums; }
+  .acts button { min-height: 36px; }
+  @media (max-width: 365px) {
+    .row { --gem-size: 34px; }
+    .nm { font-size: 11px; }
+    .ab { --gem-size: 35px; gap: 7px; }
+  }
   .nx { white-space: nowrap; }
   .arrow { color: var(--muted); margin: 0 4px 0 0; }
   .val em { font-style: normal; color: var(--hero); }
   .acts { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
-  .eq { min-width: 78px; font: 700 11px var(--f-mono); border-color: var(--rule); color: var(--ink); background: none; }
+  .eq { min-width: 78px; font: 700 11px var(--f-ui); border-color: var(--rule); color: var(--ink); background: none; }
   .eq.is { border-color: var(--hero); color: var(--hero); }
   .eq:disabled { opacity: .5; }
-  .buy { display: inline-flex; align-items: center; gap: 5px; min-width: 78px; justify-content: center; font: 700 12px var(--f-mono); font-variant-numeric: tabular-nums; }
-  .buy.primary { background: var(--scroll); border-color: var(--scroll); color: var(--bg); }
+  .buy { display: inline-flex; align-items: center; gap: 5px; min-width: 78px; justify-content: center; font: 700 12px var(--f-ui); font-variant-numeric: tabular-nums; }
+  .buy.primary { background: var(--action); border-color: var(--gold); color: var(--on-accent); }
   .buy:not(.primary) { border-color: var(--rule); color: var(--muted); opacity: 1; }
-  .max { font: 700 10px var(--f-mono); letter-spacing: .1em; color: var(--hero); border: 1.5px solid currentColor; border-radius: 6px; padding: 3px 8px; text-align: center; }
-  .lockrow { border: 1.5px dashed var(--rule); border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+  .max { font: 700 10px var(--f-ui); letter-spacing: .1em; color: var(--hero); border: 1.5px solid currentColor; border-radius: 6px; padding: 3px 8px; text-align: center; }
+  .lockrow { border-bottom: 1px solid var(--edge); padding: 4px 0 12px; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
   .lockrow .lk, .lockrow .lic { flex: none; display: inline-grid; }
   .lockrow .lic { opacity: .6; }
   .lt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-  .lt b { font: 700 12px var(--f-mono); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lt b { font: 700 12px var(--f-ui); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* Dungeonens navn skal kunne læses helt ved 360 px ("Opens with Wyrm's Vault"), så linjen er UI-skrift og må brydes. */
   .lt small { font: 600 12px/1.25 var(--f-ui); color: var(--muted); }
-  .ring { flex: none; font: 700 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--key); border: 1px solid color-mix(in srgb, var(--key) 55%, transparent); border-radius: 5px; padding: 2px 6px; white-space: nowrap; }
+  .ring { flex: none; font: 700 10px var(--f-ui); letter-spacing: .1em; text-transform: uppercase; color: var(--key); border: 1px solid color-mix(in srgb, var(--key) 55%, transparent); border-radius: 5px; padding: 2px 6px; white-space: nowrap; }
 </style>

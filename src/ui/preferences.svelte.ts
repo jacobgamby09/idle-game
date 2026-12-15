@@ -12,7 +12,15 @@ function write(key: string, value: string | null) {
   } catch { /* Privat vindue uden lager. Valget gælder stadig i denne session. */ }
 }
 
-export const preferences = $state({ goal: read('goal'), compactPair: read('pair') === 'compact' });
+export const preferences = $state({
+  goal: read('goal'),
+  compactPair: read('pair') === 'compact',
+  favorites: read('favorites')?.split(',') ?? [],
+});
+export function setFavorites(ids: string[]) {
+  preferences.favorites = ids;
+  write('favorites', ids.join(','));
+}
 export function pinGoal(id: string | null) {
   preferences.goal = id;
   write('goal', id);

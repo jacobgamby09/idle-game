@@ -20,7 +20,7 @@
   import Battle from './ui/battle/Battle.svelte';
   import { laneEvent, resetFx, stepFx } from './ui/battle/lane';
   import { signals } from './ui/battle/signals.svelte';
-  import { resetStats, statsEvent, stepRates } from './ui/battle/stats.svelte';
+  import { resetStats, statsEvent } from './ui/battle/stats.svelte';
   import GearScreen from './ui/GearScreen.svelte';
   import HeroScreen from './ui/HeroScreen.svelte';
   import Icon from './ui/Icon.svelte';
@@ -349,11 +349,10 @@
       onEvent(laneEvent),
       onEvent(statsEvent),
       onEvent(toastEvent),
-      // Efter offline-tid eller en nulstilling starter tællere og effekter forfra, og Gold springer til sit nye tal.
+      // Efter offline-tid eller en nulstilling starter fund og effekter forfra, og Gold springer til sit nye tal.
       onJump(() => { resetFx(); resetStats(); shownGold = game.gold.toNumber(); shieldOpen = slotOpen(game, 'shield'); }),
       onFrame((dt, real) => {
         stepFx(game, real, dt);
-        stepRates(real);
         // Gold fra en kiste, der er ved at åbne, tæller først med, når låget springer (ui.hold).
         const target = game.gold.toNumber() - ui.hold.gold, d = target - shownGold;
         shownGold = Math.abs(d) < .5 ? target : shownGold + d * Math.min(1, real * 9);

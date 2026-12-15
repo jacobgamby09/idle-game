@@ -3,13 +3,13 @@
     ATLAS, RELICS, SLOTS, abilitySlots, cardsOwned, cardsReady, forgeLevel,
     masteryTotals, nextUnlock, packsStored,
   } from '../core/index';
-  import { game } from './game.svelte';
+  import { game, ui } from './game.svelte';
   import Icon, { type IconName } from './Icon.svelte';
   import { TITLES, type Screen } from './screens';
-  import { hdBgUrl, hdHeroUrl, hdIconUrl } from './art/hd';
+  import { hdHeroUrl, hdIconUrl } from './art/hd';
+  import { modes, orderModes, type Mode } from './modes';
+  import { preferences, setFavorites } from './preferences.svelte';
   import { CARD_ART } from './art/cards';
-  import atlasArt from './art/assets/backgrounds/mode-atlas.webp';
-  import portalArt from './art/assets/backgrounds/mode-portal.webp';
 
   let { onopen, badges = {}, locked = {}, hidden = [] }: {
     onopen: (screen: Screen) => void;
@@ -21,12 +21,29 @@
     hidden?: Screen[];
   } = $props();
 
-  const modes: { id: Screen; art: string }[] = [
-    { id: 'zones', art: hdBgUrl('meadow')! },
-    { id: 'atlas', art: atlasArt },
-    { id: 'dungeons', art: portalArt },
-    { id: 'mining', art: hdBgUrl('mine')! },
-  ];
+  const available = $derived(modes.filter(m => !hidden.includes(m.id)));
+  const ordered = $derived(orderModes(available, preferences.favorites));
+  const pending = $derived(ordered.slice(3).filter(m => !locked[m.id] && badges[m.id]).length);
+  let draft = $state<Mode[] | null>(null);
+  let chosen = $state<number | null>(null);
+  const visible = $derived(draft ?? (ui.allActivities ? ordered : ordered.slice(0, 3)));
+
+  function choose(i: number) {
+    if (!draft) return;
+    if (chosen === null || (i >= 3 && chosen >= 3)) {
+      chosen = chosen === i ? null : i;
+      return;
+    }
+    [draft[chosen], draft[i]] = [draft[i]!, draft[chosen]!];
+    chosen = null;
+  }
+  function finish(save: boolean) {
+    if (draft && save) setFavorites(draft.slice(0, 3).map(m => m.id));
+    draft = null;
+    chosen = null;
+    if (save) ui.allActivities = false;
+  }
+
   const upgrades: { id: Screen; icon: IconName; art?: string }[] = [
     { id: 'hero', icon: 'hero', art: hdHeroUrl(0) },
     { id: 'gear', icon: 'sword' },
@@ -98,15 +115,28 @@
     </button>
   {/if}
 
-  <section class="modes" aria-label="Modes">
-    {#each modes.filter(m => !hidden.includes(m.id)) as { id, art } (id)}
-      <button type="button" class="mode" disabled={!!locked[id]} onclick={() => onopen(id)}
-        aria-label={locked[id] ? `${TITLES[id]}. Unlock at ${locked[id]}.` : undefined}>
+  {#if draft}
+    <div class="editbar">
+      <button type="button" onclick={() => finish(false)}>Cancel</button>
+      <b>Edit favorites</b>
+      <button type="button" class="save" onclick={() => finish(true)}>Done</button>
+    </div>
+    <p role="status">{chosen === null ? 'Tap two cards to swap. The top three stay visible.' : chosen >= 3 ? 'Choose a favorite to replace.' : 'Choose a card to swap with ' + TITLES[draft[chosen]!.id] + '.'}</p>
+  {/if}
+  <section class="modes" class:editing={!!draft} aria-label="Activities">
+    {#each visible as { id, art, icon }, i (id)}
+      <button type="button" class="mode" class:selected={chosen === i} class:favorite={!!draft && i < 3}
+        disabled={!draft && !!locked[id]} onclick={() => draft ? choose(i) : onopen(id)}
+        aria-pressed={draft ? chosen === i : undefined}
+        aria-label={draft ? (i < 3 ? `Favorite ${i + 1}, ` : '') + TITLES[id]
+          : locked[id] ? `${TITLES[id]}. Unlock at ${locked[id]}.` : undefined}>
         <img class="scene" class:atlas={id === 'atlas'} src={art} alt="" />
-        {#if id === 'mining'}<span class="pick"><Icon name="pick" size={47} /></span>{/if}
-        {#if locked[id]}
+        {#if icon}<span class="symbol"><Icon name={icon} size={47} /></span>{/if}
+        {#if draft && i < 3}
+          <span class="rank">{i + 1}</span>
+        {:else if locked[id]}
           <span class="lock"><Icon name="lock" size={14} /></span>
-        {:else if badges[id]}
+        {:else if !draft && badges[id]}
           <span class="badge">{badges[id]}</span>
         {/if}
         <span class="mode-label">
@@ -116,9 +146,19 @@
       </button>
     {/each}
   </section>
+  {#if ordered.length > 3 && !draft}
+    <div class="manage">
+      <button type="button" aria-expanded={ui.allActivities} onclick={() => ui.allActivities = !ui.allActivities}>
+        {ui.allActivities ? 'Favorites only' : 'All activities (' + ordered.length + ')'}
+        {#if !ui.allActivities && pending}<span class="dot" role="img" aria-label="{pending} more with updates"></span>{/if}
+        <Icon name="chevron" size={15} />
+      </button>
+      <button type="button" onclick={() => draft = ordered.slice()}>Edit favorites</button>
+    </div>
+  {/if}
 
   <h2>Upgrades</h2>
-  {#each upgrades.filter(t => !hidden.includes(t.id)) as { id, icon, art } (id)}
+  {#each upgrades.filter(t => !hidden.includes(t.id) && !available.some(m => m.id === t.id)) as { id, icon, art } (id)}
     <button type="button" class="upgrade" disabled={!!locked[id]} onclick={() => onopen(id)}
       aria-label={locked[id] ? `${TITLES[id]}. Unlock at ${locked[id]}.` : undefined}>
       <span class="art">
@@ -172,7 +212,22 @@
   .spire span { flex: 1; }
   .spire small { display: block; color: var(--muted); }
   .spire strong { color: var(--teal); }
-  .modes { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 8px; }
+  .modes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
+  .modes:has(> :nth-child(2):last-child) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .manage, .editbar { display: flex; justify-content: space-between; align-items: center; }
+  .manage { border-bottom: 1px solid var(--edge); }
+  .manage button, .editbar button { gap: 6px; min-height: 44px; font-size: 13px; font-weight: 700; color: var(--muted); }
+  .manage button:first-child, .editbar .save { color: var(--gold); }
+  .manage :global(svg) { transform: rotate(90deg); }
+  .manage [aria-expanded=true] :global(svg) { transform: rotate(-90deg); }
+  .dot { width: 7px; height: 7px; background: var(--teal); border-radius: 50%; }
+  .editing .mode:not(.favorite)::before { box-shadow: inset 0 0 0 1px var(--edge); }
+  .editing .favorite::before { box-shadow: inset 0 0 0 2px var(--gold); }
+  .editing .mode.selected::before { box-shadow: inset 0 0 0 3px var(--teal), inset 0 0 24px #57ffce66; }
+  .rank { position: absolute; top: 8px; left: 8px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--gold); color: var(--on-accent); font-weight: 800; }
+  .selected .rank { background: var(--teal); }
+  .editbar { border-top: 1px solid var(--edge); }
+  p { color: var(--muted); margin: 0 0 12px; font-size: 13px; text-align: center; text-wrap: balance; }
   .mode {
     height: 122px;
     border-radius: 6px;
@@ -188,7 +243,7 @@
   .mode:disabled::after { background: linear-gradient(transparent 23%, #0e122635 46%, #090f23fa 76%); }
   .scene { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 25% center; z-index: -3; }
   .scene.atlas { object-position: center; }
-  .pick { position: absolute; top: 26px; z-index: -2; filter: drop-shadow(0 2px 2px #0b0b21) drop-shadow(0 0 9px #ffa95788); }
+  .symbol { position: absolute; top: 26px; z-index: -2; filter: drop-shadow(0 2px 2px #0b0b21) drop-shadow(0 0 9px #ffa95788); }
   .mode-label { padding: 0 2px 11px; color: #fff4db; font: 600 20px/1 var(--f-title); text-shadow: 0 1px 4px #000; }
   .mode:disabled .mode-label { padding-bottom: 7px; }
   .mode small { display: block; margin-top: 3px; color: #d3ddf3; font: 500 11px/1.15 var(--f-ui); text-wrap: balance; }
@@ -199,7 +254,7 @@
   h2 { min-height: 38px; gap: 9px; }
   h2::before { content: ''; width: 10px; height: 10px; background: currentColor; clip-path: polygon(50% 0,61% 36%,100% 50%,61% 62%,50% 100%,38% 62%,0 50%,38% 36%); }
   h2::after { content: ''; height: 1px; flex: 1; background: linear-gradient(90deg, #c7a56870, transparent); }
-  .upgrade { gap: 11px; min-height: 45px; padding: 4px 1px; flex: 1; border-bottom: 1px solid var(--edge); justify-content: flex-start; }
+  .upgrade { gap: 11px; min-height: 45px; max-height: 72px; padding: 4px 1px; flex: 1; border-bottom: 1px solid var(--edge); justify-content: flex-start; }
   .art { display: grid; place-items: center; flex: none; filter: drop-shadow(0 2px 2px #06081b); }
   .art :global(img) { object-fit: contain; image-rendering: auto; }
   .upgrade:disabled { color: var(--muted); }

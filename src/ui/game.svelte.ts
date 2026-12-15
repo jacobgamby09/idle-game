@@ -54,6 +54,8 @@ begin(game);
 export const ui = $state({
   screen: 'battle' as Screen,
   back: 'battle' as Screen,
+  /** Når flere end tre aktiviteter er tilgængelige, kan hele listen stå åben i Menu. */
+  allActivities: false,
   hero: 0,
   /** En zone, Zones skal åbne arket for næste gang (sat af unlock-kortet for en ny zone). Zones nulstiller den. */
   zone: null as string | null,
@@ -76,6 +78,8 @@ export const ui = $state({
   depth: 1,
   /** Hvilket af heltens to opsæt Abilities-skærmen viser: det til zoner og bosser eller det til dungeonen. */
   abilitySet: 'zones' as 'zones' | 'dungeon',
+  /** Ved åbning fra Overview vælges det slot, spilleren trykkede på, én gang. */
+  abilitySlot: null as number | null,
   /** Chest-skærmen: den valgte rarity (0 til 4), og den Shard, hvis ark er åbent (se chest/ShardSheet.svelte), eller null. */
   chest: { sel: 0, shard: null as ShardId | null },
   /**
@@ -316,6 +320,8 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   simulatedTo = Date.now();
   ui.screen = 'battle';
   ui.back = 'battle';
+  ui.allActivities = false;
+  ui.abilitySlot = null;
   ui.hero = 0;
   ui.zone = null;
   ui.zoneSheet = null;

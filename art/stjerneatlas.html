@@ -13,15 +13,19 @@
   <script type="module">
     import '../src/ui/loop2-on';
     import { ATLAS_NODES, Decimal, addHero, conquer, enterDelve, fromSave, newGame, openMine, sendToMine, setTarget, stockPack, toSave } from '../src/core/index';
-    import { resetGame } from '../src/ui/game.svelte';
+    import { resetGame, ui } from '../src/ui/game.svelte';
+    import { modes } from '../src/ui/modes';
+    import { hdBgUrl } from '../src/ui/art/hd';
+    import { CARD_ART } from '../src/ui/art/cards';
 
-    // ?heroes=1 viser Sunny Meadow, 2 er et åbent Ring 2, og 4 er kun en prøve af pladsen i holdlisten.
-    const count = Number(new URLSearchParams(location.search).get('heroes') ?? 2);
+    // Ét, to og tre slots på henholdsvis solo, par og hold. Fire helte er kun en layoutprøve.
+    const params = new URLSearchParams(location.search);
+    const count = Number(params.get('heroes') ?? 2);
     const s = newGame(29);
     const solo = count === 1;
     for (const n of ATLAS_NODES) {
       if (count === 4 && n.id === 'gilded') continue;
-      if (solo ? n.at <= 14 : n.band === 1 || (n.band === 2 && n.at <= 150)) conquer(s, n.id);
+      if (n.at <= (solo ? 27 : count === 4 ? 930 : 330)) conquer(s, n.id);
     }
     s.gear.weapon.best = s.gear.armor.best = solo ? 2 : 4;
     s.gold = new Decimal(solo ? 1284 : 9416);
@@ -30,8 +34,10 @@
     s.heroes[0].xp = solo ? 87 : 729;
     setTarget(s, s.heroes[0], 'sunny');
     stockPack(s, 'standard', 2);
+    s.abilities.level.power = 3;
+    s.abilities.scrolls = 47;
     if (!solo) {
-      s.abilities.scrolls = 47;
+      Object.assign(s.abilities.level, { flurry: 2, wind: 2, skin: 1, bash: 2, plunder: 1 });
       s.zd.keys = 8;
       openMine(s);
       const bryn = addHero(s, 'Bryn');
@@ -42,16 +48,36 @@
 
     // Samme genindlæsning som ved et almindeligt gem. De to ekstra figurer indgår kun i denne lokale prøve.
     const copy = fromSave(toSave(s, Date.now())).state;
+    const setup = (h, zones, dungeon = zones) => {
+      h.abilities = [...zones];
+      h.dungeonAbilities = [...dungeon];
+      h.ownDungeonSet = dungeon !== zones;
+    };
+    setup(copy.heroes[0], ['power', solo ? null : 'flurry', count === 4 ? 'wind' : null]);
+    if (!solo) setup(copy.heroes[1], ['bash', 'skin', count === 4 ? 'power' : null]);
     if (count === 4) {
       const luma = addHero(copy, 'Luma', 'thicket');
       luma.level = 19;
+      setup(luma, ['power', 'flurry', 'plunder'], ['skin', 'bash', 'wind']);
       copy.zd.wins.crypt = 1;
       luma.auto = 'crypt';
       enterDelve(copy, luma, 'crypt');
-      addHero(copy, 'Rowan', 'gilded').level = 22;
+      const rowan = addHero(copy, 'Rowan', 'gilded');
+      rowan.level = 22;
+      setup(rowan, ['flurry', 'plunder', null]);
       copy.runs.best.gilded = 8;
     }
     resetGame(copy);
+    // Afprøv flere store kort med eksisterende systemer. Kun i denne isolerede prøve.
+    if (params.get('modes') === '6') {
+      modes.push(
+        { id: 'forge', art: CARD_ART.craft },
+        { id: 'cards', art: hdBgUrl('grove'), icon: 'cards' },
+        { id: 'mastery', art: hdBgUrl('vault'), icon: 'mark' },
+      );
+      ui.screen = 'menu';
+      ui.allActivities = true;
+    }
     await import('../src/main.ts');
   </script>
 </body>
