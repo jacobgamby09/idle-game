@@ -5,11 +5,11 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet lokalt** · 15. dec. 2026 · Cards bruger nu den valgte kombination af Vault til Packs og Collection og Ledger til Deck. Gear bruger Armory.
+- **Senest tilføjet lokalt** · 15. dec. 2026 · Portal og Hunt er to isolerede designforslag til Dungeons med et fælles kampforløb. Det almindelige spil beholder sin Dungeons-skærm. Cards bruger Vault og Ledger, Gear bruger Armory.
 - **Online:** version 97 på **https://jacobgamby09.github.io/idle-game/** (GitHub Pages, bygget og lagt op af sig selv ved hvert push til `main`). [Artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) findes stadig.
 - **Git** · Stjerneatlas ligger på `codex/stjerneatlas`. Seneste udgivelse på `main` er version 97, "Merge all og ingen dobbelttryk-zoom".
 - **Åbne spørgsmål** · Balancen fra version 92 omkring Slime Glade, gear, gauntlets, fart og crit er stadig til drøftelse.
-- **Tests** · 507 består. De syv tests af Cards i Stjerneatlas dækker Starter Pack, puljer og garanti, sætbonus, kortbytte, valg af slot, genindlæsning og visning af effekter. Typetjek og begge builds er grønne.
+- **Tests** · 512 består. De fem nye tests af Dungeons dækker adgangen fra Atlas, manglende fund, reserverede Keys, pause efter første sejr og tilbagetog. Typetjek og begge builds er grønne.
 - **Gemmet:** version 20. Et gem fra version 19 beholder level, XP og alt, der er erobret: points tømmes, og de små noders trin falder væk.
 
 ## Det kan spilles i dag
@@ -28,6 +28,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 15. dec. 2026
+- **Dungeons, lokal designprøve** · Åbn `/art/stjerneatlas.html?dungeons=portal` for en boss og scene ad gangen eller `?dungeons=hunt` for alle fire indgange med Missing only. Begge starter med to helte, otte Keys og fem unikke fund. Tilføj `&start=1` for Mossy Burrow og tre låste dungeons. De to forslag deler Drop Table, Auto-Repeat, rum, manuel kamp, tilbagetog og resultat med de faktiske fund. Ingen ændring af regler, gem eller den udgivne version.
 - **Cards valgt og bygget ind lokalt** · Vault til Packs og Collection, Ledger til Deck. Spillet og prøven viser den samme skærm uden designvælger eller nulstillingsknap. Upgrades only samler de kort, der er klar. Plus på et tomt slot viser valgbare kort, også med Equipped only slået til. Åbn `/art/stjerneatlas.html?cards=packs`, `?cards=collection` eller `?cards=deck`. Tilføj `&start=1` for starten. Spilregler, balance og save-format er uændrede.
 - **Cards, lokal designprøve** · Brug `/art/stjerneatlas.html?cards=vault` til den illustrerede visning eller `?cards=ledger` til listen. Tilføj `&start=1` for Starter Pack. Ellers er der 19 kort, ni packs, tre opgraderinger og tre gemte decks. Begge forslag bruger spillets egne træk og kan vende kort enkeltvis eller med Reveal all. Kortarket viser næste level, den afgørende opgradering for en sætbonus og de aktive effekter før et bytte. Ingen ændring af regler, save-format eller den udgivne version.
 - **Armory valgt og bygget ind lokalt** · Paths, vælgeren og nulstillingspilen er fjernet. Gear husker det valgte slot under besøg i The Forge. Tomme slots viser et muligt fundsted på Atlas, og den låste Forge viser The Deep Mine. Begge genveje bevarer heltens aktivitet og kø. Korte skærme bruger en lavere scene. Merges gemmes med det samme. Spilregler og save-format er uændrede. Prøv `?gear=early`, `?gear=armory` eller `?gear=late` på `/art/stjerneatlas.html`.

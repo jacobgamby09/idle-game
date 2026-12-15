@@ -12,6 +12,12 @@
   <script>window.__wardenSketch = true</script>
   <script type="module">
     import '../src/ui/loop2-on';
+    import { mount } from 'svelte';
+    import App from '../src/App.svelte';
+    import '../src/ui/theme.css';
+    import Dungeons from '../src/ui/dungeons/DungeonsStudy.svelte';
+    import Run from '../src/ui/dungeons/RunStudy.svelte';
+    import { dungeonDemo } from './stjerneatlas/dungeons.ts';
     import { prepareCards } from './stjerneatlas/cards.ts';
     import { prepareGear } from './stjerneatlas/gear.ts';
     import { ATLAS_NODES, Decimal, addHero, advance, conquer, enterDelve, fromSave, newGame, openMine, sendToMine, setTarget, stockPack, toSave } from '../src/core/index';
@@ -71,7 +77,13 @@
     }
     const gear = params.get('gear') ?? (location.pathname.endsWith('/gear.html') ? 'armory' : null);
     const cards = params.get('cards') ?? (location.pathname.endsWith('/cards.html') ? 'packs' : null);
-    if (cards) {
+    const dungeons = params.get('dungeons') ?? (location.pathname.endsWith('/dungeons.html') ? 'portal' : null);
+    if (dungeons) {
+      const first = params.get('start') === '1';
+      resetGame(dungeonDemo(first));
+      ui.dungeon = first ? 'burrow' : 'crypt';
+      ui.screen = 'dungeons';
+    } else if (cards) {
       const starter = params.get('start') === '1';
       const demo = starter ? newGame(29) : copy;
       prepareCards(demo, starter);
@@ -100,8 +112,11 @@
       ui.screen = 'menu';
       ui.allActivities = true;
     }
-    if (gear) ui.screen = 'gear';
-    await import('../src/main.ts');
+    if (gear && !dungeons) ui.screen = 'gear';
+    mount(App, {
+      target: document.getElementById('app'),
+      props: dungeons ? { Dungeons, Run } : {},
+    });
   </script>
 </body>
 </html>
