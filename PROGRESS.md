@@ -5,18 +5,18 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet lokalt** · 15. dec. 2026 · Portal og Hunt er to isolerede designforslag til Dungeons med et fælles kampforløb. Det almindelige spil beholder sin Dungeons-skærm. Cards bruger Vault og Ledger, Gear bruger Armory.
+- **Senest tilføjet lokalt** · 15. dec. 2026 · Dungeons bruger Hunt som overblik og Portal for den valgte dungeon. Kamp og resultat følger samme stil. Cards bruger Vault og Ledger, Gear bruger Armory.
 - **Online:** version 97 på **https://jacobgamby09.github.io/idle-game/** (GitHub Pages, bygget og lagt op af sig selv ved hvert push til `main`). [Artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) findes stadig.
 - **Git** · Stjerneatlas ligger på `codex/stjerneatlas`. Seneste udgivelse på `main` er version 97, "Merge all og ingen dobbelttryk-zoom".
 - **Åbne spørgsmål** · Balancen fra version 92 omkring Slime Glade, gear, gauntlets, fart og crit er stadig til drøftelse.
-- **Tests** · 512 består. De fem nye tests af Dungeons dækker adgangen fra Atlas, manglende fund, reserverede Keys, pause efter første sejr og tilbagetog. Typetjek og begge builds er grønne.
+- **Tests** · 513 består. De seks tests af Dungeons i Stjerneatlas dækker bl.a. manglende fund, en komplet samling efter genindlæsning, reserverede Keys, pause efter første sejr og tilbagetog. Typetjek og begge builds er grønne.
 - **Gemmet:** version 20. Et gem fra version 19 beholder level, XP og alt, der er erobret: points tømmes, og de små noders trin falder væk.
 
 ## Det kan spilles i dag
 
 - **Overview** · Spillet starter på Slime Glade. Hver helt har en levende scene med en blå XP-linje eller aktivitetens fremdrift. Tryk på scenen for detaljer og på en ability for effekt, level og Manage. To helte får hver sin scene eller en fælles holdliste. Tracked Goal viser næste ringboss eller det mål, spilleren selv vælger på Atlas.
 - **Atlas (World 1):** ét kort på 71 noder (42 små, 14 Notables og 15 Landmarks) i fire bånd med Fog of War. Ét kill erobrer en lille node, og et clear af gauntleten en Notable, som et talent på trin 1, og Gold løfter det til 4/4. Små noder giver XP, Gold og gear, og Notables giver Keys og Booster Packs. Landmarks åbner Cards, Mossy Burrow, The Deep Mine, Hero 2, Dungeons, slots og det næste bånd, og bosserne er portene mellem båndene. Hver helt kan have tre noder i kø og går selv videre. Slime Glade er erobret med det første kill, Meadow Brute falder efter ca. 43 min og The Warden efter ca. 19 timer i simulatoren.
-- **Dungeons:** Mossy Burrow (gratis, med pause) åbner Abilities. Sunken Crypt, Hollow Grove og Wyrm's Vault koster Keys, som dropper på Notables. Relics og Keystones har et roll, og kun det bedste gemmes. Hver Dungeon har en Drop Table med interval, drop-chance og "Owned: +5%".
+- **Dungeons** · Hunt viser alle fire indgange. Missing only viser de manglende fund i åbne dungeons med navn og chance. Vælg et banner for at se Portal med rum, boss, Auto-Repeat og Drop Table med interval og eget bedste roll. Mossy Burrow er gratis med pause. Sunken Crypt, Hollow Grove og Wyrm's Vault bruger Keys ved sejr. Keys findes på Notables.
 - **Mining og The Forge:** åbner med Landmark-noden The Deep Mine. En helt hakker på årer med kontoens Mining-tal, Ore køber opgraderinger og Forge Levels, og tre Mine Bosser står bag barrikader. En helt i minen kan sendes direkte til en node, et Landmark eller en Dungeon.
 - **Heroes:** to helte (Hero 2 er sin egen Landmark-node), level uden loft, en fast bonus pr. level uden skill points, og Total Hero Levels som bonus til hele kontoen.
 - **Gear** · Armory viser fælles udstyr med en scene pr. slot, tier-lager, enkeltmerge og Merge all. Loftet er T5, til The Forge løfter det.
@@ -28,6 +28,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 15. dec. 2026
+- **Dungeons valgt og bygget ind lokalt** · Menu åbner Hunt. Tryk på et banner eller en genvej fra Atlas, Overview eller Relics for at åbne den valgte portal. Efter et manuelt run viser Continue samme portal. Tilbagepilen bevarer helten og Missing only og fører til det valgte banner, hvis det stadig er på listen. Låste portaler fører til det rigtige Landmark. Spillet og prøven har nu samme visninger uden designvælger. Testet ved 320 × 568 og 390 × 844. Spilregler, balance og save-format er uændrede.
 - **Dungeons, lokal designprøve** · Åbn `/art/stjerneatlas.html?dungeons=portal` for en boss og scene ad gangen eller `?dungeons=hunt` for alle fire indgange med Missing only. Begge starter med to helte, otte Keys og fem unikke fund. Tilføj `&start=1` for Mossy Burrow og tre låste dungeons. De to forslag deler Drop Table, Auto-Repeat, rum, manuel kamp, tilbagetog og resultat med de faktiske fund. Ingen ændring af regler, gem eller den udgivne version.
 - **Cards valgt og bygget ind lokalt** · Vault til Packs og Collection, Ledger til Deck. Spillet og prøven viser den samme skærm uden designvælger eller nulstillingsknap. Upgrades only samler de kort, der er klar. Plus på et tomt slot viser valgbare kort, også med Equipped only slået til. Åbn `/art/stjerneatlas.html?cards=packs`, `?cards=collection` eller `?cards=deck`. Tilføj `&start=1` for starten. Spilregler, balance og save-format er uændrede.
 - **Cards, lokal designprøve** · Brug `/art/stjerneatlas.html?cards=vault` til den illustrerede visning eller `?cards=ledger` til listen. Tilføj `&start=1` for Starter Pack. Ellers er der 19 kort, ni packs, tre opgraderinger og tre gemte decks. Begge forslag bruger spillets egne træk og kan vende kort enkeltvis eller med Reveal all. Kortarket viser næste level, den afgørende opgradering for en sætbonus og de aktive effekter før et bytte. Ingen ændring af regler, save-format eller den udgivne version.

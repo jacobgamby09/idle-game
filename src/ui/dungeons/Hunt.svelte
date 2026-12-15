@@ -1,34 +1,22 @@
 <script lang="ts">
-  import { tick } from 'svelte';
-  import { ZDUNGEONS, zdCollected, zdDef, zdOpen, zdRing, zdUniques, zdWait, zdWins, type ZdId } from '../../core/index';
+  import { ZDUNGEONS, zdCollected, zdOpen, zdRing, zdUniques, zdWait, zdWins, type ZdId } from '../../core/index';
   import { DELVE_VISUALS, hdBgUrl, hdEnemyUrl, hdIconUrl } from '../art/hd';
   import { game, ui } from '../game.svelte';
   import { clock } from '../labels';
   import Icon from '../Icon.svelte';
-  import Briefing from './Briefing.svelte';
   import { destinations, pct, trophies, worlds } from './dungeons';
 
   let { select }: { select: (id: ZdId) => void } = $props();
   const total = ZDUNGEONS.reduce((n,x) => n + zdUniques(x.id),0);
   const found = $derived(ZDUNGEONS.reduce((n,x) => n + zdCollected(game,x.id),0));
-  const d = $derived(zdDef(ui.dungeon));
-  let sheet: HTMLDialogElement;
-  let missing = $state(false);
-  let showing = $state(false);
-  async function show(id: ZdId) {
-    select(id);
-    showing = true;
-    await tick();
-    sheet.showModal();
-    sheet.scrollTop = 0;
-  }
+  const missing = $derived(ui.missingDrops);
   const art = (id: ZdId) => 'url("' + hdBgUrl(DELVE_VISUALS[id].bg) + '")';
 </script>
 
 <div class="dg-in">
   <div class="summary dg-split">
     <strong class="dg-row"><i class="north-star"></i> Unique drops <b>{found}/{total}</b></strong>
-    <button type="button" aria-pressed={missing} onclick={() => missing = !missing}>{missing ? 'Show all' : 'Missing only'}</button>
+    <button type="button" aria-pressed={missing} onclick={() => ui.missingDrops = !missing}>{missing ? 'Show all' : 'Missing only'}</button>
   </div>
   <div class="banners">
     {#each destinations(game,missing) as x (x.id)}
@@ -40,8 +28,8 @@
       {@const drops = trophies(game,x.id)}
       {@const wanted = drops.filter(t => !t.owned)}
       {@const auto = game.heroes.filter(h => h.auto === x.id)}
-      <button class="banner" type="button" class:locked={!open} class:missing style:--tint={worlds[x.id].tone} style:--art={art(x.id)}
-        aria-label="{x.name}, {!open ? 'locked. View requirements' : missing ? wanted.map(t => t.name + ' ' + pct(t.chance)).join(', ') : count + ' of ' + max + ' drops found. View drop table'}" onclick={() => show(x.id)}>
+      <button class="banner" data-dungeon={x.id} type="button" class:locked={!open} class:missing style:--tint={worlds[x.id].tone} style:--art={art(x.id)}
+        aria-label="{x.name}, {!open ? 'locked. View requirements' : missing ? wanted.map(t => t.name + ' ' + pct(t.chance)).join(', ') : count + ' of ' + max + ' drops found. View dungeon'}" onclick={() => select(x.id)}>
         <span class="dg-kicker">Ring {zdRing(x.id)}
           {#if !open}<span class="badge"><Icon name="lock" size={12}/>Locked</span>
           {:else if auto.length}<span class="badge auto">Auto · {auto.map(h => h.name).join(' + ')}</span>
@@ -69,7 +57,7 @@
                 {:else}<Icon name="key" size={15}/>1{/if}
               </span>
             {:else}
-              <span class="path">Find on Atlas <Icon name="arrow" size={14}/></span>
+              <span class="path">View requirements</span>
             {/if}
           </span>
         {/if}
@@ -81,17 +69,6 @@
     {/each}
   </div>
 </div>
-
-<dialog bind:this={sheet} class="dg-sheet" style:--tint={worlds[d.id].tone} aria-label={d.name} closedby="any" onclose={() => showing = false}>
-  {#if showing}
-    <header class="dg-in" style:--art={art(d.id)}>
-      <button type="button" aria-label="Close" onclick={() => sheet.close()}>×</button>
-      <div class="dg-kicker">Ring {zdRing(d.id)} · {game.heroes[ui.hero]?.name}</div>
-      <h2>{d.name}</h2>
-    </header>
-    <Briefing hunt/>
-  {/if}
-</dialog>
 
 <style>
   .summary { min-height: 51px; }
@@ -130,11 +107,6 @@
   .targets b { margin-left: auto; color: var(--gold); }
   .missing .guard { max-height: 104px; bottom: auto; }
   .empty { color: var(--mist); padding-block: 36px; text-align: center; }
-  dialog { background: var(--sheet); color: var(--ink); margin: auto auto 0; width: min(440px,100%); max-width: none; max-height: calc(95dvh - var(--safe-t)); border: 0; border-top: 1px solid var(--rim); border-radius: 18px 18px 0 0; padding: 0; scrollbar-width: thin; overscroll-behavior: contain; }
-  dialog::backdrop { background: var(--scrim); }
-  header { position: relative; padding-block: 18px 12px; background: linear-gradient(90deg,#0c152cdf,#0c152c52),linear-gradient(transparent,#17233f),var(--art) center / cover; }
-  header h2 { margin-top: 4px; }
-  header button { position: absolute; top: 8px; right: 6px; width: 44px; font-size: 24px; }
   @container (max-width: 355px) {
     .banner { padding-inline: 10px; }
     .guard { height: 77%; }
@@ -142,8 +114,4 @@
     .cost { padding-left: 5px; }
   }
   @media (max-height: 720px) { .banner { min-height: 90px; padding-block: 8px; gap: 4px; } .banners { gap: 7px; } }
-  @media (prefers-reduced-motion: no-preference) {
-    dialog[open] { animation: rise .2s ease-out; }
-    @keyframes rise { from { opacity: .5; transform: translateY(28px); } }
-  }
 </style>

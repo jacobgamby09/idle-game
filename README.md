@@ -20,7 +20,7 @@ Gear bruger Armory. Afprøv [et tomt slot](http://localhost:5173/art/stjerneatla
 
 Cards bruger Vault til [Packs](http://localhost:5173/art/stjerneatlas.html?cards=packs) og [Collection](http://localhost:5173/art/stjerneatlas.html?cards=collection) og Ledger til [Deck](http://localhost:5173/art/stjerneatlas.html?cards=deck). Prøv at opgradere Boss Slayer til Lv 3, bytte et kort i Deck 1 eller trykke på den ledige plads i Deck 2. [Starter Pack](http://localhost:5173/art/stjerneatlas.html?cards=packs&start=1) viser starten med tre åbne slots og to låste sæt. Prøven bruger spillets egen skærm med isolerede data. Genindlæs siden for at starte forfra.
 
-Dungeons har to spilbare designforslag. [Portal](http://localhost:5173/art/stjerneatlas.html?dungeons=portal) viser ét sted ad gangen. [Hunt](http://localhost:5173/art/stjerneatlas.html?dungeons=hunt) viser alle fire dungeons og kan filtrere efter manglende fund. Prøv Aric i Sunken Crypt eller [første besøg i Mossy Burrow](http://localhost:5173/art/stjerneatlas.html?dungeons=portal&start=1). Begge bruger spillets kampe og en fælles resultatvisning. Skift mellem forslagene med knapperne øverst. Den runde pil nulstiller kun prøven.
+Dungeons åbner med [Hunt](http://localhost:5173/art/stjerneatlas.html?dungeons=hunt). Vælg **Missing only**, og tryk på et banner for at se bossen, Drop Table og Auto-Repeat. **Continue** efter et run åbner den samme portal igen. Pilen ved Dungeons fører tilbage til listen med det valgte filter. Prøv også [portalen til Sunken Crypt](http://localhost:5173/art/stjerneatlas.html?dungeons=portal) eller [starten med Mossy Burrow](http://localhost:5173/art/stjerneatlas.html?dungeons=hunt&start=1). Genindlæs siden for at nulstille testdata.
 
 | Kommando | Hvad den gør |
 |---|---|

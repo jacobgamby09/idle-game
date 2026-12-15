@@ -74,8 +74,9 @@ export const ui = $state({
   run: null as { hero: string; from: number; record: number } | null,
   /** Et run i en Zone Dungeon, som spilleren selv har startet, og som fylder skærmen (se DelveRun.svelte). Auto-Repeat kører på heltens kort på Battle. */
   delve: null as { hero: string; id: ZdId } | null,
-  /** Den Dungeon, skærmen Dungeons viser. */
-  dungeon: 'crypt' as ZdId,
+  /** Hunt viser listen ved null. En valgt dungeon åbner dens portal. */
+  dungeon: null as ZdId | null,
+  missingDrops: false,
   /** Den dybde, skærmen Mining viser (1 til 3). */
   depth: 1,
   /** Hvilket af heltens to opsæt Abilities-skærmen viser: det til zoner og bosser eller det til dungeonen. */
@@ -332,6 +333,8 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.atlasBonuses = false;
   ui.run = null;
   ui.delve = null;
+  ui.dungeon = null;
+  ui.missingDrops = false;
   ui.depth = 1;
   ui.chest = { sel: 0, shard: null };
   ui.hold = { gold: 0, scrolls: 0 };
@@ -350,6 +353,8 @@ export function go(screen: Screen, hero?: number) {
   // Atlas har afløst Zones: alt, der førte til Zones, fører til kortet.
   if (screen === 'zones' && ATLAS.on) screen = 'atlas';
   if (screen !== 'atlas') { ui.atlasNode = null; ui.atlasBonuses = false; }
+  // Menu åbner listen. Direkte genveje sætter ui.dungeon, før de kalder go.
+  if (screen !== 'dungeons' || ui.screen === 'menu') ui.dungeon = null;
   ui.screen = screen;
   delete ui.fresh[screen];
   // Trophy board hører til Mastery, så det fjerner også Mastery's NEW-mærke.

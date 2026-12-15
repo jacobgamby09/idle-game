@@ -1,12 +1,12 @@
 <script lang="ts">
   import { ZDUNGEONS, zdCollected, zdOpen, zdRing, zdUniques, zdWins, type ZdId } from '../../core/index';
-  import { game, ui } from '../game.svelte';
+  import { game } from '../game.svelte';
   import { DELVE_VISUALS, hdBgUrl, hdEnemyUrl } from '../art/hd';
   import Icon from '../Icon.svelte';
   import { worlds } from './dungeons';
 
-  let { select }: { select: (id: ZdId) => void } = $props();
-  const index = $derived(ZDUNGEONS.findIndex(x => x.id === ui.dungeon));
+  let { id, select }: { id: ZdId; select: (id: ZdId) => void } = $props();
+  const index = $derived(ZDUNGEONS.findIndex(x => x.id === id));
   const d = $derived(ZDUNGEONS[index]!);
   const look = $derived(DELVE_VISUALS[d.id]);
   const open = $derived(zdOpen(game,d.id));

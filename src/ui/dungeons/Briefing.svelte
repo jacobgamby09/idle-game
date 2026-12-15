@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
     ZD, autoOpen, canEnterDelve, cardsUnlocked, enterDelve, keystoneDef, keystoneSlot, packChance, setAuto,
-    zdCollected, zdDef, zdEnemy, zdEnemyId, zdOpen, zdRing, zdRoomCount, zdUniques, zdWait, zdWins, zoneDef,
+    zdCollected, zdDef, zdEnemy, zdEnemyId, zdOpen, zdRing, zdRoomCount, zdUniques, zdWait, zdWins, zoneDef, type ZdId,
   } from '../../core/index';
   import { game, go, save, ui } from '../game.svelte';
   import { DELVE_VISUALS, hdEnemyUrl, hdIconUrl } from '../art/hd';
@@ -9,8 +9,8 @@
   import { entryBlock, landmark, pct, trophies } from './dungeons';
   import Icon from '../Icon.svelte';
 
-  let { hunt = false }: { hunt?: boolean } = $props();
-  const d = $derived(zdDef(ui.dungeon));
+  let { id }: { id: ZdId } = $props();
+  const d = $derived(zdDef(id));
   const hero = $derived(game.heroes[ui.hero] ?? game.heroes[0]!);
   const look = $derived(DELVE_VISUALS[d.id]);
   const rooms = $derived(zdRoomCount(d.id));
@@ -30,48 +30,51 @@
     if (setAuto(game,hero,repeat ? null : d.id)) save();
   }
   function atlas() {
-    go('atlas');
     ui.atlasNode = landmark(d.id).id;
+    go('atlas');
   }
 </script>
 
-{#snippet enemies()}
-  <div class="foes dg-in">
-    {#each [false,true] as boss}
-      {@const foe = zdEnemy(zdEnemyId(d.id,boss ? rooms + 1 : 1))}
-      <div class="enemy">
-        <span class="faces" class:boss>
-          {#each boss ? [look.boss] : look.mobs as id}<img src={hdEnemyUrl(id)} alt="" />{/each}
-        </span>
-        <div>
-          <b>{boss ? d.bossName : rooms + ' rooms'}</b>
-          {#if boss}<small>Boss</small>{/if}
-          <div class="traits">{enemyTags(foe).map(t => t.text).join(' · ') || 'No modifiers'}</div>
+{#if !zdOpen(game,d.id)}
+  <div class="gate dg-in">
+    <p>Conquer {landmark(d.id).name} in Ring {zdRing(d.id)}</p>
+    <button type="button" class="dg-primary" onclick={atlas}>Find on Atlas <Icon name="arrow" size={18}/></button>
+  </div>
+{:else}
+  <div class="portal-body">
+    <div class="foes dg-in">
+      {#each [false,true] as boss}
+        {@const foe = zdEnemy(zdEnemyId(d.id,boss ? rooms + 1 : 1))}
+        <div class="enemy">
+          <span class="faces" class:boss>
+            {#each boss ? [look.boss] : look.mobs as mob}<img src={hdEnemyUrl(mob)} alt="" />{/each}
+          </span>
+          <div>
+            <b>{boss ? d.bossName : rooms + ' rooms'}</b>
+            {#if boss}<small>Boss</small>{/if}
+            <div class="traits">{enemyTags(foe).map(t => t.text).join(' · ') || 'No modifiers'}</div>
+          </div>
         </div>
-      </div>
-    {/each}
-  </div>
-{/snippet}
+      {/each}
+    </div>
 
-{#snippet controls()}
-  <div class="controls dg-in" class:dock={hunt}>
-    <button class="auto dg-split" type="button" role="switch" aria-label="Auto-Repeat {d.name} with {hero.name}" aria-checked={repeat} disabled={!ready} onclick={toggle}>
-      <span>Auto-Repeat</span>
-      <span class="dg-row">
-        {#if !ready}<Icon name="lock" size={13}/> Win once
-        {:else if hero.auto && !repeat}{hero.name} · {zdDef(hero.auto).name}
-        {:else}{hero.name} · {repeat ? 'On' : 'Off'}{/if}
-        <i></i>
-      </span>
-    </button>
-    <button type="button" class="enter dg-primary" disabled={!canEnterDelve(game,hero,d.id)} onclick={start}>
-      <span>{block || 'Enter ' + d.name}</span>
-      <span class="cost dg-row">{#if wait}<Icon name="clock" size={16}/>{clock(wait)}{:else if d.free}Free{:else}<Icon name="key" size={17}/>1{/if}</span>
-    </button>
+    <div class="controls dg-in">
+      <button class="auto dg-split" type="button" role="switch" aria-label="Auto-Repeat {d.name} with {hero.name}" aria-checked={repeat} disabled={!ready} onclick={toggle}>
+        <span>Auto-Repeat</span>
+        <span class="dg-row">
+          {#if !ready}<Icon name="lock" size={13}/> Win once
+          {:else if hero.auto && !repeat}{hero.name} · {zdDef(hero.auto).name}
+          {:else}{hero.name} · {repeat ? 'On' : 'Off'}{/if}
+          <i></i>
+        </span>
+      </button>
+      <button type="button" class="enter dg-primary" disabled={!canEnterDelve(game,hero,d.id)} onclick={start}>
+        <span>{block || 'Enter ' + d.name}</span>
+        <span class="cost dg-row">{#if wait}<Icon name="clock" size={16}/>{clock(wait)}{:else if d.free}Free{:else}<Icon name="key" size={17}/>1{/if}</span>
+      </button>
+    </div>
   </div>
-{/snippet}
 
-{#snippet loot()}
   <div class="drops dg-in">
     <div class="dg-split">
       <h3>Drop Table <small class:complete={found === total}>{found}/{total}</small></h3>
@@ -116,23 +119,6 @@
       </button>
     {/if}
   </div>
-{/snippet}
-
-{#if !zdOpen(game,d.id)}
-  <div class="gate dg-in">
-    <p>Conquer {landmark(d.id).name} in Ring {zdRing(d.id)}</p>
-    <button type="button" class="dg-primary" onclick={atlas}>Find on Atlas <Icon name="arrow" size={18}/></button>
-  </div>
-{:else if hunt}
-  {@render loot()}
-  {@render enemies()}
-  {@render controls()}
-{:else}
-  <div class="portal-body">
-    {@render enemies()}
-    {@render controls()}
-  </div>
-  {@render loot()}
 {/if}
 
 <style>
@@ -147,7 +133,6 @@
   .faces.boss img { width: 100%; }
   .traits { font-size: clamp(11px,3cqw,12px); color: var(--muted); line-height: 1.4; margin-top: 2px; text-wrap: pretty; }
   .controls { padding-bottom: 14px; }
-  .dock { position: sticky; bottom: 0; background: linear-gradient(#101932fa,#0c142b 60%); padding-bottom: calc(15px + var(--safe-b)); box-shadow: 0 -8px 14px #08112255; }
   .auto { border-top: 1px solid var(--edge); font-size: 14px; width: 100%; min-height: 49px; text-align: left; }
   .auto span:last-child { color: var(--muted); font: 600 12px var(--f-ui); text-align: right; }
   .auto i { width: 38px; height: 23px; flex: none; padding: 3px; border-radius: 20px; background: #394561; transition: background .2s; }

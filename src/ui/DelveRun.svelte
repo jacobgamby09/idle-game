@@ -1,18 +1,18 @@
 <script lang="ts">
-  // Et run i en Zone Dungeon, som spilleren selv har startet, fylder hele skærmen, som et forsøg i The Spire (28. nov. 2026):
-  // banen, heltens Health, de fem rum og bossen som ruder, og Retreat. Når runnet er slut, står lootet her: Gold, Scrolls, gearet,
-  // og det sjældne (en Relic eller en Keystone). Dør helten, er ingen Key brugt. Spillet kører videre imens, så de andre helte farmer.
-  // Runs på Auto-Repeat kører ikke her, men på heltens kort på Overview.
-  // Når runnet er slut, fryser banen (version 73): kernen sender helten tilbage til sin mob med det samme, og den kamp må ikke ses her.
-  // Banen tegnes derfor fra et billede af helten, som den stod, da runnet sluttede, slut-effekterne spilles færdige, og så står billedet stille.
   import { onMount } from 'svelte';
-  import { KEYSTONES, LOOP2, RELICS, SHARDS, rollOf, canEnterDelve, zdFree, zdRoomCount, dungeonFoe, enterDelve, fmt, heroStats, leaveDelve, parseItem, zdDef, type GameEvent, type Hero } from '../core/index';
+  import {
+    canEnterDelve, zdFree, zdRoomCount, dungeonFoe, enterDelve, fmt, heroStats, keystoneDef, leaveDelve,
+    parseItem, relicDef, rollOf, zdDef, zdRing, zdWait, type GameEvent, type Hero, type PackId,
+  } from '../core/index';
   import { drawLane, laneBusy, laneMute } from './battle/lane';
   import { SPEEDS, emit, game, go, onEvent, onFrame, save, ui } from './game.svelte';
+  import { DELVE_VISUALS, hdBgUrl, hdEnemyUrl, hdIconUrl } from './art/hd';
+  import { PACK_NAME } from './cards/open';
   import Icon from './Icon.svelte';
-  import { hdIconUrl } from './art/hd';
-  import { itemName, keystoneText, relicLine, relicText, stoneLine, tierClass } from './labels';
   import RollStat from './RollStat.svelte';
+  import { clock, itemName, relicLine, stoneLine, type RollLine } from './labels';
+  import { worlds } from './dungeons/dungeons';
+  import './dungeons/dungeons.css';
 
   const run = ui.delve!;
   const d = zdDef(run.id);
@@ -22,7 +22,7 @@
   const hero = $derived(game.heroes.find(h => h.id === run.hero) ?? game.heroes[0]!);
   const inside = $derived(hero.fight.delve === run.id);
   let room = $state(1);
-  $effect(() => { if (inside && (hero.fight.room ?? 0) > 0) room = hero.fight.room!; });
+  $effect(() => { if (!over && inside && (hero.fight.room ?? 0) > 0) room = hero.fight.room!; });
   const foe = $derived(inside ? dungeonFoe(hero.fight) : null);
 
   let canvas: HTMLCanvasElement;
@@ -31,6 +31,8 @@
   /** Udfaldet, som kernen meldte det. Uden en hændelse (fanen var skjult) vises kun, at runnet er slut. */
   let end = $state<(GameEvent & { t: 'delve' }) | null>(null);
   const won = $derived(!!end?.won);
+  let pack = $state<PackId | null>(null);
+  let awaitingPack = false;
   let freeze = 0;
   let button: HTMLButtonElement | undefined = $state();
 
@@ -40,6 +42,8 @@
     if (over) return;
     over = true;
     end = e ?? null;
+    awaitingPack = !!e?.won;
+    if (e) room = Math.min(e.room + (e.won ? 0 : 1), rooms);
     freeze = performance.now() + 900;
     // Kernen har allerede sendt helten videre (til sin mob, eller ind i det næste run på Auto-Repeat). Billedet her er runnets eget slut.
     const snap = $state.snapshot(hero) as Hero;
@@ -52,13 +56,21 @@
     const offs = [
       onFrame(() => {
         if (!over) { drawLane(canvas, game, hero, true); return; }
+        awaitingPack = false;
         if (settled) return;
         drawLane(canvas, game, frozen ?? hero, true, d.id);
         // Slut-effekterne (gnister, mønter, "DUNGEON CLEARED") spilles færdige, og så står billedet stille. Loftet er en sikring.
         const now = performance.now();
         if (now >= freeze && (!laneBusy(run.hero) || now >= freeze + 3000)) settled = true;
       }),
-      onEvent(e => { if (e.t === 'delve' && e.hero === run.hero) finish(e); }),
+      onEvent(e => {
+        if (e.t === 'delve' && e.hero === run.hero && e.id === run.id) finish(e);
+        // Kernen udsender et eventuelt pack-drop umiddelbart efter sejren.
+        if (awaitingPack && e.t === 'pack' && e.hero === run.hero && e.from === 'dungeon') {
+          pack = e.pack;
+          awaitingPack = false;
+        }
+      }),
     ];
     return () => { offs.forEach(off => off()); laneMute(run.hero, false); };
   });
@@ -69,7 +81,10 @@
   function retreat() {
     left = true;
     const ev: GameEvent[] = [];
-    if (leaveDelve(game, hero, ev)) ev.forEach(emit);
+    if (leaveDelve(game, hero, ev)) {
+      ev.forEach(emit);
+      save();
+    }
   }
   function cycleSpeed() {
     const i = SPEEDS.indexOf(ui.speed as (typeof SPEEDS)[number]);
@@ -88,136 +103,138 @@
     save();
     ui.delve = { hero: hero.id, id: run.id };
   }
+
+  const look = DELVE_VISUALS[d.id];
+  const wait = $derived(Math.ceil(zdWait(game,d.id)));
+  const label = $derived(!over ? (foe?.guard ? d.bossName : 'Room ' + room + ' of ' + count)
+    : won ? 'Dungeon cleared' : left ? 'Retreated' : end ? 'Defeated' : 'Run ended');
 </script>
-
-<div class="run">
-  <button type="button" class="tag" title="Test speed (only for testing)" onclick={cycleSpeed}>Speed ×{ui.speed}</button>
-
-  <header>
-    <span class="kick">Dungeon</span>
-    {#if over && won}<b class="win">{d.name} cleared!</b>{:else}<b>{d.name}</b>{/if}
-    <span class="who" class:good={over && won}>
-      {#if !over}{hero.name} · {foe?.guard ? 'Boss' : `Room ${room}/${count}`}
-      {:else if won}{free ? 'No Key needed' : end?.free ? 'The Key was spared' : 'One Key used'}
-      {:else if left}{hero.name} left{free ? '' : ' · no Key used'}
-      {:else if end}{hero.name} fell {end.room >= count ? 'to the Boss' : `in room ${end.room + 1}`}{free ? '' : ' · no Key used'}
-      {:else}The run is over{/if}
-    </span>
-  </header>
-
-  <canvas bind:this={canvas} class:dim={over && !won} aria-label="{hero.name} fighting in {d.name}"></canvas>
-
-  {#if !over}
-    <div class="life">
-      <div class="row"><span>Health</span><b>{Math.round(hp * 100)}%</b></div>
-      <div class="meter hp" role="img" aria-label="Health {Math.round(hp * 100)}%"><i style="width:{hp * 100}%"></i></div>
-      <ol class="stretch" style="grid-template-columns:repeat({rooms}, minmax(0, 1fr))" aria-label="Room {room} of {rooms}">
-        {#each { length: rooms } as _, i (i)}
-          <li class:done={i + 1 < room} class:now={i + 1 === room} class:guard={i + 1 === rooms} title={i + 1 === rooms ? 'Boss' : `Room ${i + 1}`}></li>
-        {/each}
-      </ol>
-      <button type="button" class="out" onclick={retreat}>Retreat</button>
+{#snippet find(name: string, icon: string, rolled: RollLine, kept: RollLine, best: boolean, was?: string)}
+  <div class="find dg-row" class:kept={!best}>
+    <img alt="" src={hdIconUrl(icon)}/>
+    <div>
+      <small class="dg-kicker">{!best ? 'Kept yours' : was ? 'New best' : 'Discovered'}</small>
+      <b>{name}</b>
+      <RollStat line={best ? rolled : kept} {was}/>
+      {#if !best}<p>{rolled.val} roll converted to Scrolls</p>{/if}
     </div>
-  {:else}
-    <div class="result" class:victory={won} aria-live="polite">
-      {#if won && end}
-        {#if end.keystone}
-          {@const k = KEYSTONES.find(x => x.id === end!.keystone)!}
-          {@const kSrc = hdIconUrl('keystone-' + k.id)}
-          <!-- Version 91: det rullede tal med hele intervallet. Et bedre fund viser tallet før og efter, og et ringere viser det, man beholdt. -->
-          {@const st = end.stone}
-          <div class="chase stone" class:dull={st && !st.best}>{#if kSrc}<img class="chase-ic" src={kSrc} alt="" />{:else}<Icon name="keystone" size={22} />{/if}<span>
-            {#if st}
-              <small>{!st.best ? 'Keystone · kept yours' : st.was !== undefined ? 'New best!' : 'Keystone found'}</small><b>{k.name}</b>
-              <em><RollStat line={stoneLine(game, k.id, st.best ? st.q : rollOf(game, k.id))} was={st.best && st.was !== undefined ? stoneLine(game, k.id, st.was).val : ''} /></em>
-              {#if !st.best}<em class="salv">This one rolled {stoneLine(game, k.id, st.q).val} and became Scrolls</em>{/if}
-            {:else}
-              <small>Keystone found</small><b>{k.name}</b><em>{keystoneText(k.id)}</em>
-            {/if}
-          </span></div>
-        {/if}
-        {#each end.relics as r (r.id)}
-          {@const def = RELICS.find(x => x.id === r.id)!}
-          {@const rSrc = hdIconUrl('relic-' + r.id)}
-          <div class="chase" class:dull={r.q !== undefined && !r.best}>{#if rSrc}<img class="chase-ic" src={rSrc} alt="" />{:else}<Icon name="relic" size={22} />{/if}<span>
+  </div>
+{/snippet}
+
+<div class="dg-run" style:--tint={worlds[d.id].tone} style:--art={'url("' + hdBgUrl(look.bg) + '")'}>
+  <div class="wrap">
+    <div class="top dg-in dg-split">
+      <span class="dg-kicker dg-row"><i class="north-star"></i> Ring {zdRing(d.id)} · {hero.name}</span>
+      <button type="button" class="speed" onclick={cycleSpeed} aria-label="Test speed ×{ui.speed}"><Icon name="double" size={16}/>×{ui.speed}</button>
+    </div>
+    <header>
+      <h1>{d.name}</h1>
+      <p class:success={won} class:loss={over && !won} aria-live="polite">{label}</p>
+    </header>
+    <ol class="path dg-in" aria-label="{count} rooms and boss">
+      {#each Array(rooms) as _,i}
+        {@const guard = i === count}
+        {@const clear = won || i+1 < room}
+        <li class:guard class:clear class:here={!won && i+1 === room} aria-label="{guard ? 'Boss' : 'Room ' + (i+1)}{clear ? ' cleared' : ''}">
+          <span>{#if clear}✓{:else if guard}<Icon name="skull" size={20}/>{:else}{i+1}{/if}</span>
+        </li>
+      {/each}
+    </ol>
+    <canvas bind:this={canvas} class:dim={over && !won} aria-label="{hero.name} in {d.name}"></canvas>
+    {#if !over}
+      <section class="live dg-in">
+        <div class="dg-split"><b>{hero.name} · Lv {hero.level}</b><strong>{Math.ceil(hp*100)}% HP</strong></div>
+        <div class="hp"><i style:width={hp*100 + '%'}></i></div>
+        <div class="boss dg-row"><img src={hdEnemyUrl(look.boss)} alt="" />
+          <div><small class="dg-kicker">{foe?.guard ? 'Boss' : 'Final room'}</small><b>{d.bossName}</b></div>
+        </div>
+        <button class="dg-secondary" type="button" onclick={retreat}>Retreat</button>
+      </section>
+    {:else}
+      <section class="receipt dg-in" aria-live="polite">
+        {#if won && end}
+          {#if end.keystone && end.stone}
+            {@const k = end.keystone}
+            {@const st = end.stone}
+            {@render find(keystoneDef(k).name,'keystone-' + k,stoneLine(game,k,st.q),stoneLine(game,k),st.best,
+              st.best && st.was !== undefined ? stoneLine(game,k,st.was).val : undefined)}
+          {/if}
+          {#each end.relics as r (r.id)}
             {#if r.q !== undefined}
-              <small>{!r.best ? 'Relic · kept yours' : r.was !== undefined ? 'New best!' : 'Relic found'}</small><b>{def.name}</b>
-              <em><RollStat line={relicLine(r.id, r.best ? r.q : rollOf(game, r.id))} was={r.best && r.was !== undefined ? relicLine(r.id, r.was).val : ''} /></em>
-              {#if !r.best}<em class="salv">This one rolled {relicLine(r.id, r.q).val} and became Scrolls</em>{/if}
-            {:else}
-              <small>{r.level === 1 ? 'Relic found' : 'Relic'}</small><b>{def.name} · Lv {r.level}/{def.max}</b><em>{relicText(r.id, r.level)}</em>
+              {@render find(relicDef(r.id).name,'relic-' + r.id,relicLine(r.id,r.q),relicLine(r.id,rollOf(game,r.id)),!!r.best,
+                r.best && r.was !== undefined ? relicLine(r.id,r.was).val : undefined)}
             {/if}
-          </span></div>
-        {/each}
-        <dl>
-          <div><dt>Gold</dt><dd class="gd">+{fmt(end.gold)}</dd></div>
-          {#if gear}<div><dt>Gear</dt><dd class={tierClass(gear.tier)}>{itemName(gear.slot, gear.tier)}</dd></div>{/if}
-          {#if end.scrolls > 0}<div><dt>Scrolls</dt><dd class="sc">+{end.scrolls}</dd></div>{/if}
-          {#if end.shard}<div><dt>Shard</dt><dd>{SHARDS.find(x => x.id === end!.shard)!.name} Shard</dd></div>{/if}
-          {#if !free}<div><dt>Keys left</dt><dd>{game.zd.keys}</dd></div>{/if}
-        </dl>
-      {:else}
-        <dl>
-          {#if end}<div><dt>Rooms cleared</dt><dd>{Math.min(end.room, count)}/{count}</dd></div>{/if}
-          {#if !free}<div><dt>Keys left</dt><dd>{game.zd.keys}</dd></div>{/if}
-        </dl>
-      {/if}
-      <div class="btns">
-        <button type="button" class="btn" class:primary={!canAgain} bind:this={button} onclick={done}>Continue</button>
-        {#if canAgain}<button type="button" class="btn primary" onclick={again}>{won ? 'Run again' : 'Try again'}</button>{/if}
-      </div>
-    </div>
-  {/if}
+          {/each}
+          <div class="prizes">
+            <span><Icon name="coin" size={21}/><b>+{fmt(end.gold)}</b>Gold</span>
+            {#if gear}<span><Icon name={gear.slot === 'weapon' ? 'sword' : gear.slot === 'armor' ? 'chest' : gear.slot} size={21}/><b style:color={'var(--t' + gear.tier + ')'}>{itemName(gear.slot,gear.tier)}</b>Gear</span>{/if}
+            {#if end.scrolls > 0}<span><Icon name="scroll" size={21}/><b>+{end.scrolls}</b>Scrolls</span>{/if}
+          </div>
+          {#if pack}<p class="pack dg-row"><Icon name="cards" size={16}/>{PACK_NAME[pack]} added to storage</p>{/if}
+        {:else if end}
+          <div class="dg-split"><span>{left ? hero.name + ' left' : hero.name + ' fell'} {end.room >= count ? 'at the boss' : 'in room ' + (end.room+1)}</span><b>{Math.min(end.room,count)}/{count} rooms cleared</b></div>
+        {/if}
+        {#if end}
+          <div class="cost dg-split">
+            {#if free}
+              <span>No Key needed</span>
+              {#if wait}<b class="dg-row"><Icon name="clock" size={15}/>{clock(wait)}</b>{/if}
+            {:else}
+              <span>{won ? end.free ? 'Key spared' : '1 Key used' : 'No Key used'}</span>
+              <b class="dg-row"><Icon name="key" size={15}/>{game.zd.keys} left</b>
+            {/if}
+          </div>
+        {/if}
+        <div class="actions">
+          <button type="button" class={canAgain ? 'dg-secondary' : 'dg-primary'} bind:this={button} onclick={done}>Continue</button>
+          {#if canAgain}<button type="button" class="dg-primary" onclick={again}>{won ? 'Run again' : 'Try again'} <Icon name="arrow" size={17}/></button>{/if}
+        </div>
+      </section>
+    {/if}
+  </div>
 </div>
 
 <style>
-  .run { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: calc(24px + var(--safe-t)) var(--gutter-r) calc(24px + var(--safe-b)) var(--gutter-l); background: #0f0a1d; overflow-y: auto; }
-  .tag { position: absolute; top: calc(10px + var(--safe-t)); right: var(--gutter-r); font: 600 9px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); background: none; border: 1px dashed var(--rule); border-radius: 6px; padding: 3px 6px; cursor: pointer; }
-  header { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
-  .kick { font: 700 11px var(--f-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
-  header b { font: 700 24px var(--f-mono); font-stretch: 112.5%; }
-  header b.win { color: var(--hero); text-transform: uppercase; letter-spacing: .04em; animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); }
-  @keyframes pop { from { transform: scale(.8); opacity: 0; } }
-  .who { font: 600 12px var(--f-mono); color: var(--muted); }
-  .who.good { color: var(--hero); }
-  canvas { display: block; width: 100%; height: 136px; border: 1.5px solid var(--key); border-radius: 12px; transition: filter .8s ease; }
-  canvas.dim { filter: saturate(.3) brightness(.6); }
-  .chase-ic { width: 28px; height: 28px; flex: none; object-fit: contain; image-rendering: pixelated; }
-
-  .life, .result { min-height: 170px; display: flex; flex-direction: column; gap: 10px; }
-  .row { display: flex; justify-content: space-between; align-items: baseline; }
-  .row span { font: 600 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-  .row b { font: 700 13px var(--f-mono); font-variant-numeric: tabular-nums; }
-  .meter.hp i { display: block; height: 100%; background: var(--hero); transition: width .12s linear; }
-  .stretch { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
-  .stretch li { height: 12px; border-radius: 3px; background: var(--rule); }
-  .stretch li.guard { background: none; border: 1.5px solid var(--enemy); }
-  .stretch li.done { background: var(--hero); border: 0; }
-  .stretch li.now { background: var(--ink); }
-  .stretch li.now.guard { background: var(--enemy); }
-  .out { align-self: center; margin-top: 6px; font: 600 12px var(--f-mono); color: var(--muted); background: none; border: 1px solid var(--rule); border-radius: 8px; padding: 7px 16px; cursor: pointer; }
-
-  .result { align-items: stretch; animation: in .7s ease-out; }
-  @keyframes in { from { opacity: 0; transform: translateY(8px); } }
-  .chase { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1.5px solid var(--hero); border-radius: 12px; color: var(--hero); background: var(--surface); }
-  .chase.stone { border-color: var(--gold); color: var(--gold); }
-  .chase span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .chase small { font: 700 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; }
-  .chase b { font: 700 15px var(--f-mono); color: var(--ink); }
-  .chase em { font-style: normal; font-size: 13px; color: var(--ink); text-wrap: pretty; }
-  .chase em.salv { font-size: 11px; color: var(--muted); }
-  /* Et fund, der ikke var bedre end det, man har: kortet er dæmpet, så et nyt fund og "New best!" er dem, der lyser. */
-  .chase.dull { border: 1px solid var(--rule); color: var(--muted); }
-  dl { margin: 0; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
-  .victory dl { border: 1.5px solid var(--hero); }
-  dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 9px 12px; border-top: 1px solid var(--rule); }
-  dl div:first-child { border-top: 0; }
-  dt { font: 600 11px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
-  dd { margin: 0; font: 700 13px var(--f-mono); font-variant-numeric: tabular-nums; text-align: right; }
-  dd.gd { color: var(--gold); }
-  dd.sc { color: var(--scroll); }
-  dd.t1 { color: var(--t1); } dd.t2 { color: var(--t2); } dd.t3 { color: var(--t3); } dd.t4 { color: var(--t4); } dd.t5 { color: var(--t5); }
-  .btns { display: flex; justify-content: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
-  .btns .btn { min-width: 140px; }
-  @media (prefers-reduced-motion: reduce) { .result, header b.win { animation: none; } canvas, .meter.hp i { transition: none; } }
+  .dg-run { flex: 1; position: relative; overflow-y: auto; scrollbar-width: thin; background: var(--base); isolation: isolate; }
+  .dg-run::before { content: ''; position: absolute; z-index: -1; inset: 0 0 auto; height: 85%; background: linear-gradient(#0a1024bc,#0c142b94 28%,var(--base) 84%),var(--art) center top / cover; }
+  .wrap { display: flex; flex-direction: column; min-height: 100%; padding-block: var(--safe-t) calc(20px + var(--safe-b)); }
+  .top { min-height: 52px; }
+  .speed { color: var(--mist); min-width: 46px; }
+  header { text-align: center; padding-top: min(4dvh,34px); }
+  h1 { font-size: clamp(32px,9.5cqw,42px); text-shadow: 0 2px 6px var(--bg); }
+  header p { margin-top: 6px; color: var(--gold); font-weight: 750; }
+  header p.success,.dg-split strong { color: var(--teal); }
+  header p.loss { color: var(--enemy); }
+  .path { padding-block: 0; margin: min(4dvh,28px) 0; display: flex; justify-content: center; list-style: none; }
+  li { flex: 1; display: grid; place-items: center; position: relative; color: #b6c6df; }
+  li::before,li::after { content: ''; width: 50%; height: 1px; background: currentColor; position: absolute; opacity: .6; }
+  li::before { left: 0; } li::after { right: 0; }
+  li:first-child::before,li:last-child::after { display: none; }
+  li span { display: grid; place-items: center; font-weight: 700; width: 28px; height: 28px; border: 1px solid currentColor; background: #101933; border-radius: 50%; z-index: 1; }
+  li.guard { color: var(--enemy); }
+  li.clear { color: var(--teal); }
+  li.here span { border-color: #ffecb3; color: #221523; background: var(--action); box-shadow: 0 0 0 3px #14223a,0 0 0 4px var(--rim),0 0 21px #ffe6aa69; }
+  canvas { flex: none; width: 100%; height: clamp(146px,min(53cqw,26dvh),230px); border-block: 1px solid var(--rim); }
+  canvas.dim { filter: grayscale(.6) brightness(.7); }
+  section { padding-top: 20px; }
+  .live,.receipt { display: flex; flex: 1; flex-direction: column; }
+  .hp { background: var(--edge); height: 8px; border-radius: 3px; margin-top: 9px; overflow: hidden; }
+  .hp i { display: block; height: 100%; background: var(--teal); }
+  .boss { justify-content: center; gap: 12px; margin: auto; padding-block: 20px; }
+  .boss img { width: 58px; height: 58px; object-fit: contain; }
+  .boss b,.find b { display: block; font: 600 22px/1.1 var(--f-title); }
+  .live button { width: 100%; }
+  .receipt { gap: 14px; }
+  .prizes,.actions { display: grid; grid-auto-columns: minmax(0,1fr); grid-auto-flow: column; gap: 9px; }
+  .prizes span { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 4px; padding: 11px 2px; color: var(--muted); font-size: 12px; text-align: center; border: 1px solid var(--edge); border-radius: 7px; background: #14213b; }
+  .prizes b { font-size: 14px; color: var(--ink); }
+  .cost { color: var(--mist); padding-block: 11px; border-top: 1px solid var(--rule); }
+  .actions { margin-top: auto; }
+  .find { padding: 12px; gap: 13px; border: 1px solid var(--rim); background: linear-gradient(120deg,#383049,#131f3b); border-radius: 8px; }
+  .find img { width: 42px; }
+  .find small,.pack { color: var(--gold); }
+  .find b { margin-block: 3px; }
+  .kept { border-color: var(--rule); background: var(--panel); }
+  .kept small,.kept p { color: var(--muted); font-size: 12px; }
+  @media (max-height: 720px) { header { padding-top: 0; } .path { margin: 15px 0; } .top { min-height: 44px; } section { padding-top: 12px; } .receipt { gap: 9px; } }
 </style>

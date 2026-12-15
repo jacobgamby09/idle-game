@@ -1,5 +1,5 @@
 import {
-  ATLAS_NODES, Decimal, addHero, conquer, equipKeystone, newGame, openMine, sendToMine, setTarget,
+  ATLAS_NODES, Decimal, addHero, conquer, equipKeystone, linkSets, newGame, openMine, sendToMine, setTarget,
 } from '../../src/core/index';
 
 /** Et isoleret kig på alle fire indgange, eller kun den allerførste i Ring 1. */
@@ -14,6 +14,7 @@ export function dungeonDemo(first = false) {
   s.abilities.level.power = 3;
   s.abilities.scrolls = first ? 12 : 47;
   aric.abilities = first ? ['power', null, null] : ['power', 'flurry', 'wind'];
+  linkSets(s, aric);
   setTarget(s, aric, 'sunny');
   if (first) return s;
   Object.assign(s.abilities.level, { flurry: 3, wind: 3, skin: 1, bash: 2, plunder: 1 });
@@ -21,6 +22,7 @@ export function dungeonDemo(first = false) {
   const bryn = addHero(s, 'Bryn');
   bryn.level = 21;
   bryn.abilities = ['bash', 'skin', null];
+  linkSets(s, bryn);
   sendToMine(s, bryn, 1);
   s.mine.veins[0] = 106;
   s.zd.keys = 8;

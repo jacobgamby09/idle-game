@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, type Component } from 'svelte';
+  import { onMount } from 'svelte';
   import { ATLAS, abilitiesOf, type ZdId, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, mergesReady, openSlots, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, gemFloor, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
@@ -50,8 +50,6 @@
   import { TITLES, type Screen } from './ui/screens';
   import { toast, toasts } from './ui/toasts.svelte';
 
-  // Kun den isolerede designprøve erstatter Dungeons og visningen af et manuelt run.
-  let { Dungeons = DungeonsScreen, Run = DelveRun }: { Dungeons?: Component; Run?: Component } = $props();
   let view: HTMLElement | undefined = $state();
 
   // Beslutninger, der venter. Vises som mærker i menuen og en prik på menuknappen.
@@ -188,6 +186,7 @@
 
   $effect(() => {
     if (ui.screen === 'cards') void ui.cards.tab;
+    if (ui.screen === 'dungeons') void ui.dungeon;
     if (view) view.scrollTop = 0;
   });
 
@@ -368,7 +367,7 @@
   <Opening />
   {:else if ui.run || ui.delve}
   <!-- Et forsøg i The Spire, eller et run i en Dungeon, som spilleren selv har startet, låser alt andet, til det er slut. Beskeder kan stadig ses, og unlock-kort venter. -->
-  {#if ui.run}{#key ui.run}<DungeonRun />{/key}{:else}{#key ui.delve}<Run />{/key}{/if}
+  {#if ui.run}{#key ui.run}<DungeonRun />{/key}{:else}{#key ui.delve}<DelveRun />{/key}{/if}
   <div class="toast-box low" aria-live="polite">
     {#each toasts as t (t.id)}
       <div class="toast">{@html t.html}</div>
@@ -422,7 +421,7 @@
     {:else if ui.screen === 'chests' && chestsOpen}
       <ChestsScreen />
     {:else if ui.screen === 'dungeons' && dungeonsOpen}
-      <Dungeons />
+      <DungeonsScreen />
     {:else if ui.screen === 'relics' && dungeonsOpen}
       <RelicsScreen />
     {:else if ui.screen === 'mining' && miningOpen}

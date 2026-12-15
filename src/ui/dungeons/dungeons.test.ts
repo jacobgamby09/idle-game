@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  ZDUNGEONS, advance, autoOpen, enterDelve, leaveDelve, setAtlas, setAuto, setCards, setRuns,
+  ZDUNGEONS, advance, autoOpen, enterDelve, fromSave, leaveDelve, setAtlas, setAuto, setCards, setRuns, toSave,
   zdCollected, zdOpen, zdWait, type GameEvent,
 } from '../../core/index';
 import { dungeonDemo } from '../../../art/stjerneatlas/dungeons';
@@ -34,6 +34,19 @@ describe('Dungeons i Stjerneatlas', () => {
     expect(trophies(s,'crypt').find(x => !x.owned)).toMatchObject({name:'Momentum Strike',chance:.07,stone:true});
     expect(trophies(s,'burrow')[0]).toMatchObject({owned:true,line:'+10%'});
     expect(s.zd).toEqual(before);
+  });
+
+  it('fjerner den fulde samling fra Missing only og bevarer alle fund i Portal efter genindlæsning', () => {
+    const s = dungeonDemo();
+    s.zd.keystones.momentum = true;
+    s.zd.roll.momentum = .72;
+    expect(destinations(s,true).map(x => x.id)).toEqual(['grove','vault']);
+    const copy = fromSave(toSave(s,Date.now()))!.state;
+    expect(destinations(copy,true)).toEqual(destinations(s,true));
+    expect(destinations(copy,false)).toEqual(ZDUNGEONS);
+    expect(trophies(copy,'crypt')).toEqual(trophies(s,'crypt'));
+    expect(trophies(copy,'crypt').every(t => t.owned)).toBe(true);
+    for (const h of copy.heroes) expect(h.dungeonAbilities).toEqual(h.abilities);
   });
 
   it('skelner mellem en reserveret Key og et tomt lager, også fra minen', () => {
