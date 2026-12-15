@@ -5,11 +5,11 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet lokalt** · 15. dec. 2026 · Stjerneatlas med abilities og fælles heltedetaljer på Overview. Menu har en spilbar prøve med seks aktiviteter og tre valgfrie favoritter.
+- **Senest tilføjet lokalt** · 15. dec. 2026 · To spilbare forslag til Gear i Stjerneatlas. Armory og Paths kører på samme testlager. Den almindelige Gear-skærm er stadig den oprindelige.
 - **Online:** version 97 på **https://jacobgamby09.github.io/idle-game/** (GitHub Pages, bygget og lagt op af sig selv ved hvert push til `main`). [Artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) findes stadig.
 - **Git** · Stjerneatlas ligger på `codex/stjerneatlas`. Seneste udgivelse på `main` er version 97, "Merge all og ingen dobbelttryk-zoom".
-- **På vej** · Afprøv abilities og valg af favoritter på telefonen. Gear, Cards og de øvrige underskærme kan derefter få deres egne layouts. De åbne balancespørgsmål fra version 92 om Slime Glade, gear, gauntlets, fart og crit står stadig åbne.
-- **Tests** · 495 består. Seneste kontrol dækker blandt andet status for abilities, gearfund og favoritter. Typetjek og begge builds er grønne.
+- **På vej** · Vælg retning for Gear efter mobilprøven. Cards og de øvrige underskærme kan derefter få deres egne layouts. De åbne balancespørgsmål fra version 92 om Slime Glade, gear, gauntlets, fart og crit står stadig åbne.
+- **Tests** · 498 består. De tre nye tests dækker merge-kæder, Forge-loft, tomt udstyr og T10. Typetjek og begge builds er grønne.
 - **Gemmet:** version 20. Et gem fra version 19 beholder level, XP og alt, der er erobret: points tømmes, og de små noders trin falder væk.
 
 ## Det kan spilles i dag
@@ -28,6 +28,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 15. dec. 2026
+- **To Gear-forslag, lokal prøve** · Åbn `/art/stjerneatlas.html?gear=armory` eller `?gear=paths` med Vite. Armory viser ét slot med scene og tier-lager. Paths viser alle slots med trykbare tiers. Skift mellem dem uden at miste fremskridt, eller brug nulstillingspilen til at starte forfra. Begge viser ventede og faktiske tierløft med spillets egne merges. I prøven kan Shield løftes til Forge Lv 6, så der åbnes for T6 og T7. Overview og Menu tæller nu alle merges ligesom Merge all. Spilregler og gem er uændrede.
 - **Overview og Abilities** · Fjernet de rullende produktionstal. Kamp, kø, XP, seneste gearfund og aktivitetens detaljer er tilgængelige i alle layouts. Ringe viser slag, nedkøling og aktive effekter. Manage åbner heltens aktuelle opsætning med det valgte slot. Abilities har fået samme ikoner og tydeligere markering af opsætningen.
 - **Menu** · Atlas, Dungeons og Mining står som før. Ved flere aktiviteter kan man folde listen ud og bytte favoritter. Prøven med seks kort bruger Forge, Cards og Mastery som eksempler. Kun prøven flytter de tre fra Upgrades. Valgene gemmes lokalt i det almindelige spil og kun i hukommelsen under prøven. Atlas, balance og save-format er uændrede.
 

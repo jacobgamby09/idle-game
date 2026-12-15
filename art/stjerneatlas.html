@@ -12,6 +12,11 @@
   <script>window.__wardenSketch = true</script>
   <script type="module">
     import '../src/ui/loop2-on';
+    import { mount } from 'svelte';
+    import App from '../src/App.svelte';
+    import '../src/ui/theme.css';
+    import GearStudy from '../src/ui/gear/GearStudy.svelte';
+    import { prepareGear } from './stjerneatlas/gear.ts';
     import { ATLAS_NODES, Decimal, addHero, conquer, enterDelve, fromSave, newGame, openMine, sendToMine, setTarget, stockPack, toSave } from '../src/core/index';
     import { resetGame, ui } from '../src/ui/game.svelte';
     import { modes } from '../src/ui/modes';
@@ -67,6 +72,8 @@
       setup(rowan, ['flurry', 'plunder', null]);
       copy.runs.best.gilded = 8;
     }
+    const gearStudy = params.get('gear') === 'armory' || params.get('gear') === 'paths' || location.pathname.endsWith('/gear.html');
+    if (gearStudy) prepareGear(copy);
     resetGame(copy);
     // Afprøv flere store kort med eksisterende systemer. Kun i denne isolerede prøve.
     if (params.get('modes') === '6') {
@@ -78,7 +85,11 @@
       ui.screen = 'menu';
       ui.allActivities = true;
     }
-    await import('../src/main.ts');
+    if (gearStudy) ui.screen = 'gear';
+    mount(App, {
+      target: document.getElementById('app'),
+      props: gearStudy ? { Gear: GearStudy } : {},
+    });
   </script>
 </body>
 </html>

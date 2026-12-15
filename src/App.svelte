@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { ATLAS, abilitiesOf, type ZdId, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, packPrice, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, MAX_TIER, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, canMerge, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, gemFloor, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
+  import { onMount, type Component } from 'svelte';
+  import { ATLAS, abilitiesOf, type ZdId, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, packPrice, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, mergesReady, openSlots, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, gemFloor, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AtlasScreen from './ui/AtlasScreen.svelte';
@@ -52,14 +52,13 @@
   import { TITLES, type Screen } from './ui/screens';
   import { toast, toasts } from './ui/toasts.svelte';
 
+  // En isoleret visuel prøve kan udskifte Gear, mens resten af spillet kører som normalt.
+  let { Gear = GearScreen }: { Gear?: Component } = $props();
   let view: HTMLElement | undefined = $state();
 
   // Beslutninger, der venter. Vises som mærker i menuen og en prik på menuknappen.
-  const merges = $derived(SLOTS.reduce((n, sl) => {
-    let k = 0;
-    for (let t = 1; t < MAX_TIER; t++) if (canMerge(game, sl.id, t)) k++;
-    return n + k;
-  }, 0));
+  // Samme tal som Merge all, også når én merge gør den næste klar.
+  const merges = $derived(openSlots(game).reduce((n, sl) => n + mergesReady(game, sl.id), 0));
   // Atlas: en Landmark-node kan angribes længe før, helten kan slå den, så den giver intet mærke. Mærket på Atlas er de trin, der er råd til.
   const bossReady = $derived(
     !ATLAS.on && BOSSES.some(b => bossStatus(game, b.id) === 'ready') && !game.heroes.some(h => h.fight.mode === 'boss'),
@@ -445,7 +444,7 @@
     {:else if ui.screen === 'atlas'}
       <AtlasScreen />
     {:else if ui.screen === 'gear'}
-      <GearScreen />
+      <Gear />
     {:else if ui.screen === 'options'}
       <OptionsScreen />
     {:else if ui.screen === 'stats'}
