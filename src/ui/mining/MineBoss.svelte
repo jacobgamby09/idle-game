@@ -7,7 +7,7 @@
   import Icon from '../Icon.svelte';
   import type { Floor } from './workshop';
 
-  let { floor, compact = false }: { floor: Floor; compact?: boolean } = $props();
+  let { floor }: { floor: Floor } = $props();
   const d = $derived(floor.d);
   const target = $derived(floor.status === 'veins');
   const done = $derived(floor.status === 'defeated');
@@ -21,16 +21,16 @@
   }
 </script>
 
-<div class="boss" class:compact class:done>
+<div class="boss" class:done>
   <div class="wm-row">
     <img alt="" src={hdEnemyUrl(d.boss.id)}/>
     <div class="body">
       <div class="wm-split">
         <b>{d.boss.name}</b>
-        {#if done}<strong>✓ Defeated</strong>{:else if !compact}<span class="wm-label">Boss</span>{/if}
+        {#if done}<strong>✓ Defeated</strong>{:else}<span class="wm-label">Boss</span>{/if}
       </div>
       {#if !done}
-        <small>Barricade ×{MINE.wall.veins}{#each enemyTags(d.boss) as tag} · {tag.text}{/each}</small>
+        <small>Barricade ×{MINE.wall.veins}{#each enemyTags(d.boss) as tag} · <span title={tag.hint}>{tag.text}</span>{/each}</small>
       {/if}
       {#if target}
         <div class="req wm-split"><span>Veins mined</span><b>{fmt(floor.count)} / {fmt(d.veins)}</b></div>
@@ -57,11 +57,9 @@
 
 <style>
   .boss { padding: 9px 12px 13px; border-top: 1px solid var(--hair); background: radial-gradient(ellipse at 10% 30%, #40284199,transparent 58%),linear-gradient(100deg,#181d36,#101a30); }
-  .boss.compact { background: transparent; padding: 7px 12px 11px; }
   .boss.done { padding-block: 4px; }
   .body { flex: 1; }
   img { width: 57px; height: 56px; filter: drop-shadow(0 3px 3px #060e22); }
-  .compact img { width: 43px; height: 46px; }
   .done img { width: 34px; height: 35px; }
   .wm-row { gap: 11px; }
   .wm-label { color: #ffa799; font-size: 10px; }

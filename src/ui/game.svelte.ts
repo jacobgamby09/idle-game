@@ -77,8 +77,8 @@ export const ui = $state({
   /** Hunt viser listen ved null. En valgt dungeon åbner dens portal. */
   dungeon: null as ZdId | null,
   missingDrops: false,
-  /** Den dybde, skærmen Mining viser (1 til 3). */
-  depth: 1,
+  /** Den udfoldede etage i Mining. Ved null er alle etager foldet sammen. */
+  depth: 1 as number | null,
   /** Hvilket af heltens to opsæt Abilities-skærmen viser: det til zoner og bosser eller det til dungeonen. */
   abilitySet: 'zones' as 'zones' | 'dungeon',
   /** Ved åbning fra Overview vælges det slot, spilleren trykkede på, én gang. */

@@ -1,13 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { hdBgUrl, hdEnemyUrl, veinLook } from '../art/hd';
-  import { game, onFrame } from '../game.svelte';
+  import { game, onFrame, ui } from '../game.svelte';
   import { drawLane } from '../battle/lane';
   import type { Floor } from './workshop';
 
   let { floor }: { floor: Floor } = $props();
   let canvas = $state<HTMLCanvasElement>();
-  const hero = $derived(floor.fighter ?? floor.miners[0]);
+  const hero = $derived(floor.fighter ?? floor.miners.find(h => h === game.heroes[ui.hero]) ?? floor.miners[0]);
   onMount(() => onFrame(() => { if (hero && canvas) drawLane(canvas,game,hero); }));
 </script>
 

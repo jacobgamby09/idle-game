@@ -22,7 +22,9 @@ Cards bruger Vault til [Packs](http://localhost:5173/art/stjerneatlas.html?cards
 
 Dungeons åbner med [Hunt](http://localhost:5173/art/stjerneatlas.html?dungeons=hunt). Vælg **Missing only**, og tryk på et banner for at se bossen, Drop Table og Auto-Repeat. **Continue** efter et run åbner den samme portal igen. Pilen ved Dungeons fører tilbage til listen med det valgte filter. Prøv også [portalen til Sunken Crypt](http://localhost:5173/art/stjerneatlas.html?dungeons=portal) eller [starten med Mossy Burrow](http://localhost:5173/art/stjerneatlas.html?dungeons=hunt&start=1). Genindlæs siden for at nulstille testdata.
 
-Prøv Mining med [Descent](http://localhost:5173/art/stjerneatlas.html?mining=descent) eller [Survey](http://localhost:5173/art/stjerneatlas.html?mining=survey) og The Forge med [Ember](http://localhost:5173/art/stjerneatlas.html?forge=ember) eller [Blueprint](http://localhost:5173/art/stjerneatlas.html?forge=blueprint). Skift layout øverst uden at miste fremskridt. Den runde pil nulstiller prøven. Begynd med [Copper](http://localhost:5173/art/stjerneatlas.html?mining=descent&start=1), eller prøv [sidste løft til Forge 10](http://localhost:5173/art/stjerneatlas.html?forge=ember&late=1). De fire forslag er kun i designprøven.
+[Mining](http://localhost:5173/art/stjerneatlas.html?mining=descent) viser den aktive mineskakt og lader dig flytte hver helt direkte til en åben etage. Tryk på en åben etages overskrift for at folde den sammen. Heltene fortsætter arbejdet. Prøv [alle tre etager foldet sammen](http://localhost:5173/art/stjerneatlas.html?mining=descent&late=1&collapsed=1) eller [starten med Copper](http://localhost:5173/art/stjerneatlas.html?mining=descent&start=1).
+
+I The Forge kan du prøve at [åbne en Gem socket ved level 3](http://localhost:5173/art/stjerneatlas.html?forge=ember&slot=amulet) og hæve merge cap til [T7 ved level 6](http://localhost:5173/art/stjerneatlas.html?forge=ember) eller [T10 ved level 10](http://localhost:5173/art/stjerneatlas.html?forge=ember&late=1). Tryk på en milepæl for at læse effekten. Genindlæs siden for at nulstille testdata.
 
 | Kommando | Hvad den gør |
 |---|---|

@@ -1,11 +1,10 @@
-/* Stjerneatlas · prøven for Mining og The Forge */
+/* Stjerneatlas · Mining og The Forge */
 .wm {
   container-type: inline-size; min-height: 100%; padding-bottom: 22px;
   color: var(--ink); font: 500 14px/1.35 var(--f-ui); font-variant-numeric: tabular-nums;
   --mist: #c8d6ed; --hair: #40517799; --ice: #a1d6ff; --fire: #ffb677; --plane: #111f37;
   background: linear-gradient(#131e39, #0c152c 36%,var(--bg));
 }
-.wm.cool { --plane: #11253c; background: linear-gradient(#111e37, #0c1a31 55%, #091328); }
 :where(.wm) :where(button) { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0; border: none; background: none; color: inherit; font: 700 14px/1.2 var(--f-ui); cursor: pointer; }
 :where(.wm) :where(button:disabled) { cursor: default; }
 .wm :where(h1,h2,h3,p) { margin: 0; }

@@ -12,10 +12,6 @@
   <script>window.__wardenSketch = true</script>
   <script type="module">
     import '../src/ui/loop2-on';
-    import { mount } from 'svelte';
-    import App from '../src/App.svelte';
-    import '../src/ui/theme.css';
-    import Workshop from '../src/ui/mining/WorkshopStudy.svelte';
     import { miningDemo } from './stjerneatlas/mining.ts';
     import { dungeonDemo } from './stjerneatlas/dungeons.ts';
     import { prepareCards } from './stjerneatlas/cards.ts';
@@ -83,7 +79,8 @@
     if (mining || forge) {
       const demo = miningDemo(params.get('start') === '1' ? 'start' : params.get('late') === '1' ? 'late' : 'middle');
       resetGame(demo);
-      ui.depth = demo.mine.depth;
+      ui.depth = params.get('collapsed') === '1' || params.get('mining') === 'survey' ? null : demo.mine.depth;
+      if (forge && params.get('slot') === 'amulet') ui.gearSlot = 'amulet';
       ui.screen = forge ? 'forge' : 'mining';
     } else if (dungeons) {
       const first = params.get('start') === '1';
@@ -120,10 +117,7 @@
       ui.allActivities = true;
     }
     if (gear && !dungeons && !mining && !forge) ui.screen = 'gear';
-    mount(App, {
-      target: document.getElementById('app'),
-      props: mining || forge ? { Workshop } : {},
-    });
+    await import('../src/main.ts');
   </script>
 </body>
 </html>

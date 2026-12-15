@@ -24,6 +24,8 @@ Læs [PROGRESS.md](PROGRESS.md) for nuværende status og [README.md](README.md) 
 - Gear bruger Armory med én scene, fælles slots, tier-lager og Merge all. Vis forventede og faktiske tierløft. Når The Forge er låst, peger genvejen på The Deep Mine. Tomme slots må kun foreslå fundsteder, spilleren kan nå. Afprøv `/art/stjerneatlas.html?gear=early`, `?gear=armory` og `?gear=late` med Vite.
 - Cards bruger Vault til Packs og Collection og Ledger til Deck. Kortene er gemt, før de vendes. Vis sættets næste bonus og de aktive effekter før et bytte. Et tomt slot skal kunne fyldes fra hele samlingen uanset de valgte filtre. Afprøv `/art/stjerneatlas.html?cards=packs`, `?cards=collection` og `?cards=deck`. Tilføj `&start=1` for Starter Pack.
 - Dungeons bruger Hunt som overblik og Portal for den valgte dungeon. Menu åbner Hunt. Genveje til en bestemt dungeon åbner dens portal. Bevar heltevalg og Missing only ved retur fra et run. Afprøv `/art/stjerneatlas.html?dungeons=hunt`, `?dungeons=portal` og `?dungeons=hunt&start=1`.
+- Mining bruger Descent med heltefordelingen fra Survey. `ui.depth` vælger en åben etage eller er `null`, når alle er foldet sammen. Hold visningsvalget adskilt fra heltenes opgaver. Vis kun den næste låste etage med kravet. Hold navn og Ore skjult indtil oplåsning. Prøv `?mining=descent&late=1&collapsed=1`.
+- The Forge bruger Ember med tre milepæle pr. slot. Hent krav og effekter fra `FORGE`. Gem socket åbner ved level 3, og merge cap stiger ved 6 og 10. Udstyrets tier bevares ved et Forge-køb. Prøv `?forge=ember&slot=amulet`, `?forge=ember` og `?forge=ember&late=1`.
 
 ## Arbejdsform og kontrol
 

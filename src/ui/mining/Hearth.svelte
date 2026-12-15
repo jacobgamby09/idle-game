@@ -59,7 +59,7 @@
 </div>
 
 <style>
-  .hearth { height: clamp(146px,45cqw,208px); position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 63%,#ff7b32ad 0%,#bf412051 27%,transparent 62%),linear-gradient(180deg,#0c102429,transparent 58%,#0e1227cc),var(--hall) center 55% / cover; box-shadow: inset 0 -12px 19px #0e142b; }
+  .hearth { height: clamp(140px,min(42cqw,19dvh),192px); position: relative; overflow: hidden; background: radial-gradient(ellipse at 50% 63%,#ff7b32ad 0%,#bf412051 27%,transparent 62%),linear-gradient(180deg,#0c102429,transparent 58%,#0e1227cc),var(--hall) center 55% / cover; box-shadow: inset 0 -12px 19px #0e142b; }
   .smithy { width: 100%; height: 100%; }
   img { position: absolute; width: 28%; height: 36%; left: 36%; top: 22%; filter: drop-shadow(0 1px 2px #200e2a) drop-shadow(0 0 8px #fbaa46); animation: temper .36s ease-out, hover 4s ease-in-out infinite .36s; }
   i { position: absolute; width: 2px; height: 2px; background: #ffe28c; box-shadow: 0 0 4px #ff7137; animation: ember 2.8s linear infinite; }

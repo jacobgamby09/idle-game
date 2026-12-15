@@ -9,7 +9,7 @@ import { floorInfo, floors, plan, seat, stationed } from './workshop';
 beforeEach(() => setAtlas(true));
 afterEach(() => { setAtlas(false); setCards(false); setRuns(false); });
 
-describe('Prøver af Mining og The Forge', () => {
+describe('Mining og The Forge', () => {
   it('respekterer låste etager og skjuler køb med ukendt Ore', () => {
     const s = miningDemo('start');
     expect(floors(s).map(d => d.name)).toEqual(['Copper']);
@@ -43,6 +43,21 @@ describe('Prøver af Mining og The Forge', () => {
     advance(s,180);
     expect(floorInfo(s,d).status).toBe('defeated');
     expect(floors(s)).toHaveLength(3);
+  });
+
+  it('viser næste milepæl, afstand og aktuel effekt på alle Forge-levels', () => {
+    const s = miningDemo('late');
+    for (let level = 0; level <= 10; level++) {
+      s.mine.forge.weapon = level;
+      const p = plan(s,SLOTS[0]!);
+      const next = [3,6,10].find(at => at > level);
+      expect(p.next?.at).toBe(next);
+      expect(p.remaining).toBe(next ? next - level : 0);
+      expect(p.socket).toBe(level >= 3);
+      expect(p.cap).toBe(level < 6 ? 5 : level < 10 ? 7 : 10);
+      expect(p.bonus).toBe(level * 4);
+      expect(p.after).toBe(Math.min(10,level + 1) * 4);
+    }
   });
 
   it('viser det næste tierloft og det korrekte forbrug af Gold og Ore', () => {

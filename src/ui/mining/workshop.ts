@@ -7,9 +7,12 @@ import {
 export const metals = ['#ffb683', '#b6dafe', '#d2afff'];
 export const upgrades = MINE_UPS.filter(u => u.pay === 'ore');
 export const levels = [
-  { at: FORGE.socket, label: 'Socket' },
-  ...FORGE.caps.filter(([at]) => at > 0).map(([at,tier]) => ({ at, label: 'Merge T' + tier })),
-].sort((a,b) => a.at - b.at);
+  { at: FORGE.socket, label: 'Gem socket', tier: null },
+  ...FORGE.caps.filter(([at]) => at > 0).map(([at,tier]) => ({ at, label: 'Merge cap T' + tier, tier })),
+].sort((a,b) => a.at - b.at).map((m,i,sorted) => {
+  const from = sorted[i-1]?.at ?? 0;
+  return { ...m, steps: Array.from({ length: m.at - from }, (_,j) => from + j + 1) };
+});
 const all: Record<SlotId,string> = { weapon: 'All weapons', armor: 'All chest gear', amulet: 'All amulets', shield: 'All shields' };
 
 export const stationed = (h: Hero, n: number) => h.fight.mode === 'mine' && !h.fight.boss && h.mine === n;
@@ -43,11 +46,12 @@ export function plan(s: GameState, slot: SlotDef) {
   const gemId = s.mine.sockets[id];
   const gem = gemId ? s.mine.gems[gemId] : undefined;
   const shut = !!cost && cost.ore >= s.mine.depth;
-  const next = levels.find(l => l.at === level + 1);
+  const next = levels.find(l => l.at > level);
   return {
-    ...slot, level, cost, shut, gem, next, cap: mergeCap(s,id), socket: socketOpen(s,id),
+    ...slot, level, cost, shut, gem, next, remaining: next ? next.at - level : 0,
+    cap: mergeCap(s,id), socket: socketOpen(s,id),
     can: !shut && canForge(s,id), all: all[id], bonus: Math.round((forgeMult(s,id) - 1) * 100),
-    after: Math.round((level+1) * FORGE.step * 100),
+    after: Math.round(Math.min(FORGE.max, level+1) * FORGE.step * 100),
   };
 }
 export type Plan = ReturnType<typeof plan>;
