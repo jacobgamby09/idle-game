@@ -12,6 +12,11 @@
   <script>window.__wardenSketch = true</script>
   <script type="module">
     import '../src/ui/loop2-on';
+    import { mount } from 'svelte';
+    import App from '../src/App.svelte';
+    import '../src/ui/theme.css';
+    import RelicsPreview from '../src/ui/relics/RelicsPreview.svelte';
+    import { relicDemo } from './stjerneatlas/relics.ts';
     import { miningDemo } from './stjerneatlas/mining.ts';
     import { dungeonDemo } from './stjerneatlas/dungeons.ts';
     import { prepareCards } from './stjerneatlas/cards.ts';
@@ -76,7 +81,11 @@
     const dungeons = params.get('dungeons') ?? (location.pathname.endsWith('/dungeons.html') ? 'hunt' : null);
     const mining = params.has('mining') || (!params.has('forge') && location.pathname.endsWith('/mining.html'));
     const forge = params.has('forge') || (!params.has('mining') && location.pathname.endsWith('/forge.html'));
-    if (mining || forge) {
+    const relics = params.get('relics') ?? (location.pathname.endsWith('/relics.html') ? 'reliquary' : null);
+    if (relics) {
+      resetGame(relicDemo(params.get('start') === '1' ? 'start' : params.get('late') === '1' ? 'late' : 'middle', params.get('busy') === '1'));
+      ui.screen = 'relics';
+    } else if (mining || forge) {
       const demo = miningDemo(params.get('start') === '1' ? 'start' : params.get('late') === '1' ? 'late' : 'middle');
       resetGame(demo);
       ui.depth = params.get('collapsed') === '1' || params.get('mining') === 'survey' ? null : demo.mine.depth;
@@ -116,8 +125,11 @@
       ui.screen = 'menu';
       ui.allActivities = true;
     }
-    if (gear && !dungeons && !mining && !forge) ui.screen = 'gear';
-    await import('../src/main.ts');
+    if (gear && !dungeons && !mining && !forge && !relics) ui.screen = 'gear';
+    mount(App, {
+      target: document.getElementById('app'),
+      props: relics ? { RelicsPreview } : {},
+    });
   </script>
 </body>
 </html>

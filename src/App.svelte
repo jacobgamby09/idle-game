@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Component } from 'svelte';
   import { ATLAS, abilitiesOf, type ZdId, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, mergesReady, openSlots, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, gemFloor, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
@@ -49,6 +49,8 @@
   import { TITLES, type Screen } from './ui/screens';
   import { toast, toasts } from './ui/toasts.svelte';
 
+  // Kun den isolerede prøve kan indsætte en alternativ visning af samlingen.
+  let { RelicsPreview }: { RelicsPreview?: Component } = $props();
   let view: HTMLElement | undefined = $state();
 
   // Beslutninger, der venter. Vises som mærker i menuen og en prik på menuknappen.
@@ -422,7 +424,7 @@
     {:else if ui.screen === 'dungeons' && dungeonsOpen}
       <DungeonsScreen />
     {:else if ui.screen === 'relics' && dungeonsOpen}
-      <RelicsScreen />
+      {#if RelicsPreview}<RelicsPreview />{:else}<RelicsScreen />{/if}
     {:else if miningOpen && (ui.screen === 'mining' || ui.screen === 'forge')}
       {#key ui.screen}<WorkshopScreen />{/key}
     {:else if ui.screen === 'mounts' && mountsOpen}
