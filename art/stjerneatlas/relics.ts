@@ -1,4 +1,4 @@
-import { equipKeystone, leaveMine, sendToMine } from '../../src/core/index';
+import { equipKeystone, leaveMine, offlineProgress, sendToMine, setAuto } from '../../src/core/index';
 import { dungeonDemo } from './dungeons';
 
 /** Samme fund i begge layouts. Crypt er fuld, Grove mangler ét fund og Vault mangler alle tre. */
@@ -20,4 +20,13 @@ export function relicDemo(phase: 'start' | 'middle' | 'late' = 'middle', busy = 
     Object.assign(s.zd.roll, { dew: .3, cloak: .8, keyring: 1, thorns: .54 });
   }
   return s;
+}
+
+/** Lad spillet selv finde bedre rolls og en ny Keystone i en halv times Auto-Repeat. */
+export function relicsWhileAway() {
+  const state = dungeonDemo();
+  state.zd.keys = 40;
+  setAuto(state,state.heroes[0]!,'crypt');
+  const report = offlineProgress(state,1800);
+  return { state, report };
 }

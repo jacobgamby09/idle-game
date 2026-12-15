@@ -3,7 +3,7 @@
     ZD, autoOpen, canEnterDelve, cardsUnlocked, enterDelve, keystoneDef, keystoneSlot, packChance, setAuto,
     zdCollected, zdDef, zdEnemy, zdEnemyId, zdOpen, zdRing, zdRoomCount, zdUniques, zdWait, zdWins, zoneDef, type ZdId,
   } from '../../core/index';
-  import { game, go, save, ui } from '../game.svelte';
+  import { game, go, openFind, save, ui } from '../game.svelte';
   import { DELVE_VISUALS, hdEnemyUrl, hdIconUrl } from '../art/hd';
   import { clock, enemyTags, gradeColor, rollMax, slotDef } from '../labels';
   import { entryBlock, landmark, pct, trophies } from './dungeons';
@@ -112,10 +112,10 @@
       </div>
     </div>
     {#if keystoneSlot(game)}
-      <button class="kit dg-row" type="button" onclick={() => go('relics')}>
+      <button class="kit dg-row" type="button" onclick={() => openFind(hero.keystone)}>
         <Icon name="keystone" size={19}/>
         <span>{hero.name} · {hero.keystone ? keystoneDef(hero.keystone).name : 'No Keystone'}</span>
-        Relics <Icon name="chevron" size={14}/>
+        Keystones <Icon name="chevron" size={14}/>
       </button>
     {/if}
   </div>

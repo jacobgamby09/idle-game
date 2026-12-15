@@ -1,12 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { equipKeystone, keepRoll, setAtlas, setCards, setRuns } from '../../core/index';
 import { relicDemo } from '../../../art/stjerneatlas/relics';
-import { collection, filtered, lastDrops, setProgress, transfer, wearer } from './collection';
+import { collection, collectionView, filtered, focusFind, lastDrops, setProgress, transfer, wearer } from './collection';
 
 beforeEach(() => setAtlas(true));
 afterEach(() => { setAtlas(false); setCards(false); setRuns(false); });
 
 describe('Samlingen i Reliquary og Codex', () => {
+  it('åbner direkte fund på den rigtige fane og bevarer den anden fanes filter', () => {
+    const view = collectionView();
+    view.filters.relics = view.filters.keystones = 'missing';
+    focusFind(view,'echo');
+    expect(view).toEqual({tab:'keystones',filters:{relics:'missing',keystones:'all'},detail:'echo'});
+    view.filters.keystones = 'found';
+    focusFind(view,'bone');
+    expect(view).toEqual({tab:'relics',filters:{relics:'all',keystones:'found'},detail:'bone'});
+    focusFind(view,null);
+    expect(view).toMatchObject({tab:'keystones',filters:{keystones:'all'},detail:null});
+    expect(collectionView()).toEqual({tab:'relics',filters:{relics:'all',keystones:'all'},detail:null});
+  });
+
   it('skjuler både antal og identitet for fund i låste dungeons', () => {
     const { relics, stones } = collection(relicDemo('start'));
     expect(relics.map(r => [r.id, r.owned])).toEqual([['charm',false]]);

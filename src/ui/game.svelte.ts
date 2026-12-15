@@ -4,6 +4,7 @@ import { duration } from './labels';
 import { TITLES, type Screen } from './screens';
 import { toast } from './toasts.svelte';
 import { pinGoal } from './preferences.svelte';
+import { collectionView, focusFind, type FindId } from './relics/collection';
 import { announceAway, unlocks } from './unlocks.svelte';
 
 // ---------- gemning ----------
@@ -77,6 +78,7 @@ export const ui = $state({
   /** Hunt viser listen ved null. En valgt dungeon åbner dens portal. */
   dungeon: null as ZdId | null,
   missingDrops: false,
+  relics: collectionView(),
   /** Den udfoldede etage i Mining. Ved null er alle etager foldet sammen. */
   depth: 1 as number | null,
   /** Hvilket af heltens to opsæt Abilities-skærmen viser: det til zoner og bosser eller det til dungeonen. */
@@ -335,6 +337,7 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.delve = null;
   ui.dungeon = null;
   ui.missingDrops = false;
+  ui.relics = collectionView();
   ui.depth = 1;
   ui.chest = { sel: 0, shard: null };
   ui.hold = { gold: 0, scrolls: 0 };
@@ -355,11 +358,18 @@ export function go(screen: Screen, hero?: number) {
   if (screen !== 'atlas') { ui.atlasNode = null; ui.atlasBonuses = false; }
   // Menu åbner listen. Direkte genveje sætter ui.dungeon, før de kalder go.
   if (screen !== 'dungeons' || ui.screen === 'menu') ui.dungeon = null;
+  ui.relics.detail = null;
   ui.screen = screen;
   delete ui.fresh[screen];
   // Trophy board hører til Mastery, så det fjerner også Mastery's NEW-mærke.
   if (screen === 'trophies') delete ui.fresh.mastery;
   if (hero !== undefined) ui.hero = hero;
+}
+
+/** Fra en helt, dens Keystone i Portal eller et konkret fund i offline-rapporten. */
+export function openFind(id: FindId | null, hero?: number) {
+  go('relics',hero);
+  focusFind(ui.relics,id);
 }
 
 /** Menu-knappen: åbner menuen, og et tryk mere lukker den og går tilbage til skærmen, man kom fra. */

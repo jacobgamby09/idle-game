@@ -12,17 +12,13 @@
   <script>window.__wardenSketch = true</script>
   <script type="module">
     import '../src/ui/loop2-on';
-    import { mount } from 'svelte';
-    import App from '../src/App.svelte';
-    import '../src/ui/theme.css';
-    import RelicsPreview from '../src/ui/relics/RelicsPreview.svelte';
-    import { relicDemo } from './stjerneatlas/relics.ts';
+    import { relicDemo, relicsWhileAway } from './stjerneatlas/relics.ts';
     import { miningDemo } from './stjerneatlas/mining.ts';
     import { dungeonDemo } from './stjerneatlas/dungeons.ts';
     import { prepareCards } from './stjerneatlas/cards.ts';
     import { prepareGear } from './stjerneatlas/gear.ts';
     import { ATLAS_NODES, Decimal, addHero, advance, conquer, enterDelve, fromSave, newGame, openMine, sendToMine, setTarget, stockPack, toSave } from '../src/core/index';
-    import { resetGame, ui } from '../src/ui/game.svelte';
+    import { away, resetGame, ui } from '../src/ui/game.svelte';
     import { modes } from '../src/ui/modes';
     import { hdBgUrl } from '../src/ui/art/hd';
     import { CARD_ART } from '../src/ui/art/cards';
@@ -81,10 +77,16 @@
     const dungeons = params.get('dungeons') ?? (location.pathname.endsWith('/dungeons.html') ? 'hunt' : null);
     const mining = params.has('mining') || (!params.has('forge') && location.pathname.endsWith('/mining.html'));
     const forge = params.has('forge') || (!params.has('mining') && location.pathname.endsWith('/forge.html'));
-    const relics = params.get('relics') ?? (location.pathname.endsWith('/relics.html') ? 'reliquary' : null);
-    if (relics) {
+    const relics = params.has('relics') || location.pathname.endsWith('/relics.html');
+    if (relics && params.get('away') === '1') {
+      const { state, report } = relicsWhileAway();
+      resetGame(state);
+      away.report = report;
+    } else if (relics) {
       resetGame(relicDemo(params.get('start') === '1' ? 'start' : params.get('late') === '1' ? 'late' : 'middle', params.get('busy') === '1'));
       ui.screen = 'relics';
+      if (params.get('tab') === 'keystones') ui.relics.tab = 'keystones';
+      if (params.get('filter') === 'missing') ui.relics.filters[ui.relics.tab] = 'missing';
     } else if (mining || forge) {
       const demo = miningDemo(params.get('start') === '1' ? 'start' : params.get('late') === '1' ? 'late' : 'middle');
       resetGame(demo);
@@ -126,10 +128,7 @@
       ui.allActivities = true;
     }
     if (gear && !dungeons && !mining && !forge && !relics) ui.screen = 'gear';
-    mount(App, {
-      target: document.getElementById('app'),
-      props: relics ? { RelicsPreview } : {},
-    });
+    await import('../src/main.ts');
   </script>
 </body>
 </html>

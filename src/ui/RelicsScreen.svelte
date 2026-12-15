@@ -1,154 +1,119 @@
 <script lang="ts">
-  // Relics (Upgrades, version 90, Jacobs ønske efter playtest-runde 2): hovedhjemmet for alle Relics og Keystones. Før stod de kun i hver Dungeons
-  // loot-tabel, så man skulle bladre mellem Dungeons for at se, hvad samlingen giver.
-  //   Øverst: de aktive bonusser lagt op som ét kompakt overblik, og hvilken Keystone hver helt bærer.
-  //   Relics: alle Relics (også Traveler's Charm). En fundet har ikon, det rullede tal med hele intervallet ("+5% Hero XP (3–10%)", version 91:
-  //           tallet i kvalitetens farve, uden "Roll 74%" og bjælke), og Dungeonen, den dropper i.
-  //           En, der ikke er fundet, vises KUN, når dens Dungeon er åben (ingen spoilere om låste Dungeons), som en silhuet med sin kilde.
-  //   Keystones: de fundne med effekten og det rullede tal, og en knap pr. helt, så en Keystone sættes på Aric eller Bryn herfra.
-  // Tallet i overskriften tæller kun de Relics, der kan ses, så det ikke røber, hvor mange der findes i alt.
-  import {
-    KEYSTONES, LOOP2, RELICS, ZDUNGEONS, equipKeystone, rollOf, zdDef, zdOpen,
-    type Hero, type KeystoneId, type RelicId, type ZdId,
-  } from '../core/index';
-  import { game, go, save, ui } from './game.svelte';
+  import './relics/relics.css';
+  import { ZD, zdOpen, zdRing, type ZdId } from '../core/index';
+  import { game, go, ui } from './game.svelte';
   import Icon from './Icon.svelte';
-  import { hdIconUrl } from './art/hd';
-  import { keystoneRollText, keystoneText, relicLine, relicRangeText, relicRollText, relicText, stoneLine } from './labels';
-  import RollStat from './RollStat.svelte';
+  import { pct } from './dungeons/dungeons';
+  import { collection, filtered, lastDrops, type Find } from './relics/collection';
+  import Codex from './relics/Codex.svelte';
+  import Details from './relics/Details.svelte';
 
-  const order = (d: ZdId): number => ZDUNGEONS.findIndex(x => x.id === d);
-  const has = (id: RelicId): boolean => (game.zd.relics[id] ?? 0) > 0;
-  /** De Relics, der kan ses: de fundne, og dem, der dropper i en åben Dungeon. */
-  const relics = $derived(RELICS.filter(r => has(r.id) || zdOpen(game, r.dungeon)).sort((a, b) => order(a.dungeon) - order(b.dungeon)));
-  const stones = $derived(KEYSTONES.filter(k => game.zd.keystones[k.id] || zdOpen(game, k.dungeon)).sort((a, b) => order(a.dungeon) - order(b.dungeon)));
-  const found = $derived(relics.filter(r => has(r.id)));
-  const stonesFound = $derived(stones.filter(k => game.zd.keystones[k.id]));
-  const pct = (v: number): string => `${Math.round(v * 100)}%`;
-  /** Det, en fundet Relic giver lige nu. */
-  const gives = (id: RelicId): string => (LOOP2.on ? relicRollText(id, rollOf(game, id)) : relicText(id, game.zd.relics[id] ?? 0));
-  const stoneGives = (id: KeystoneId, got: boolean): string => (LOOP2.on ? keystoneRollText(game, id, got) : keystoneText(id));
+  const tabs = ['relics','keystones'] as const;
+  const view = $derived(ui.relics);
+  const all = $derived(collection(game));
+  const tab = $derived(all.stones.length ? view.tab : 'relics');
+  const stones = $derived(tab === 'keystones');
+  const items = $derived(stones ? all.stones : all.relics);
+  const found = $derived(items.filter(i => i.owned).length);
+  const selected = $derived(view.filters[tab]);
+  const visible = $derived(filtered(items,selected));
+  const choices = $derived([
+    { id: 'all', text: 'All', n: items.length },
+    { id: 'found', text: stones ? 'Found' : 'Active', n: found },
+    { id: 'missing', text: 'Missing', n: items.length - found },
+  ] as const);
+  const item = $derived(items.find(i => i.id === view.detail));
 
-  const wearer = (id: KeystoneId): Hero | undefined => game.heroes.find(h => h.keystone === id);
-  /** Hvorfor Keystonen ikke kan sættes på helten lige nu, eller null. Den kan kun skiftes, mens helten (og den, der bærer den nu) farmer. */
-  function busy(h: Hero, id: KeystoneId): string | null {
-    if (h.fight.mode !== 'farm') return `${h.name} is busy`;
-    const other = wearer(id);
-    if (other && other !== h && other.fight.mode !== 'farm') return `${other.name} is busy`;
-    return null;
+  function inspect(entry: Find) {
+    view.detail = entry.id;
   }
-  function wear(h: Hero, id: KeystoneId) {
-    if (equipKeystone(game, h, h.keystone === id ? null : id)) save();
-  }
-  function openDungeon(id: ZdId) {
-    if (!zdOpen(game, id)) return;
+  function visit(id: ZdId) {
+    if (!zdOpen(game,id)) return;
     ui.dungeon = id;
     go('dungeons');
   }
 </script>
 
-<div class="view-in">
-  <div class="shead"><h1>Relics</h1><span class="sub">Upgrades</span></div>
-
-  <!-- Overblikket: alt, samlingen giver lige nu, og hvem der bærer hvilken Keystone. -->
-  <section class="card sum" aria-label="Active bonuses">
-    <small>Active bonuses</small>
-    {#if found.length}
-      <ul class="fx">
-        {#each found as r (r.id)}<li>{gives(r.id)}</li>{/each}
-      </ul>
-    {:else}
-      <p class="none">No Relics found yet</p>
-    {/if}
-    {#if stonesFound.length}
-      <ul class="worn">
-        {#each game.heroes as h (h.id)}
-          {@const k = KEYSTONES.find(x => x.id === h.keystone)}
-          <li><span>{h.name}</span><b class:empty={!k}>{k ? k.name : 'No Keystone'}</b></li>
-        {/each}
-      </ul>
-    {/if}
-  </section>
-
-  <div class="sec"><h2>Relics</h2><span class="cnt">{found.length}/{relics.length}</span></div>
-  <ul class="list">
-    {#each relics as r (r.id)}
-      {@const got = has(r.id)}
-      {@const src = hdIconUrl('relic-' + r.id)}
-      <li class:missing={!got}>
-        <span class="gem">{#if src}<img class="hd-ic" src={src} alt="" />{:else}<Icon name="relic" size={18} />{/if}</span>
-        <span class="what">
-          <b>{r.name}</b>
-          <span class="val">{#if got && LOOP2.on}<RollStat line={relicLine(r.id, rollOf(game, r.id))} />{:else}{got ? gives(r.id) : LOOP2.on ? relicRangeText(r.id) : relicText(r.id, 1)}{/if}</span>
-          <button type="button" class="src" onclick={() => openDungeon(r.dungeon)}><Icon name="key" size={11} /> {got ? '' : 'Drops in '}{zdDef(r.dungeon).name} · {pct(r.chance)} a run</button>
-        </span>
-      </li>
+<div class="rc-screen">
+  <header class="rc-in rc-split">
+    <h1>Relics</h1>
+    <button class="dungeons" type="button" onclick={() => go('dungeons')}>
+      <Icon name="stairs" size={17}/>Dungeons <Icon name="chevron" size={14}/>
+    </button>
+  </header>
+  <nav class="rc-in rc-row" aria-label="Collection">
+    {#each tabs as id}
+      {@const list = id === 'keystones' ? all.stones : all.relics}
+      {#if list.length}
+        <button type="button" aria-pressed={tab === id} onclick={() => view.tab = id}>
+          <Icon name={id === 'keystones' ? 'keystone' : 'relic'} size={18}/>{id === 'keystones' ? 'Keystones' : 'Relics'}
+          <span>{list.filter(row => row.owned).length}/{list.length}</span>
+        </button>
+      {/if}
     {/each}
-  </ul>
+  </nav>
 
-  {#if stones.length}
-    <div class="sec"><h2>Keystones</h2><span class="cnt">{stonesFound.length}/{stones.length}</span></div>
-    <ul class="list">
-      {#each stones as k (k.id)}
-        {@const got = !!game.zd.keystones[k.id]}
-        {@const src = hdIconUrl('keystone-' + k.id)}
-        <li class:missing={!got} class="stone">
-          <span class="gem key">{#if src}<img class="hd-ic" src={src} alt="" />{:else}<Icon name="keystone" size={18} />{/if}</span>
-          <span class="what">
-            <b>{k.name}</b>
-            <span class="val">{#if got && LOOP2.on}<RollStat line={stoneLine(game, k.id)} />{:else}{stoneGives(k.id, got)}{/if}</span>
-            <button type="button" class="src" onclick={() => openDungeon(k.dungeon)}><Icon name="key" size={11} /> {got ? '' : 'Drops in '}{zdDef(k.dungeon).name} · {pct(k.chance)} a run</button>
-            {#if got}
-              <!-- En knap pr. helt: et tryk sætter Keystonen på helten, og et tryk mere tager den af. En Keystone sidder hos én helt ad gangen. -->
-              <span class="eq" role="group" aria-label="Who carries {k.name}">
-                {#each game.heroes as h (h.id)}
-                  {@const on = h.keystone === k.id}
-                  {@const stop = busy(h, k.id)}
-                  <button type="button" class="btn sm" class:primary={!on} class:on aria-pressed={on} disabled={!!stop} title={stop ?? ''} onclick={() => wear(h, k.id)}>
-                    {#if on}✓ {h.name}{:else}Equip{game.heroes.length > 1 ? ` ${h.name}` : ''}{/if}
-                  </button>
-                {/each}
-              </span>
-              {#if game.heroes.some(h => busy(h, k.id))}<span class="note">{game.heroes.map(h => busy(h, k.id)).find(Boolean)}. A Keystone changes while its hero is farming.</span>{/if}
-            {/if}
-          </span>
-        </li>
+  <div class="explain rc-in rc-row">
+    <i class="north-star"></i>
+    {stones ? 'Equip one Keystone per hero.' : 'Found Relics boost all heroes automatically.'}
+  </div>
+  {#if items.length > 1}
+    <div class="filters rc-row rc-in" role="group" aria-label="Filter collection">
+      {#each choices as c}
+        <button type="button" aria-pressed={selected === c.id} onclick={() => view.filters[tab] = c.id}>{c.text}<span>{c.n}</span></button>
       {/each}
-    </ul>
+    </div>
+  {/if}
+  {#if selected === 'missing'}
+    {#each lastDrops(game,visible) as last (last.id)}
+      <div class="rc-in">
+        <button class="last" type="button" onclick={() => inspect(last)}>
+          <Icon name="key" size={17}/>
+          <span>Find <b>{last.name}</b> for +{pct(ZD.collection)} Ring {zdRing(last.source)} Keys</span>
+          <Icon name="chevron" size={15}/>
+        </button>
+      </div>
+    {/each}
+  {/if}
+  {#if !visible.length}
+    <div class="empty rc-in">
+      <i class="north-star"></i>
+      <h2>{selected === 'missing' ? 'Collection complete' : 'No finds yet'}</h2>
+      <p>{selected === 'missing' ? 'You have found every ' + (stones ? 'Keystone' : 'Relic') + ' in your open Dungeons.' : 'Clear a Dungeon for a chance to find one.'}</p>
+      <button type="button" onclick={() => view.filters[tab] = 'all'}>Show all <Icon name="chevron" size={14}/></button>
+    </div>
+  {:else}
+    <Codex items={visible} {inspect} {visit}/>
+  {/if}
+  {#if item}
+    {#key item.id}
+      <Details {item} {visit} onclose={() => view.detail = null}/>
+    {/key}
   {/if}
 </div>
 
 <style>
-  small { display: block; font: 600 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-  .sum { padding: 12px; display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--rule); }
-  .fx { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-  .fx li { font: 600 12px var(--f-ui); color: var(--hero); border: 1px solid color-mix(in srgb, var(--hero) 40%, transparent); background: color-mix(in srgb, var(--hero) 8%, transparent); border-radius: 999px; padding: 3px 10px; }
-  .none { margin: 0; font-size: 13px; color: var(--muted); }
-  .worn { list-style: none; margin: 0; padding: 8px 0 0; border-top: 1px solid var(--rule); display: flex; flex-wrap: wrap; gap: 4px 18px; }
-  .worn li { display: inline-flex; align-items: baseline; gap: 7px; font: 600 11px var(--f-mono); color: var(--muted); }
-  .worn b { font: 700 12px var(--f-mono); color: var(--gold); }
-  .worn b.empty { color: var(--muted); font-weight: 600; }
-
-  .sec { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
-  .sec h2 { margin: 0; }
-  .cnt { font: 700 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
-  .list { list-style: none; margin: -6px 0 0; padding: 0; }
-  .list li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--rule); }
-  .list li:last-child { border-bottom: 0; }
-  .gem { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; border: 1.5px solid var(--hero); color: var(--hero); background: var(--bg); }
-  .gem.key { border-color: var(--gold); color: var(--gold); }
-  .hd-ic { width: 30px; height: 30px; object-fit: contain; image-rendering: pixelated; }
-  .missing .gem { border-color: #5d5488; border-style: dashed; color: #4f4680; background: #1a1430; }
-  .missing .hd-ic { filter: brightness(0) invert(.32); opacity: .8; }
-  .what { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .what > b { font: 700 13px var(--f-mono); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-  .val { font-size: 13px; color: var(--ink); text-wrap: pretty; }
-  .missing .what > b, .missing .val { color: var(--muted); }
-  .src { align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; font: 600 12px var(--f-ui); color: var(--muted); cursor: pointer; text-align: left; }
-  .src :global(svg) { color: var(--key); flex: none; }
-  .eq { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-  .eq .btn { min-width: 84px; }
-  .eq .btn.on { border-color: var(--gold); color: var(--gold); background: color-mix(in srgb, var(--gold) 10%, transparent); }
-  .eq .btn:disabled { opacity: .45; cursor: default; }
-  .note { font-size: 11px; color: var(--muted); }
+  header { min-height: 57px; }
+  h1 { font-size: clamp(29px,8cqw,35px); }
+  .dungeons { color: var(--gold); gap: 5px; font-size: 13px; }
+  nav { border-bottom: 1px solid var(--rule); gap: clamp(15px,6cqw,30px); }
+  nav button { color: var(--muted); font-size: clamp(13px,3.8cqw,16px); position: relative; }
+  nav [aria-pressed=true] { color: var(--ink); }
+  nav [aria-pressed=true] :global(svg) { color: var(--gold); }
+  nav [aria-pressed=true]::after { content: ''; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--gold); box-shadow: 0 0 8px #f7b25866; }
+  nav span { padding: 2px 5px; border-radius: 5px; font-size: 12px; background: #263453; }
+  nav [aria-pressed=true] span { color: var(--gold); background: #483747; }
+  .explain { color: var(--mist); min-height: 37px; font-size: clamp(12px,3.4cqw,14px); }
+  .explain .north-star { color: var(--gold); }
+  .filters { gap: 7px; padding-bottom: 9px; }
+  .filters button { flex: 1; background: #14213d; box-shadow: inset 0 0 0 1px #384968; border-radius: 8px; font-size: 13px; color: var(--mist); }
+  .filters button[aria-pressed=true] { color: var(--gold); background: linear-gradient(150deg,#423447,#22263c); box-shadow: inset 0 0 0 1px var(--rim); }
+  .filters button span { opacity: .8; font-size: 12px; }
+  .last { width: 100%; gap: 9px; padding: 6px 9px; margin-bottom: 8px; border: 1px solid var(--rim); border-radius: 7px; color: var(--gold); background: linear-gradient(110deg,#3b2b36,#1b2037); font-size: 13px; font-weight: 500; text-align: left; }
+  .last span { flex: 1; text-wrap: balance; }
+  .empty { color: var(--mist); text-align: center; padding-top: 40px; }
+  .empty h2 { margin: 12px 0; }
+  .empty button { margin: 8px auto; color: var(--gold); }
+  @container(max-width: 355px) { nav button { gap: 4px; } .filters { gap: 5px; } }
+  @media(max-height:720px) { header { min-height: 49px; } .explain { min-height: 33px; } }
 </style>

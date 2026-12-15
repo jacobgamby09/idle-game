@@ -11,7 +11,7 @@
   import Icon from './Icon.svelte';
   import PixelIcon from './PixelIcon.svelte';
   import { essenceIcon } from './art/sprites';
-  import { game, go, ui } from './game.svelte';
+  import { game, go, openFind, ui } from './game.svelte';
   import { showHint } from './hint.svelte';
   import { ABILITY_ICON, HERO_STAT_HINT } from './labels';
 
@@ -87,7 +87,7 @@
         </button>
       {/if}
       {#if stoneSlot}
-        <button type="button" class="link" onclick={() => go('relics', index)}>
+        <button type="button" class="link" onclick={() => openFind(hero.keystone, index)}>
           <span class="lh">Keystone</span>
           <span class="abs"><span class="ab stone" class:none={!stone}><b>{stone ? stone.name : 'Empty'}</b></span></span>
           <span class="go" aria-hidden="true">›</span>

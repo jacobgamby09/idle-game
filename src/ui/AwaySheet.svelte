@@ -3,7 +3,8 @@
   // Den vises efter mindst fem minutters fravær og ligger over skærmen, til den lukkes.
   // Linjerne med det nye er links: et tryk lukker oversigten og åbner skærmen, hvor det bor (i stedet for et unlock-kort pr. linje).
   import { ATLAS, atlasNode, CARDS, KEYSTONES, LOOP2, ORES, RUNS, RARITIES, RELICS, SHARDS, ZDUNGEONS, bossDef, fmt, masteryDef, mobDef, mountDef, offlineCap, zoneDef, type OfflineReport } from '../core/index';
-  import { freshScreen, game, go } from './game.svelte';
+  import { freshScreen, game, go, openFind } from './game.svelte';
+  import type { FindId } from './relics/collection';
   import Icon from './Icon.svelte';
   import OreIcon from './OreIcon.svelte';
   import { PACK_NAME } from './cards/open';
@@ -14,7 +15,7 @@
 
   const drops = $derived(report.drops.reduce((n, d) => n + d.n, 0));
   /** Nyt, der er værd at lægge mærke til: nye bedste tiers, trofæer, bosser og mekanikker. `to` er skærmen, linjen fører til. */
-  const news = $derived<{ kind: string; label: string; text: string; to?: Screen }[]>([
+  const news = $derived<{ kind: string; label: string; text: string; to?: Screen; find?: FindId }[]>([
     ...(report.record.to > report.record.from ? [{ kind: 'new', label: 'The Spire', text: `Floor ${report.record.from} → ${report.record.to}`, to: 'dungeon' as const }] : []),
     // Det sjældne fra Dungeons står først: en Keystone og Relics, der blev fundet på Auto-Repeat.
     // I Core Loop 2.0 har de et roll: et nyt fund og et bedre fund står her med det rullede tal ("+5% → +8% Hero XP"), ikke som "Roll 74%".
@@ -24,7 +25,7 @@
       const now = at(r.to), was = r.from >= 0 ? at(r.from).val : '', arrow = was && was !== now.val ? `${was} → ` : '';
       // En Keystones tekst er en hel sætning: her står kun tallet.
       const text = k ? `${name} · ${arrow}${now.val}` : `${name} · ${now.pre}${arrow}${now.val}${now.post}`;
-      return { kind: 'trophy', label: r.from < 0 ? (k ? 'Keystone' : 'Relic found') : 'New best', text, to: 'relics' as const };
+      return { kind: 'trophy', label: r.from < 0 ? (k ? 'Keystone' : 'Relic found') : 'New best', text, to: 'relics' as const, find: r.id };
     }) : [
       ...report.delves.keystones.map(id => ({ kind: 'trophy', label: 'Keystone', text: KEYSTONES.find(k => k.id === id)!.name, to: 'dungeons' as const })),
       ...report.delves.relics.map(r => ({ kind: 'trophy', label: r.from ? 'Relic' : 'Relic found', text: `${RELICS.find(x => x.id === r.id)!.name} · Lv ${r.from ? `${r.from} → ` : ''}${r.to}`, to: 'dungeons' as const })),
@@ -106,9 +107,10 @@
     ];
     return list;
   });
-  function open(to: Screen) {
+  function open(to: Screen, find?: FindId) {
     onclose();
-    go(to);
+    if (find) openFind(find);
+    else go(to);
   }
 
   let button: HTMLButtonElement | undefined = $state();
@@ -178,7 +180,7 @@
           <li class={n.kind}>
             {#if n.to}
               {@const to = n.to}
-              <button type="button" class="jump" onclick={() => open(to)}><span>{n.label}</span><b>{n.text}</b><i aria-hidden="true">›</i></button>
+              <button type="button" class="jump" onclick={() => open(to,n.find)}><span>{n.label}</span><b>{n.text}</b><i aria-hidden="true">›</i></button>
             {:else}
               <span>{n.label}</span><b>{n.text}</b>
             {/if}

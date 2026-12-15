@@ -1,11 +1,28 @@
 import {
-  ZDUNGEONS, keystoneDef, relicDef, rollOf, zdCollected, zdDef, zdOpen, zdUniques,
+  KEYSTONES, ZDUNGEONS, keystoneDef, relicDef, rollOf, zdCollected, zdDef, zdOpen, zdUniques,
   type GameState, type Hero, type KeystoneId, type RelicId, type ZdId,
 } from '../../core/index';
 import { keystoneRollText, relicLine, relicRangeText, stoneLine, type RollLine } from '../labels';
 
 export type FindId = RelicId | KeystoneId;
 export type Filter = 'all' | 'found' | 'missing';
+type Tab = 'relics' | 'keystones';
+
+/** Faner og filtre tilhører kun denne session. */
+export function collectionView() {
+  return {
+    tab: 'relics' as Tab,
+    filters: { relics: 'all', keystones: 'all' } as Record<Tab,Filter>,
+    detail: null as FindId | null,
+  };
+}
+
+/** Direkte genveje viser også fundet, når Missing var valgt. Et tomt Keystone-slot åbner udvalget. */
+export function focusFind(view: ReturnType<typeof collectionView>, id: FindId | null) {
+  view.tab = id === null || KEYSTONES.some(k => k.id === id) ? 'keystones' : 'relics';
+  view.filters[view.tab] = 'all';
+  view.detail = id;
+}
 
 // Korte effektnavne i oversigten. Hele effekten og intervallet kommer fra samme tekst som i Drop Table.
 const effects: Record<FindId,string> = {

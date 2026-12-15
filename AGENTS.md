@@ -26,6 +26,7 @@ Læs [PROGRESS.md](PROGRESS.md) for nuværende status og [README.md](README.md) 
 - Dungeons bruger Hunt som overblik og Portal for den valgte dungeon. Menu åbner Hunt. Genveje til en bestemt dungeon åbner dens portal. Bevar heltevalg og Missing only ved retur fra et run. Afprøv `/art/stjerneatlas.html?dungeons=hunt`, `?dungeons=portal` og `?dungeons=hunt&start=1`.
 - Mining bruger Descent med heltefordelingen fra Survey. `ui.depth` vælger en åben etage eller er `null`, når alle er foldet sammen. Hold visningsvalget adskilt fra heltenes opgaver. Vis kun den næste låste etage med kravet. Hold navn og Ore skjult indtil oplåsning. Prøv `?mining=descent&late=1&collapsed=1`.
 - The Forge bruger Ember med tre milepæle pr. slot. Hent krav og effekter fra `FORGE`. Gem socket åbner ved level 3, og merge cap stiger ved 6 og 10. Udstyrets tier bevares ved et Forge-køb. Prøv `?forge=ember&slot=amulet`, `?forge=ember` og `?forge=ember&late=1`.
+- Relics bruger Codex som overblik og Reliquary til illustrerede detaljer. Relics og Keystones har hvert sit filter i `ui.relics`. Skjul ukendte fund fra låste dungeons. Vis hvordan begge heltes udstyr ændres før et bytte. Genveje til et bestemt fund bruger `openFind`. Prøv `?relics=codex&filter=missing`, `?relics=codex&tab=keystones` og `?relics=codex&away=1`.
 
 ## Arbejdsform og kontrol
 
