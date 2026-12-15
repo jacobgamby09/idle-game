@@ -18,7 +18,7 @@ Stjerneatlas kan også prøves med [én helt](http://localhost:5173/art/stjernea
 
 Gear bruger Armory. Afprøv [et tomt slot](http://localhost:5173/art/stjerneatlas.html?gear=early), [seks merges og The Forge](http://localhost:5173/art/stjerneatlas.html?gear=armory) eller [en kæde helt til T10](http://localhost:5173/art/stjerneatlas.html?gear=late). Alle tre åbner spillets Gear-skærm med isolerede testdata. Genindlæs siden for at starte prøven forfra.
 
-Cards har to isolerede designforslag. [Vault](http://localhost:5173/art/stjerneatlas.html?cards=vault) åbner på Packs, mens [Ledger](http://localhost:5173/art/stjerneatlas.html?cards=ledger) åbner på Collection. Skift mellem dem øverst uden at miste testfremskridt. Prøv at opgradere Boss Slayer til Lv 3 og bytte et kort i Deck 1. Den runde pil nulstiller prøven. [Starter Pack](http://localhost:5173/art/stjerneatlas.html?cards=vault&start=1) viser starten med tre åbne slots og to låste sæt.
+Cards bruger Vault til [Packs](http://localhost:5173/art/stjerneatlas.html?cards=packs) og [Collection](http://localhost:5173/art/stjerneatlas.html?cards=collection) og Ledger til [Deck](http://localhost:5173/art/stjerneatlas.html?cards=deck). Prøv at opgradere Boss Slayer til Lv 3, bytte et kort i Deck 1 eller trykke på den ledige plads i Deck 2. [Starter Pack](http://localhost:5173/art/stjerneatlas.html?cards=packs&start=1) viser starten med tre åbne slots og to låste sæt. Prøven bruger spillets egen skærm med isolerede data. Genindlæs siden for at starte forfra.
 
 | Kommando | Hvad den gør |
 |---|---|

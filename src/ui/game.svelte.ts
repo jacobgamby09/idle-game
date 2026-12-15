@@ -91,11 +91,11 @@ export const ui = $state({
   hold: { gold: 0, scrolls: 0 },
   /** Skærmen Cards: den valgte fane, og sættet, som Deck og Collection viser ('all' er alle åbne sæt). */
   cards: { tab: 'packs' as 'packs' | 'deck' | 'collection', set: 'all' as 'all' | CardSetId },
-  /** Kortet, hvis detalje-ark er åbent (cards/CardSheet.svelte). Det kan åbnes fra Deck, Collection og oversigten efter en pack. */
+  /** Kortet, hvis detalje-ark er åbent (cards/atlas/Detail.svelte). Det kan åbnes fra Deck, Collection og oversigten efter en pack. */
   card: null as CardId | null,
   /** Arket Total Card Bonuses er åbent (cards/BonusSheet.svelte). */
   cardBonuses: false,
-  /** En Booster Pack, der er købt og er ved at blive åbnet (se cards/PackOpening.svelte). `n` skifter for hver pack, så åbningen starter forfra. */
+  /** Åbning af en pack fra lageret (se cards/atlas/Reveal.svelte). `n` skifter for hver pack, så åbningen starter forfra. */
   pack: null as { result: PackResult; n: number } | null,
   speed: 1,
   /** Skærme, der lige er låst op og ikke er åbnet endnu. De får et NEW-mærke i menuen. */

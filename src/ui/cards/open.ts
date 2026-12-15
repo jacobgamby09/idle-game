@@ -1,8 +1,6 @@
-// Cards-skærmenes fælles handlinger: køb af en Booster Pack (kernen giver kortene med det samme i buyPack, og resultatet lægges i ui.pack,
-// så App viser åbningen på hele skærmen), den manuelle opgradering og et kort ind i eller ud af decket.
-import { ATLAS, buyPack, openPack as openStocked, packsStored, PACKS, canOpenPack, cardDef, cardLevel, deck, deckLocked, equipCard, unequipCard, upgradeCard, type CardId, type PackId } from '../../core/index';
+// Kernen tildeler kortene med det samme. Reveal viser resultatet, efter at spillet er gemt.
+import { ATLAS, buyPack, openPack as openStocked, PACKS, canOpenPack, deck, deckLocked, equipCard, unequipCard, upgradeCard, type CardId, type PackId } from '../../core/index';
 import { game, save, ui } from '../game.svelte';
-import { toast } from '../toasts.svelte';
 
 export const PACK_NAME: Record<PackId, string> = {
   starter: 'Starter Pack', standard: 'Standard Pack', offense: 'Offense Pack', survival: 'Survival Pack', fortune: 'Fortune Pack', mining: 'Mining Pack',
@@ -22,11 +20,9 @@ export function openPack(pack: PackId): boolean {
   return true;
 }
 
-/** Den manuelle opgradering. Beskeden springes over, når noget dækker skærmen (åbningen af en pack eller kortets ark), for dér ses det nye level på kortet. */
 export function upgrade(id: CardId): boolean {
   if (!upgradeCard(game, id)) return false;
   save();
-  if (!ui.pack && !ui.card) toast(`<b>${cardDef(id).name}</b> · Lv ${cardLevel(game, id)}`, 2600);
   return true;
 }
 
@@ -47,4 +43,3 @@ export function nextStocked(after: PackId): PackId | null {
   if (canOpenPack(game, after)) return after;
   return PACKS.find(p => canOpenPack(game, p)) ?? null;
 }
-export const stocked = (): number => packsStored(game);

@@ -65,3 +65,9 @@ export function amount(stat: CardStat, value: number) {
   if (stat === 'fast') return text.split(' ').at(-1);
   return text.split(' ')[0] + (text.includes(' s ') ? ' s' : '');
 }
+
+/** Et valgt, tomt slot kan fyldes fra hele samlingen, uanset filtrene i listen bagved. */
+export function availableCards(s: GameState) {
+  const active = deck(s);
+  return CARD_LIST.filter(d => cardLevel(s, d.id) > 0 && !active.includes(d.id));
+}

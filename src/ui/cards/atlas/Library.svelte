@@ -1,20 +1,20 @@
 <script lang="ts">
   import {
-    CARD_RARITIES, cardLevel, cardsOwned, cardsReady, deck, deckLocked, deckSlots, type CardId,
+    CARD_RARITIES, cardDef, cardLevel, cardsOwned, cardsReady, deck, deckLocked, deckSlots, equipCard, type CardId,
   } from '../../../core/index';
   import { CARD_ART } from '../../art/cards';
-  import { hdBgUrl } from '../../art/hd';
-  import { game, ui } from '../../game.svelte';
+  import { game, save, ui } from '../../game.svelte';
   import Icon from '../../Icon.svelte';
   import { CARD_COLOR, cardStatName, cardStatText, cardStatValue } from '../../labels';
   import { toast } from '../../toasts.svelte';
   import { toggleDeck, upgrade } from '../open';
-  import { allSets, cardInfo, color, gate, scene, short, type Progress } from './cards';
+  import { allSets, availableCards, cardInfo, gate, short, type Progress } from './cards';
   import Deck from './Deck.svelte';
+  import Modal from './Modal.svelte';
   import Tile from './Tile.svelte';
 
-  let { vault, inspect, onpacks }: {
-    vault: boolean; inspect: (id: CardId, swapping?: boolean) => void; onpacks: () => void;
+  let { inspect, onpacks }: {
+    inspect: (id: CardId, swapping?: boolean) => void; onpacks: () => void;
   } = $props();
   const editing = $derived(ui.cards.tab === 'deck');
   const sets = $derived(allSets(game));
@@ -22,24 +22,41 @@
   const ready = $derived(cardsReady(game));
   const locked = $derived(deckLocked(game));
   const selected = $derived(ui.cards.set);
+  let choosing = $state<number | null>(null);
+  function fill(id: CardId) {
+    if (choosing === null || game.cards.presets[game.cards.preset]![choosing]) return;
+    if (equipCard(game, id, choosing)) {
+      save();
+      choosing = null;
+    }
+  }
   let start: HTMLElement;
   function filter(set: typeof ui.cards.set) {
     ui.cards.set = set;
     start.scrollIntoView({ block: 'nearest' });
   }
   let filterReady = $state(false);
-  const readyOnly = $derived(!vault && !editing && filterReady);
-  const upgradeCount = $derived(selected === 'all' ? ready.length : sets.find(s => s.id === selected)?.ready ?? 0);
+  const readyOnly = $derived(!editing && filterReady);
+  const upgrades = $derived(ready.filter(id => selected === 'all' || cardDef(id).set === selected));
   let equippedOnly = $state(false);
-  const inDeckOnly = $derived(!vault && editing && equippedOnly);
+  const inDeckOnly = $derived(editing && equippedOnly);
   function up(id: CardId) {
     const c = cardInfo(game,id);
-    if (upgrade(id) && c.milestone) toast('<b>' + short(c.set) + ' set</b> · ' + c.milestone);
+    if (upgrade(id)) {
+      const bonus = c.milestone ? ' · ' + short(c.set) + ' set ' + c.milestone : '';
+      toast('<b>' + c.name + '</b> · Lv ' + (c.level + 1) + bonus);
+    }
   }
   function toggle(id: CardId) {
     if (toggleDeck(id) === 'full') inspect(id,true);
   }
-  const visible = (s: Progress) => s.items.filter(d => (!editing || cardLevel(game,d.id)) && (!readyOnly || ready.includes(d.id)) && (!inDeckOnly || active.includes(d.id)));
+  const groups = $derived(sets
+    .filter(s => selected === 'all' || selected === s.id)
+    .map(s => ({
+      ...s,
+      visible: editing ? s.items.filter(({id}) => inDeckOnly ? active.includes(id) : cardLevel(game,id) > 0) : s.items,
+    }))
+    .filter(s => selected !== 'all' || s.visible.length));
 </script>
 
 {#snippet milestone(s: Progress)}
@@ -54,46 +71,54 @@
   </div>
 {/snippet}
 
+{#snippet portrait(c: ReturnType<typeof cardInfo>)}
+  <span class="mini">
+    <img class="cs-portrait" src={CARD_ART[c.id]} alt="" />
+    {#if c.inDeck}<i><Icon name="ability" size={12}/></i>{/if}
+  </span>
+  <span class="meta">
+    <strong>{c.name} <small>Lv {c.level}</small></strong>
+    <span class:equipped={c.inDeck}>{c.effects.active.map(f => cardStatText(f.stat,f.value)).join(' · ')}</span>
+  </span>
+{/snippet}
+
 {#snippet line(id: CardId)}
   {@const c = cardInfo(game,id)}
-  <div class="listing" class:missing={!c.level} style:--rc={CARD_COLOR[c.rarity]}>
-    <button class="read" type="button" aria-label="{c.name}, {CARD_RARITIES[c.rarity]}, {c.level ? 'level ' + c.level : 'not found'}. View details" onclick={() => inspect(id)}>
-      <span class="mini">
-        <img class="cs-portrait" src={CARD_ART[id]} alt="" />
-        {#if c.inDeck}<i><Icon name="ability" size={12}/></i>{/if}
-      </span>
-      <span class="meta">
-        <strong>{c.name} {#if c.level}<small>Lv {c.level}</small>{/if}</strong>
-        <span class:equipped={c.inDeck && editing}>
-          {#if !c.level}{CARD_RARITIES[c.rarity]} · Not found
-          {:else}{(editing ? c.effects.active : c.effects.passive).map(f => cardStatText(f.stat,f.value)).join(' · ')}{/if}
-        </span>
-      </span>
+  {@const action = c.inDeck ? 'Remove' : active.length >= deckSlots(game) ? 'Swap' : 'Equip'}
+  <div class="listing" style:--rc={CARD_COLOR[c.rarity]}>
+    <button class="read" type="button" aria-label="{c.name}, {CARD_RARITIES[c.rarity]}, level {c.level}. View details" onclick={() => inspect(id)}>
+      {@render portrait(c)}
     </button>
-    {#if editing}
-      {@const action = c.inDeck ? 'Remove' : active.length >= deckSlots(game) ? 'Swap' : 'Equip'}
-      <button type="button" class="use" class:on={c.inDeck} disabled={locked} aria-label="{action} {c.name}" onclick={() => toggle(id)}>
-        {action}
-      </button>
-    {:else if c.ready}
-      <button type="button" class="use on" aria-label="Upgrade {c.name} to level {c.level + 1}" onclick={() => up(id)}>
-        Upgrade
-      </button>
-    {:else}
-      <button type="button" class="copies" aria-label="View {c.name} progress" onclick={() => inspect(id)}>
-        {#if !c.level}<Icon name="lock" size={14}/>
-        {:else if c.maxed}Max
-        {:else}
-          <span>{c.copies} / {c.need}</span>
-          <span class="cs-meter" style:--fill="var(--rc)"><i style:width={c.copies / c.need * 100 + '%'}></i></span>
-        {/if}
-      </button>
-    {/if}
+    <button type="button" class="use" class:on={c.inDeck} disabled={locked} aria-label="{action} {c.name}" onclick={() => toggle(id)}>
+      {action}
+    </button>
   </div>
 {/snippet}
 
 {#if editing}
-  <Deck {vault} {inspect} />
+  <Deck {inspect} onfill={slot => choosing = slot} />
+  {#if choosing !== null}
+    <Modal label="Choose a card for slot {choosing + 1}" close={() => choosing = null}>
+      <div class="picker cs-pad">
+        <header>
+          <div class="cs-label">Deck {game.cards.preset + 1} · Slot {choosing + 1}</div>
+          <h2>Choose a card</h2>
+        </header>
+        {#if locked}<p class="cs-text">Deck locked until the boss fight ends.</p>{/if}
+        {#each availableCards(game) as d (d.id)}
+          {@const c = cardInfo(game,d.id)}
+          <button type="button" class="choice listing" style:--rc={CARD_COLOR[c.rarity]} disabled={locked}
+            aria-label="Equip {c.name} in slot {choosing + 1}" onclick={() => fill(d.id)}>
+            {@render portrait(c)}
+            <span class="equip">Equip <Icon name="plus" size={14}/></span>
+          </button>
+        {:else}
+          <p class="cs-text">{active.length ? 'Every card you own is in this deck.' : 'Open your first pack to start your deck.'}</p>
+          <button type="button" class="cs-secondary no-cards" onclick={onpacks}>View packs <Icon name="arrow" size={16}/></button>
+        {/each}
+      </div>
+    </Modal>
+  {/if}
 {/if}
 <div bind:this={start}></div>
 <div class="filters cs-pad">
@@ -112,55 +137,71 @@
   <div class="cs-pad"><button type="button" class="cs-secondary no-cards" onclick={onpacks}>Open your first pack <Icon name="arrow" size={16}/></button></div>
 {:else}
   <div class="cs-pad">
-    {#if !vault}
-      <div class="cs-split index">
-        <span>{editing ? 'In-deck effects' : 'Passive effects'}</span>
-        {#if editing}
-          <button type="button" aria-pressed={inDeckOnly} onclick={() => equippedOnly = !equippedOnly}>
-            {inDeckOnly ? 'Show all cards' : 'Equipped only'}
-          </button>
+    <div class="cs-split index">
+      <span>{editing ? 'In-deck effects' : readyOnly ? 'Ready to upgrade · ' + upgrades.length : 'Card sets'}</span>
+      {#if editing}
+        <button type="button" aria-pressed={inDeckOnly} onclick={() => equippedOnly = !equippedOnly}>
+          {inDeckOnly ? 'Show all cards' : 'Equipped only'}
+        </button>
+      {:else}
+        <button type="button" aria-pressed={readyOnly} onclick={() => filterReady = !filterReady}>
+          {readyOnly ? 'Show all cards' : 'Upgrades only · ' + upgrades.length}
+        </button>
+      {/if}
+    </div>
+    {#if readyOnly}
+      <div class="grid ready">
+        {#each upgrades as id (id)}
+          <Tile {id} {inspect} onup={up} tag={short(cardDef(id).set)}/>
         {:else}
-          <button type="button" aria-pressed={readyOnly} onclick={() => filterReady = !filterReady}>
-            {readyOnly ? 'Show all cards' : 'Upgrades only · ' + upgradeCount}
-          </button>
-        {/if}
+          <p class="cs-text">{selected === 'all' ? 'No upgrades ready.' : 'No upgrades ready in this set.'}</p>
+        {/each}
       </div>
-    {/if}
-    {#each sets.filter(s => (selected === 'all' || selected === s.id) && (selected !== 'all' || (!readyOnly && !editing) || visible(s).length)) as s (s.id)}
-      {@const lockedAt = gate(game,s.id)}
-      <section style:--tone={color[s.id]} style:--scene={'url("' + hdBgUrl(scene[s.id]) + '")'}>
-        {#if lockedAt}
-          <div class="cs-split gate"><b>{s.name}</b> <span class="cs-row"><Icon name="lock" size={14}/>{lockedAt}</span></div>
-        {:else}
-          <div class:panorama={!vault && !editing} class="title">
-            <div class="cs-split">
-              <h2>{s.name} <small>{s.owned}/{s.count}</small></h2>
-              {#if !editing}
-                <strong class:earned={s.tier > 0}>{s.tier ? cardStatText(s.bonus.stat,s.active) : cardStatName(s.bonus.stat)}</strong>
-              {/if}
-            </div>
-            {#if !editing}{@render milestone(s)}{/if}
-          </div>
-          <div class:grid={vault}>
-            {#each visible(s) as d (d.id)}
-              {#if vault}
-                <Tile id={d.id} {inspect} onup={up}/>
-              {:else}
-                {@render line(d.id)}
-              {/if}
-            {:else}
-              <p class="cs-text">{inDeckOnly ? 'No equipped cards in this set.' : readyOnly ? 'No upgrades ready in this set.' : 'No cards owned in this set yet.'}</p>
-            {/each}
-          </div>
-        {/if}
-      </section>
     {:else}
-      <p class="cs-text">{editing ? 'No equipped cards.' : 'No upgrades ready.'}</p>
-    {/each}
+      {#each groups as s (s.id)}
+        {@const lockedAt = gate(game,s.id)}
+        <section>
+          {#if lockedAt}
+            <div class="cs-split gate"><b>{s.name}</b> <span class="cs-row"><Icon name="lock" size={14}/>{lockedAt}</span></div>
+          {:else}
+            <div class="title">
+              <div class="cs-split">
+                <h2>{s.name} <small>{s.owned}/{s.count}</small></h2>
+                {#if !editing}
+                  <strong class:earned={s.tier > 0}>{s.tier ? cardStatText(s.bonus.stat,s.active) : cardStatName(s.bonus.stat)}</strong>
+                {/if}
+              </div>
+              {#if !editing}{@render milestone(s)}{/if}
+            </div>
+            <div class:grid={!editing}>
+              {#each s.visible as d (d.id)}
+                {#if !editing}
+                  <Tile id={d.id} {inspect} onup={up}/>
+                {:else}
+                  {@render line(d.id)}
+                {/if}
+              {:else}
+                <p class="cs-text">{inDeckOnly ? 'No equipped cards in this set.' : 'No cards owned in this set yet.'}</p>
+              {/each}
+            </div>
+          {/if}
+        </section>
+      {:else}
+        <p class="cs-text">No equipped cards.</p>
+      {/each}
+    {/if}
   </div>
 {/if}
 
 <style>
+  .picker { padding-bottom: calc(16px + var(--safe-b)); }
+  .picker header { padding: 18px 34px 14px 0; }
+  .picker h2 { margin-top: 6px; }
+  .choice { width: 100%; text-align: left; }
+  .choice:disabled { opacity: .6; }
+  .choice .meta { flex: 1; padding-inline: 5px; }
+  .equip { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--gold); }
+  .ready { padding-top: 10px; }
   .filters { position: sticky; z-index: 4; top: 0; padding-block: 4px; background: #0e162d; }
   .filters button { position: relative; }
   .filters button i { position: absolute; top: 3px; right: 3px; background: var(--teal); box-shadow: 0 0 5px #7debcc80; border-radius: 50%; width: 5px; height: 5px; }
@@ -174,7 +215,7 @@
   .title small { font: 650 12px var(--f-ui); color: var(--muted); letter-spacing: 0; }
   .title strong { font: 600 clamp(11px,3.2cqw,13px) var(--f-ui); color: var(--muted); text-align: right; }
   .title strong.earned { color: var(--teal); }
-  .panorama { background: linear-gradient(110deg,#0b1429b5 10%,#101930e0 78%),var(--scene) center / cover; border: 1px solid var(--rule); padding: 11px 10px; border-radius: 8px; }
+
   .milestones { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; margin-top: 11px; }
   .milestones > div { color: var(--muted); }
   .milestones span:first-child { display: flex; align-items: baseline; gap: 4px; font-size: 11px; }
@@ -195,17 +236,11 @@
   .meta small { display: inline-block; font-weight: 700; font-size: 11px; color: var(--rc); }
   .meta span { display: block; font-size: 12px; font-weight: 500; color: #b6c4df; }
   .meta .equipped { color: var(--teal); }
-  .copies,.use { width: clamp(70px,21cqw,86px); font-size: 12px; }
-  .copies { flex-direction: column; gap: 5px; color: var(--muted); }
-  .copies .cs-meter { width: 85%; }
-  .use { background: var(--field); border-radius: 6px; border: 1px solid var(--rule); }
+  .use { width: clamp(70px,21cqw,86px); font-size: 12px; background: var(--field); border-radius: 6px; border: 1px solid var(--rule); }
   .use.on { border-color: #7deacc70; color: var(--teal); background: linear-gradient(#1b4147,#17313e); }
   .use:disabled { opacity: .6; }
-  .missing img { opacity: .5; filter: grayscale(1); }
-  .missing strong { color: var(--muted); }
   @container (max-width: 355px) {
     .cs-tabs button { font-size: 10.5px; }
-    .panorama { padding: 9px 7px; }
     .milestones { gap: 6px; }
     .milestones span:first-child { font-size: 10.5px; }
     .title h2 { font-size: 19px; }

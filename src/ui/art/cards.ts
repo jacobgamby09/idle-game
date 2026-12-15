@@ -1,11 +1,6 @@
-// Billederne til Cards & Booster Packs (Batch 6A og 6B fra docs/ASSET_MANIFEST.md, produceret af Gemini): fem packs, fire kortrammer med et gennemsigtigt
-// billedvindue, kortets bagside og de 24 illustrationer. De importeres statisk, så de bygges ind i dist/index.html som resten af grafikken (se hd.ts).
+// Illustrationer fra Batch 6A og 6B i docs/ASSET_MANIFEST.md. Billederne pakkes med spillet i dist/index.html.
 import type { CardId, PackId } from '../../core/index';
 import cardBack from './assets/cards/card-back.webp';
-import frameCommon from './assets/cards/card-frame-common.webp';
-import frameRare from './assets/cards/card-frame-rare.webp';
-import frameEpic from './assets/cards/card-frame-epic.webp';
-import frameLegendary from './assets/cards/card-frame-legendary.webp';
 import packStandard from './assets/cards/pack-standard.webp';
 import packOffense from './assets/cards/pack-offense.webp';
 import packSurvival from './assets/cards/pack-survival.webp';
@@ -38,8 +33,6 @@ import artMotherlode from './assets/cards/art/card-motherlode.webp';
 
 /** Kortets bagside (til åbningen af en pack). */
 export const CARD_BACK: string = cardBack;
-/** Rammen pr. rarity (0 Common til 3 Legendary). Billedvinduet er gennemsigtigt, så illustrationen ligger bag rammen. */
-export const CARD_FRAMES: readonly string[] = [frameCommon, frameRare, frameEpic, frameLegendary];
 export const CARD_ART: Record<CardId, string> = {
   blade: artSharpenedBlade,
   quickstep: artQuickstep,

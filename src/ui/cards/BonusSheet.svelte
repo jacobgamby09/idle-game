@@ -1,7 +1,7 @@
 <script lang="ts">
   // Total Card Bonuses (version 82): et ark nedefra med alt, kortene giver lige nu, lagt sammen pr. slags i tre dele:
   // de aktive effekter fra det valgte deck, de passive fra alle kort, man ejer, og sættenes bonus.
-  // Det åbnes fra knappen Bonuses i Cards' hoved og fra linjen med passive effekter øverst på Collection (ui.cardBonuses).
+  // Det åbnes fra knappen Bonuses i Cards' hoved og fra de samlede effekter i Deck (ui.cardBonuses).
   import { CARDS, cardBreakdown, cardSetDef, cardsOwned, deck, fxList } from '../../core/index';
   import { game, ui } from '../game.svelte';
   import { showHint } from '../hint.svelte';
@@ -72,25 +72,26 @@
   .grip { align-self: center; width: 40px; height: 4px; border-radius: 2px; background: var(--rule); }
   header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
   header div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .eyebrow { font: 700 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-  header b { font: 700 17px var(--f-mono); font-stretch: 112.5%; letter-spacing: .03em; }
+  .eyebrow { font: 750 11px var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+  header b { font: 600 clamp(22px,6.6vw,29px)/1.1 var(--f-title); letter-spacing: -.02em; }
+  header button { min-height: 44px; }
 
   /* Tre dele med samme form: en overskrift i delens farve og tallene i to kolonner. */
   .sec { --c: var(--ink); border: 1px solid var(--rule); border-radius: 12px; background: color-mix(in srgb, var(--bg) 45%, transparent); padding: 9px 12px 10px; }
   .sec.act { --c: var(--hero); border-color: color-mix(in srgb, var(--hero) 40%, var(--rule)); }
   .sec.pas { --c: #d9d2f5; }
   .sec.set { --c: var(--gold); }
-  h3 { display: flex; align-items: baseline; gap: 6px; margin: 0 0 7px; font: 700 11px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--c); }
+  h3 { display: flex; align-items: baseline; gap: 6px; margin: 0 0 7px; font: 700 11px var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--c); }
   h3 svg { width: 7px; height: 10px; fill: var(--gold); align-self: center; }
-  h3 span { margin-left: auto; font: 600 10px var(--f-mono); letter-spacing: .02em; text-transform: none; color: var(--muted); white-space: nowrap; }
+  h3 span { margin-left: auto; font: 600 10px var(--f-ui); letter-spacing: .02em; text-transform: none; color: var(--muted); white-space: nowrap; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
   li { font: 600 12.5px var(--f-ui); color: var(--c); font-variant-numeric: tabular-nums; }
   ul.one { grid-template-columns: minmax(0, 1fr); }
   ul.one li { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; color: var(--muted); }
   ul.one li .q { width: auto; color: var(--gold); font-weight: 700; white-space: nowrap; }
   /* Hver linje er en knap: et tryk viser, hvad tallet gør (version 85). */
-  .q { width: 100%; text-align: left; padding: 3px 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; font-variant-numeric: tabular-nums;
+  .q { width: 100%; min-height: 35px; text-align: left; padding: 4px 0; border: 0; background: none; cursor: pointer; font: inherit; color: inherit; font-variant-numeric: tabular-nums;
     text-decoration: underline dotted color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 3px; }
-  ul.one li i { margin-left: 6px; font: 700 10px var(--f-mono); font-style: normal; color: var(--gold); }
+  ul.one li i { margin-left: 6px; font: 700 10px var(--f-ui); font-style: normal; color: var(--gold); }
   p { margin: 0; font-size: 12px; color: var(--muted); }
 </style>

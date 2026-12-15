@@ -12,10 +12,6 @@
   <script>window.__wardenSketch = true</script>
   <script type="module">
     import '../src/ui/loop2-on';
-    import { mount } from 'svelte';
-    import App from '../src/App.svelte';
-    import '../src/ui/theme.css';
-    import CardStudy from '../src/ui/cards/atlas/CardStudy.svelte';
     import { prepareCards } from './stjerneatlas/cards.ts';
     import { prepareGear } from './stjerneatlas/gear.ts';
     import { ATLAS_NODES, Decimal, addHero, advance, conquer, enterDelve, fromSave, newGame, openMine, sendToMine, setTarget, stockPack, toSave } from '../src/core/index';
@@ -74,14 +70,16 @@
       copy.runs.best.gilded = 8;
     }
     const gear = params.get('gear') ?? (location.pathname.endsWith('/gear.html') ? 'armory' : null);
-    const cards = params.get('cards') ?? (location.pathname.endsWith('/cards.html') ? 'vault' : null);
+    const cards = params.get('cards') ?? (location.pathname.endsWith('/cards.html') ? 'packs' : null);
     if (cards) {
       const starter = params.get('start') === '1';
       const demo = starter ? newGame(29) : copy;
       prepareCards(demo, starter);
       resetGame(demo);
       ui.screen = 'cards';
-      ui.cards.tab = cards === 'ledger' && !starter ? 'collection' : 'packs';
+      // Ældre links til Vault og Ledger åbner fortsat henholdsvis Packs og Collection.
+      if (cards === 'deck') ui.cards.tab = 'deck';
+      else if (cards === 'collection' || cards === 'ledger') ui.cards.tab = 'collection';
     } else if (gear === 'early') {
       // Første sejr i Slime Glade. Vis et tomt slot uden at afbryde med introen til Mastery.
       const start = newGame(29);
@@ -103,10 +101,7 @@
       ui.allActivities = true;
     }
     if (gear) ui.screen = 'gear';
-    mount(App, {
-      target: document.getElementById('app'),
-      props: cards ? { Cards: CardStudy } : {},
-    });
+    await import('../src/main.ts');
   </script>
 </body>
 </html>

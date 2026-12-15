@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   CARD_LIST, CARDS, canOpenPack, cardBreakdown, cardLevel, cardsOwned, cardsReady, deck, deckSlots, equipCard,
-  newGame, openPack, packsStored, setAtlas, setBonus, setCards, setRuns, setTier, upgradeCard,
+  fromSave, newGame, openPack, packsStored, setAtlas, setBonus, setCards, setDeckPreset, setRuns, setTier, toSave, upgradeCard,
 } from '../../../core/index';
 import { prepareCards } from '../../../../art/stjerneatlas/cards';
-import { amount, cardInfo, gate, pool, setProgress, shelf, trade } from './cards';
+import { amount, availableCards, cardInfo, gate, pool, setProgress, shelf, trade } from './cards';
 
 beforeEach(() => setAtlas(true));
 afterEach(() => { setAtlas(false); setCards(false); setRuns(false); });
@@ -25,7 +25,7 @@ describe('Cards i Stjerneatlas', () => {
     expect(packsStored(s)).toBe(0);
   });
 
-  it('viser det samme lager og de samme mulige fund i begge visninger', () => {
+  it('viser de rigtige puljer, kopier og garantier i Packs og Collection', () => {
     const s = newGame(29);
     prepareCards(s);
     expect(pool(s,'standard')).toEqual(CARD_LIST);
@@ -71,6 +71,37 @@ describe('Cards i Stjerneatlas', () => {
     expect(s.cards.presets.slice(1)).toEqual(previous.presets.slice(1));
     expect(cardBreakdown(s).passive).toEqual(bonuses.passive);
     expect(cardBreakdown(s).sets).toEqual(bonuses.sets);
+  });
+
+  it('fylder det valgte slot og viser kun ledige kort fra det aktuelle deck', () => {
+    const s = newGame(29);
+    prepareCards(s,true);
+    expect(availableCards(s)).toEqual([]);
+    openPack(s, 'starter');
+    const card = CARDS.starter.cards[0]!;
+    expect(availableCards(s)).toHaveLength(3);
+    expect(equipCard(s, card, 2)).toBe(true);
+    expect(s.cards.presets[0]!.slice(0, 3)).toEqual([null, null, card]);
+    expect(availableCards(s).map(d => d.id)).not.toContain(card);
+    setDeckPreset(s, 1);
+    expect(availableCards(s)).toHaveLength(3);
+  });
+
+  it('bevarer packens indhold, sætløft, kortbytte og valgt deck i et gem', () => {
+    const s = newGame(29);
+    prepareCards(s);
+    expect(openPack(s, 'standard')).not.toBeNull();
+    expect(upgradeCard(s, 'slayer')).toBe(true);
+    expect(equipCard(s, 'arcane', 2)).toBe(true);
+    expect(setDeckPreset(s, 1)).toBe(true);
+    const copy = fromSave(toSave(s, 0))!.state;
+    expect(copy.cards.stock).toEqual(s.cards.stock);
+    expect(copy.cards.copies).toEqual(s.cards.copies);
+    expect(copy.cards.level).toEqual(s.cards.level);
+    expect(copy.cards.presets).toEqual(s.cards.presets);
+    expect(copy.cards.preset).toBe(1);
+    expect(setTier(copy, 'offense')).toBe(2);
+    expect(cardBreakdown(copy)).toEqual(cardBreakdown(s));
   });
 
   it('bevarer enheder og fortegn på særlige effekter', () => {

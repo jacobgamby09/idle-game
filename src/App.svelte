@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount, type Component } from 'svelte';
-  import { ATLAS, abilitiesOf, type ZdId, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, packPrice, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, mergesReady, openSlots, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, gemFloor, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
+  import { onMount } from 'svelte';
+  import { ATLAS, abilitiesOf, type ZdId, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, mergesReady, openSlots, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, gemFloor, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AtlasScreen from './ui/AtlasScreen.svelte';
@@ -30,11 +30,9 @@
   import Opening from './ui/Opening.svelte';
   import OptionsScreen from './ui/OptionsScreen.svelte';
   import CardsScreen from './ui/CardsScreen.svelte';
-  import PackOpening from './ui/cards/PackOpening.svelte';
-  import CardSheet from './ui/cards/CardSheet.svelte';
   import BonusSheet from './ui/cards/BonusSheet.svelte';
   import HintPop from './ui/HintPop.svelte';
-  import { PACK_NAME, nextStocked, openPack, stocked } from './ui/cards/open';
+  import { PACK_NAME } from './ui/cards/open';
   import ShopScreen from './ui/ShopScreen.svelte';
   import StatsScreen from './ui/StatsScreen.svelte';
   import UnlockCard from './ui/UnlockCard.svelte';
@@ -52,8 +50,6 @@
   import { TITLES, type Screen } from './ui/screens';
   import { toast, toasts } from './ui/toasts.svelte';
 
-  // Kun den isolerede Stjerneatlas-prøve har en alternativ Cards-skærm med egne ark.
-  let { Cards = CardsScreen }: { Cards?: Component } = $props();
   let view: HTMLElement | undefined = $state();
 
   // Beslutninger, der venter. Vises som mærker i menuen og en prik på menuknappen.
@@ -189,7 +185,7 @@
   });
 
   $effect(() => {
-    void ui.screen;
+    if (ui.screen === 'cards') void ui.cards.tab;
     if (view) view.scrollTop = 0;
   });
 
@@ -436,7 +432,7 @@
     {:else if ui.screen === 'shop' && shopOpen}
       <ShopScreen />
     {:else if ui.screen === 'cards' && cardsOpen}
-      <Cards />
+      <CardsScreen />
     {:else if ui.screen === 'ascension' && ascensionOpen}
       <AscensionScreen />
     {:else if ui.screen === 'zones'}
@@ -472,17 +468,6 @@
   {#if ui.atlasBonuses && ui.screen === 'atlas' && ui.atlasNode === null}<AtlasBonusSheet />{/if}
   {#if ui.chest.shard !== null && ui.screen === 'chests'}<ShardSheet />{/if}
 
-  <!-- En Booster Pack, der er ved at blive åbnet, fylder skærmen, til kortene er vendt. -->
-  {#if ui.pack && Cards === CardsScreen}
-    {#key ui.pack.n}
-      <!-- Atlas: "Open another" tager den næste pack fra lageret. Før Atlas blev den købt for Gold. -->
-      {@const next = ATLAS.on ? nextStocked(ui.pack.result.pack) : ui.pack.result.pack === 'starter' ? 'standard' : ui.pack.result.pack}
-      <PackOpening result={ui.pack.result} name={PACK_NAME[ui.pack.result.pack]} again={ATLAS.on ? (next ? 0 : null) : next && canBuyPack(game, next) ? packPrice(game, next) : null}
-        left={ATLAS.on ? stocked() : undefined} onagain={() => { if (next) openPack(next); }} onclose={() => { ui.pack = null; ui.card = null; }} />
-    {/key}
-  {/if}
-  <!-- Kortets detalje-ark ligger over alt andet på Cards, også over åbningen af en pack. -->
-  {#if Cards === CardsScreen && ui.card && (ui.pack || ui.screen === 'cards')}{#key ui.card}<CardSheet id={ui.card} />{/key}{/if}
   {#if ui.cardBonuses && ui.screen === 'cards' && !ui.pack}<BonusSheet />{/if}
   <HintPop />
 

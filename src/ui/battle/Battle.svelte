@@ -18,6 +18,7 @@
   function cards() {
     if (cardsOpen) {
       ui.cards.tab = packs ? 'packs' : cardsUp ? 'collection' : 'deck';
+      if (ui.cards.tab === 'collection') ui.cards.set = 'all';
       go('cards');
     } else {
       go('atlas');

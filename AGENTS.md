@@ -22,6 +22,7 @@ Læs [PROGRESS.md](PROGRESS.md) for nuværende status og [README.md](README.md) 
 - Atlas viser den valgte node, ellers målet fra Overview. Den gyldne vej er vejledning. Kun spillerens egne handlinger må flytte helte og ændre køer. Mål og layout er lokale visningsvalg uden for save-formatet.
 - Menu adskiller illustrerede aktiviteter fra Upgrades. Nye aktiviteter i `src/ui/modes.ts` får automatisk plads under All activities, når der er over tre. Spilleren vælger selv tre favoritter. Vis handlinger og konkrete krav ved låste funktioner. Bevar sikre skærmkanter på iPhone, touch, fokusmarkering og reduceret bevægelse.
 - Gear bruger Armory med én scene, fælles slots, tier-lager og Merge all. Vis forventede og faktiske tierløft. Når The Forge er låst, peger genvejen på The Deep Mine. Tomme slots må kun foreslå fundsteder, spilleren kan nå. Afprøv `/art/stjerneatlas.html?gear=early`, `?gear=armory` og `?gear=late` med Vite.
+- Cards bruger Vault til Packs og Collection og Ledger til Deck. Kortene er gemt, før de vendes. Vis sættets næste bonus og de aktive effekter før et bytte. Et tomt slot skal kunne fyldes fra hele samlingen uanset de valgte filtre. Afprøv `/art/stjerneatlas.html?cards=packs`, `?cards=collection` og `?cards=deck`. Tilføj `&start=1` for Starter Pack.
 
 ## Arbejdsform og kontrol
 

@@ -5,11 +5,11 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet lokalt** · 15. dec. 2026 · To spilbare forslag til Cards i Stjerneatlas. Vault og Ledger bruger samme testlager. Den almindelige Cards-skærm er bevaret. Armory er godkendt og fast på Gear.
+- **Senest tilføjet lokalt** · 15. dec. 2026 · Cards bruger nu den valgte kombination af Vault til Packs og Collection og Ledger til Deck. Gear bruger Armory.
 - **Online:** version 97 på **https://jacobgamby09.github.io/idle-game/** (GitHub Pages, bygget og lagt op af sig selv ved hvert push til `main`). [Artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) findes stadig.
 - **Git** · Stjerneatlas ligger på `codex/stjerneatlas`. Seneste udgivelse på `main` er version 97, "Merge all og ingen dobbelttryk-zoom".
-- **På vej** · Vælg retning for Packs, Deck og Collection efter mobilprøven. De åbne balancespørgsmål fra version 92 om Slime Glade, gear, gauntlets, fart og crit står stadig åbne.
-- **Tests** · 505 består. De fem nye tests dækker Starter Pack, puljer og garanti, sætbonus, kortbytte og visning af effekter. Typetjek og begge builds er grønne.
+- **Åbne spørgsmål** · Balancen fra version 92 omkring Slime Glade, gear, gauntlets, fart og crit er stadig til drøftelse.
+- **Tests** · 507 består. De syv tests af Cards i Stjerneatlas dækker Starter Pack, puljer og garanti, sætbonus, kortbytte, valg af slot, genindlæsning og visning af effekter. Typetjek og begge builds er grønne.
 - **Gemmet:** version 20. Et gem fra version 19 beholder level, XP og alt, der er erobret: points tømmes, og de små noders trin falder væk.
 
 ## Det kan spilles i dag
@@ -20,7 +20,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 - **Mining og The Forge:** åbner med Landmark-noden The Deep Mine. En helt hakker på årer med kontoens Mining-tal, Ore køber opgraderinger og Forge Levels, og tre Mine Bosser står bag barrikader. En helt i minen kan sendes direkte til en node, et Landmark eller en Dungeon.
 - **Heroes:** to helte (Hero 2 er sin egen Landmark-node), level uden loft, en fast bonus pr. level uden skill points, og Total Hero Levels som bonus til hele kontoen.
 - **Gear** · Armory viser fælles udstyr med en scene pr. slot, tier-lager, enkeltmerge og Merge all. Loftet er T5, til The Forge løfter det.
-- **Cards:** Booster Packs à tre kort, som dropper fra Notable clears, Dungeons og Landmarks og ligger på et lager, til man åbner dem (Starter Pack, Standard og fire sæts egne), 24 kort i fire sæt med en passiv effekt, en aktiv effekt i decket og sættets bonus, manuel Upgrade, når kopierne er der, og kontoens deck med tre til fem slots og tre gemte decks. Et tryk på et kort åbner dets ark med næste levels tal, Equip og Upgrade.
+- **Cards** · Notables, Dungeons og Landmarks giver packs med tre kort. Vend dem enkeltvis eller med Reveal all. Collection viser 24 kort i fire sæt, kopier, næste sætbonus og manuelle opgraderinger. Alle ejede kort giver passive effekter. Deck viser de aktive effekter i tre gemte decks med tre til fem slots og sammenligner kort, før spilleren bekræfter et bytte.
 - **Systemer:** ni abilities for Scrolls (loft 20), som åbner i trin gennem de fire Dungeons (slot 2 og 3 fra Landmark-noderne Ability Slot 2 og 3), Relics og Keystones med deres egen skærm, og Mastery med trophy board.
 - **Rundt om:** gem og offline-tid (op til 24 timer), Export / Import af gemmet som en kode, unlock-kort, Wiki, Stats og Options. Spillet kan lægges på hjemmeskærmen som web-app.
 - **Lagt på hylden:** The Spire, Bounties, Gold-shoppen og skærmen Zones. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
@@ -28,6 +28,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 15. dec. 2026
+- **Cards valgt og bygget ind lokalt** · Vault til Packs og Collection, Ledger til Deck. Spillet og prøven viser den samme skærm uden designvælger eller nulstillingsknap. Upgrades only samler de kort, der er klar. Plus på et tomt slot viser valgbare kort, også med Equipped only slået til. Åbn `/art/stjerneatlas.html?cards=packs`, `?cards=collection` eller `?cards=deck`. Tilføj `&start=1` for starten. Spilregler, balance og save-format er uændrede.
 - **Cards, lokal designprøve** · Brug `/art/stjerneatlas.html?cards=vault` til den illustrerede visning eller `?cards=ledger` til listen. Tilføj `&start=1` for Starter Pack. Ellers er der 19 kort, ni packs, tre opgraderinger og tre gemte decks. Begge forslag bruger spillets egne træk og kan vende kort enkeltvis eller med Reveal all. Kortarket viser næste level, den afgørende opgradering for en sætbonus og de aktive effekter før et bytte. Ingen ændring af regler, save-format eller den udgivne version.
 - **Armory valgt og bygget ind lokalt** · Paths, vælgeren og nulstillingspilen er fjernet. Gear husker det valgte slot under besøg i The Forge. Tomme slots viser et muligt fundsted på Atlas, og den låste Forge viser The Deep Mine. Begge genveje bevarer heltens aktivitet og kø. Korte skærme bruger en lavere scene. Merges gemmes med det samme. Spilregler og save-format er uændrede. Prøv `?gear=early`, `?gear=armory` eller `?gear=late` på `/art/stjerneatlas.html`.
 - **To Gear-forslag, lokal prøve** · Åbn `/art/stjerneatlas.html?gear=armory` eller `?gear=paths` med Vite. Armory viser ét slot med scene og tier-lager. Paths viser alle slots med trykbare tiers. Skift mellem dem uden at miste fremskridt, eller brug nulstillingspilen til at starte forfra. Begge viser ventede og faktiske tierløft med spillets egne merges. I prøven kan Shield løftes til Forge Lv 6, så der åbnes for T6 og T7. Overview og Menu tæller nu alle merges ligesom Merge all. Spilregler og gem er uændrede.
