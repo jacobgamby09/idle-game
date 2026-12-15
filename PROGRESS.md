@@ -5,11 +5,11 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet lokalt** · 15. dec. 2026 · Dungeons bruger Hunt som overblik og Portal for den valgte dungeon. Kamp og resultat følger samme stil. Cards bruger Vault og Ledger, Gear bruger Armory.
+- **Senest tilføjet lokalt** · 15. dec. 2026 · Mining og The Forge har hver to spilbare forslag i den isolerede prøve. I spillet bruger Dungeons Hunt og Portal, Cards bruger Vault og Ledger, og Gear bruger Armory.
 - **Online:** version 97 på **https://jacobgamby09.github.io/idle-game/** (GitHub Pages, bygget og lagt op af sig selv ved hvert push til `main`). [Artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) findes stadig.
 - **Git** · Stjerneatlas ligger på `codex/stjerneatlas`. Seneste udgivelse på `main` er version 97, "Merge all og ingen dobbelttryk-zoom".
 - **Åbne spørgsmål** · Balancen fra version 92 omkring Slime Glade, gear, gauntlets, fart og crit er stadig til drøftelse.
-- **Tests** · 513 består. De seks tests af Dungeons i Stjerneatlas dækker bl.a. manglende fund, en komplet samling efter genindlæsning, reserverede Keys, pause efter første sejr og tilbagetog. Typetjek og begge builds er grønne.
+- **Tests** · 518 består. De fem nye tests dækker skjulte etager, heltefordeling, køb, bosskamp, Forge-milepæle og flytning af Gems. Typetjek og begge builds er grønne.
 - **Gemmet:** version 20. Et gem fra version 19 beholder level, XP og alt, der er erobret: points tømmes, og de små noders trin falder væk.
 
 ## Det kan spilles i dag
@@ -28,6 +28,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 15. dec. 2026
+- **Mining og The Forge, lokal designprøve** · På `/art/stjerneatlas.html` viser `?mining=descent` en levende minebane på den valgte etage, og `?mining=survey` samler heltefordeling og etager. Prøv `?forge=ember` for udstyr over ambolten eller `?forge=blueprint` for alle slots med direkte køb. Begge har Gems med forhåndsvisning af flytning og udskiftning. Tilføj `&start=1` for Copper eller `&late=1` for tre etager og Forge 9. Prøven med to etager starter med Aric klar til Iron Colossus og nok materialer til at åbne Merge T7. Den bruger isolerede data. De almindelige skærme, balance, gem og onlineversion er uændrede.
 - **Dungeons valgt og bygget ind lokalt** · Menu åbner Hunt. Tryk på et banner eller en genvej fra Atlas, Overview eller Relics for at åbne den valgte portal. Efter et manuelt run viser Continue samme portal. Tilbagepilen bevarer helten og Missing only og fører til det valgte banner, hvis det stadig er på listen. Låste portaler fører til det rigtige Landmark. Spillet og prøven har nu samme visninger uden designvælger. Testet ved 320 × 568 og 390 × 844. Spilregler, balance og save-format er uændrede.
 - **Dungeons, lokal designprøve** · Åbn `/art/stjerneatlas.html?dungeons=portal` for en boss og scene ad gangen eller `?dungeons=hunt` for alle fire indgange med Missing only. Begge starter med to helte, otte Keys og fem unikke fund. Tilføj `&start=1` for Mossy Burrow og tre låste dungeons. De to forslag deler Drop Table, Auto-Repeat, rum, manuel kamp, tilbagetog og resultat med de faktiske fund. Ingen ændring af regler, gem eller den udgivne version.
 - **Cards valgt og bygget ind lokalt** · Vault til Packs og Collection, Ledger til Deck. Spillet og prøven viser den samme skærm uden designvælger eller nulstillingsknap. Upgrades only samler de kort, der er klar. Plus på et tomt slot viser valgbare kort, også med Equipped only slået til. Åbn `/art/stjerneatlas.html?cards=packs`, `?cards=collection` eller `?cards=deck`. Tilføj `&start=1` for starten. Spilregler, balance og save-format er uændrede.

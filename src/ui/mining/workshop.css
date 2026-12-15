@@ -1,0 +1,24 @@
+/* Stjerneatlas · prøven for Mining og The Forge */
+.wm {
+  container-type: inline-size; min-height: 100%; padding-bottom: 22px;
+  color: var(--ink); font: 500 14px/1.35 var(--f-ui); font-variant-numeric: tabular-nums;
+  --mist: #c8d6ed; --hair: #40517799; --ice: #a1d6ff; --fire: #ffb677; --plane: #111f37;
+  background: linear-gradient(#131e39, #0c152c 36%,var(--bg));
+}
+.wm.cool { --plane: #11253c; background: linear-gradient(#111e37, #0c1a31 55%, #091328); }
+:where(.wm) :where(button) { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0; border: none; background: none; color: inherit; font: 700 14px/1.2 var(--f-ui); cursor: pointer; }
+:where(.wm) :where(button:disabled) { cursor: default; }
+.wm :where(h1,h2,h3,p) { margin: 0; }
+.wm :where(h1,h2,h3) { color: var(--ink); font: 600 26px/1 var(--f-title); letter-spacing: -.5px; text-transform: none; }
+.wm :where(img) { object-fit: contain; image-rendering: pixelated; }
+.wm-in { padding-inline: var(--gutter-l) var(--gutter-r); }
+.wm-row,.wm-split { display: flex; align-items: center; gap: 7px; }
+.wm-split { justify-content: space-between; }
+.wm-label { font: 750 11px/1.2 var(--f-ui); color: var(--muted); letter-spacing: 1.4px; text-transform: uppercase; }
+.wm-go,.wm-silver { border-radius: 7px; padding: 7px 12px; }
+.wm-go { background: var(--action); box-shadow: inset 0 1px #fff3cc,0 2px #8f5a2c; color: var(--on-accent); font-weight: 800; }
+.wm-silver,.wm-go:disabled { background: linear-gradient(160deg,#203455,#141e38); color: var(--mist); box-shadow: inset 0 0 0 1px #475877; }
+.wm-go:disabled { color: var(--muted); }
+.wm-meter { display: flex; height: 5px; background: #060e20; border-radius: 5px; box-shadow: 0 1px #ffffff18; }
+.wm-meter i { background: linear-gradient(90deg,color-mix(in srgb,var(--metal) 65%,#283e70),var(--metal)); border-radius: inherit; box-shadow: inset 0 1px #ffffff44; }
+@media (prefers-reduced-motion: reduce) { .wm *, .wm *::before,.wm *::after { animation: none !important; transition: none !important; } }
