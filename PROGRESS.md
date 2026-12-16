@@ -5,7 +5,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet lokalt** · 16. dec. 2026 · Heroes bruger Company med Total Hero Levels øverst, foldbar holdliste, bonuskilder og prognose for næste level.
+- **Senest tilføjet lokalt** · 16. dec. 2026 · Stats har to isolerede designprøver, Chronicle og Logbook. Den almindelige Stats viser fortsat spilletid. Heroes bruger Company.
 - **Online:** version 97 på **https://jacobgamby09.github.io/idle-game/** (GitHub Pages, bygget og lagt op af sig selv ved hvert push til `main`). [Artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) findes stadig.
 - **Git** · Stjerneatlas ligger på `codex/stjerneatlas`. Seneste udgivelse på `main` er version 97, "Merge all og ingen dobbelttryk-zoom".
 - **Åbne spørgsmål** · Balancen fra version 92 omkring Slime Glade, gear, gauntlets, fart og crit er stadig til drøftelse.
@@ -31,6 +31,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 16. dec. 2026
+- **Stats, lokal designprøve** · På `/art/stjerneatlas.html` viser `?stats=chronicle` spilletid, ringe, personligt mål uden belønning, totaler og samlinger. `?stats=logbook` viser ændringer siden et valgfrit målepunkt. Tryk på et tal for at se kilder og fordeling. Begge deler en testkonto og kan simulere ti minutter. Genindlæsning starter forfra. Tilføj `&start=1` for en ny helt. Afprøvet i browser ved 320 × 568 og 390 × 844. Spillets balance, gem og onlineversion er uændrede.
 - **Heroes valgt og bygget ind lokalt** · Company er nu fælles for spillet og prøven. Total Hero Levels bliver stående, når listen foldes sammen. Portrætterne skifter helt i den kompakte visning. En enkelt helt har ét samlet karakterark. Abilities åbner det aktive sæt og slot, og Shared gear viser bidrag og genvej til det valgte slot. Valg af layout og antal helte er fjernet. Afprøvet i browser ved 320 × 568 og 390 × 844 med nyt spil og hold på én, to og fire helte. Fire helte er en layoutprøve. Balance, gem og onlineversion er uændrede.
 - **Heroes, lokal designprøve** · På `/art/stjerneatlas.html` viser `?hero=champion` helten med portræt og karakterark, mens `?hero=company&heroes=4` starter med fælles bonusser og en foldbar liste. Skift mellem de to med samme hold og valgte helt. Holdknappen starter en ny prøve med én, to eller fire helte. Tryk på et tal for at se kilderne eller Next level for at se ændringen for helten, holdet og minen. Afprøvet i browser ved 320 × 568 og 390 × 844. Fire helte er kun en layoutprøve. Spilleregler, gem og onlineversion er uændrede.
 - **Mastery valgt og bygget ind lokalt** · Rings, Forecast og Monument er fælles for spillet og prøven. Tilbage fra Forecast genskaber placeringen i listen. Foldede ringe og fastgjort trofæ gælder i sessionen og nulstilles ved import eller nyt spil. Menu tæller optjente trin. En gevinst i offline-rapporten åbner det konkrete trofæ. Afprøvet ved 320 × 568 og 390 × 844 samt med ti minutters simuleret fravær. De gamle prøvekontroller er fjernet. Spilleregler, balance og save-format er uændrede.

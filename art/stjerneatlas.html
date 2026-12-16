@@ -12,6 +12,10 @@
   <script>window.__wardenSketch = true</script>
   <script type="module">
     import '../src/ui/loop2-on';
+    import { mount } from 'svelte';
+    import App from '../src/App.svelte';
+    import '../src/ui/theme.css';
+    import StatsPreview, { prepareStats } from '../src/ui/stats/StatsPreview.svelte';
     import { heroDemo } from './stjerneatlas/heroes.ts';
     import { masteryDemo, masteryWhileAway } from './stjerneatlas/mastery.ts';
     import { medalBook } from '../src/ui/mastery/collection';
@@ -84,7 +88,10 @@
     const relics = params.has('relics') || location.pathname.endsWith('/relics.html');
     const mastery = params.has('mastery') || location.pathname.endsWith('/mastery.html');
     const hero = params.has('hero') || location.pathname.endsWith('/heroes.html');
-    if (hero) {
+    const stats = params.has('stats') || location.pathname.endsWith('/stats.html');
+    if (stats) {
+      prepareStats(params.get('start') === '1', params.get('stats') === 'logbook');
+    } else if (hero) {
       resetGame(params.get('start') === '1' ? newGame(29) : heroDemo(count));
       ui.companyFolded = params.get('collapsed') === '1';
       ui.screen = 'hero';
@@ -148,7 +155,7 @@
       ui.allActivities = true;
     }
     if (gear && !dungeons && !mining && !forge && !relics && !mastery) ui.screen = 'gear';
-    await import('../src/main.ts');
+    mount(App, { target: document.getElementById('app'), props: stats ? { StatsPreview } : {} });
   </script>
 </body>
 </html>
