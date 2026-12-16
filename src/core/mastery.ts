@@ -157,7 +157,9 @@ export function masteryVisible(s: GameState, d: MasteryDef): boolean {
     const z = ZONES.find(x => x.id === d.zone);
     return !z?.unlockedBy || !!s.defeated[z.unlockedBy];
   }
-  if (d.group === 'ascension') return s.mastery.ascensions > 0 || (LOOP2.on ? !!s.defeated[BOSSES[0]!.id] : s.dungeon.record >= unlockFloor('ascension'));
+  // Når Ascension er sat på pause, er kun allerede optjente trofæer en del af samlingen.
+  if (d.group === 'ascension') return s.mastery.ascensions > 0 ||
+    (!RUNS.on && (LOOP2.on ? !!s.defeated[BOSSES[0]!.id] : s.dungeon.record >= unlockFloor('ascension')));
   return true;
 }
 

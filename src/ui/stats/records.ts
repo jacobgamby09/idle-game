@@ -117,8 +117,8 @@ export function records(s:GameState) {
 
 export type Records = ReturnType<typeof records>;
 export type Mark = { time:number; values:Record<string,number> };
-export function checkpoint(s:GameState): Mark {
-  return {time:s.time,values:Object.fromEntries(records(s).all.map(r => [r.key,r.value]))};
+export function checkpoint(s:GameState, book = records(s)): Mark {
+  return {time:s.time,values:Object.fromEntries(book.all.map(r => [r.key,r.value]))};
 }
 export const change = (r:Metric, mark:Mark) => r.value - (mark.values[r.key] ?? 0);
 export const changed = (book:Records,mark:Mark) => book.groups.map(g =>
@@ -128,4 +128,31 @@ export const changed = (book:Records,mark:Mark) => book.groups.map(g =>
 export function nextGoal(n:number) {
   const base = 10 ** Math.floor(Math.log10(Math.max(1,n)));
   return Math.max(10, [2,5,10].find(f => base * f > n)! * base);
+}
+
+export type Tracking = { mark:Mark; goal:string; target:number };
+
+// Indlæs før offline-tiden spilles. Så tæller både tid og udbytte under fraværet med.
+// Et afsluttet mål bliver stående, til spilleren selv vælger det næste.
+export function statsView(s:GameState, raw:string | null = null) {
+  const book = records(s);
+  const view = {logbook:false, only:false, mark:checkpoint(s,book), goal:'kills', target:nextGoal(s.lifetime.kills)};
+  if (!raw) return view;
+  let saved: Partial<Tracking>;
+  try { saved = JSON.parse(raw); } catch { return view; }
+  const mark = saved?.mark;
+  if (!mark || !Number.isFinite(mark.time) || mark.time < 0 || mark.time > s.time ||
+      typeof mark.values !== 'object' || !mark.values || !Object.hasOwn(mark.values,'kills')) return view;
+  // Nye systemer starter fra nul. Et målepunkt fra et andet eller nyere spil må ikke give et falsk fald.
+  for (const [key,value] of Object.entries(mark.values)) {
+    const row = book.byKey.get(key);
+    if (!row || !Number.isInteger(value) || value < 0 || value > row.value) return view;
+  }
+  view.mark = mark;
+  const goal = book.goals.find(r => r.key === saved.goal);
+  if (goal && saved.target && Number.isInteger(saved.target) && saved.target > 0) {
+    view.goal = goal.key;
+    view.target = saved.target;
+  }
+  return view;
 }

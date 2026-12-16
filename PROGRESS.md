@@ -5,11 +5,11 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet lokalt** · 16. dec. 2026 · Stats har to isolerede designprøver, Chronicle og Logbook. Den almindelige Stats viser fortsat spilletid. Heroes bruger Company.
+- **Senest tilføjet lokalt** · 16. dec. 2026 · Stats åbner med Chronicle. Logbook er den detaljerede fane med målepunkt og Changes only.
 - **Online:** version 97 på **https://jacobgamby09.github.io/idle-game/** (GitHub Pages, bygget og lagt op af sig selv ved hvert push til `main`). [Artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) findes stadig.
 - **Git** · Stjerneatlas ligger på `codex/stjerneatlas`. Seneste udgivelse på `main` er version 97, "Merge all og ingen dobbelttryk-zoom".
 - **Åbne spørgsmål** · Balancen fra version 92 omkring Slime Glade, gear, gauntlets, fart og crit er stadig til drøftelse.
-- **Tests** · 544 består. De otte Heroes-tests dækker bl.a. oplåsning af den fælles bonus, 1.000 samlede levels, små gevinster, bonuskilder og ændringer for resten af holdet. Typetjek og begge builds er grønne.
+- **Tests** · 553 består. De ni Stats-tests dækker blandt andet optælling, oplåsninger, milepæle, målepunkter og offline-tid. Typetjek og begge builds er grønne.
 - **Gemmet:** version 20. Et gem fra version 19 beholder level, XP og alt, der er erobret: points tømmes, og de små noders trin falder væk.
 
 ## Det kan spilles i dag
@@ -25,12 +25,14 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 - **Cards** · Notables, Dungeons og Landmarks giver packs med tre kort. Vend dem enkeltvis eller med Reveal all. Collection viser 24 kort i fire sæt, kopier, næste sætbonus og manuelle opgraderinger. Alle ejede kort giver passive effekter. Deck viser de aktive effekter i tre gemte decks med tre til fem slots og sammenligner kort, før spilleren bekræfter et bytte.
 - **Mastery** · Tryk på en aktiv bonus for at se kilderne. Tryk på et monster eller en aktivitet for at se næste trin i Forecast, inklusive afledte sætbonusser. Gold og sæt åbner krav og belønninger direkte. Trophy Board viser samlingen og kan fastgøre et trofæ.
 - **Abilities** · Ni abilities for Scrolls (loft 20) åbner i trin gennem de fire Dungeons. Slot 2 og 3 kommer fra Landmark-noderne Ability Slot 2 og 3.
-- **Rundt om:** gem og offline-tid (op til 24 timer), Export / Import af gemmet som en kode, unlock-kort, Wiki, Stats og Options. Spillet kan lægges på hjemmeskærmen som web-app.
+- **Stats** · Chronicle viser spilletid, de fire ringe, personligt mål, totaler og samlinger. Logbook viser alle åbne systemer og ændringer siden sidste målepunkt. Tryk på et tal for at se hvad det tæller, og hvordan det fordeler sig. Nyt spil og import nulstiller målepunktet og det personlige mål.
+- **Rundt om** · Gem og offline-tid (op til 24 timer), Export / Import af gemmet som en kode, unlock-kort, Wiki og Options. Spillet kan lægges på hjemmeskærmen som web-app.
 - **Lagt på hylden:** The Spire, Bounties, Gold-shoppen og skærmen Zones. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
 
 ## Log
 
 ### 16. dec. 2026
+- **Stats valgt og bygget ind lokalt** · Chronicle er forsiden, og Logbook viser detaljerne. Spillet og prøven deler skærm uden tidsknap. Målepunktet og det personlige mål gemmes i browseren uden for gemmekoden. Målingen tæller offline-fremskridt med. Stats og Mastery udelader nu de fire pauserede Ascension-trin også efter Meadow Brute, medmindre et ældre gem har optjent dem. Afprøvet ved 320 × 568 og 390 × 844 samt med genindlæsning i det almindelige spil. Balance, gemmeformat og onlineversion er uændrede.
 - **Stats, lokal designprøve** · På `/art/stjerneatlas.html` viser `?stats=chronicle` spilletid, ringe, personligt mål uden belønning, totaler og samlinger. `?stats=logbook` viser ændringer siden et valgfrit målepunkt. Tryk på et tal for at se kilder og fordeling. Begge deler en testkonto og kan simulere ti minutter. Genindlæsning starter forfra. Tilføj `&start=1` for en ny helt. Afprøvet i browser ved 320 × 568 og 390 × 844. Spillets balance, gem og onlineversion er uændrede.
 - **Heroes valgt og bygget ind lokalt** · Company er nu fælles for spillet og prøven. Total Hero Levels bliver stående, når listen foldes sammen. Portrætterne skifter helt i den kompakte visning. En enkelt helt har ét samlet karakterark. Abilities åbner det aktive sæt og slot, og Shared gear viser bidrag og genvej til det valgte slot. Valg af layout og antal helte er fjernet. Afprøvet i browser ved 320 × 568 og 390 × 844 med nyt spil og hold på én, to og fire helte. Fire helte er en layoutprøve. Balance, gem og onlineversion er uændrede.
 - **Heroes, lokal designprøve** · På `/art/stjerneatlas.html` viser `?hero=champion` helten med portræt og karakterark, mens `?hero=company&heroes=4` starter med fælles bonusser og en foldbar liste. Skift mellem de to med samme hold og valgte helt. Holdknappen starter en ny prøve med én, to eller fire helte. Tryk på et tal for at se kilderne eller Next level for at se ændringen for helten, holdet og minen. Afprøvet i browser ved 320 × 568 og 390 × 844. Fire helte er kun en layoutprøve. Spilleregler, gem og onlineversion er uændrede.

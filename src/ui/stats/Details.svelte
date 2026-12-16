@@ -22,7 +22,7 @@
     <button class="close" type="button" aria-label="Close" onclick={() => dialog.close()}>×</button>
   </header>
   {#if sheet === 'mark'}
-    <p>Start measuring from now. This replaces the previous mark and keeps all your totals.</p>
+    <p>Start measuring from now, including offline progress. This replaces the mark in this browser and keeps all your totals.</p>
     <div class="line">Previous mark <b>{playtime(mark.time)}</b></div>
     <div class="line">Time since mark <b>{playtime(game.time - mark.time)}</b></div>
     <footer>
@@ -30,7 +30,7 @@
       <button class="btn primary" type="button" onclick={() => { onmark(); dialog.close(); }}>Set mark</button>
     </footer>
   {:else if sheet === 'goal'}
-    <p>Choose a number to aim for. Personal goals give no extra rewards.</p>
+    <p>Pick a milestone to track in Chronicle. Personal goals give no extra rewards.</p>
     <div class="line head"><span>Track</span><span>Now</span><span>Goal</span></div>
     {#each book.goals as goal (goal.key)}
       <button type="button" class="line choose" onclick={() => { track(goal); dialog.close(); }}>

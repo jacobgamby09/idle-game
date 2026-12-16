@@ -1,3 +1,5 @@
+import type { Tracking } from './stats/records';
+
 // Lokale visningsvalg følger browseren. De ændrer hverken save-koden eller heltenes ruter.
 const sketch = !!(globalThis as { __wardenSketch?: boolean }).__wardenSketch;
 const prefix = 'warden-prototype:view:';
@@ -28,4 +30,11 @@ export function pinGoal(id: string | null) {
 export function togglePair() {
   preferences.compactPair = !preferences.compactPair;
   write('pair', preferences.compactPair ? 'compact' : null);
+}
+
+export const readStats = () => read('stats');
+export function rememberStats(view: Tracking | null) {
+  if (!view) return write('stats',null);
+  const { mark, goal, target } = view;
+  write('stats',JSON.stringify({ mark, goal, target }));
 }

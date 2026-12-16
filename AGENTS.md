@@ -29,6 +29,7 @@ Læs [PROGRESS.md](PROGRESS.md) for nuværende status og [README.md](README.md) 
 - Relics bruger Codex som overblik og Reliquary til illustrerede detaljer. Relics og Keystones har hvert sit filter i `ui.relics`. Skjul ukendte fund fra låste dungeons. Vis hvordan begge heltes udstyr ændres før et bytte. Genveje til et bestemt fund bruger `openFind`. Prøv `?relics=codex&filter=missing`, `?relics=codex&tab=keystones` og `?relics=codex&away=1`.
 - Mastery åbner Rings med aktive bonusser og foldbare ringe. Forecast viser effekten af et enkelt trin, inklusive de sæt der følger med. Monument er Trophy Board. Bevar visningsvalg i `ui.mastery` og brug kernens `setMobs` til medlemskab. En prognose må ikke flytte en helt. Prøv `?mastery=rings`, `?mastery=forecast&late=1`, `?mastery=monument` og `?mastery=rings&away=1`.
 - Heroes bruger Company. Total Hero Levels står over holdlisten, når `accountOpen` er sand. `ui.companyFolded` styrer den kompakte visning i sessionen, og `ui.hero` vælger helt i begge visninger. Prognosen i `heroes/profile.ts` læser kernens tal uden at ændre spillet. Prøv `?hero=company`, `?hero=company&start=1` og `?hero=company&heroes=4&collapsed=1`.
+- Stats åbner Chronicle fra Menu. Logbook sammenligner totalerne med ét målepunkt i spilletid. `ui.stats` holder visningen, og kun målepunkt og personligt mål gemmes lokalt i browseren. Nyt spil og import nulstiller dem. Brug `stats/records.ts` til begge faner, og vis kun åbne systemer. Prøv `?stats=chronicle`, `?stats=logbook` og `?stats=chronicle&start=1`.
 
 ## Arbejdsform og kontrol
 

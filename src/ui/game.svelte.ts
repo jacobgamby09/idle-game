@@ -3,7 +3,8 @@ import { ATLAS, CARDS, CHEST, LOOP2, RARE, conquer, stockPack, giveCard, type Pa
 import { duration } from './labels';
 import { TITLES, type Screen } from './screens';
 import { toast } from './toasts.svelte';
-import { pinGoal } from './preferences.svelte';
+import { pinGoal, readStats, rememberStats } from './preferences.svelte';
+import { statsView } from './stats/records';
 import { collectionView, focusFind, type FindId } from './relics/collection';
 import { masteryView } from './mastery/collection';
 import { announceAway, unlocks } from './unlocks.svelte';
@@ -83,6 +84,7 @@ export const ui = $state({
   missingDrops: false,
   relics: collectionView(),
   mastery: masteryView(),
+  stats: statsView(game, boot ? readStats() : null),
   /** Den udfoldede etage i Mining. Ved null er alle etager foldet sammen. */
   depth: 1 as number | null,
   /** Hvilket af heltens to opsæt Abilities-skærmen viser: det til zoner og bosser eller det til dungeonen. */
@@ -324,6 +326,7 @@ export function importSave(code: string): boolean {
 /** Starter helt forfra. Det gamle gem bliver overskrevet. En skitse kan give sin egen tilstand at starte fra. */
 export function resetGame(state: GameState = newGame(newSeed())): void {
   pinGoal(null);
+  rememberStats(null);
   Object.assign(game, state);
   begin(game);
   simulatedTo = Date.now();
@@ -344,6 +347,7 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.missingDrops = false;
   ui.relics = collectionView();
   ui.mastery = masteryView();
+  ui.stats = statsView(game);
   ui.depth = 1;
   ui.chest = { sel: 0, shard: null };
   ui.hold = { gold: 0, scrolls: 0 };
@@ -364,6 +368,7 @@ export function go(screen: Screen, hero?: number) {
   if (screen !== 'atlas') { ui.atlasNode = null; ui.atlasBonuses = false; }
   // Menu åbner listen. Direkte genveje sætter ui.dungeon, før de kalder go.
   if (screen !== 'dungeons' || ui.screen === 'menu') ui.dungeon = null;
+  if (screen === 'stats') ui.stats.logbook = false;
   ui.relics.detail = null;
   ui.mastery.detail = null;
   ui.mastery.forecast = null;
