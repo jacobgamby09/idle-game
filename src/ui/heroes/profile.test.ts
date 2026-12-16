@@ -1,20 +1,42 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  activeSet, equipCard, fmt, gainXp, giveCard, heroStats, mineDamage, newGame, setAtlas, setCards, setRuns,
+  activeSet, addHero, equipCard, fmt, gainXp, giveCard, heroStats, mineDamage, newGame, setAtlas, setCards, setRuns,
   slotsOf, xpToNext,
 } from '../../core/index';
 import { heroDemo } from '../../../art/stjerneatlas/heroes';
-import { assignment, forecast, pc, profileStats, shared } from './profile';
+import { assignment, forecast, gain, pc, profileStats, shared } from './profile';
 
 beforeEach(() => setAtlas(true));
 afterEach(() => { setAtlas(false); setCards(false); setRuns(false); });
 
-describe('Heroes i designprøven', () => {
+describe('Company og heltenes udvikling', () => {
   it('venter med den fælles bonus til den er åben', () => {
     const s = heroDemo(1);
     expect(shared(s)).toBeNull();
     expect(forecast(s,0)).toMatchObject({ bonus:null, others:[] });
     expect(profileStats(s,s.heroes[0]!).main[0]!.sources.map(row => row.name)).not.toContain('Total Hero Levels');
+  });
+
+  it('tæller de eksisterende levels med, så snart helt nummer to kommer til', () => {
+    const s = newGame(1);
+    s.heroes[0]!.level = 19;
+    expect(shared(s)).toBeNull();
+    const bryn = addHero(s);
+    expect(shared(s)!.levels).toBe(20);
+    expect(pc(shared(s)!.power)).toBe('20%');
+    gainXp(bryn,xpToNext(bryn.level));
+    expect(pc(shared(s)!.mining)).toBe('21%');
+    expect(profileStats(s,s.heroes[0]!).main[0]!.sources.at(-1)).toMatchObject({name:'Total Hero Levels',value:'×1.21'});
+  });
+
+  it('viser stadig hele holdets bidrag, når deres samlede level når fire cifre', () => {
+    const s = heroDemo(4);
+    for (const h of s.heroes) h.level = 250;
+    expect(shared(s)!.levels).toBe(1000);
+    for (const [i,h] of s.heroes.entries()) {
+      expect(forecast(s,i)!.bonus!.levels).toBe(1001);
+      expect(profileStats(s,h).main[0]!.value).toBe(fmt(heroStats(s,h).damage));
+    }
   });
 
   it('viser effekten af Bryns næste level på begge helte og minen, uden at ændre spillet', () => {
@@ -58,6 +80,13 @@ describe('Heroes i designprøven', () => {
       expect(stats.more.map(r => r.label)).toEqual(['Crit chance','Crit damage','Pierce','Ability power']);
       expect(stats.more[1]!.value).toBe('×1.58');
     }
+  });
+
+  it('viser selv gevinster under ét point med decimaler ved første level', () => {
+    const change = forecast(newGame(1),0)!.personal.damage;
+    expect(change.after - change.now).toBeLessThan(1);
+    expect(gain(change)).toBe('+' + (change.after - change.now).toFixed(2));
+    expect(gain(forecast(heroDemo(2),1)!.personal.damage)).toBe('+66');
   });
 
   it('undlader låste og inaktive værdier i et nyt spil', () => {

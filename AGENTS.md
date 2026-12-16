@@ -28,6 +28,7 @@ Læs [PROGRESS.md](PROGRESS.md) for nuværende status og [README.md](README.md) 
 - The Forge bruger Ember med tre milepæle pr. slot. Hent krav og effekter fra `FORGE`. Gem socket åbner ved level 3, og merge cap stiger ved 6 og 10. Udstyrets tier bevares ved et Forge-køb. Prøv `?forge=ember&slot=amulet`, `?forge=ember` og `?forge=ember&late=1`.
 - Relics bruger Codex som overblik og Reliquary til illustrerede detaljer. Relics og Keystones har hvert sit filter i `ui.relics`. Skjul ukendte fund fra låste dungeons. Vis hvordan begge heltes udstyr ændres før et bytte. Genveje til et bestemt fund bruger `openFind`. Prøv `?relics=codex&filter=missing`, `?relics=codex&tab=keystones` og `?relics=codex&away=1`.
 - Mastery åbner Rings med aktive bonusser og foldbare ringe. Forecast viser effekten af et enkelt trin, inklusive de sæt der følger med. Monument er Trophy Board. Bevar visningsvalg i `ui.mastery` og brug kernens `setMobs` til medlemskab. En prognose må ikke flytte en helt. Prøv `?mastery=rings`, `?mastery=forecast&late=1`, `?mastery=monument` og `?mastery=rings&away=1`.
+- Heroes bruger Company. Total Hero Levels står over holdlisten, når `accountOpen` er sand. `ui.companyFolded` styrer den kompakte visning i sessionen, og `ui.hero` vælger helt i begge visninger. Prognosen i `heroes/profile.ts` læser kernens tal uden at ændre spillet. Prøv `?hero=company`, `?hero=company&start=1` og `?hero=company&heroes=4&collapsed=1`.
 
 ## Arbejdsform og kontrol
 

@@ -59,6 +59,8 @@ export const ui = $state({
   /** Når flere end tre aktiviteter er tilgængelige, kan hele listen stå åben i Menu. */
   allActivities: false,
   hero: 0,
+  /** Company husker den kompakte holdliste, mens man besøger de andre skærme. */
+  companyFolded: false,
   /** Bevar valget, fx når man vender tilbage fra The Forge. Gemmes kun i denne session. */
   gearSlot: 'weapon' as SlotId,
   /** En zone, Zones skal åbne arket for næste gang (sat af unlock-kortet for en ny zone). Zones nulstiller den. */
@@ -85,7 +87,7 @@ export const ui = $state({
   depth: 1 as number | null,
   /** Hvilket af heltens to opsæt Abilities-skærmen viser: det til zoner og bosser eller det til dungeonen. */
   abilitySet: 'zones' as 'zones' | 'dungeon',
-  /** Ved åbning fra Overview vælges det slot, spilleren trykkede på, én gang. */
+  /** Ved åbning fra Overview eller Heroes vælges det slot, spilleren trykkede på, én gang. */
   abilitySlot: null as number | null,
   /** Chest-skærmen: den valgte rarity (0 til 4), og den Shard, hvis ark er åbent (se chest/ShardSheet.svelte), eller null. */
   chest: { sel: 0, shard: null as ShardId | null },
@@ -330,6 +332,7 @@ export function resetGame(state: GameState = newGame(newSeed())): void {
   ui.allActivities = false;
   ui.abilitySlot = null;
   ui.hero = 0;
+  ui.companyFolded = false;
   ui.gearSlot = 'weapon';
   ui.zone = null;
   ui.zoneSheet = null;

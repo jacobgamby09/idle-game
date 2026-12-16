@@ -1,171 +1,299 @@
 <script lang="ts">
-  // Heroes: en ren karakter-oversigt (version 92). Én helt ad gangen (heltevælgeren står øverst, når der er flere): level og den blå XP-bjælke,
-  // de udregnede tal med tap-forklaringer, heltens abilities og Keystone, og nederst det fælles gear.
-  // Der er ingen skill points længere: Atlas er talent-træet, og hvert level giver helten en fast bonus til Damage og Health (levelBonus).
+  // Company deler heltevalget med bl.a. Overview, Abilities og Atlas.
   import {
-    ABILITIES, ATLAS, KEYSTONES, LOOP2, RUNS, abilitiesUnlocked, abilityLevel, abilitySlots, accountOpen, accountPower, ascensionUnlocked, atCap, bossDef, canAscend, fmt,
-    heroMount, heroStats, keystoneSlot, levelBonus, levelCap, mineBossDef, mobDef, slotOpen, slotsOf, totalAscensions, totalHeroLevels, xpBoost, xpToNext, zdDef, zoneDef,
+    abilitiesUnlocked, abilityDef, abilityLevel, abilitySlots, activeSet, atCap, fmt, heroStats,
+    keystoneDef, keystoneSlot, levelBonus, slotsOf, xpToNext, type Hero,
   } from '../core/index';
-  import GearSlots from './GearSlots.svelte';
-  import HeroSwitch from './HeroSwitch.svelte';
-  import Icon from './Icon.svelte';
-  import PixelIcon from './PixelIcon.svelte';
-  import { essenceIcon } from './art/sprites';
   import { game, go, openFind, ui } from './game.svelte';
-  import { showHint } from './hint.svelte';
-  import { ABILITY_ICON, HERO_STAT_HINT } from './labels';
+  import { hdBgUrl, hdHeroUrl, hdIconUrl } from './art/hd';
+  import { keystoneRollText } from './labels';
+  import GearSlots from './GearSlots.svelte';
+  import AbilityGem from './AbilityGem.svelte';
+  import Icon from './Icon.svelte';
+  import Astrolabe from './heroes/Astrolabe.svelte';
+  import HeroDetails from './heroes/HeroDetails.svelte';
+  import { assignment, forecast, gain, pc, profileStats, shared, xpPercent } from './heroes/profile';
 
-  const index = $derived(Math.min(ui.hero, game.heroes.length - 1));
-  const hero = $derived(game.heroes[index]!);
-  const d = $derived(heroStats(game, hero));
-  const need = $derived(xpToNext(hero.level));
-  const boss = $derived(hero.fight.mode === 'boss' && hero.fight.boss ? bossDef(hero.fight.boss) : null);
-  const mob = $derived(mobDef(hero.target));
-  const cap = $derived(levelCap(hero.ascensions));
-  const capped = $derived(atCap(hero));
-  const mount = $derived(heroMount(game, hero));
-  /** Det, heltens level ganger dens Damage og Health med, nu og på næste level. */
-  const lb = $derived(levelBonus(hero.level));
-  const mult = (v: number) => (v >= 10 ? v.toFixed(1) : v.toFixed(2));
-  /** Heltens Keystone står her, når den første er fundet. Den skiftes på Relics (version 90). */
-  const stoneSlot = $derived(keystoneSlot(game));
-  const stone = $derived(hero.keystone ? KEYSTONES.find(k => k.id === hero.keystone)! : null);
-  /** Heltens abilities i opsættet til Atlas: ét felt pr. åbent slot. De vælges og løftes på Abilities. */
-  const slots = $derived.by(() => {
-    if (!abilitiesUnlocked(game)) return [];
-    return slotsOf(hero, 'zones').slice(0, abilitySlots(hero, game)).map((raw, i) => {
-      const id = raw && abilityLevel(game, raw) > 0 ? raw : null;
-      return { i, id, name: id ? ABILITIES.find(a => a.id === id)!.name : 'Empty', level: id ? abilityLevel(game, id) : 0 };
-    });
-  });
+  const roster = $derived(game.heroes);
+  const index = $derived(Math.min(ui.hero, roster.length - 1));
+  const hero = $derived(roster[index]!);
+  const place = $derived(assignment(hero));
+  const stats = $derived(profileStats(game, hero));
+  const next = $derived(forecast(game, index));
+  const total = $derived(shared(game));
+  const set = $derived(activeSet(hero));
+  const slots = $derived(slotsOf(hero, set).slice(0, abilitySlots(hero, game)));
+  const paused = $derived(hero.fight.mode === 'mine' && (!hero.fight.boss || hero.fight.wall));
+  const compact = $derived(roster.length === 1 || ui.companyFolded);
+  const bonus = $derived(levelBonus(hero.level));
+  let sheet = $state<string | null>(null);
+
+  function visit() {
+    if (place.floor) { ui.depth = place.floor; go('mining', index); }
+    else if (place.delve) { ui.dungeon = place.delve; go('dungeons', index); }
+    else if (place.area === 'Spire') go('dungeon', index);
+    else { ui.atlasNode = place.node ?? null; go('atlas', index); }
+  }
+
+  function manage(i: number) {
+    ui.abilitySet = set;
+    ui.abilitySlot = i;
+    go('abilities', index);
+  }
 </script>
 
-<div class="view-in">
-  <div class="shead"><h1>Heroes</h1></div>
-  <HeroSwitch />
-  {#key hero.id}
-    <section class="card hero">
-      <div class="row">
-        <span class="name">{hero.name}</span>
-        <button type="button" class="where" title="Move {hero.name}" onclick={() => go(hero.fight.mode === 'mine' ? 'mining' : 'zones', index)}>
-          {#if hero.fight.mode === 'mine'}Mine · {hero.fight.boss ? mineBossDef(hero.fight.boss).name : `Floor ${Math.max(1, hero.mine)}`}{:else if hero.fight.delve}{zdDef(hero.fight.delve).name}{:else if hero.fight.mode === 'dungeon'}The Spire · Floor {hero.fight.floor}{:else if ATLAS.on}Atlas · {boss ? boss.name : mob.name}{:else}{zoneDef(boss ? boss.zone : mob.zone).name} · {boss ? boss.name : mob.name}{/if}
-        </button>
-        <span class="lvl">Lv {hero.level}{Number.isFinite(cap) ? `/${cap}` : ''}</span>
-      </div>
-      <!-- XP: samme blå linje og bjælke som på heltens kort på Overview. -->
-      <div class="xp" class:capped>
-        <div class="xs"><b>XP</b><span>{capped ? 'Max level' : `${fmt(Math.floor(hero.xp))} / ${fmt(Math.ceil(need))}`}</span></div>
-        <span class="xbar" role="progressbar" aria-label="XP towards the next level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(capped ? 100 : Math.min(100, (hero.xp / need) * 100))}><i style="width:{capped ? 100 : Math.min(100, (hero.xp / need) * 100)}%"></i></span>
-      </div>
-      <div class="row">
-        <button type="button" class="lb" onclick={e => showHint(e, 'Hero Level', HERO_STAT_HINT.level)}>Level bonus <b>×{mult(lb.dmg)}</b> Damage · <span class="nb"><b>×{mult(lb.hp)}</b> Health<i aria-hidden="true">?</i></span></button>
-      </div>
-      <div class="stats" class:four={slotOpen(game, 'shield')}>
-        <!-- Et tryk på et tal viser, hvad det gør (version 85). -->
-        <button type="button" class="st" onclick={e => showHint(e, 'Damage', HERO_STAT_HINT.damage)}><small>Damage<i aria-hidden="true">?</i></small><b>{fmt(d.damage)}</b></button>
-        <button type="button" class="st" onclick={e => showHint(e, 'Health', HERO_STAT_HINT.health)}><small>Health<i aria-hidden="true">?</i></small><b>{fmt(d.maxHp)}</b></button>
-        <button type="button" class="st" onclick={e => showHint(e, 'Attack speed', HERO_STAT_HINT.speed)}><small>{slotOpen(game, 'shield') ? 'Speed' : 'Attack speed'}<i aria-hidden="true">?</i></small><b>{d.speed.toFixed(2)}/s</b></button>
-        {#if slotOpen(game, 'shield')}<button type="button" class="st" onclick={e => showHint(e, 'Armor', HERO_STAT_HINT.armor)}><small>Armor<i aria-hidden="true">?</i></small><b>{fmt(d.block)}</b></button>{/if}
-      </div>
-      {#if d.critChance > 0 || d.pierce > 0 || mount}
-        <div class="more">
-          {#if mount}<button type="button" class="mq" onclick={e => showHint(e, 'Charge', HERO_STAT_HINT.charge)}>Rides {mount.def.name} <b>Lv {mount.level}</b> · Charge ×<b>{d.charge.toFixed(2)}</b></button>{/if}
-          {#if d.critChance > 0}<button type="button" class="mq" onclick={e => showHint(e, 'Crit', HERO_STAT_HINT.crit)}>Crit <b>{Math.round(d.critChance * 100)}%</b> ×<b>{d.critMult.toFixed(1)}</b><i aria-hidden="true">?</i></button>{/if}
-          {#if d.pierce > 0}<button type="button" class="mq" onclick={e => showHint(e, 'Pierce', HERO_STAT_HINT.pierce)}>Pierce <b>{Math.round(d.pierce * 100)}%</b><i aria-hidden="true">?</i></button>{/if}
-        </div>
-      {/if}
-      {#if slots.length}
-        <!-- Abilities: det, der sidder i heltens slots. De vælges og løftes på deres egen skærm. -->
-        <button type="button" class="link" onclick={() => go('abilities', index)}>
-          <span class="lh">Abilities</span>
-          <span class="abs">
-            {#each slots as c (c.i)}
-              <span class="ab" class:none={!c.id}>{#if c.id}<Icon name={ABILITY_ICON[c.id]} size={14} />{/if}<b>{c.name}</b>{#if c.id}<em>Lv {c.level}</em>{/if}</span>
-            {/each}
-          </span>
-          <span class="go" aria-hidden="true">›</span>
-        </button>
-      {/if}
-      {#if stoneSlot}
-        <button type="button" class="link" onclick={() => openFind(hero.keystone, index)}>
-          <span class="lh">Keystone</span>
-          <span class="abs"><span class="ab stone" class:none={!stone}><b>{stone ? stone.name : 'Empty'}</b></span></span>
-          <span class="go" aria-hidden="true">›</span>
-        </button>
-      {/if}
-      {#if RUNS.on && accountOpen(game)}
-        <!-- Total Hero Levels: summen af alle heltes levels løfter hele kontoen, så det betaler sig at levle alle helte. -->
-        <div class="thl">
-          <button type="button" class="a-stat mq" onclick={e => showHint(e, 'Total Hero Levels', HERO_STAT_HINT.thl)}>Total Hero Levels <b>{totalHeroLevels(game)}</b><i aria-hidden="true">?</i></button>
-          <span class="a-stat xp">+{Math.round((accountPower(game) - 1) * 100)}% Damage, Health</span>
-          <span class="a-stat ore">+{Math.round(RUNS.thl.mining * totalHeroLevels(game) * 100)}% Mining</span>
-        </div>
-      {/if}
-      {#if ascensionUnlocked(game)}
-      <button type="button" class="asc" onclick={() => go('ascension', index)}>
-        <span class="a-stat ess"><PixelIcon src={essenceIcon()} /> Ascension {hero.ascensions}</span>
-        <span class="a-stat xp">XP ×{xpBoost(hero).toFixed(2)}</span>
-        {#if LOOP2.on && totalAscensions(game) > 0}<span class="a-stat">Total {totalAscensions(game)}</span>{/if}
-        <span class="a-go">{canAscend(hero) ? 'Ascend' : capped ? 'At the cap' : `Lv ${hero.level}/${cap}`} ›</span>
-      </button>
-      {/if}
-    </section>
-  {/key}
+{#snippet avatar(i: number)}
+  <span class="hero-portrait"><img loading="eager" src={hdHeroUrl(i)} alt=""/></span>
+{/snippet}
+{#snippet bar(h: Hero)}
+  <span class="track" role="progressbar" aria-label="{h.name} XP" aria-valuenow={Math.floor(xpPercent(h))} aria-valuemin="0" aria-valuemax="100">
+    <i style:width="{xpPercent(h)}%"></i>
+  </span>
+{/snippet}
 
-  <div class="shead"><h2>Shared gear</h2><button type="button" class="btn sm" onclick={() => go('gear')}>Manage gear</button></div>
+<section class="company">
+  <h1>Heroes</h1>
+  {#if total}
+    <button class="account" type="button" onclick={() => sheet = 'bonus'}>
+      <img class="sky" src={hdBgUrl('twilight-wide')} alt=""/>
+      <span class="seal" class:large={total.levels >= 1000}><Astrolabe/>{total.levels}</span>
+      <span class="benefits">
+        <strong>Total Hero Levels</strong>
+        <span><b>+{pc(total.power)}</b> Damage &amp; Health</span>
+        <span><b>+{pc(total.mining)}</b> Mining damage</span>
+      </span>
+      <Icon name="chevron" size={17}/>
+    </button>
+  {/if}
+  {#if roster.length > 1}
+    <button class="fold" type="button" aria-expanded={!ui.companyFolded} onclick={() => ui.companyFolded = !ui.companyFolded}>
+      <span class="eyebrow">Your company · {roster.length}</span>
+      <span>{ui.companyFolded ? 'Show all' : 'Collapse'}<i class:down={ui.companyFolded}><Icon name="chevron" size={14}/></i></span>
+    </button>
+  {/if}
+  {#if !compact}
+    <div class="party" role="group" aria-label="Your company">
+      {#each roster as h, i (h.id)}
+        {@const p = assignment(h)}
+        {@const power = heroStats(game,h)}
+        <button type="button" class="member" aria-pressed={index === i} onclick={() => ui.hero = i}>
+          {@render avatar(i)}
+          <span class="member-name">
+            <strong>{h.name} <small>Lv {h.level}</small></strong>
+            <span>{p.name}</span>
+            {@render bar(h)}
+          </span>
+          <span class="metric">Damage<b>{fmt(power.damage)}</b></span>
+          <span class="metric">Health<b>{fmt(power.maxHp)}</b></span>
+        </button>
+      {/each}
+    </div>
+  {:else if roster.length > 1}
+    <div class="compact" role="group" aria-label="Choose hero">
+      {#each roster as h, i (h.id)}
+        <button type="button" aria-label="{h.name} · Lv {h.level}" aria-pressed={index === i} onclick={() => ui.hero = i}>
+          {@render avatar(i)}
+        </button>
+      {/each}
+    </div>
+  {/if}
+  <div class="brief" class:solo={roster.length === 1}>
+    <div class="summary">
+      {#if roster.length === 1}{@render avatar(index)}{/if}
+      <h2>{hero.name} <small>Lv {hero.level}</small></h2>
+      <button type="button" class="location" onclick={visit}>
+        <Icon name={place.floor ? 'pick' : place.delve ? 'key' : 'map'} size={16}/> {place.name} <Icon name="chevron" size={14}/>
+      </button>
+    </div>
+    <div class="xp">
+      <div><strong>XP</strong>
+        {#if atCap(hero)}Max level{:else}{fmt(hero.xp)} / {fmt(xpToNext(hero.level))}<b>{Math.floor(xpPercent(hero))}%</b>{/if}
+      </div>
+      {@render bar(hero)}
+    </div>
+  </div>
+
+  <section class="combat" aria-label="Combat stats">
+    <div class="main" class:three={stats.main.length === 3}>
+      {#each stats.main as row (row.label)}
+        <button type="button" class="stat" onclick={() => sheet = row.label}>
+          <span class="glyph"><Icon name={row.icon!} size={24}/></span>
+          <span>{row.label}<b>{row.value}</b></span>
+          <Icon name="chevron" size={14}/>
+        </button>
+      {/each}
+    </div>
+    {#if stats.more.length}
+      <div class="extras">
+        {#each stats.more as row (row.label)}
+          <button type="button" onclick={() => sheet = row.label}>
+            {row.label}<b>{row.value}</b>
+          </button>
+        {/each}
+      </div>
+    {/if}
+  </section>
+
+  {#if next}
+    <button type="button" class="next" onclick={() => sheet = 'next'}>
+      <span class="up"><Icon name="stairs" size={22}/></span>
+      <span><strong>Next level</strong><small>Lv {hero.level} → {hero.level + 1}</small></span>
+      <span class="metric">Damage<b>{gain(next.personal.damage)}</b></span>
+      <span class="metric">Health<b>{gain(next.personal.health)}</b></span>
+      <Icon name="chevron" size={16}/>
+    </button>
+  {/if}
+
+  {#if abilitiesUnlocked(game)}
+    <div class="section-title"><h2>Abilities</h2><span>{paused ? 'Paused · Mining' : set === 'zones' ? 'Atlas & Bosses' : 'Dungeons'}</span></div>
+    <div class="loadout" class:one={slots.length === 1}>
+      {#each slots as id, i}
+        <button type="button" onclick={() => manage(i)}>
+          {#if id && abilityLevel(game,id) > 0}
+            <AbilityGem {id} muted={!!paused}/>
+            <span>{abilityDef(id).name}<small>Lv {abilityLevel(game,id)}</small></span>
+          {:else}
+            <span class="empty">+</span><span>Empty slot<small>View setup</small></span>
+          {/if}
+        </button>
+      {/each}
+    </div>
+  {/if}
+  {#if keystoneSlot(game)}
+    <div class="section-title"><h2>Keystone</h2><span>{hero.name}</span></div>
+    <button class="stone" type="button" onclick={() => openFind(hero.keystone, index)}>
+      {#if hero.keystone}
+        <img src={hdIconUrl('keystone-' + hero.keystone)} alt=""/>
+        <span><strong>{keystoneDef(hero.keystone).name}</strong><small>{keystoneRollText(game,hero.keystone,true)}</small></span>
+      {:else}
+        <span class="empty">+</span><span>Empty slot<small>Choose a Keystone</small></span>
+      {/if}
+      <Icon name="chevron" size={16}/>
+    </button>
+  {/if}
+  <div class="section-title"><h2>Shared gear</h2><span>All heroes</span></div>
   <GearSlots />
-</div>
+  <div class="section-title"><h2>Level bonus</h2><span>{hero.name} · Lv {hero.level}</span></div>
+  <div class="level">Damage <b>×{+bonus.dmg.toFixed(2)}</b><span></span>Health <b>×{+bonus.hp.toFixed(2)}</b></div>
+</section>
+{#if sheet}
+  <HeroDetails {sheet} {index} {stats} {next} onclose={() => sheet = null}/>
+{/if}
 
 <style>
-  .hero { padding: 12px 12px 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
-  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-  .name { font: 700 16px var(--f-mono); }
-  .lvl { font: 700 16px var(--f-mono); font-variant-numeric: tabular-nums; }
-  /* XP: blå linje og bjælke, som på Overview (version 88). */
-  .xp { display: flex; flex-direction: column; gap: 5px; }
-  .xs { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .xs b { font: 700 11px/1 var(--f-mono); letter-spacing: .1em; color: var(--xp); }
-  .xs span { font: 600 11px/1 var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .xbar { display: block; height: 8px; border-radius: 4px; background: var(--rule); overflow: hidden; }
-  .xbar i { display: block; height: 100%; border-radius: 4px; background: var(--xp); transition: width .15s linear; }
-  .xp.capped .xs b { color: var(--essence); }
-  .xp.capped .xbar i { background: var(--essence); }
-  .lb { background: none; border: 0; padding: 0; font: 500 11px var(--f-mono); color: var(--muted); cursor: pointer; text-align: left; }
-  .lb b { color: var(--hero); font-variant-numeric: tabular-nums; }
-  .lb .nb { white-space: nowrap; }
-  .where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border: 0; padding: 0; font: 600 11px var(--f-mono); color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-align: left; }
-  .stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--rule); margin: 2px -12px 0; }
-  .stats.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .st { padding: 8px 12px 10px; border: 0; border-right: 1px solid var(--rule); min-width: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
-  .st small i, .mq i, .lb i { display: inline-grid; place-items: center; width: 11px; height: 11px; margin-left: 4px; border-radius: 50%; background: color-mix(in srgb, var(--muted) 28%, transparent); font: 700 8px var(--f-mono); font-style: normal; letter-spacing: 0; color: var(--ink); vertical-align: 1px; }
-  .more .mq, .thl .mq { background: none; border: 0; padding: 0; cursor: pointer; }
-  .more .mq { font: inherit; color: inherit; }
-  .st:last-child { border-right: 0; }
-  .stats.four .st { padding: 8px 8px 10px; }
-  .stats.four .st:first-child { padding-left: 12px; }
-  .more { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 -12px; padding: 7px 12px 9px; border-top: 1px solid var(--rule); font: 500 11px var(--f-mono); color: var(--muted); }
-  .more b { color: var(--ink); font-variant-numeric: tabular-nums; }
-  .st small { display: block; font: 600 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
-  /* Abilities og Keystone: en rolig række hver, som fører til skærmen, hvor de vælges. */
-  .link { display: flex; align-items: center; gap: 10px; margin: 0 -12px; padding: 9px 12px; border: 0; border-top: 1px solid var(--rule); background: none; color: inherit; cursor: pointer; text-align: left; }
-  .lh { flex: none; width: 66px; font: 600 9px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-  .abs { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
-  .ab { display: inline-flex; align-items: center; gap: 5px; min-width: 0; color: var(--scroll); }
-  .ab b { font: 700 12px var(--f-mono); color: var(--ink); white-space: nowrap; }
-  .ab em { font: 600 10px var(--f-mono); font-style: normal; color: var(--muted); white-space: nowrap; }
-  .ab.none b { color: var(--muted); font-weight: 600; }
-  .ab.stone b { color: var(--gold); }
-  .ab.stone.none b { color: var(--muted); }
-  .go { flex: none; font: 700 14px var(--f-mono); color: var(--muted); }
-  .asc { display: flex; align-items: center; gap: 12px; margin: 0 -12px; padding: 10px 12px; border: 0; border-top: 1px solid var(--rule); background: var(--essence-soft); cursor: pointer; text-align: left; }
-  .a-stat { display: inline-flex; align-items: center; gap: 5px; font: 700 12px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .a-stat.ess { color: var(--essence); }
-  .thl { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0 -12px; padding: 10px 12px; border-top: 1px solid var(--rule); background: var(--bg); }
-  .thl .a-stat { font-size: 11px; color: var(--muted); }
-  .thl .a-stat b { color: var(--ink); font-size: 13px; }
-  .thl .a-stat.xp { color: var(--hero); }
-  .thl .a-stat.ore { color: var(--key); }
-  .a-stat.xp { color: var(--hero); }
-  .a-go { margin-left: auto; font: 700 12px var(--f-mono); color: var(--essence); white-space: nowrap; }
-  .st b { display: block; font: 700 14px var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .company { container-type:inline-size; padding:14px var(--gutter-r) 30px var(--gutter-l); color:var(--ink); --line:#2c3b59; }
+  button { background:none; cursor:pointer; padding:0; border:0; min-height:44px; }
+  button:focus-visible { outline-offset:-3px; }
+  .location,.member,.account,.fold,.fold span,.summary,.stat,.extras button,.next,.section-title,.stone,.level { display:flex; align-items:center; }
+  h1,h2 { margin:0; font:600 24px/1 var(--f-title); letter-spacing:-.02em; text-transform:none; color:var(--ink); }
+  h1 { font-size:30px; margin-bottom:14px; }
+  .party,.combat,.loadout,.stone,.next,.level { border:1px solid var(--line); background:linear-gradient(115deg,#16213c,#101931); border-radius:12px; }
+  small { font:500 12px/1.35 var(--f-ui); color:var(--muted); }
+  .loadout small,.stone small,.next small { display:block; margin-top:2px; }
+  button[aria-pressed=false] .hero-portrait { box-shadow:0 0 0 1px #536990; }
+  .hero-portrait img { image-rendering:pixelated; width:160%; left:-33%; top:-4%; }
+  .sky,.account::before { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; image-rendering:pixelated; z-index:-2; }
+  .eyebrow { font:700 11px/1.2 var(--f-ui); letter-spacing:.14em; color:var(--gold); text-transform:uppercase; }
+  .location { margin-left:auto; font-weight:600; color:#e4e9fc; font-size:13px; line-height:1.2; text-align:left; gap:6px; }
+  .location :global(svg) { flex-shrink:0; color:var(--gold); }
+  .compact { display:flex; flex-wrap:wrap; gap:4px; }
+  .compact button { display:grid; place-items:center; width:48px; height:48px; border-radius:9px; }
+  .compact button[aria-pressed=true] { background:#443636; box-shadow:inset 0 0 0 1px var(--rim); }
+  .compact .hero-portrait { width:32px; height:32px; }
+  .solo { padding:9px 13px 15px; border-radius:12px; background:linear-gradient(110deg,#1b2846,#101a32); border:1px solid var(--line); }
+  .solo .hero-portrait { margin-right:3px; }
+  .solo .summary { margin-bottom:6px; }
+  .seal.large { font-size:clamp(18px,6.6cqw,26px); }
+  .xp { width:100%; position:relative; }
+  .xp div { display:flex; width:100%; align-items:baseline; gap:7px; margin-bottom:6px; font:600 13px var(--f-ui); }
+  .xp b,.xp strong { color:var(--xp); }
+  .xp b { margin-left:auto; }
+  .track { display:block; width:100%; height:6px; background:#263756; border-radius:8px; overflow:hidden; }
+  .track i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#346be8,#87cdff); }
+  .account { position:relative; isolation:isolate; overflow:hidden; border:1px solid #aa956ab3; border-radius:14px; padding:6px 13px 6px 6px; width:100%; gap:10px; text-align:left; color:var(--gold); }
+  .account .sky { object-position:center 47%; transform:scaleX(-1); }
+  .account::before { content:''; z-index:-1; background:linear-gradient(90deg,#0d193299,#101934ef 38%,#0c142db8); }
+  .seal { position:relative; flex:none; width:29%; aspect-ratio:1; display:grid; place-items:center; color:var(--gold); font:600 34px var(--f-title); background:radial-gradient(circle,#091029 26%,#131634cc 48%,transparent 55%); }
+  .benefits { flex:1; display:grid; gap:3px; color:var(--ink); font-size:13px; }
+  .benefits strong { font:600 23px/1.1 var(--f-title); margin-bottom:3px; }
+  .benefits b { color:var(--teal); margin-right:4px; }
+  .fold { width:100%; justify-content:space-between; color:var(--gold); font-size:12px; }
+  .fold span { gap:4px; }
+  .fold i { display:flex; transform:rotate(-90deg); }
+  .fold .down { transform:rotate(90deg); }
+  .party { overflow:hidden; }
+  .member { width:100%; text-align:left; gap:12px; padding:12px; }
+  .member + .member { border-top:1px solid var(--line); }
+  .member[aria-pressed=true] { background:linear-gradient(100deg,#403332,#292736 85%); box-shadow:inset 3px 0 var(--gold); }
+  .member[aria-pressed=true] strong { color:var(--gold); }
+  .member-name { overflow-wrap:anywhere; flex:1; min-width:0; display:grid; gap:1px; font-size:12px; color:var(--muted); }
+  .member-name strong { color:var(--ink); font-weight:700; font-size:15px; }
+  .member-name small { margin-left:3px; }
+  .member-name .track { margin-top:5px; height:4px; }
+  .metric { color:var(--muted); display:grid; text-align:right; font-size:12px; font-weight:500; gap:1px; min-width:52px; }
+  .metric b { color:var(--ink); font-size:16px; }
+  .brief { margin-top:12px; }
+  .summary { justify-content:space-between; gap:10px; }
+  .brief h2 { font-size:28px; }
+  .brief small { color:var(--gold); font-size:14px; letter-spacing:0; white-space:nowrap; }
+  .brief .xp { margin-top:2px; }
+  .summary h2 { overflow-wrap:anywhere; }
+  .combat { overflow:hidden; margin-top:12px; }
+  .main,.extras { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .stat { text-align:left; gap:8px; padding:10px; color:#c8d4ed; font-size:12px; font-weight:600; }
+  .stat:nth-child(odd),.extras button:nth-child(odd) { border-right:1px solid var(--line); }
+  .stat:nth-child(n+3) { border-top:1px solid var(--line); }
+  .stat> :global(svg),.stone> :global(svg),.next> :global(svg) { margin-left:auto; color:var(--gold); flex-shrink:0; }
+  .glyph { color:var(--xp); display:flex; }
+  .stat:nth-child(2) .glyph { color:var(--enemy); }
+  .stat b { color:var(--ink); display:block; font-size:22px; line-height:1.15; }
+  .stat:nth-child(n+3) b { font-size:17px; }
+  .three .stat:last-child { grid-column:1/-1; border-right:0; }
+  .extras { border-top:1px solid var(--line); background:#0c1429a6; }
+  .extras button { justify-content:space-between; font-size:12px; padding:0 12px; color:#bdcae5; }
+  .extras b { color:var(--ink); font-size:13px; }
+  .extras button:nth-child(n+3) { border-top:1px solid #25304a; }
+  .next { background:linear-gradient(105deg,#142f3b,#112136); border-color:#305757; gap:11px; margin-top:12px; width:100%; padding:11px 12px; text-align:left; }
+  .next .up { color:var(--teal); display:flex; transform:rotate(-90deg); }
+  .next strong { font-weight:650; }
+  .next .metric { margin-left:auto; }
+  .next .metric b { color:var(--teal); }
+  .next> :global(svg) { margin-left:0; }
+  .section-title { margin:17px 0 9px; justify-content:space-between; gap:5px; color:var(--muted); font-size:12px; }
+  .loadout { display:flex; overflow:hidden; }
+  .loadout button { display:flex; flex:1; flex-direction:column; gap:7px; align-items:center; font-size:12px; font-weight:650; padding:13px 3px; --gem-size:38px; }
+  .loadout button+button { border-left:1px solid var(--line); }
+  .loadout.one button { flex-direction:row; padding-left:16px; gap:14px; text-align:left; font-size:14px; }
+  .stone { gap:12px; text-align:left; width:100%; padding:12px; font-size:14px; }
+  .stone img,.empty { width:38px; height:38px; flex:none; }
+  .empty { color:var(--muted); display:grid; place-items:center; font-size:20px; border-radius:50%; border:1px dashed var(--rule); }
+  .stone small { line-height:1.5; }
+  .level { justify-content:space-around; padding:14px 6px; color:var(--muted); font-size:13px; }
+  .level b { color:var(--ink); }
+  .level span { width:1px; height:16px; background:var(--rule); }
+  @container(max-width:338px) {
+    .stat b { font-size:20px; }
+    .extras button { padding:0 7px; }
+    .next { gap:6px; padding:9px; }
+    .next .up { display:none; }
+    .account { padding:9px 6px 9px 4px; gap:5px; }
+    .benefits { font-size:12px; }
+    .benefits strong { font-size:20px; }
+    .seal { font-size:28px; }
+    .member { padding:11px 8px; gap:8px; }
+    .member-name strong { font-size:14px; }
+    .metric { min-width:47px; font-size:11px; }
+    .metric b { font-size:14px; }
+    .stat { gap:5px; padding:9px 5px; }
+    .glyph :global(svg),.glyph :global(img) { width:20px; }
+    .location { font-size:12px; }
+    .solo .summary { gap:7px; }
+    .solo h2 { font-size:23px; }
+    .solo h2 small { display:block; margin-top:3px; }
+    .solo .location { max-width:56%; }
+  }
+  @container(max-width:295px) {
+    .stat { font-size:11.5px; }
+    .stat> :global(svg) { width:11px; }
+  }
 </style>

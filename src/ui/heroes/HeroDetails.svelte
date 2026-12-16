@@ -1,37 +1,22 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { fmt, keystoneDef, mineOpen, xpToNext } from '../../core/index';
-  import { heroDemo } from '../../../art/stjerneatlas/heroes';
-  import { game, resetGame, ui } from '../game.svelte';
-  import { hdHeroUrl } from '../art/hd';
+  import { game } from '../game.svelte';
   import { keystoneRollText } from '../labels';
   import { pc, shared, type forecast, type profileStats } from './profile';
   import Icon from '../Icon.svelte';
-  let { sheet, index, company, stats, next, onrestart, onclose }: {
-    sheet: string; index: number; company: boolean; stats: ReturnType<typeof profileStats>;
-    next: ReturnType<typeof forecast>; onrestart: () => void; onclose: () => void;
+  let { sheet, index, stats, next, onclose }: {
+    sheet: string; index: number; stats: ReturnType<typeof profileStats>;
+    next: ReturnType<typeof forecast>; onclose: () => void;
   } = $props();
 
   let dialog: HTMLDialogElement;
   const hero = $derived(game.heroes[index]!);
   const total = $derived(shared(game));
   const row = $derived([...stats.main,...stats.more].find(r => r.label === sheet));
-  const title = $derived(sheet === 'team' ? 'Team size' : sheet === 'bonus' ? 'Total Hero Levels' : sheet === 'next' ? 'Next level' : sheet);
+  const title = $derived(sheet === 'bonus' ? 'Total Hero Levels' : sheet === 'next' ? 'Next level' : sheet);
   onMount(() => dialog.showModal());
 
-  function start(count: number) {
-    dialog.close();
-    if (location.protocol !== 'file:') {
-      const url = new URL(location.href);
-      url.searchParams.set('heroes',String(count));
-      url.searchParams.set('hero',company ? 'company' : 'champion');
-      history.replaceState(null,'',url);
-    }
-    resetGame(heroDemo(count));
-    onrestart();
-    ui.screen = 'hero';
-    onclose();
-  }
   const compact = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits:2 });
 </script>
 
@@ -39,32 +24,17 @@
   <div class="change"><span>{label}</span><span>{a}</span><Icon name="arrow" size={14}/><b>{b}</b></div>
 {/snippet}
 {#snippet increase(label: string, value: { now: number; after: number }, precise = false)}
-  {@const render = precise || (fmt(value.now) === fmt(value.after) && value.after !== value.now) ? compact : fmt}
+  {@const render = precise || value.after - value.now < 1 || fmt(value.now) === fmt(value.after) ? compact : fmt}
   {@render change(label,render(value.now),render(value.after))}
 {/snippet}
 
 <dialog bind:this={dialog} aria-label={title} closedby="any" {onclose}>
   <header>
-    <strong>{sheet === 'team' ? 'Design preview' : sheet === 'bonus' ? 'All heroes' : hero.name + ' · Lv ' + hero.level}</strong>
+    <strong>{sheet === 'bonus' ? 'All heroes' : hero.name + ' · Lv ' + hero.level}</strong>
     <button type="button" class="close" aria-label="Close" onclick={() => dialog.close()}>×</button>
   </header>
   <div class="body">
-    {#if sheet === 'team'}
-      <h2>Team size</h2>
-      <p>Choose a new test party. This resets the preview. Your game stays untouched.</p>
-      {#each [1,2,4] as n}
-        <button type="button" class="scenario" aria-pressed={game.heroes.length === n} onclick={() => start(n)}>
-          <span>{n === 1 ? '1 hero' : n + ' heroes'}</span>
-          <span class="portraits">
-            {#each Array(n) as _, i}
-              <span class="hero-portrait"><img src={hdHeroUrl(i)} alt=""/></span>
-            {/each}
-          </span>
-          <Icon name="chevron" size={17}/>
-        </button>
-      {/each}
-      <button type="button" class="reset" onclick={() => start(game.heroes.length)}>Restart preview</button>
-    {:else if sheet === 'bonus' && total}
+    {#if sheet === 'bonus' && total}
       <h2>Total Hero Levels <b>{total.levels}</b></h2>
       <p>Every level earned by any hero raises these shared bonuses.</p>
       <h3>Active bonuses</h3>
@@ -118,7 +88,7 @@
   dialog { margin:auto auto 0; width:min(440px,100%); max-width:none; max-height:calc(94dvh - var(--safe-t)); border:0; border-top:1px solid var(--rim); border-radius:17px 17px 0 0; color:var(--ink); background:var(--sheet); padding:0 0 calc(20px + var(--safe-b)); overscroll-behavior:contain; }
   dialog::backdrop { background:#020617be; }
   .body { padding:16px var(--gutter-r) 0 var(--gutter-l); }
-  header,.value,h2,h3,.scenario { display:flex; justify-content:space-between; align-items:center; gap:9px; }
+  header,.value,h2,h3 { display:flex; justify-content:space-between; align-items:center; gap:9px; }
   header { position:sticky; top:0; z-index:1; padding-inline:var(--gutter-l) max(6px,env(safe-area-inset-right)); background:#192747; border-bottom:1px solid var(--rule); color:var(--gold); font-size:14px; }
   button { border:0; cursor:pointer; padding:0; min-height:44px; background:none; }
   .close { width:44px; font-size:25px; }
@@ -134,10 +104,4 @@
   .change { display:grid; grid-template-columns:1fr auto 16px minmax(58px,auto); gap:8px; align-items:center; }
   .change span+span,.change b { text-align:right; }
   .change span+span,.change :global(svg) { color:var(--muted); }
-  .scenario { background:var(--surface); width:100%; border:1px solid var(--rule); padding:13px 10px 13px 14px; border-radius:10px; margin-top:12px; font-weight:700; }
-  .scenario[aria-pressed=true] { border-color:var(--gold); color:var(--gold); background:#352b30; }
-  .portraits { display:flex; margin-left:auto; }
-  .portraits .hero-portrait + .hero-portrait { margin-left:-6px; }
-  .hero-portrait img { image-rendering:pixelated; }
-  .reset { color:var(--gold); width:100%; margin-top:6px; font-size:14px; font-weight:600; }
 </style>

@@ -1,3 +1,4 @@
+import { untrack } from 'svelte';
 import {
   ASCENSION, CRIT, HERO_BASE, RUNS, STAR, accountOpen, accountPower, ascensionPower, atCap, atlasNode,
   bossDef, cardFx, depthDef, fmt, gemBonus, heroStats, isAtlasNode, levelBonus, levelMult, masteryBonus,
@@ -24,6 +25,13 @@ export const decimal = (n: number) => String(+n.toFixed(4));
 export const pc = (n: number) => decimal(n * 100) + '%';
 export const multiplier = (n: number) => '×' + decimal(n);
 
+// Ved de første levels kan effekten være under ét helt point, fx 8 → 8,99.
+// Ellers vises forskellen mellem de to heltal, som spilleren ser i sit karakterark.
+export function gain({ now, after }: { now: number; after: number }) {
+  const delta = after - now;
+  return '+' + (delta > 0 && delta < 1 ? String(+delta.toFixed(2)) : fmt(Math.floor(after) - Math.floor(now)));
+}
+
 export const shared = (s: GameState) => accountOpen(s) ? {
   levels: totalHeroLevels(s), power: accountPower(s) - 1, mining: RUNS.thl.mining * totalHeroLevels(s),
 } : null;
@@ -33,8 +41,11 @@ export function forecast(s: GameState, index: number) {
   const h = s.heroes[index];
   if (!h || atCap(h)) return null;
   const heroes = s.heroes.slice();
-  heroes[index] = { ...h, level: h.level + 1 };
-  const future = { ...s, heroes };
+  // Følg de værdier, som heroStats og mineDamage læser. En overfladisk kopi må
+  // ikke også abonnere på hvert tick af uret eller hvert enkelt XP-drop.
+  const level = h.level + 1;
+  heroes[index] = untrack(() => ({ ...h, level }));
+  const future = untrack(() => ({ ...s, heroes }));
   const change = (a: number, b: number) => ({ now: a, after: b });
   const team = s.heroes.map((hero, i) => {
     const a = heroStats(s, hero), b = heroStats(future, heroes[i]!);
