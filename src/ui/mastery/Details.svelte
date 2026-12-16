@@ -7,16 +7,16 @@
   import { fraction, huntingGround, metal, numberText, progress, reward, remaining, type MedalBook, type Trophy } from './collection';
   import Emblem from './Emblem.svelte';
   import Sources from './Sources.svelte';
-  import type { Impact } from './impact';
+  import { contribution, totalText, type Impact } from './impact';
 
   let { book, initial, pinned, pin, onclose, totals, target, preview }: {
     book: MedalBook; initial: string; pinned?: string | null; pin?: (id: string | null) => void; onclose: () => void;
-    totals?: Impact; target?: Trophy; preview?: (t: Trophy) => void;
+    totals: Impact; target?: Trophy; preview: (t: Trophy) => void;
   } = $props();
   let dialog: HTMLDialogElement;
   let stack = $state([untrack(() => initial)]);
   const t = $derived(book.byId.get(stack.at(-1)!));
-  const line = $derived(totals?.rows.find(r => 'stat:' + r.key === stack.at(-1)));
+  const line = $derived(totals.rows.find(r => 'stat:' + r.key === stack.at(-1)));
   const source = $derived(t && huntingGround(game,t));
   onMount(() => dialog.showModal());
 
@@ -56,9 +56,10 @@
       <span class="mx-track" class:win={t.done}><i style:width={fraction(t)*100+'%'}></i></span>
 
       <div class="actions mx-row">
-        {#if preview && !t.done && !t.members.length}
-          <button type="button" class="pin" onclick={() => preview?.(t)}>View forecast</button>
-        {:else if pin && (!t.done || pinned === t.id)}
+        {#if !t.done && !t.members.length && target?.id !== t.id}
+          <button type="button" class="pin" onclick={() => preview(t)}>View forecast</button>
+        {/if}
+        {#if pin && (!t.done || pinned === t.id)}
           <button type="button" class="pin" aria-pressed={pinned === t.id} onclick={() => pin?.(pinned === t.id ? null : t.id)}>
             <Icon name="star" size={16}/> {pinned === t.id ? 'Unpin' : 'Pin trophy'}
           </button>
@@ -75,7 +76,7 @@
 
       {#if t.linked.length}
         <section class="linked">
-          <h3>{preview ? t.name + ' is the last one needed for ' + t.next : 'Also at ' + t.next}</h3>
+          <h3>{t.name} is the last one needed for {t.next}</h3>
           {#each t.linked as set}
             <button type="button" class="mx-link" onclick={() => show(set.id)}>
               <span class="mx-copy"><b>{trophyName(set)}</b><strong>{masteryBonusText(set.bonus,set.step)}</strong></span>
@@ -117,18 +118,18 @@
         {/each}
       </div>
       <p class="mx-note">Each tier adds {reward(t)} for all heroes. Bonuses apply automatically.</p>
-    {:else if line && totals}
+    {:else if line}
       <Sources {line} {totals} {target} {show}/>
     {:else}
       <h2>Permanent bonuses</h2>
       <p class="mx-note">Trophies benefit every hero. Tap a source to see its next tier.</p>
-      {#each book.active as bonus}
-        <h3>{bonus.text}</h3>
+      {#each totals.rows as bonus}
+        <h3>{totalText(bonus)} {bonus.name}</h3>
         {#each bonus.sources as row}
           <button class="member mx-link" type="button" onclick={() => show(row.id)}>
             <Emblem t={row} size={38}/>
             <span class="mx-copy">{row.name}<small style:color={metal[row.tier]}>{row.current}</small></span>
-            <strong>{reward(row,row.tier).split(' ')[0]}</strong>
+            <strong>{contribution(row)}</strong>
             <Icon name="chevron" size={16}/>
           </button>
         {/each}
@@ -158,8 +159,10 @@
   .intro b { flex-shrink:0; }
   .numbers { margin:11px 0 8px; font-size:13px; color:var(--pale); }
   .numbers b { color:var(--ink); text-align:right; }
-  .actions { margin:16px 0 0; }
-  .actions button { flex:1; border-radius:7px; min-height:48px; }
+  .actions { margin:16px 0 0; flex-wrap:wrap; }
+  .actions:empty { display:none; }
+  .actions button { flex:1; min-width:110px; border-radius:7px; min-height:48px; }
+  .actions button:nth-child(3) { flex-basis:100%; }
   .pin { border:1px solid #e8c175a6; color:var(--gold); background:#ffdf8d0b; }
   .pin[aria-pressed=true] { color:var(--on-accent); background:var(--action); }
   .actions .go { flex:1.55; background:#253858; border:1px solid #546788; }

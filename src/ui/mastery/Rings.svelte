@@ -7,8 +7,8 @@
   import { attribute, contribution, farming, setHint, totalText, type Impact } from './impact';
   import Emblem from './Emblem.svelte';
 
-  let { book, totals, show, receipt, folded = $bindable() }: {
-    book: MedalBook; totals: Impact; show: (id: string) => void; receipt: Snippet; folded: string[];
+  let { book, totals, show, select, receipt, folded = $bindable() }: {
+    book: MedalBook; totals: Impact; show: (id: string) => void; select: (t: Trophy) => void; receipt: Snippet; folded: string[];
   } = $props();
 
   function toggle(id: string) {
@@ -66,7 +66,7 @@
 </div>
 
 {#snippet trophy(t: Trophy)}
-  <button type="button" class="item mx-link" class:set={!!t.members.length} onclick={() => show(t.id)}>
+  <button type="button" class="item mx-link" class:set={!!t.members.length} onclick={() => select(t)}>
     <span class="rank">
       <Emblem {t} size={43}/>
       {#if t.tier}<span style:color={metal[t.tier]}>{t.current}</span>{/if}

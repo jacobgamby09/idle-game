@@ -4,6 +4,16 @@ import {
 } from '../../core/index';
 import { masteryBonusText, masteryTierName, trophyName, zoneLabel } from '../labels';
 
+/** Rings og Trophy Board deler valg i denne session. Import og nyt spil starter med en ren visning. */
+export function masteryView() {
+  return {
+    folded: [] as string[],
+    pin: null as string | null,
+    detail: null as string | null,
+    forecast: null as string | null,
+  };
+}
+
 export const numberText = (n: number) => n.toLocaleString('en-US');
 export const metal = ['#a7b6d2', '#d2ab89', '#ffab6b', '#d7e6ff', '#ffda79'];
 
@@ -30,14 +40,6 @@ export const reward = (t: Trophy, steps = 1) => masteryBonusText(t.def.bonus,t.d
 export const improves = (bonus: BonusKind, stat: BonusKind) =>
   bonus === stat || (bonus === 'power' && (stat === 'damage' || stat === 'health'));
 
-export function gains(defs: MasteryDef[]) {
-  const bonuses = new Map<BonusKind,number>();
-  for (const d of defs) {
-    const stats: BonusKind[] = d.bonus === 'power' ? ['damage','health'] : [d.bonus];
-    for (const k of stats) bonuses.set(k,(bonuses.get(k) ?? 0) + d.step);
-  }
-  return [...bonuses].map(([k,value]) => masteryBonusText(k,value)).join(' · ');
-}
 export const fraction = (t: Trophy) => Math.min(1,t.have/t.need);
 export const progress = (t: Trophy) => {
   if (t.members.length) return t.have + ' / ' + t.need + ' at ' + (t.next ?? t.current);
@@ -73,16 +75,13 @@ export function medalBook(s: GameState) {
   bonuses.damage += bonuses.power;
   bonuses.health += bonuses.power;
   bonuses.power = 0;
-  const active = (Object.keys(bonuses) as BonusKind[]).filter(k => bonuses[k] > 0).map(k => ({
-    text: masteryBonusText(k,bonuses[k]), sources: visible.filter(t => improves(t.def.bonus,k) && t.tier),
-  }));
   const counts = TIER_NAMES.map((name,i) => ({ name, count: all.filter(t => t.tier > i).length }));
   return {
-    byId, active, bonuses, gold, pending, visible, counts, sets: sets.filter(t => t.visible),
+    byId, bonuses, gold, pending, visible, counts, sets: sets.filter(t => t.visible),
     rings: sets.filter(t => t.def.zone), worlds: sets.filter(t => t.def.world),
     activities: visible.filter(t => !t.members.length && !t.def.art),
     earned: counts.reduce((sum,c) => sum + c.count,0), total: all.reduce((sum,t) => sum + t.def.thresholds.length,0),
-    size: all.length, hidden: all.length - visible.length,
+    size: all.length,
   };
 }
 

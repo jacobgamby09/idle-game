@@ -1,11 +1,10 @@
 <script lang="ts">
-  import { tick } from 'svelte';
-  import type { Snippet } from 'svelte';
-  import { game } from '../game.svelte';
+  import { tick, type Snippet } from 'svelte';
+  import { game, go, ui } from '../game.svelte';
   import { hdBgUrl } from '../art/hd';
   import Icon from '../Icon.svelte';
   import Emblem from './Emblem.svelte';
-  import { fraction, progress, remaining, reward, type MedalBook, type Trophy } from './collection';
+  import { fraction, huntingGround, progress, remaining, reward, type MedalBook, type Trophy } from './collection';
   import { amount, farming, type Impact } from './impact';
   let { book, target, totals, show, choose, receipt }: {
     receipt: Snippet;
@@ -13,6 +12,7 @@
   } = $props();
   let dialog: HTMLDialogElement;
   const won = $derived(totals.completed);
+  const source = $derived(huntingGround(game,target));
   const scene = $derived(target.ring === 'Ring 2' ? 'forest' : target.ring === 'Ring 3' ? 'caves' : 'meadow-wide');
   const other = $derived(totals.changed.filter(t => t.id !== target.id));
   const order = $derived([target,...other]);
@@ -59,6 +59,17 @@
     {/if}
   </div>
 
+  <div class="shortcuts mx-row">
+    <button type="button" onclick={() => show(target.id)}><Icon name="trophy" size={17}/> Tier rewards</button>
+    {#if source}
+      {@const node = source}
+      <button type="button" onclick={() => { ui.atlasNode = node.id; go('atlas'); }}>
+        <Icon name="map" size={17}/> View on Atlas
+      </button>
+    {:else if target.def.group === 'gear'}
+      <button type="button" onclick={() => go('gear')}><Icon name="sword" size={17}/> View Gear</button>
+    {/if}
+  </div>
   <div class="mx-between heading"><h2>Permanent bonuses</h2><span>All heroes</span></div>
   <div class="table" class:single={!totals.changed.length}>
     <div class="columns labels">
@@ -140,7 +151,9 @@
   .table + :global(.celebrate) { margin-top:12px; }
   .result { border-top:1px solid var(--line); margin:4px 0 -8px; min-height:43px; }
   .result button { color:var(--gold); font-size:13px; }
-  .heading { margin:18px 0 12px; color:var(--pale); font-size:13px; }
+  .shortcuts { border-bottom:1px solid var(--line); }
+  .shortcuts button { flex:1; color:var(--gold); font-size:14px; }
+  .heading { margin:13px 0 12px; color:var(--pale); font-size:13px; }
   .heading h2 { font-size:24px; }
   .table { --layout:minmax(0,1fr) 21% 28% 14px; border-radius:10px; background:#14213c; box-shadow:inset 0 0 0 1px var(--line); }
   .single { --layout:minmax(0,1fr) 30% 14px; }
@@ -170,6 +183,7 @@
   .choice[aria-pressed=true] { background:#ffdf900c; box-shadow:inset 3px 0 var(--gold); }
   @container(max-width:355px) {
     .heading h2 { font-size:21px; }
+    .shortcuts button { font-size:13px; gap:4px; }
     .heading span,.labels,.source span { font-size:12px; }
     .columns { gap:3px; padding-inline:8px 5px; }
     .stat,.meter-label { font-size:13px; }

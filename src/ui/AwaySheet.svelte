@@ -3,7 +3,7 @@
   // Den vises efter mindst fem minutters fravær og ligger over skærmen, til den lukkes.
   // Linjerne med det nye er links: et tryk lukker oversigten og åbner skærmen, hvor det bor (i stedet for et unlock-kort pr. linje).
   import { ATLAS, atlasNode, CARDS, KEYSTONES, LOOP2, ORES, RUNS, RARITIES, RELICS, SHARDS, ZDUNGEONS, bossDef, fmt, masteryDef, mobDef, mountDef, offlineCap, zoneDef, type OfflineReport } from '../core/index';
-  import { freshScreen, game, go, openFind } from './game.svelte';
+  import { freshScreen, game, go, openFind, ui } from './game.svelte';
   import type { FindId } from './relics/collection';
   import Icon from './Icon.svelte';
   import OreIcon from './OreIcon.svelte';
@@ -15,7 +15,7 @@
 
   const drops = $derived(report.drops.reduce((n, d) => n + d.n, 0));
   /** Nyt, der er værd at lægge mærke til: nye bedste tiers, trofæer, bosser og mekanikker. `to` er skærmen, linjen fører til. */
-  const news = $derived<{ kind: string; label: string; text: string; to?: Screen; find?: FindId }[]>([
+  const news = $derived<{ kind: string; label: string; text: string; to?: Screen; find?: FindId; trophy?: string }[]>([
     ...(report.record.to > report.record.from ? [{ kind: 'new', label: 'The Spire', text: `Floor ${report.record.from} → ${report.record.to}`, to: 'dungeon' as const }] : []),
     // Det sjældne fra Dungeons står først: en Keystone og Relics, der blev fundet på Auto-Repeat.
     // I Core Loop 2.0 har de et roll: et nyt fund og et bedre fund står her med det rullede tal ("+5% → +8% Hero XP"), ikke som "Roll 74%".
@@ -46,7 +46,7 @@
     ...report.newBest.map(b => ({ kind: 'best', label: 'New best', text: `${slotDef(b.slot).name} · ${itemName(b.slot, b.tier)}`, to: 'gear' as const })),
     ...report.trophies.map(t => {
       const d = masteryDef(t.id);
-      return { kind: 'trophy', label: 'Trophy', text: `${masteryTierName(d, t.tier)} · ${trophyName(d)}`, to: 'mastery' as const };
+      return { kind: 'trophy', label: 'Trophy', text: `${masteryTierName(d, t.tier)} · ${trophyName(d)}`, to: 'mastery' as const, trophy: t.id };
     }),
   ]);
   /** De sjældne møder hver for sig, så man kan se, hvad ens unlocks gav imens: antal og udbytte. */
@@ -107,10 +107,11 @@
     ];
     return list;
   });
-  function open(to: Screen, find?: FindId) {
+  function open(to: Screen, find?: FindId, trophy?: string) {
     onclose();
     if (find) openFind(find);
     else go(to);
+    if (trophy) ui.mastery.detail = trophy;
   }
 
   let button: HTMLButtonElement | undefined = $state();
@@ -180,7 +181,7 @@
           <li class={n.kind}>
             {#if n.to}
               {@const to = n.to}
-              <button type="button" class="jump" onclick={() => open(to,n.find)}><span>{n.label}</span><b>{n.text}</b><i aria-hidden="true">›</i></button>
+              <button type="button" class="jump" onclick={() => open(to,n.find,n.trophy)}><span>{n.label}</span><b>{n.text}</b><i aria-hidden="true">›</i></button>
             {:else}
               <span>{n.label}</span><b>{n.text}</b>
             {/if}

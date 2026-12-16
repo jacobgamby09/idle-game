@@ -94,7 +94,7 @@
       case 'forge':
         return badge ? count(Number(badge), 'upgrade') : `Best Lv ${Math.max(...SLOTS.map(s => forgeLevel(game, s.id)))}`;
       case 'mastery':
-        return count(masteryTotals(game).earned, 'trophy', 'trophies');
+        return count(masteryTotals(game).earned, 'tier', 'tiers') + ' earned';
       default:
         return badge ?? '';
     }

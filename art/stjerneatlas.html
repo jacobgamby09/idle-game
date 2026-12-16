@@ -12,11 +12,9 @@
   <script>window.__wardenSketch = true</script>
   <script type="module">
     import '../src/ui/loop2-on';
-    import { mount } from 'svelte';
-    import App from '../src/App.svelte';
-    import '../src/ui/theme.css';
-    import MasteryPreview from '../src/ui/mastery/MasteryPreview.svelte';
-    import { masteryDemo } from './stjerneatlas/mastery.ts';
+    import { masteryDemo, masteryWhileAway } from './stjerneatlas/mastery.ts';
+    import { medalBook } from '../src/ui/mastery/collection';
+    import { defaultTarget } from '../src/ui/mastery/impact';
     import { relicDemo, relicsWhileAway } from './stjerneatlas/relics.ts';
     import { miningDemo } from './stjerneatlas/mining.ts';
     import { dungeonDemo } from './stjerneatlas/dungeons.ts';
@@ -84,9 +82,16 @@
     const forge = params.has('forge') || (!params.has('mining') && location.pathname.endsWith('/forge.html'));
     const relics = params.has('relics') || location.pathname.endsWith('/relics.html');
     const mastery = params.has('mastery') || location.pathname.endsWith('/mastery.html');
-    if (mastery) {
-      resetGame(masteryDemo(params.get('start') === '1' ? 'start' : params.get('late') === '1' ? 'late' : 'middle'));
-      ui.screen = 'mastery';
+    if (mastery && params.get('away') === '1') {
+      const { state, report } = masteryWhileAway();
+      resetGame(state);
+      away.report = report;
+    } else if (mastery) {
+      const demo = masteryDemo(params.get('start') === '1' ? 'start' : params.get('late') === '1' ? 'late' : 'middle');
+      resetGame(demo);
+      const page = params.get('mastery');
+      ui.screen = page === 'monument' ? 'trophies' : 'mastery';
+      if (page === 'forecast' || page === 'tracker') ui.mastery.forecast = defaultTarget(medalBook(demo))?.id ?? null;
     } else if (relics && params.get('away') === '1') {
       const { state, report } = relicsWhileAway();
       resetGame(state);
@@ -137,7 +142,7 @@
       ui.allActivities = true;
     }
     if (gear && !dungeons && !mining && !forge && !relics && !mastery) ui.screen = 'gear';
-    mount(App, { target: document.getElementById('app'), props: mastery ? { MasteryPreview } : {} });
+    await import('../src/main.ts');
   </script>
 </body>
 </html>

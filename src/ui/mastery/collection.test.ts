@@ -1,13 +1,30 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { addMastery, advance, masteryTotals, setAtlas, setCards, setRuns, type GameEvent } from '../../core/index';
-import { masteryDemo } from '../../../art/stjerneatlas/mastery';
-import { gains, huntingGround, medalBook, progress, remaining, reward } from './collection';
+import { masteryDemo, masteryWhileAway } from '../../../art/stjerneatlas/mastery';
+import { huntingGround, masteryView, medalBook, progress, remaining, reward } from './collection';
 import { amount, defaultTarget, farming, impact, setHint, totalText } from './impact';
 
 beforeEach(() => setAtlas(true));
 afterEach(() => { setAtlas(false); setCards(false); setRuns(false); });
 
-describe('Mastery i designprøven', () => {
+describe('Mastery, Forecast og Trophy Board', () => {
+  it('starter med åbne ringe og uden mål i en ny session', () => {
+    const view = masteryView();
+    view.folded.push('set:meadow');
+    view.pin = view.detail = view.forecast = 'mob:wolf';
+    expect(masteryView()).toEqual({folded:[],pin:null,detail:null,forecast:null});
+  });
+
+  it('finder alle tre trofæer fra offline-rapporten med de nye bonusser', () => {
+    const { state, report } = masteryWhileAway();
+    const book = medalBook(state);
+    expect(report.trophies.map(t => t.id)).toEqual(['mob:wolf','set:meadow','set:world-1']);
+    for (const t of report.trophies) {
+      expect(book.byId.get(t.id)).toMatchObject({visible:true, tier:t.tier, current:'Bronze'});
+    }
+    expect(impact(book).rows.map(totalText)).toEqual(expect.arrayContaining(['+30.5%','+23%']));
+  });
+
   it('samler sættenes bidrag i de præcise tal, der vises som aktive', () => {
     const book = medalBook(masteryDemo());
     const { rows } = impact(book);
@@ -64,13 +81,13 @@ describe('Mastery i designprøven', () => {
   it('lader den første kamp give en synlig bonus og holder ukendte monstre ude af listen', () => {
     const s = masteryDemo('start');
     const book = medalBook(s);
-    expect(book.active).toHaveLength(0);
+    expect(impact(book).rows).toHaveLength(0);
     expect(book.pending[0]!.name).toBe('Slime');
     expect(book.visible.some(t => t.name === 'Wraith')).toBe(false);
     expect(book.rings[0]!.members).toHaveLength(4);
     expect(book.rings[0]!.members.some(m => !m.visible)).toBe(true);
     advance(s,90);
-    expect(medalBook(s).active[0]?.text).toBe('+5% Gold');
+    expect(impact(medalBook(s)).rows).toMatchObject([{name:'Gold',current:.05}]);
   });
 
   it('viser marginal bonus, samlet effekt og begge sæt før og efter et samtidigt løft', () => {
@@ -81,15 +98,16 @@ describe('Mastery i designprøven', () => {
     expect(remaining(wolf)).toBe('24 more kills');
     expect(reward(wolf)).toBe('+2.5% Damage');
     expect(wolf.linked.map(d => d.id)).toEqual(['set:meadow','set:world-1']);
-    expect(gains([wolf.def,...wolf.linked])).toBe('+7.5% Damage · +5% Health');
+    expect(impact(before,wolf).rows.filter(r => r.gain).map(r => amount(r.gain,r.key))).toEqual(['+7.5%','+5%']);
     expect(before.rings.map(r => r.members.length)).toEqual([4,3,2]);
     expect(progress(before.worlds[0]!)).toBe('8 / 9 at Bronze');
     advance(s,50);
     const after = medalBook(s);
     expect(after.earned).toBe(before.earned + 3);
     expect(after.byId.get(wolf.id)!.linked).toHaveLength(0);
-    expect(after.active.map(a => a.text)).toEqual(expect.arrayContaining(['+30.5% Damage','+23% Health']));
-    expect(after.active.find(a => a.text.endsWith('Health'))!.sources.map(t => t.name)).toContain('Ring 1 set');
+    const rows = impact(after).rows;
+    expect(rows.map(r => [r.name,totalText(r)])).toEqual(expect.arrayContaining([['Damage','+30.5%'],['Health','+23%']]));
+    expect(rows.find(r => r.key === 'health')!.sources.map(t => t.name)).toContain('Ring 1 set');
     expect(after.earned).toBe(masteryTotals(s).earned);
   });
 

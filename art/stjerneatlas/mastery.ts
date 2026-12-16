@@ -1,4 +1,4 @@
-import { ATLAS, conquer, newGame } from '../../src/core/index';
+import { ATLAS, conquer, newGame, offlineProgress } from '../../src/core/index';
 import { dungeonDemo } from './dungeons';
 
 /** Almindelige kampe i Sunny Meadow løfter Wolf og begge sæt. Ingen kunstig timer. */
@@ -21,4 +21,10 @@ export function masteryDemo(phase: 'start' | 'middle' | 'late' = 'middle') {
   s.time = s.lifetime.kills * 2;
   s.zd.cool.burrow = 0;
   return s;
+}
+
+/** Wolf og begge sæt opnår Bronze i spillets egen offline-beregning. */
+export function masteryWhileAway() {
+  const state = masteryDemo();
+  return { state, report: offlineProgress(state,600) };
 }

@@ -631,14 +631,15 @@ export const ARTICLES: readonly Article[] = [
       const mobs = vis.filter(d => d.group === 'mob'), sets = vis.filter(d => d.group === 'set'), acts = vis.filter(d => d.group === 'gear' || d.group === 'ascension');
       const tiers = mobs[0]?.thresholds ?? [];
       return only<Block>(
-        { p: 'Trophies for what you have done. They are permanent, and every tier of a trophy gives its bonus once more.' },
+        { p: 'Trophies give permanent bonuses to all heroes. Tap an active bonus to see the trophies that contribute to it.' },
+        { p: 'Select a monster or activity to see how its next tier will change your bonuses. Forecast includes any sets that will reach a new tier at the same time. Choosing a forecast leaves your heroes where they are.' },
         { head: 'Tiers for a mob', rows: tiers.map((n, i): [string, string] => [TIER_NAMES[i] ?? `Tier ${i + 1}`, `${whole(n)} kills`]) },
         { head: 'Per tier', rows: mobs.map((d): [string, string] => [d.name, masteryBonusText(d.bonus, d.step)]) },
         { p: 'A mob with a trait gives the answer to that trait.' },
         when(ATLAS.on, { p: 'A mob stands in the ring where it is first met on the Atlas, and it shows up here as soon as one of its nodes can be attacked.' }),
         when(sets.length > 0, { head: 'Sets, per tier', rows: sets.map((d): [string, string] => [trophyName(d), `${masteryBonusText(d.bonus, d.step)}. Follows the lowest ${ATLAS.on && d.zone ? `tier on its ${setMobs(d).length} mobs` : d.unit}.`]) }),
         when(acts.length > 0, { head: 'Other trophies', rows: acts.map((d): [string, string] => [d.name, `${masteryBonusText(d.bonus, d.step)} per tier, at ${d.thresholds.map(whole).join(', ')} ${d.unit}`]) }),
-        { p: 'Bonuses from trophies are added together.' },
+        { p: 'Trophy Board shows your collection. A Gold trophy counts toward all four tiers.' },
       );
     },
   },

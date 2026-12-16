@@ -1,143 +1,141 @@
 <script lang="ts">
-  // Mastery, del 1: en lang liste, der viser fremskridtet mod hvert trofæ.
-  // Listen bliver længere, når zoner og aktiviteter låses op (se masteryVisible i kernen).
-  import {
-    MASTERY, TIER_NAMES, WORLDS, ZONES, fmt, masteryBonus, masteryCount, masteryDef, masteryTier, masteryTotals, masteryVisible, masteryZone, setMobs,
-    type BonusKind, type MasteryDef,
-  } from '../../core/index';
-  import PixelIcon from '../PixelIcon.svelte';
-  import Icon, { type IconName } from '../Icon.svelte';
-  import { TROPHY_COLORS, enemyArt, heroArt, silhouetteArt } from '../art/sprites';
-  import { game } from '../game.svelte';
-  import { masteryBonusText, masteryTierName, trophyName, zoneLabel } from '../labels';
-  import MasteryTabs from './MasteryTabs.svelte';
+  import './mastery.css';
+  import { onMount, tick } from 'svelte';
+  import { masteryDef, type GameEvent } from '../../core/index';
+  import { masteryTierName, trophyName } from '../labels';
+  import { game, go, onEvent, onJump, ui } from '../game.svelte';
+  import Icon from '../Icon.svelte';
+  import { medalBook, type Trophy } from './collection';
+  import { amount, impact } from './impact';
+  import Monument from './Monument.svelte';
+  import Details from './Details.svelte';
+  import Rings from './Rings.svelte';
+  import Forecast from './Forecast.svelte';
 
-  const totals = $derived(masteryTotals(game));
-  const bonus = $derived(masteryBonus(game));
-  const active = $derived((Object.keys(bonus) as BonusKind[]).filter(k => bonus[k] > 0));
+  let { scroller }: { scroller?: HTMLElement } = $props();
+  const view = $derived(ui.mastery);
+  const board = $derived(ui.screen === 'trophies');
+  const book = $derived(medalBook(game));
+  const focus = $derived(book.visible.find(t => t.id === view.pin) ?? book.pending[0]);
+  const target = $derived(book.visible.find(t => t.id === view.forecast && !t.members.length));
+  let latest = $state<Extract<GameEvent, { t:'trophy' }>[]>([]);
+  const earnedIds = $derived(latest.map(e => e.id));
+  const totals = $derived(impact(book));
+  const forecast = $derived(target ? impact(book,target,earnedIds.includes(target.id) ? earnedIds : []) : totals);
+  const lastResult = $derived(impact(book,undefined,earnedIds));
+  let previousScroll = 0;
+  let lastTime = -1;
 
-  /** Sektionerne: verdenens sæt, én pr. åben zone, og derefter én pr. aktivitet, der er låst op. */
-  const sections = $derived.by(() => {
-    const seen = MASTERY.filter(d => masteryVisible(game, d));
-    const out: { title: string; items: MasteryDef[] }[] = [];
-    for (const w of WORLDS) {
-      const items = seen.filter(d => d.world === w.id);
-      if (items.length) out.push({ title: w.name, items });
-    }
-    // En mob står under den zone (på Atlas: den ring), den hører til nu (masteryZone), med zonens sæt sidst.
-    for (const z of ZONES) {
-      const here = seen.filter(d => masteryZone(d) === z.id);
-      const items = [...here.filter(d => d.group === 'mob'), ...here.filter(d => d.group !== 'mob')];
-      if (items.length) out.push({ title: zoneLabel(z.id), items });
-    }
-    const gear = seen.filter(d => d.group === 'gear'), asc = seen.filter(d => d.group === 'ascension');
-    if (gear.length) out.push({ title: 'Gear', items: gear });
-    if (asc.length) out.push({ title: 'Ascension', items: asc });
-    return out;
+  // Ét kill kan løfte både et monster og to sæt. Ved et nyt monster begynder en ny gruppe.
+  onMount(() => {
+    const offEvent = onEvent(e => {
+      if (e.t !== 'trophy') return;
+      const linked = lastTime === game.time && masteryDef(e.id).group === 'set';
+      latest = linked ? [...latest,e] : [e];
+      lastTime = game.time;
+    });
+    const offJump = onJump(() => { latest = []; });
+    return () => { offEvent(); offJump(); };
   });
-  const hidden = $derived(MASTERY.length - sections.reduce((n, s) => n + s.items.length, 0));
 
-  /** Figuren i sine egne farver (eller som silhuet, når trofæet ikke er optjent). Sæt og aktiviteter har et ikon i stedet. */
-  const art = (d: MasteryDef, tier: number) =>
-    d.art ? (tier ? enemyArt(d.art).frames[0]! : silhouetteArt(d.art)) : d.world ? (tier ? heroArt('#120c22').frames[0]! : silhouetteArt('hero')) : null;
-  const ICON: Record<string, IconName> = { set: 'map', gear: 'sword', ascension: 'star' };
-
-  /** Hvor langt der er til næste trin: tal, mål og tekst. Et sæt tæller, hvor mange af dets mobs der har trinnet. */
-  function progress(d: MasteryDef, tier: number): { have: number; need: number; text: string } {
-    if (d.group === 'set') {
-      const mobs = setMobs(d);
-      const have = mobs.filter(m => masteryTier(game, masteryDef('mob:' + m.id)) > tier).length;
-      return { have, need: mobs.length, text: `${have}/${mobs.length} mobs at ${TIER_NAMES[tier]}` };
-    }
-    const have = masteryCount(game, d), need = d.thresholds[tier]!;
-    return { have, need, text: `${fmt(have)} / ${fmt(need)} ${d.unit}` };
+  function show(id: string) { view.detail = id; }
+  function inspect(t: Trophy) { if (t.visible) show(t.id); }
+  function pin(id: string | null) { view.pin = id; view.detail = null; }
+  async function choose(t: Trophy) {
+    if (!target) previousScroll = scroller?.scrollTop ?? 0;
+    view.detail = null;
+    view.forecast = t.id;
+    latest = [];
+    await tick();
+    if (scroller) scroller.scrollTop = 0;
+  }
+  async function back() {
+    view.forecast = null;
+    await tick();
+    if (scroller) scroller.scrollTop = previousScroll;
+  }
+  function select(t: Trophy) {
+    if (t.members.length || t.done) inspect(t);
+    else void choose(t);
   }
 </script>
 
-<div class="view-in">
-  <div class="shead"><h1>Mastery</h1><span class="sub">Upgrades</span></div>
-  <MasteryTabs />
-
-  <section class="card sum">
-    <div class="s-top">
-      <small>Trophies</small>
-      <b>{totals.earned}<span> / {totals.total}</span></b>
-    </div>
-    {#if active.length}
-      <div class="chips">
-        {#each active as k (k)}<span class="chip ok">{masteryBonusText(k, bonus[k])}</span>{/each}
-      </div>
+<div class="mx">
+  <header class="mx-in mx-between">
+    {#if target}
+      <button type="button" class="back" aria-label={board ? 'Back to Trophy Board' : 'Back to Mastery'} onclick={back}>
+        <Icon name="chevron" size={21}/>
+      </button>
+      <h1>Forecast</h1>
+    {:else if board}
+      <button type="button" class="back" aria-label="Back to Mastery" onclick={() => go('mastery')}>
+        <Icon name="chevron" size={21}/>
+      </button>
+      <h1>Trophy Board</h1>
     {:else}
-      <p class="sub">Every trophy gives a small bonus that stays for good. The first tier takes 100 kills on one mob.</p>
+      <h1>Mastery</h1>
+      <button type="button" class="board" onclick={() => go('trophies')}>
+        <Icon name="trophy" size={18}/> Trophy Board <Icon name="chevron" size={15}/>
+      </button>
     {/if}
-  </section>
+  </header>
 
-  {#each sections as sec (sec.title)}
-    <h2>{sec.title}</h2>
-    <div class="card list">
-      {#each sec.items as d (d.id)}
-        {@const tier = masteryTier(game, d)}
-        {@const vt = tier}
-        {@const pic = art(d, tier)}
-        {@const maxed = tier >= d.thresholds.length}
-        {@const p = maxed ? null : progress(d, tier)}
-        <div class="row" class:earned={tier > 0}>
-          <span class="art m{tier}" class:earned={tier > 0}>
-            {#if pic}<PixelIcon src={pic} scale={2} />{:else}<Icon name={ICON[d.group] ?? 'trophy'} size={24} />{/if}
-          </span>
-          <div class="main">
-            <div class="top">
-              <b class="name">{trophyName(d)}</b>
-              <span class="tname" style="color:{TROPHY_COLORS[vt]}">{masteryTierName(d, tier)}</span>
-              {#if d.thresholds.length > 1}
-                <span class="pips" aria-hidden="true">
-                  {#each d.thresholds as _, i (i)}<i style="background:{i < tier ? TROPHY_COLORS[i + 1] : 'var(--rule)'}"></i>{/each}
-                </span>
-              {/if}
-            </div>
-            {#if p}
-              <div class="meter"><i style="width:{Math.min(100, (p.have / p.need) * 100)}%;background:{TROPHY_COLORS[tier + 1]}"></i></div>
-              <div class="bot">
-                <span>{p.text}</span>
-                <span class="gain">{tier ? masteryBonusText(d.bonus, d.step * tier) + ' → ' : 'Gives '}<b>{masteryBonusText(d.bonus, d.step * (tier + 1))}</b></span>
-              </div>
-            {:else}
-              <div class="bot">
-                <span>{d.group === 'set' ? 'Every mob at Gold' : `${fmt(masteryCount(game, d))} ${d.unit}`}</span>
-                <span class="gain"><b>{masteryBonusText(d.bonus, d.step * tier)}</b></span>
-              </div>
-            {/if}
-          </div>
+  {#snippet bonuses()}
+    <button type="button" class="bonuses" onclick={() => show('bonuses')}>
+      <Icon name="star" size={16}/> Permanent bonuses <b>{totals.rows.length}</b><Icon name="chevron" size={14}/>
+    </button>
+  {/snippet}
+  {#snippet receipt()}
+    {#if latest.length}
+      {@const firstEarned = latest[0]!}
+      {@const d = masteryDef(firstEarned.id)}
+      <div class="celebrate mx-row" role="status">
+        <div class="mx-copy">
+          <b>{trophyName(d)} reached {masteryTierName(d,firstEarned.tier)}</b>
+          {#if latest.length > 1}
+            <span>Also upgraded {latest.slice(1).map(e => trophyName(masteryDef(e.id))).join(' and ')}</span>
+          {/if}
+          {#each lastResult.rows.filter(r => r.gain) as row}
+            <span class="mx-between">{row.name}<span>{amount(row.before,row.key)} → <strong>{amount(row.after,row.key)}</strong></span></span>
+          {/each}
         </div>
-      {/each}
-    </div>
-  {/each}
+        <button type="button" aria-label="Dismiss rewards" onclick={() => latest = []}>×</button>
+      </div>
+    {/if}
+  {/snippet}
 
-  {#if hidden > 0}
-    <p class="sub">{hidden} more trophies appear as you open new rings of the Atlas.</p>
+  {#if target}
+    <Forecast {book} {target} totals={forecast} {show} {choose} {receipt}/>
+  {:else if board}
+    <Monument {book} {focus} {inspect} {bonuses} earned={receipt} pinned={!!view.pin}/>
+  {:else}
+    <Rings {book} {totals} {show} {select} {receipt} bind:folded={view.folded}/>
+  {/if}
+
+  {#if view.detail}
+    {#key view.detail}
+      <Details {book} initial={view.detail} pinned={view.pin} pin={board ? pin : undefined}
+        preview={choose} totals={forecast} {target} onclose={() => view.detail = null}/>
+    {/key}
   {/if}
 </div>
 
 <style>
-  .sum { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-  .s-top { display: flex; justify-content: space-between; align-items: baseline; }
-  .s-top small { font: 600 10px var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-  .s-top b { font: 700 22px var(--f-mono); color: var(--gold); font-variant-numeric: tabular-nums; }
-  .s-top b span { font-size: 13px; color: var(--muted); }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-
-  .list { border: 1px solid var(--rule); overflow: hidden; }
-  .row { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--rule); }
-  .row:first-child { border-top: 0; }
-  .art { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 10px; background: var(--bg); border: 1px solid var(--rule); color: var(--tc); }
-  .art.earned { border: 2px solid var(--tc); }
-  .main { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-  .top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .name { font: 700 13px var(--f-mono); }
-  .tname { font: 700 10px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; }
-  .pips { display: inline-flex; gap: 3px; margin-left: auto; }
-  .pips i { width: 8px; height: 8px; border-radius: 2px; }
-  .bot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font: 500 11px var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
-  .gain b { color: var(--hero); font-weight: 700; }
-  .row:not(.earned) .name { color: var(--muted); }
+  header { padding-block:6px; min-height:57px; gap:4px; border-bottom:1px solid var(--line); margin-bottom:6px; }
+  h1 { font-size:30px; margin-right:auto; }
+  .back { width:44px; margin-left:-12px; color:var(--gold); transform:rotate(180deg); }
+  .board { color:var(--gold); font-size:14px; }
+  .bonuses { color:var(--gold); font-size:13px; gap:5px; }
+  .bonuses b { border-radius:5px; padding:2px 6px; background:#ffda9018; }
+  .celebrate { margin-bottom:12px; padding:11px 0 11px 13px; border:1px solid #e8bf76aa; border-radius:9px; color:var(--gold); background:linear-gradient(120deg,#453438,#1f2842 72%); gap:10px; }
+  .celebrate b { font:600 23px/1 var(--f-title); }
+  .celebrate span { color:var(--ink); font-size:13px; }
+  .celebrate strong { color:var(--teal); }
+  .celebrate button { flex:none; width:44px; font-size:24px; align-self:flex-start; margin-top:-10px; }
+  @container(max-width:355px) {
+    .board { font-size:13px; }
+    .bonuses { font-size:12px; gap:3px; }
+    .bonuses :global(svg:first-child) { display:none; }
+    .celebrate { padding-left:10px; gap:4px; }
+  }
 </style>
