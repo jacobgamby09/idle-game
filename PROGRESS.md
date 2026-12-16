@@ -5,11 +5,11 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet lokalt** · 16. dec. 2026 · Mastery bruger Rings som overblik, Forecast til næste trin og Monument som separat Trophy Board. Trofæer i offline-rapporten åbner deres detaljer.
+- **Senest tilføjet lokalt** · 16. dec. 2026 · To isolerede Heroes-prøver, Champion og Company. Det almindelige spil bruger fortsat den hidtidige Heroes-skærm og Mastery med Rings, Forecast og Monument.
 - **Online:** version 97 på **https://jacobgamby09.github.io/idle-game/** (GitHub Pages, bygget og lagt op af sig selv ved hvert push til `main`). [Artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) findes stadig.
 - **Git** · Stjerneatlas ligger på `codex/stjerneatlas`. Seneste udgivelse på `main` er version 97, "Merge all og ingen dobbelttryk-zoom".
 - **Åbne spørgsmål** · Balancen fra version 92 omkring Slime Glade, gear, gauntlets, fart og crit er stadig til drøftelse.
-- **Tests** · 536 består. De 11 Mastery-tests dækker bonusser, sæt, helte, Atlas-genveje, første og sidste trin, nulstilling af visningen og offline-trofæer. Typetjek og begge builds er grønne.
+- **Tests** · 541 består. De fem nye Heroes-tests dækker bonuskilder, næste level, de andre helte, Mining, aktive ability-sæt og oplåsninger. Typetjek og begge builds er grønne.
 - **Gemmet:** version 20. Et gem fra version 19 beholder level, XP og alt, der er erobret: points tømmes, og de små noders trin falder væk.
 
 ## Det kan spilles i dag
@@ -31,6 +31,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 16. dec. 2026
+- **Heroes, lokal designprøve** · På `/art/stjerneatlas.html` viser `?hero=champion` helten med portræt og karakterark, mens `?hero=company&heroes=4` starter med fælles bonusser og en foldbar liste. Skift mellem de to med samme hold og valgte helt. Holdknappen starter en ny prøve med én, to eller fire helte. Tryk på et tal for at se kilderne eller Next level for at se ændringen for helten, holdet og minen. Afprøvet i browser ved 320 × 568 og 390 × 844. Fire helte er kun en layoutprøve. Spilleregler, gem og onlineversion er uændrede.
 - **Mastery valgt og bygget ind lokalt** · Rings, Forecast og Monument er fælles for spillet og prøven. Tilbage fra Forecast genskaber placeringen i listen. Foldede ringe og fastgjort trofæ gælder i sessionen og nulstilles ved import eller nyt spil. Menu tæller optjente trin. En gevinst i offline-rapporten åbner det konkrete trofæ. Afprøvet ved 320 × 568 og 390 × 844 samt med ti minutters simuleret fravær. De gamle prøvekontroller er fjernet. Spilleregler, balance og save-format er uændrede.
 - **Mastery, anden runde** · På `/art/stjerneatlas.html` viser `?mastery=rings` de aktive bonusser over en fast liste af trofæer i ringe, der kan foldes sammen. `?mastery=forecast` viser totalerne før og efter et valgt trin. Tryk på en bonus for at se bidragene. Begge viser hvem der farmer hvor. Wolf ved Bronze giver i prøven et løft fra +23 % til +30,5 % Damage og fra +18 % til +23 % Health, inklusive begge sæt. Afprøvet ved 320 × 568 og 390 × 844. De forrige bud kan stadig åbnes. Spillets normale skærme, balance, gem og onlineversion er uændrede.
 - **Mastery, lokal designprøve** · På `/art/stjerneatlas.html` viser `?mastery=monument` optjente trin og trofæerne pr. ring. `?mastery=tracker` sorterer efter, hvor stor en del af næste krav der er nået. Begge deler fremskridt, fastgjort mål, detaljer og oversigt over bonuskilder. Wolf starter 24 kills fra Bronze på Wolf, Ring 1 og World 1. De samtidige løft vises samlet. Prøv `&start=1` for Slime og `&late=1` for de sidste tre Gold. Prøven tæller 56 opnåelige trin, mens Ascension er sat på pause. Tidligere optjente Ascensions bevares i opgørelsen. Afprøvet ved 320 × 568 og 390 × 844. Den almindelige Mastery-skærm, spillereglerne, gemmet og onlineversionen er uændrede.

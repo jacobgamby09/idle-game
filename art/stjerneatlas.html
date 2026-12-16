@@ -12,6 +12,11 @@
   <script>window.__wardenSketch = true</script>
   <script type="module">
     import '../src/ui/loop2-on';
+    import { mount } from 'svelte';
+    import App from '../src/App.svelte';
+    import '../src/ui/theme.css';
+    import HeroPreview from '../src/ui/heroes/HeroPreview.svelte';
+    import { heroDemo } from './stjerneatlas/heroes.ts';
     import { masteryDemo, masteryWhileAway } from './stjerneatlas/mastery.ts';
     import { medalBook } from '../src/ui/mastery/collection';
     import { defaultTarget } from '../src/ui/mastery/impact';
@@ -82,7 +87,11 @@
     const forge = params.has('forge') || (!params.has('mining') && location.pathname.endsWith('/forge.html'));
     const relics = params.has('relics') || location.pathname.endsWith('/relics.html');
     const mastery = params.has('mastery') || location.pathname.endsWith('/mastery.html');
-    if (mastery && params.get('away') === '1') {
+    const hero = params.has('hero') || location.pathname.endsWith('/heroes.html');
+    if (hero) {
+      resetGame(heroDemo(count));
+      ui.screen = 'hero';
+    } else if (mastery && params.get('away') === '1') {
       const { state, report } = masteryWhileAway();
       resetGame(state);
       away.report = report;
@@ -142,7 +151,7 @@
       ui.allActivities = true;
     }
     if (gear && !dungeons && !mining && !forge && !relics && !mastery) ui.screen = 'gear';
-    await import('../src/main.ts');
+    mount(App, { target: document.getElementById('app'), props: hero ? { HeroPreview } : {} });
   </script>
 </body>
 </html>
