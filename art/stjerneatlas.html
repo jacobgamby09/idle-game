@@ -12,6 +12,11 @@
   <script>window.__wardenSketch = true</script>
   <script type="module">
     import '../src/ui/loop2-on';
+    import { mount } from 'svelte';
+    import App from '../src/App.svelte';
+    import '../src/ui/theme.css';
+    import MasteryPreview from '../src/ui/mastery/MasteryPreview.svelte';
+    import { masteryDemo } from './stjerneatlas/mastery.ts';
     import { relicDemo, relicsWhileAway } from './stjerneatlas/relics.ts';
     import { miningDemo } from './stjerneatlas/mining.ts';
     import { dungeonDemo } from './stjerneatlas/dungeons.ts';
@@ -78,7 +83,11 @@
     const mining = params.has('mining') || (!params.has('forge') && location.pathname.endsWith('/mining.html'));
     const forge = params.has('forge') || (!params.has('mining') && location.pathname.endsWith('/forge.html'));
     const relics = params.has('relics') || location.pathname.endsWith('/relics.html');
-    if (relics && params.get('away') === '1') {
+    const mastery = params.has('mastery') || location.pathname.endsWith('/mastery.html');
+    if (mastery) {
+      resetGame(masteryDemo(params.get('start') === '1' ? 'start' : params.get('late') === '1' ? 'late' : 'middle'));
+      ui.screen = 'mastery';
+    } else if (relics && params.get('away') === '1') {
       const { state, report } = relicsWhileAway();
       resetGame(state);
       away.report = report;
@@ -127,8 +136,8 @@
       ui.screen = 'menu';
       ui.allActivities = true;
     }
-    if (gear && !dungeons && !mining && !forge && !relics) ui.screen = 'gear';
-    await import('../src/main.ts');
+    if (gear && !dungeons && !mining && !forge && !relics && !mastery) ui.screen = 'gear';
+    mount(App, { target: document.getElementById('app'), props: mastery ? { MasteryPreview } : {} });
   </script>
 </body>
 </html>

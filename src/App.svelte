@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, type Component } from 'svelte';
   import { ATLAS, abilitiesOf, type ZdId, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, mergesReady, openSlots, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, gemFloor, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
@@ -49,6 +49,8 @@
   import { TITLES, type Screen } from './ui/screens';
   import { toast, toasts } from './ui/toasts.svelte';
 
+  // Kun den isolerede designprøve leverer en alternativ Mastery-skærm.
+  let { MasteryPreview }: { MasteryPreview?: Component } = $props();
   let view: HTMLElement | undefined = $state();
 
   // Beslutninger, der venter. Vises som mærker i menuen og en prik på menuknappen.
@@ -207,6 +209,8 @@
     shieldOpen = slotOpen(game, 'shield');
     if (e.t === 'unlock' && e.feature !== 'mounts') ui.fresh[freshScreen(e.feature)] = true;
     if (e.t === 'trophy') {
+      // I designprøven samles de samtidige trin lige under samlingens status.
+      if (MasteryPreview && (ui.screen === 'mastery' || ui.screen === 'trophies')) return;
       const d = masteryDef(e.id);
       if (ui.screen !== 'mastery' && ui.screen !== 'trophies') ui.fresh.mastery = true;
       toast(`<b>${masteryTierName(d, e.tier)} · ${trophyName(d)}</b> · ${masteryBonusText(d.bonus, d.step * e.tier)}`, 5000);
@@ -410,6 +414,8 @@
       <DungeonScreen />
     {:else if ui.screen === 'hero'}
       <HeroScreen />
+    {:else if MasteryPreview && masteryOpen && (ui.screen === 'mastery' || ui.screen === 'trophies')}
+      <MasteryPreview />
     {:else if ui.screen === 'mastery' && masteryOpen}
       <MasteryScreen />
     {:else if ui.screen === 'trophies' && masteryOpen}

@@ -1,0 +1,26 @@
+/* Stjerneatlas · fælles læsbarhed for de to Mastery-prøver */
+.mx {
+  --pale: #c4d2ec; --line: #40547a94; --night: #0c152c;
+  container-type: inline-size; min-height: 100%; padding-bottom: 20px;
+  color: var(--ink); font: 500 14px/1.35 var(--f-ui); font-variant-numeric: tabular-nums;
+  background: linear-gradient(#16213e, #0d162d 400px, var(--bg));
+}
+:where(.mx) button {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px;
+  padding: 0; border: 0; background: none; color: inherit; font: 700 14px/1.25 var(--f-ui); cursor: pointer;
+}
+.mx button:disabled { cursor: default; }
+.mx :where(h1,h2,h3,p) { margin: 0; }
+.mx :where(h1,h2,h3) { color: var(--ink); font: 600 26px/1 var(--f-title); letter-spacing: -.5px; text-transform: none; }
+.mx img { object-fit: contain; image-rendering: pixelated; }
+.mx-in { padding-inline: var(--gutter-l) var(--gutter-r); }
+.mx-row, .mx-between { display: flex; align-items: center; gap: 7px; }
+.mx-between { justify-content: space-between; }
+.mx-label { font: 800 11px/1.25 var(--f-ui); letter-spacing: 1.15px; text-transform: uppercase; }
+.mx-track { height: 6px; border-radius: 6px; background: #070e20; box-shadow: 0 0 0 1px #5265847a; overflow: hidden; display: block; }
+.mx-track i { display: block; background: linear-gradient(90deg, #39bfa7, var(--teal)); border-radius: inherit; height: 100%; transition: width .3s ease; }
+.mx-track.win i { background: linear-gradient(90deg,#d39050,var(--gold)); }
+.mx :where(.mx-link) { width: 100%; text-align: left; }
+.mx-copy { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.mx-note { font: 500 13px/1.45 var(--f-ui); color: var(--pale); }
+@media(prefers-reduced-motion:reduce) { .mx *, .mx *::before,.mx *::after { animation: none !important; transition: none !important; } }

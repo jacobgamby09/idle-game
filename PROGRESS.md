@@ -5,11 +5,11 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet lokalt** · 15. dec. 2026 · Relics og Keystones bruger Codex som overblik og Reliquary til illustrerede detaljer. Genvejene fra Heroes, Portal og offline-rapporten åbner det valgte fund direkte.
+- **Senest tilføjet lokalt** · 16. dec. 2026 · To spilbare forslag til Mastery i den isolerede prøve. Monument viser trofæsamlingen og Tracker viser næste trin. Valget står åbent. Seneste integrerede skærm er Relics og Keystones.
 - **Online:** version 97 på **https://jacobgamby09.github.io/idle-game/** (GitHub Pages, bygget og lagt op af sig selv ved hvert push til `main`). [Artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) findes stadig.
 - **Git** · Stjerneatlas ligger på `codex/stjerneatlas`. Seneste udgivelse på `main` er version 97, "Merge all og ingen dobbelttryk-zoom".
 - **Åbne spørgsmål** · Balancen fra version 92 omkring Slime Glade, gear, gauntlets, fart og crit er stadig til drøftelse.
-- **Tests** · 525 består. De seks tests af samlingen dækker skjulte fund, filtre, direkte genveje, sætbonusser, bedre rolls, bytte af Keystones og optagede helte. Typetjek og begge builds er grønne.
+- **Tests** · 530 består. Fem nye tests af Mastery dækker første trofæ, skjulte monstre, samtidige trin, bonusser, Atlas-genveje, ældre gem og fuld Gold. Typetjek og begge builds er grønne.
 - **Gemmet:** version 20. Et gem fra version 19 beholder level, XP og alt, der er erobret: points tømmes, og de små noders trin falder væk.
 
 ## Det kan spilles i dag
@@ -28,6 +28,9 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 - **Lagt på hylden:** The Spire, Bounties, Gold-shoppen og skærmen Zones. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
 
 ## Log
+
+### 16. dec. 2026
+- **Mastery, lokal designprøve** · På `/art/stjerneatlas.html` viser `?mastery=monument` optjente trin og trofæerne pr. ring. `?mastery=tracker` sorterer efter, hvor stor en del af næste krav der er nået. Begge deler fremskridt, fastgjort mål, detaljer og oversigt over bonuskilder. Wolf starter 24 kills fra Bronze på Wolf, Ring 1 og World 1. De samtidige løft vises samlet. Prøv `&start=1` for Slime og `&late=1` for de sidste tre Gold. Prøven tæller 56 opnåelige trin, mens Ascension er sat på pause. Tidligere optjente Ascensions bevares i opgørelsen. Afprøvet ved 320 × 568 og 390 × 844. Den almindelige Mastery-skærm, spillereglerne, gemmet og onlineversionen er uændrede.
 
 ### 15. dec. 2026
 - **Relics og Keystones valgt og bygget ind lokalt** · Codex og Reliquarys illustrerede detaljer er nu fælles for spillet og prøven. Begge faner husker deres filter under besøg i Dungeons. Et tryk på en bestemt Keystone eller et fund i offline-rapporten åbner detaljerne. Visningen nulstilles ved import eller nyt spil. Afprøvet ved 320 × 568 og 390 × 844 samt med en halv times simuleret Auto-Repeat. Spilregler, balance og save-format er uændrede.

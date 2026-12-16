@@ -28,6 +28,8 @@ Dungeons åbner med [Hunt](http://localhost:5173/art/stjerneatlas.html?dungeons=
 
 I The Forge kan du prøve at [åbne en Gem socket ved level 3](http://localhost:5173/art/stjerneatlas.html?forge=ember&slot=amulet) og hæve merge cap til [T7 ved level 6](http://localhost:5173/art/stjerneatlas.html?forge=ember) eller [T10 ved level 10](http://localhost:5173/art/stjerneatlas.html?forge=ember&late=1). Tryk på en milepæl for at læse effekten. Genindlæs siden for at nulstille testdata.
 
+Sammenlign to lokale forslag til Mastery. [Monument](http://localhost:5173/art/stjerneatlas.html?mastery=monument) viser samlingen. [Tracker](http://localhost:5173/art/stjerneatlas.html?mastery=tracker) viser fremskridt mod næste tier. Tryk på Wolf for at se, hvilke sæt der følger med ved Bronze. Vælg Pin trophy og skift visning i toppen. Det samme spil fortsætter. Prøv også [det første trofæ](http://localhost:5173/art/stjerneatlas.html?mastery=tracker&start=1) eller [fuld Gold](http://localhost:5173/art/stjerneatlas.html?mastery=monument&late=1). Den runde pil starter prøven forfra. Spillerens gem er adskilt fra prøven.
+
 | Kommando | Hvad den gør |
 |---|---|
 | `npm run dev` | Starter spillet lokalt og genindlæser ved ændringer |
