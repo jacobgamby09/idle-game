@@ -1,14 +1,18 @@
 <script lang="ts" module>
   // Lokalt valg i designprøven. Bevares ved et besøg på Atlas.
+  const design = new URLSearchParams(location.search).get('mastery');
+  const original = design === 'tracker' || design === 'monument';
   const view = $state({
-    tracker: new URLSearchParams(location.search).get('mastery') === 'tracker',
+    second: design === 'tracker' || design === 'forecast',
+    goal: null as string | null,
+    folded: [] as string[],
     pin: null as string | null,
   });
 </script>
 
 <script lang="ts">
   import './preview.css';
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { masteryDef, type GameEvent } from '../../core/index';
   import { masteryTierName, trophyName } from '../labels';
   import { game, onEvent } from '../game.svelte';
@@ -17,11 +21,29 @@
   import Monument from './Monument.svelte';
   import Tracker from './Tracker.svelte';
   import Details from './Details.svelte';
+  import Rings from './Rings.svelte';
+  import Forecast from './Forecast.svelte';
+  import { amount, defaultTarget, impact } from './impact';
 
   const book = $derived(medalBook(game));
   const focus = $derived(book.visible.find(t => t.id === view.pin) ?? book.pending[0]);
   let sheet = $state<string | null>(null);
   let latest = $state<Extract<GameEvent, { t:'trophy' }>[]>([]);
+  // Målet bliver stående ved et nyt trin. Dermed kan man se, hvad der netop ændrede sig.
+  const first = untrack(() => defaultTarget(book)?.id);
+  const target = $derived(book.visible.find(t => t.id === (view.goal ?? first)) ?? defaultTarget(book));
+  const earnedIds = $derived(latest.map(e => e.id));
+  const totals = $derived(impact(book));
+  const forecast = $derived(impact(book,target,target && earnedIds.includes(target.id) ? earnedIds : []));
+  const lastResult = $derived(impact(book,undefined,earnedIds));
+  let heading: HTMLElement;
+  function choose(t: Trophy) {
+    view.goal = t.id;
+    view.second = true;
+    latest = [];
+    sheet = null;
+    heading.scrollIntoView({block:'start'});
+  }
   let lastTime = -1;
   onMount(() => onEvent(e => {
     if (e.t !== 'trophy') return;
@@ -33,17 +55,17 @@
   $effect(() => {
     if (location.protocol === 'file:') return;
     const url = new URL(location.href);
-    url.searchParams.set('mastery',view.tracker ? 'tracker' : 'monument');
+    url.searchParams.set('mastery',original ? (view.second ? 'tracker' : 'monument') : (view.second ? 'forecast' : 'rings'));
     history.replaceState(null,'',url);
   });
 </script>
 
 <div class="mx">
-  <header class="mx-in mx-row">
+  <header bind:this={heading} class="mx-in mx-row">
     <h1>Mastery</h1>
     <div role="group" aria-label="Compare mastery layouts">
-      <button type="button" aria-pressed={!view.tracker} onclick={() => view.tracker = false}>Monument</button>
-      <button type="button" aria-pressed={view.tracker} onclick={() => view.tracker = true}>Tracker</button>
+      <button type="button" aria-pressed={!view.second} onclick={() => view.second = false}>{original ? 'Monument' : 'Rings'}</button>
+      <button type="button" aria-pressed={view.second} onclick={() => view.second = true}>{original ? 'Tracker' : 'Forecast'}</button>
     </div>
     <button class="reset" type="button" aria-label="Reset mastery preview" onclick={() => location.reload()}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="18" aria-hidden="true">
@@ -72,13 +94,39 @@
       </div>
     {/if}
   {/snippet}
-  {#if view.tracker}
+  {#snippet receipt()}
+    {#if latest.length}
+      {@const firstEarned = latest[0]!}
+      {@const d = masteryDef(firstEarned.id)}
+      <div class="celebrate mx-row" role="status">
+        <div class="mx-copy">
+          <b>{trophyName(d)} reached {masteryTierName(d,firstEarned.tier)}</b>
+          {#if latest.length > 1}
+            <span>Also upgraded {latest.slice(1).map(e => trophyName(masteryDef(e.id))).join(' and ')}</span>
+          {/if}
+          {#each lastResult.rows.filter(r => r.gain) as row}
+            <span class="mx-between">{row.name}<span>{amount(row.before,row.key)} → <strong>{amount(row.after,row.key)}</strong></span></span>
+          {/each}
+        </div>
+        <button type="button" aria-label="Dismiss rewards" onclick={() => latest = []}>×</button>
+      </div>
+    {/if}
+  {/snippet}
+  {#if !original}
+    {#if view.second && target}
+      <Forecast {book} {target} totals={forecast} show={id => sheet = id} {choose} {receipt}/>
+    {:else}
+      <Rings {book} {totals} show={id => sheet = id} {receipt} bind:folded={view.folded}/>
+    {/if}
+  {:else if view.second}
     <Tracker {book} {focus} {inspect} {bonuses} {earned} pinned={!!view.pin}/>
   {:else}
     <Monument {book} {focus} {inspect} {bonuses} {earned} pinned={!!view.pin}/>
   {/if}
   {#if sheet}
-    <Details {book} initial={sheet} pinned={view.pin} {pin} onclose={() => sheet = null}/>
+    <Details {book} initial={sheet} pinned={view.pin} pin={original ? pin : undefined}
+      preview={original ? undefined : choose} totals={view.second ? forecast : totals}
+      target={view.second ? target : undefined} onclose={() => sheet = null}/>
   {/if}
 </div>
 

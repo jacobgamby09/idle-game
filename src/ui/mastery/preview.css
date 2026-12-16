@@ -23,4 +23,6 @@
 .mx :where(.mx-link) { width: 100%; text-align: left; }
 .mx-copy { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .mx-note { font: 500 13px/1.45 var(--f-ui); color: var(--pale); }
+.mx-farm { display:flex; align-items:center; gap:7px; color:var(--teal); font-size:13px; font-weight:650; }
+.mx-farm::before { content:''; width:7px; height:7px; flex:none; border-radius:50%; background:currentColor; box-shadow:0 0 7px #7debcc80; }
 @media(prefers-reduced-motion:reduce) { .mx *, .mx *::before,.mx *::after { animation: none !important; transition: none !important; } }

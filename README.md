@@ -28,7 +28,9 @@ Dungeons åbner med [Hunt](http://localhost:5173/art/stjerneatlas.html?dungeons=
 
 I The Forge kan du prøve at [åbne en Gem socket ved level 3](http://localhost:5173/art/stjerneatlas.html?forge=ember&slot=amulet) og hæve merge cap til [T7 ved level 6](http://localhost:5173/art/stjerneatlas.html?forge=ember) eller [T10 ved level 10](http://localhost:5173/art/stjerneatlas.html?forge=ember&late=1). Tryk på en milepæl for at læse effekten. Genindlæs siden for at nulstille testdata.
 
-Sammenlign to lokale forslag til Mastery. [Monument](http://localhost:5173/art/stjerneatlas.html?mastery=monument) viser samlingen. [Tracker](http://localhost:5173/art/stjerneatlas.html?mastery=tracker) viser fremskridt mod næste tier. Tryk på Wolf for at se, hvilke sæt der følger med ved Bronze. Vælg Pin trophy og skift visning i toppen. Det samme spil fortsætter. Prøv også [det første trofæ](http://localhost:5173/art/stjerneatlas.html?mastery=tracker&start=1) eller [fuld Gold](http://localhost:5173/art/stjerneatlas.html?mastery=monument&late=1). Den runde pil starter prøven forfra. Spillerens gem er adskilt fra prøven.
+Sammenlign de to nye forslag til Mastery. [Rings](http://localhost:5173/art/stjerneatlas.html?mastery=rings) viser aktive bonusser øverst og trofæerne i sammenfoldelige ringe. Tryk på Damage for at se kilderne. [Forecast](http://localhost:5173/art/stjerneatlas.html?mastery=forecast) viser de samme totaler nu og efter næste trin på et valgt trofæ. Vælg Change for at se en anden prognose. Heltene fortsætter deres opgaver. Wolf starter 24 kills fra Bronze, som også løfter Ring 1 og World 1. Prøv også [det første trofæ](http://localhost:5173/art/stjerneatlas.html?mastery=rings&start=1) eller [de sidste tre Gold](http://localhost:5173/art/stjerneatlas.html?mastery=forecast&late=1). Den runde pil starter prøven forfra. Spillerens gem er adskilt fra prøven.
+
+De tidligere Mastery-bud [Monument](http://localhost:5173/art/stjerneatlas.html?mastery=monument) og [Tracker](http://localhost:5173/art/stjerneatlas.html?mastery=tracker) kan stadig prøves separat.
 
 | Kommando | Hvad den gør |
 |---|---|

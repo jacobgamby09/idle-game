@@ -5,11 +5,11 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
-- **Senest tilføjet lokalt** · 16. dec. 2026 · To spilbare forslag til Mastery i den isolerede prøve. Monument viser trofæsamlingen og Tracker viser næste trin. Valget står åbent. Seneste integrerede skærm er Relics og Keystones.
+- **Senest tilføjet lokalt** · 16. dec. 2026 · To nye forslag til Mastery i den isolerede prøve. Rings viser aktive bonusser og trofæer pr. ring. Forecast sammenligner de nuværende bonusser med det næste trin. Valget står åbent. Seneste integrerede skærm er Relics og Keystones.
 - **Online:** version 97 på **https://jacobgamby09.github.io/idle-game/** (GitHub Pages, bygget og lagt op af sig selv ved hvert push til `main`). [Artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) findes stadig.
 - **Git** · Stjerneatlas ligger på `codex/stjerneatlas`. Seneste udgivelse på `main` er version 97, "Merge all og ingen dobbelttryk-zoom".
 - **Åbne spørgsmål** · Balancen fra version 92 omkring Slime Glade, gear, gauntlets, fart og crit er stadig til drøftelse.
-- **Tests** · 530 består. Fem nye tests af Mastery dækker første trofæ, skjulte monstre, samtidige trin, bonusser, Atlas-genveje, ældre gem og fuld Gold. Typetjek og begge builds er grønne.
+- **Tests** · 534 består. Fire nye tests af Mastery dækker de viste totaler, sammenligning af prognose og faktisk gevinst, heltenes opgaver, første bonus og fuld Gold. Typetjek og begge builds er grønne.
 - **Gemmet:** version 20. Et gem fra version 19 beholder level, XP og alt, der er erobret: points tømmes, og de små noders trin falder væk.
 
 ## Det kan spilles i dag
@@ -30,6 +30,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 ## Log
 
 ### 16. dec. 2026
+- **Mastery, anden runde** · På `/art/stjerneatlas.html` viser `?mastery=rings` de aktive bonusser over en fast liste af trofæer i ringe, der kan foldes sammen. `?mastery=forecast` viser totalerne før og efter et valgt trin. Tryk på en bonus for at se bidragene. Begge viser hvem der farmer hvor. Wolf ved Bronze giver i prøven et løft fra +23 % til +30,5 % Damage og fra +18 % til +23 % Health, inklusive begge sæt. Afprøvet ved 320 × 568 og 390 × 844. De forrige bud kan stadig åbnes. Spillets normale skærme, balance, gem og onlineversion er uændrede.
 - **Mastery, lokal designprøve** · På `/art/stjerneatlas.html` viser `?mastery=monument` optjente trin og trofæerne pr. ring. `?mastery=tracker` sorterer efter, hvor stor en del af næste krav der er nået. Begge deler fremskridt, fastgjort mål, detaljer og oversigt over bonuskilder. Wolf starter 24 kills fra Bronze på Wolf, Ring 1 og World 1. De samtidige løft vises samlet. Prøv `&start=1` for Slime og `&late=1` for de sidste tre Gold. Prøven tæller 56 opnåelige trin, mens Ascension er sat på pause. Tidligere optjente Ascensions bevares i opgørelsen. Afprøvet ved 320 × 568 og 390 × 844. Den almindelige Mastery-skærm, spillereglerne, gemmet og onlineversionen er uændrede.
 
 ### 15. dec. 2026

@@ -1,12 +1,66 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { addMastery, advance, masteryTotals, setAtlas, setCards, setRuns } from '../../core/index';
+import { addMastery, advance, masteryTotals, setAtlas, setCards, setRuns, type GameEvent } from '../../core/index';
 import { masteryDemo } from '../../../art/stjerneatlas/mastery';
 import { gains, huntingGround, medalBook, progress, remaining, reward } from './collection';
+import { amount, defaultTarget, farming, impact, setHint, totalText } from './impact';
 
 beforeEach(() => setAtlas(true));
 afterEach(() => { setAtlas(false); setCards(false); setRuns(false); });
 
-describe('Mastery i Monument og Tracker', () => {
+describe('Mastery i designprøven', () => {
+  it('samler sættenes bidrag i de præcise tal, der vises som aktive', () => {
+    const book = medalBook(masteryDemo());
+    const { rows } = impact(book);
+    expect(rows.map(r => [r.name,totalText(r)])).toEqual([
+      ['Damage','+23%'],['Health','+18%'],['Armor','+20%'],['Pierce','+20%'],['Gold','+30%'],['Gear drops','+1%'],
+    ]);
+    for (const r of rows) {
+      expect(r.sources.reduce((sum,t) => sum + t.tier*t.def.step,0)).toBeCloseTo(r.current);
+      expect(r.gain).toBe(0);
+    }
+    expect(setHint(book.rings[0]!)).toBe('Wolf needs Bronze');
+  });
+
+  it('viser samme før og efter i prognosen og det faktiske løft af tre trofæer', () => {
+    const s = masteryDemo();
+    const book = medalBook(s);
+    const target = defaultTarget(book)!;
+    const result = impact(book,target);
+    expect(result.changed).toHaveLength(3);
+    const delta = (sums: ReturnType<typeof impact>) => sums.rows.filter(r => r.gain).map(r =>
+      [r.name,amount(r.before,r.key),amount(r.after,r.key)]);
+    expect(delta(result)).toEqual([['Damage','+23%','+30.5%'],['Health','+18%','+23%']]);
+    const ids: string[] = [];
+    const events: GameEvent[] = [];
+    addMastery(s,target.id,events,24);
+    for (const e of events) if (e.t === 'trophy') ids.push(e.id);
+    const after = medalBook(s);
+    expect(delta(impact(after,after.byId.get(target.id),ids))).toEqual(delta(result));
+    expect(delta(impact(after,after.byId.get(target.id)))).toEqual([['Damage','+30.5%','+33%']]);
+  });
+
+  it('lader et valg af Merges vise den ene ændring uden at røre spilleren', () => {
+    const s = masteryDemo();
+    const book = medalBook(s);
+    const forecast = impact(book,book.byId.get('gear:merges'));
+    expect(forecast.rows.filter(r => r.gain).map(r => amount(r.after,r.key))).toEqual(['+35%']);
+    expect(s.mastery.merges).toBe(163);
+    expect(s.heroes[0]!.target).toBe('sunny');
+    expect(farming(s,book.byId.get('mob:wolf')!)).toEqual(['Aric at Sunny Meadow']);
+    expect(farming(s,book.byId.get('mob:slime')!)).toEqual([]);
+    expect(farming(s,book.byId.get('gear:merges')!)).toEqual([]);
+  });
+
+  it('viser en bonus på vej fra nul og stopper prognosen ved Gold', () => {
+    const start = medalBook(masteryDemo('start'));
+    expect(impact(start).rows).toHaveLength(0);
+    expect(impact(start,defaultTarget(start)).rows).toMatchObject([{key:'gold',before:0,after:.05}]);
+    const s = masteryDemo('late');
+    advance(s,50);
+    const full = medalBook(s);
+    expect(impact(full,defaultTarget(full)).changed).toHaveLength(0);
+  });
+
   it('lader den første kamp give en synlig bonus og holder ukendte monstre ude af listen', () => {
     const s = masteryDemo('start');
     const book = medalBook(s);

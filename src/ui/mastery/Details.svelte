@@ -4,15 +4,19 @@
   import { game, go, ui } from '../game.svelte';
   import { masteryBonusText, trophyName } from '../labels';
   import Icon from '../Icon.svelte';
-  import { fraction, huntingGround, metal, numberText, progress, reward, remaining, type MedalBook } from './collection';
+  import { fraction, huntingGround, metal, numberText, progress, reward, remaining, type MedalBook, type Trophy } from './collection';
   import Emblem from './Emblem.svelte';
+  import Sources from './Sources.svelte';
+  import type { Impact } from './impact';
 
-  let { book, initial, pinned, pin, onclose }: {
-    book: MedalBook; initial: string; pinned: string | null; pin: (id: string | null) => void; onclose: () => void;
+  let { book, initial, pinned, pin, onclose, totals, target, preview }: {
+    book: MedalBook; initial: string; pinned?: string | null; pin?: (id: string | null) => void; onclose: () => void;
+    totals?: Impact; target?: Trophy; preview?: (t: Trophy) => void;
   } = $props();
   let dialog: HTMLDialogElement;
   let stack = $state([untrack(() => initial)]);
   const t = $derived(book.byId.get(stack.at(-1)!));
+  const line = $derived(totals?.rows.find(r => 'stat:' + r.key === stack.at(-1)));
   const source = $derived(t && huntingGround(game,t));
   onMount(() => dialog.showModal());
 
@@ -25,7 +29,7 @@
   }
 </script>
 
-<dialog bind:this={dialog} aria-label={t?.name ?? 'Permanent bonuses'} closedby="any" {onclose}>
+<dialog bind:this={dialog} aria-label={t?.name ?? line?.name ?? 'Permanent bonuses'} closedby="any" {onclose}>
   <header class="mx-between">
     {#if stack.length > 1}
       <button class="back" type="button" onclick={() => show()}>← Back</button>
@@ -52,8 +56,10 @@
       <span class="mx-track" class:win={t.done}><i style:width={fraction(t)*100+'%'}></i></span>
 
       <div class="actions mx-row">
-        {#if !t.done || pinned === t.id}
-          <button type="button" class="pin" aria-pressed={pinned === t.id} onclick={() => pin(pinned === t.id ? null : t.id)}>
+        {#if preview && !t.done && !t.members.length}
+          <button type="button" class="pin" onclick={() => preview?.(t)}>View forecast</button>
+        {:else if pin && (!t.done || pinned === t.id)}
+          <button type="button" class="pin" aria-pressed={pinned === t.id} onclick={() => pin?.(pinned === t.id ? null : t.id)}>
             <Icon name="star" size={16}/> {pinned === t.id ? 'Unpin' : 'Pin trophy'}
           </button>
         {/if}
@@ -69,7 +75,7 @@
 
       {#if t.linked.length}
         <section class="linked">
-          <h3>Also at {t.next}</h3>
+          <h3>{preview ? t.name + ' is the last one needed for ' + t.next : 'Also at ' + t.next}</h3>
           {#each t.linked as set}
             <button type="button" class="mx-link" onclick={() => show(set.id)}>
               <span class="mx-copy"><b>{trophyName(set)}</b><strong>{masteryBonusText(set.bonus,set.step)}</strong></span>
@@ -111,6 +117,8 @@
         {/each}
       </div>
       <p class="mx-note">Each tier adds {reward(t)} for all heroes. Bonuses apply automatically.</p>
+    {:else if line && totals}
+      <Sources {line} {totals} {target} {show}/>
     {:else}
       <h2>Permanent bonuses</h2>
       <p class="mx-note">Trophies benefit every hero. Tap a source to see its next tier.</p>
