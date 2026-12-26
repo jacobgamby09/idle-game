@@ -1,5 +1,5 @@
 import {
-  ATLAS_NODES, CARD_LIST, ORES, PACKS, SLOTS, ZDUNGEONS, abilitiesUnlocked, atlasConquered, atlasSteps,
+  ATLAS, ATLAS_NODES, CARD_LIST, ORES, PACKS, SLOTS, ZDUNGEONS, abilitiesUnlocked, atlasConquered, atlasSteps,
   cardsOwned, cardsUnlocked, conquered, masteryUnlocked, mineOpen, totalHeroLevels, zdCollected, zdOpen, zdUniques,
   type GameState,
 } from '../../core/index';
@@ -36,10 +36,10 @@ export function records(s:GameState) {
     metric('kills','Mob kills', l.kills, 'Kills credited to the whole party on the world map. A bonus can count one kill twice.'),
     metric('gold','Gold earned', l.gold, 'All Gold earned, including Gold already spent. The top bar shows the amount you can spend now.'),
     metric('drops','Gear drops', l.drops, 'Individual pieces of gear found. A double drop counts as two.'),
-    metric('clears','Gauntlets cleared', s.runs.total, 'Every completed gauntlet, including repeat clears.', {
+    ...(!ATLAS.frontier ? [metric('clears','Gauntlets cleared', s.runs.total, 'Every completed gauntlet, including repeat clears.', {
       lines: ATLAS_NODES.filter(n => n.size === 'notable' && s.runs.clears[n.id]).map(n =>
         ({name:n.name,value:count(s.runs.clears[n.id]!)})),
-    }),
+    })] : []),
     metric('deaths','Hero deaths', l.deaths, 'Deaths across the entire party.'),
   ];
   add('Adventure', 'overview', battle);
@@ -48,8 +48,8 @@ export function records(s:GameState) {
       limit: ATLAS_NODES.length, lines:atlas.map(r => ({name:r.name,value:ratio(r)})),
     }),
     metric('landmarks','Landmarks',landmarks.filter(n => conquered(s,n.id)).length, 'Landmarks conquered on the Atlas. They also count towards your nodes.', {limit:landmarks.length}),
-    metric('steps','Talent upgrades',steps.bought, 'Ranks bought after conquering a node. Capturing a node grants its first rank for free.', {limit:steps.total}),
-    metric('spent','Gold spent on Atlas',s.atlas.spent,'Gold invested in upgrading Atlas talents.'),
+    ...(!ATLAS.frontier ? [metric('steps','Talent upgrades',steps.bought, 'Ranks bought after conquering a node. Capturing a node grants its first rank for free.', {limit:steps.total}),
+    metric('spent','Gold spent on Atlas',s.atlas.spent,'Gold invested in upgrading Atlas talents.')] : []),
   ]);
   const party = [
     metric('levels','Total hero levels',totalHeroLevels(s),'The sum of your heroes’ current levels.',{

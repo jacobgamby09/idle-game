@@ -3,7 +3,7 @@
   import {
     ATLAS, MINE, RUNS, abilitiesUnlocked,
     ascensionUnlocked, atCap, atlasNode, bossDef, canAscend, depthDef, dungeonFoe, fmt, heroStats,
-    idleMob, isAtlasNode, isChestEnemy, isMountEnemy, leaveDelve, leaveDungeon, leaveMine, levelCap, mineBossDef,
+    onTrail, idleMob, isAtlasNode, isChestEnemy, isMountEnemy, leaveDelve, leaveDungeon, leaveMine, levelCap, mineBossDef,
     mineDamage, mineSpeed, mobDef, mountDef, nodeOfBoss, runLen, runStart, xpToNext, zdDef, zdRoomCount,
     zdWins, zoneDef, type GameEvent,
   } from '../../core/index';
@@ -43,7 +43,7 @@
     if (id && isMountEnemy(id)) return mountDef(id).name + ' · rare';
     return id && isChestEnemy(id) ? 'Chest' : null;
   });
-  const queued = $derived(fight.mode === 'farm' ? hero.queue.length : 0);
+  const queued = $derived(fight.mode === 'farm' && onTrail(hero) ? hero.queue.length + 1 : 0);
   const run = $derived.by(() => {
     if (!RUNS.on || fight.mode !== 'farm' || idleMob(hero.target)) return null;
     const len = runLen(hero.target), cleared = (game.runs.clears[hero.target] ?? 0) > 0;
@@ -143,7 +143,7 @@
       {#if floor}<button type="button" onclick={retreat}>Retreat</button>{/if}
       {#if mining && !mineBoss}<button type="button" onclick={recall}>Recall</button>{/if}
       {#if special}<span>{special}</span>{/if}
-      {#if queued}<span title="Route Queue">+{queued} queued</span>{/if}
+      {#if queued}<span title="Trail">Trail · {queued} left</span>{/if}
       {#if canAsc}<button type="button" onclick={() => go('ascension', index)}>Ascend</button>{/if}
     </div>
   </div>
@@ -207,7 +207,7 @@
         <div><dt>Wins</dt><dd>{fmt(zdWins(game, delve.id))}</dd></div>
         <div><dt>Keys left</dt><dd>{fmt(game.zd.keys)}</dd></div>
       {/if}
-      {#if queued}<div><dt>Route queue</dt><dd>{hero.queue.map(id => atlasNode(id).name).join(' → ')}</dd></div>{/if}
+      {#if queued}<div><dt>Trail</dt><dd>{[hero.target, ...hero.queue].map(id => atlasNode(id).name).join(' → ')}</dd></div>{/if}
     {/if}
     {#if drop}<div><dt>Last drop</dt><dd>{itemNameOf(drop.key)}{drop.newTier ? ' · New best' : ''}</dd></div>{/if}
   </dl>

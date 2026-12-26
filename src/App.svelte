@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { ATLAS, abilitiesOf, type ZdId, atlasAffordable, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, mergesReady, openSlots, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, gemFloor, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
+  import { ATLAS, abilitiesOf, type ZdId, trailProgress, atlasNode, nodeTalent, packsStored, CARDS, canBuyPack, cardsReady, cardsUnlocked, RUNS, mobBefore, ABILITIES, RARITIES, abilitiesAffordable, abilitiesUnlocked, chestsStored, chestsUnlocked, slotWaiting, BOSSES, DUNGEON_UNLOCKS, SLOTS, ZONES, dungeonReady, dungeonRunner, unlockFloor, ascensionUnlocked, canAscend, PERKS, bountiesReady, bountiesUnlocked, bountyDone, perkOpen, perksAffordable, shopAffordable, shopUnlocked, bossDef, bossStatus, mergesReady, openSlots, fmt, mobDef, zoneDef, slotOpen, masteryDef, masteryUnlocked, mountDef, mountsUnlocked, KEYSTONES, RELICS, ZDUNGEONS, zdAnyOpen, zdDef, zdGateName, zdOpen, BURROW, DEPTHS, LOOP2, MINE_UPS, canBuyMineUp, canForge, gemDef, gemFloor, mineBossDef, mineBossStatus, mineOpen, shopMiningOpen, type GameEvent } from './core/index';
   import AbilitiesScreen from './ui/AbilitiesScreen.svelte';
   import AscensionScreen from './ui/AscensionScreen.svelte';
   import AtlasScreen from './ui/AtlasScreen.svelte';
@@ -57,7 +57,6 @@
   const bossReady = $derived(
     !ATLAS.on && BOSSES.some(b => bossStatus(game, b.id) === 'ready') && !game.heroes.some(h => h.fight.mode === 'boss'),
   );
-  const nodeBuys = $derived(ATLAS.on ? atlasAffordable(game) : 0);
   /** En helt står til at slå rekorden i Endless Dungeon. */
   const dungeonCall = $derived(game.dungeon.seen && dungeonReady(game));
   /** Systemerne åbnes af floors i dungeonen. Et låst felt i menuen viser sit floor. */
@@ -151,7 +150,6 @@
     forge: ui.fresh.forge ? 'NEW' : forgeBuys ? String(forgeBuys) : undefined,
     shop: ui.fresh.shop ? 'NEW' : buys ? String(buys) : undefined,
     cards: packs + cardsUp ? String(packs + cardsUp) : ui.fresh.cards ? 'NEW' : starter ? '!' : undefined,
-    atlas: nodeBuys ? String(nodeBuys) : undefined,
     gear: merges ? String(merges) : undefined,
     zones: bossReady ? '!' : undefined,
   });
@@ -227,6 +225,8 @@
     // Atlas: en erobret node (med det, dens talent giver, eller det, en Landmark-node åbnede), en Booster Pack på lageret, og en helt, der går videre i sin kø.
     if (e.t === 'conquer') {
       const n = atlasNode(e.node);
+      if (ATLAS.frontier && n.size !== 'landmark' && trailProgress(game) === ATLAS.trailAt)
+        toast('<b>Trail unlocked</b> · Choose a destination on the Atlas to link fights.', 6000);
       if (n.size !== 'landmark') toast(`<b>${n.name}</b> conquered · ${nodeTalent(n, 1).map(f => cardStatText(f.stat, f.value)).join(' · ')}`, 4500);
       else {
         const what = n.opens === 'deck' ? ' · one more deck slot' : n.opens === 'slot' ? ' · one more ability slot for all heroes' : n.boss === 'warden-1' ? ' · World 2 is coming' : '';
@@ -244,7 +244,7 @@
     if (e.t === 'pack' && e.pack !== 'starter' && !ui.pack) toast(`<b>${PACK_NAME[e.pack]}</b> found`, 4500);
     if (e.t === 'route') {
       const h = game.heroes.find(x => x.id === e.hero);
-      toast(`<b>${h?.name ?? 'Your hero'}</b> moves on to ${atlasNode(e.node).name}${e.left ? ` · ${e.left} queued` : ''}`, 3500);
+      toast(`<b>${h?.name ?? 'Your hero'}</b> moves on to ${atlasNode(e.node).name}${e.left ? ` · ${e.left} more on trail` : ''}`, 3500);
     }
     // Rute-køens sikkerhedsline: helten gav op på en node, den blev ved med at falde på, og farmer videre på den forrige.
     if (e.t === 'retreat') {
@@ -484,7 +484,6 @@
         <button type="button" class="navbtn" aria-current={ui.screen === 'atlas' ? 'page' : undefined} onclick={() => go('atlas')}>
           <i class="north-star"></i><Icon name="orbit" size={23} />
           <span>Atlas</span>
-          {#if nodeBuys && ui.screen !== 'atlas'}<span class="count" aria-label="{nodeBuys} upgrades you can afford">{nodeBuys}</span>{/if}
         </button>
       {/if}
       <button type="button" class="navbtn" aria-current={ui.screen === 'menu' ? 'page' : undefined}
@@ -536,9 +535,8 @@
   .navbtn .north-star { display: none; position: absolute; top: -7px; --size: 13px; }
   .navbtn[aria-current] .north-star { display: block; }
   .navbtn:focus-visible { outline-offset: -3px; }
-  .dot, .count { position: absolute; top: 10px; left: calc(50% + 10px); background: var(--gold); color: var(--on-accent); border-radius: 9px; box-shadow: 0 0 0 2px #121a31; }
+  .dot { position: absolute; top: 10px; left: calc(50% + 10px); background: var(--gold); color: var(--on-accent); border-radius: 9px; box-shadow: 0 0 0 2px #121a31; }
   .dot { width: 7px; height: 7px; top: 14px; }
-  .count { min-width: 15px; padding: 0 4px; font: 800 10px/15px var(--f-ui); }
 
   @keyframes up { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
   .toast-box { position: absolute; left: 0; right: 0; bottom: calc(76px + var(--safe-b)); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0 var(--gutter-r) 0 var(--gutter-l); pointer-events: none; }

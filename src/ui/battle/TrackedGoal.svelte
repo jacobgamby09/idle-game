@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { atlasNode, conquered, nodeMax, nodeOpen, nodeRank, type AtlasNode } from '../../core/index';
+  import { atlasNode, conquered, nodeOpen, type AtlasNode } from '../../core/index';
   import { nodeIcon, nodeIconFit } from '../atlas/art';
   import { game, go, ui } from '../game.svelte';
   import { ringBosses } from '../goal';
@@ -12,7 +12,7 @@
 
   function describe(n: AtlasNode): string {
     if (conquered(game, n.id)) {
-      return n.talent ? `Talent · ${nodeRank(game, n.id)}/${nodeMax(n)}` : `Ring ${n.band} · Conquered`;
+      return `Ring ${n.band} · Cleared`;
     }
     if (nodeOpen(game, n.id)) {
       return n.size === 'landmark' ? 'Challenge available' : 'Ready to explore';

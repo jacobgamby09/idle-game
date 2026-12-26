@@ -26,7 +26,7 @@ export function focusFind(view: ReturnType<typeof collectionView>, id: FindId | 
 
 // Korte effektnavne i oversigten. Hele effekten og intervallet kommer fra samme tekst som i Drop Table.
 const effects: Record<FindId,string> = {
-  charm: 'Hero XP', bone: 'Damage vs. Armor', signet: 'Keys from Notables',
+  charm: 'Hero XP', bone: 'Damage vs. Armor', signet: 'Keys from double-ring nodes',
   fang: 'Double kill credit', dew: 'Healing between fights',
   cloak: 'Ability recharge', keyring: 'Keep a Key',
   momentum: 'Attack bar after a kill', echo: 'Damage vs. low HP', thorns: 'Armor reflected',

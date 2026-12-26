@@ -733,7 +733,7 @@ function loadHero(raw: unknown, i: number, s: GameState): Hero {
   const h = newHero(str(o.id, 'hero-' + (i + 1)), str(o.name, 'Hero ' + (i + 1)), home);
   // Rute-køen: kun noder, der stadig kan erobres (en Landmark-node kan ikke stå i kø).
   if (ATLAS.on && Array.isArray(o.queue)) {
-    h.queue = [...new Set(o.queue.filter((x): x is string => typeof x === 'string' && isAtlasNode(x) && atlasNode(x).size !== 'landmark' && !conquered(s, x) && x !== home))].slice(0, ATLAS.queue);
+    h.queue = [...new Set(o.queue.filter((x): x is string => typeof x === 'string' && isAtlasNode(x) && atlasNode(x).size !== 'landmark' && !conquered(s, x) && x !== home))].slice(0, ATLAS.frontier ? ATLAS_NODES.length : ATLAS.queue);
   }
   // Sikkerhedslinen gælder kun den node, helten står på, og kun så længe den ikke er erobret.
   if (ATLAS.on && isObj(o.route) && o.route.node === home && !conquered(s, home) && typeof o.route.from === 'string' && isAtlasNode(o.route.from)) {

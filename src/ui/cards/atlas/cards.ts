@@ -1,5 +1,5 @@
 import {
-  CARDS, CARD_LIST, CARD_SETS, PACKS, atlasNode, canUpgradeCard, cardDef, cardEffects, cardLevel, cardNeed,
+  ATLAS, CARDS, CARD_LIST, CARD_SETS, PACKS, atlasNode, canUpgradeCard, cardDef, cardEffects, cardLevel, cardNeed,
   cardSetDef, deck, deckSlots, fxValue, setBonus, setOpen, setTier, zdDef,
   type CardId, type CardSetId, type CardStat, type GameState, type PackId,
 } from '../../../core/index';
@@ -62,7 +62,7 @@ export function trade(s: GameState, incoming: CardId, slot: number) {
 /** De særlige enheder på fx Walk og Fast Track skal også vises i kolonnen med næste level. */
 export function amount(stat: CardStat, value: number) {
   const text = cardStatText(stat, value);
-  if (stat === 'fast') return text.split(' ').at(-1);
+  if (stat === 'fast' && !ATLAS.frontier) return text.split(' ').at(-1);
   return text.split(' ')[0] + (text.includes(' s ') ? ' s' : '');
 }
 

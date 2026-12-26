@@ -1,6 +1,6 @@
 // Stjerneatlas. Kortets geometri og handlinger kommer fra ATLAS, også når en rute fremhæves.
 import {
-  ATLAS_LINKS, ATLAS_NODES, atlasNode, canUpgradeNode, mobLevel, nodeMax, nodeRank, nodeState, runLen,
+  ATLAS_LINKS, ATLAS_NODES, atlasNode, mobLevel, nodeState,
   type AtlasNode, type AtlasSize, type GameState, type NodeState,
 } from '../../core/index';
 import { atlasLocation } from '../goal';
@@ -144,6 +144,7 @@ export interface AtlasDraw {
   selected?: string | null;
   tracked?: string;
   route?: readonly string[];
+  preview?: readonly string[];
   t: number;
   still?: boolean;
 }
@@ -204,21 +205,19 @@ export function drawAtlas(canvas: HTMLCanvasElement, s: GameState, v: AtlasView,
   for (const n of ATLAS_NODES) {
     const x = X(n), y = Y(n), r = radius(n, k);
     if (x < -140 || y < -140 || x > w + 140 || y > h + 140) continue;
-    const st = state.get(n.id)!, rank = nodeRank(s, n.id), max = nodeMax(n);
-    const full = st === 'conquered' && rank >= max, mark = n.size === 'landmark';
-    const hue = mark || full ? GOLD : st === 'conquered' ? MINT : st === 'open' ? VIOLET : '#53658d';
+    const st = state.get(n.id)!, mark = n.size === 'landmark';
+    const hue = mark ? GOLD : st === 'conquered' ? MINT : st === 'open' ? VIOLET : '#53658d';
     const focused = n.id === (o.selected ?? o.tracked);
     drawNode(c, n, st, x, y, r, hue, zoom, pulse, focused);
 
-    // Guldpil ved de talenter, der er råd til at løfte.
-    if (!mark && st === 'conquered' && !full && k >= .2 && canUpgradeNode(s, n.id)) {
+    if (!mark && st === 'conquered' && k >= .2) {
       const ar = Math.max(5, Math.min(9, r * .46)), ax = x - r * .77, ay = y - r * .77;
       texts.push(() => {
         c.beginPath(); c.arc(ax, ay, ar, 0, Math.PI * 2);
-        c.fillStyle = GOLD; c.fill();
+        c.fillStyle = MINT; c.fill();
         c.lineWidth = 1.65; c.strokeStyle = NIGHT; c.stroke();
-        c.beginPath(); c.moveTo(ax, ay + ar * .45); c.lineTo(ax, ay - ar * .46);
-        c.moveTo(ax - ar * .43, ay); c.lineTo(ax, ay - ar * .46); c.lineTo(ax + ar * .43, ay);
+        c.beginPath(); c.moveTo(ax - ar * .5, ay); c.lineTo(ax - ar * .13, ay + ar * .4);
+        c.lineTo(ax + ar * .53, ay - ar * .42);
         c.stroke();
       });
     }
@@ -231,11 +230,8 @@ export function drawAtlas(canvas: HTMLCanvasElement, s: GameState, v: AtlasView,
       texts.push(() => label(c, name, x, below, size, isBossNode(n) ? GOLD : '#ffe8b7', '#171828fa'));
       const kind = isDungeonNode(n) ? 'DUNGEON' : isBossNode(n) ? 'BOSS' : '';
       if (kind && k >= .7) texts.push(() => label(c, kind, x, below + size + 5, 9.5 * zoom, '#d7c096'));
-    } else if (k >= .4 && st === 'conquered' && !mark) {
-      texts.push(() => label(c, `${rank}/${max}`, x, below, fs, hue));
     } else if (k >= .4 && st === 'open' && !mark) {
-      const best = Math.min(runLen(n.id), s.runs.best[n.id] ?? 0);
-      const text = best > 0 ? `${best}/${runLen(n.id)}` : `Lv ${mobLevel(n.id)}`;
+      const text = `Lv ${mobLevel(n.id)}`;
       texts.push(() => label(c, text, x, below, fs, '#d3d8ff'));
     }
   }
@@ -243,6 +239,13 @@ export function drawAtlas(canvas: HTMLCanvasElement, s: GameState, v: AtlasView,
 
   // Portræt ved heltens aktivitet, også når to helte står på samme node.
   const badge = Math.max(7, Math.min(14, 11 * zoom));
+  o.preview?.forEach((id, i) => {
+    const n = atlasNode(id), r = radius(n, k), x = X(n) - .8 * r, y = Y(n) - .8 * r;
+    c.beginPath(); c.arc(x, y, badge * .87, 0, Math.PI * 2);
+    c.fillStyle = GOLD; c.fill(); c.strokeStyle = NIGHT; c.lineWidth = 1.5; c.stroke();
+    c.font = `800 ${badge * 1.15}px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = NIGHT; c.fillText(String(i + 1), x, y + .5);
+  });
   const seat = new Map<string, number>();
   s.heroes.forEach((hero, i) => {
     const hue = HERO_HUES[i % HERO_HUES.length]!;

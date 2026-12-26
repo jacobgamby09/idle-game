@@ -34,7 +34,7 @@
   function draw(p: PackId) {
     if (openPack(p)) picked = nextStocked(p);
   }
-  const story = 'Earn packs from Notable clears, Dungeons and Landmark victories.';
+  const story = 'Earn packs from wins on double-ring nodes, Dungeons and Landmark victories.';
 </script>
 
 {#snippet luck()}

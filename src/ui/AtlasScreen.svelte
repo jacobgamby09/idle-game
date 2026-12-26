@@ -7,11 +7,11 @@
 <script lang="ts">
   // Kortet tegnes i atlas/draw.ts, og et tryk åbner nodens ark i atlas/AtlasSheet.svelte.
   import { onMount } from 'svelte';
-  import { ATLAS_NODES, atlasConquered, atlasNode, canUpgradeNode, nodeCost } from '../core/index';
+  import { ATLAS_NODES, atlasConquered, atlasNode, atlasNear, conquered, onTrail, trailUnlocked } from '../core/index';
   import { UNIT, ZOOM, clampView, drawAtlas, fitZoom, nodeAt } from './atlas/draw';
   import { panel } from './atlas/AtlasPanel.svelte';
-  import { atlasLocation, currentRing } from './goal';
-  import { pathToNode, trackedNode } from './tracking.svelte';
+  import { atlasLocation, currentRing, goalNode } from './goal';
+  import { pathToNode, previewTrail, trackedNode } from './tracking.svelte';
   import { game, onFrame, ui } from './game.svelte';
 
   let canvas: HTMLCanvasElement;
@@ -22,12 +22,18 @@
   const ring = $derived(ui.atlasNode ? atlasNode(ui.atlasNode).band : currentRing(game));
   const tracked = $derived(trackedNode()?.id);
   const target = $derived(ui.atlasNode ?? tracked);
-  const route = $derived(target ? pathToNode(target) : []);
+  const active = $derived(game.heroes.filter(onTrail));
+  const destination = $derived(tracked && !conquered(game, tracked) ? tracked : goalNode(game, null)?.id);
+  const preview = $derived(ui.atlasNode ? previewTrail(ui.atlasNode) : undefined);
+  const route = $derived.by(() => {
+    if (!target || (!ui.atlasNode && active.length)) return [];
+    const steps = previewTrail(target);
+    if (!steps) return pathToNode(target);
+    const origin = atlasNear(steps[0]!).find(n => conquered(game, n));
+    return [...(origin ? [origin] : []), ...steps, ...(steps.at(-1) === target ? [] : [target])];
+  });
   // Giv plads til begge sider af første ring på telefonen.
   const homeZoom = () => Math.min(ZOOM.home, Math.max(.41, (canvas.clientWidth - 66) / 670), Math.max(.41, (canvas.clientHeight - 130) / 820));
-  /** De noder, der er råd til at løfte et trin, de billigste først. */
-  const buys = $derived(ATLAS_NODES.filter(n => canUpgradeNode(game, n.id)).sort((a, b) => nodeCost(game, a.id) - nodeCost(game, b.id)));
-
   const seat = (i: number) => atlasLocation(game.heroes[i % game.heroes.length]!);
 
   // En blød tur hen til et punkt (Center, og når et ark åbnes for en node uden for skærmen).
@@ -42,12 +48,10 @@
     const n = seat(turn++);
     flyTo(n.x * UNIT, n.y * UNIT, homeZoom());
   }
-  let buyTurn = 0;
-  /** Guldprikken i bjælken: hen til en node, der kan løftes, og åbn dens ark. */
-  function nextBuy() {
-    const n = buys[buyTurn++ % Math.max(1, buys.length)];
-    if (!n) return;
-    ui.atlasNode = n.id;
+  let trailTurn = 0;
+  function showTrail() {
+    const hero = active[trailTurn++ % Math.max(1, active.length)];
+    ui.atlasNode = hero?.target ?? destination ?? null;
   }
 
   // ----- træk, knib og tryk -----
@@ -121,6 +125,7 @@
     }
     let previous: string | null = null;
     let previousHeight = 0;
+    let previousPath = '';
     let initial = true;
     let lastDraw = -1;
     canvas.addEventListener('wheel', wheel, { passive: false });
@@ -128,15 +133,24 @@
       t += real;
       // En valgt node placeres midt mellem overskriften og arket, også når man kommer fra Overview.
       const sheetHeight = ui.atlasNode ? panel.height : 0;
-      if (ui.atlasNode && (previous !== ui.atlasNode || sheetHeight !== previousHeight)) {
-        const n = atlasNode(ui.atlasNode);
-        const k = initial ? homeZoom() : Math.max(view.k, homeZoom());
-        const x = n.x * UNIT, y = n.y * UNIT + (sheetHeight - 64) / (2 * k);
+      const path = preview ? route.join('/') : '';
+      if (ui.atlasNode && (previous !== ui.atlasNode || sheetHeight !== previousHeight || path !== previousPath)) {
+        const points = preview ? route.map(atlasNode) : [atlasNode(ui.atlasNode)];
+        const xs = points.map(n => n.x * UNIT), ys = points.map(n => n.y * UNIT);
+        const left = Math.min(...xs), right = Math.max(...xs), top = Math.min(...ys), bottom = Math.max(...ys);
+        // Keep the entire chosen path above the sheet, including the first step.
+        const k = preview
+          ? Math.max(fitZoom(canvas.clientWidth, canvas.clientHeight), Math.min(ZOOM.home,
+            (canvas.clientWidth - 90) / Math.max(1, right - left),
+            (canvas.clientHeight - sheetHeight - 132) / Math.max(1, bottom - top)))
+          : initial ? homeZoom() : Math.max(view.k, homeZoom());
+        const x = (left + right) / 2, y = (top + bottom) / 2 + (sheetHeight - 64) / (2 * k);
         if (initial) { view.x = x; view.y = y; view.k = k; }
         else flyTo(x, y, k);
       }
       previous = ui.atlasNode;
       previousHeight = sheetHeight;
+      previousPath = path;
       initial = false;
       if (fly) {
         fly.p = Math.min(1, fly.p + real / 0.32);
@@ -148,7 +162,7 @@
       // Panorering og zoom følger hvert frame. Et kort i ro behøver kun opdatere glød og status.
       if (!fly && !pts.size && t - lastDraw < (still ? .1 : 1 / 30)) return;
       lastDraw = t;
-      drawAtlas(canvas, game, view, { selected: ui.atlasNode, tracked, route, t, still });
+      drawAtlas(canvas, game, view, { selected: ui.atlasNode, tracked, route, preview, t, still });
     });
     return () => { off(); canvas.removeEventListener('wheel', wheel); };
   });
@@ -162,10 +176,10 @@
     <h1>Atlas</h1>
     <span class="chapter">Ring {ring}</span>
     <div class="controls">
-      {#if buys.length}
-        <button type="button" class="buy" onclick={nextBuy} title="Next affordable upgrade" aria-label="{buys.length} {buys.length === 1 ? 'node' : 'nodes'} can be upgraded. Show the next">
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15V4m-5 5 5-5 5 5M5 18h10" /></svg>
-          {buys.length}
+      {#if (trailUnlocked(game) && destination) || active.length}
+        <button type="button" class="trail" onclick={showTrail} title="View trail">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 16h8a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h8m-3-3 3 3-3 3" /></svg>
+          Trail{active.length ? ' · ' + active.length : ''}
         </button>
       {/if}
       <button type="button" onclick={center} title="Center on hero" aria-label="Center on {game.heroes.length > 1 ? 'next hero' : 'hero'}">
@@ -196,13 +210,14 @@
   .count svg { width: 15px; height: 15px; margin-left: -3px; }
   i { width: 20px; height: 20px; position: relative; border-radius: 50%; background: conic-gradient(var(--teal) var(--progress), #394562 0); box-shadow: 0 0 6px #93fae422; }
   i::before { content: ''; inset: 3px; position: absolute; border-radius: 50%; background: #0e152c; }
-  .buy { color: var(--gold); gap: 3px; }
-  .buy svg { width: 15px; height: 15px; stroke-width: 2; }
+  .trail { color: var(--gold); gap: 3px; }
+  .trail svg { width: 15px; height: 15px; stroke-width: 2; }
   @media (max-width: 355px) {
     header { gap: 8px; }
     h1 { font-size: 29px; }
     .chapter { padding-left: 8px; font-size: 10px; }
     .controls { gap: 0; }
+    .trail svg { display: none; }
     .count { gap: 4px; margin-left: 0; }
   }
 </style>

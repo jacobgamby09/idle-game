@@ -12,7 +12,7 @@ import {
   RUNS, idleMob, runDmg, runHp, runLen, runLevel, runReward, type MobDef,
   ATLAS, isBossId, type PackId, type PackSource,
 } from './data';
-import { advanceQueue, conquer, keyDungeon, nodeOfBoss, routeFail } from './atlas';
+import { advanceQueue, atlasNode, isAtlasNode, conquer, keyDungeon, nodeOfBoss, routeFail } from './atlas';
 import { addItems } from './gear';
 import { xpBoost } from './ascension';
 import { addHero, gainXp, heroStats, type HeroStats } from './hero';
@@ -456,7 +456,7 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   const m = mobDef(e.id);
   // 20-mobs runs: mobbens level i runnet ganger dens Gold og XP, og trinnet afgør, om runnet er klaret.
   const runs = RUNS.on, step = runs ? Math.max(1, f.run ?? 1) : 0, rw = runs ? runReward(e.lv ?? 1) : 1, len = runLen(m.id);
-  // Et idle-spot (en lille node på Atlas): ét mob uden run. Det giver hverken Keys, Booster Packs eller en Clear Bonus.
+  // Frontier: alle almindelige noder har én fjende og fordeler loot pr. sejr.
   const idle = runs && len <= 1;
   // En Elite tæller som flere kills og giver mere, og en Golden Mob giver mere Gold (RARE i data.ts).
   const kind = e.rare, rare = kind ? RARE[kind] : null;
@@ -485,7 +485,9 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   const mb = masteryBonus(s);
   // Plunder: mere Gold og flere gear drops fra kills, mens den sidder i et slot.
   const ab = loadout(s, h), ap = 1 + hs.ap;
-  const gold = m.gold * rw * (rare ? rare.gold : 1) * (1 + mb.gold) * goldMult(s) * (ab?.plunder ? 1 + plunderGold(ab.plunder) * ap : 1);
+  const rich = idle && richEncounter(m.id);
+  const extra = frontierGold(s, m.id);
+  const gold = m.gold * (rw + extra) * (rare ? rare.gold : 1) * (1 + mb.gold) * goldMult(s) * (ab?.plunder ? 1 + plunderGold(ab.plunder) * ap : 1);
   s.gold = s.gold.add(gold);
   s.lifetime.gold += gold;
   if (kind === 'golden') s.lifetime.goldenGold += gold;
@@ -507,7 +509,18 @@ function onKill(s: GameState, h: Hero, hs: HeroStats, ev?: GameEvent[]): void {
   // Shards til kisterne: alle mobs kan give dem, og Elites og Golden Mobs deres egne (chest.ts). I 20-mobs runs er kister og Shards sat på pause.
   if (!runs) shardDrops(s, h, m, kind, ev);
   // Keys til Zone Dungeons dropper i zonerne, når den første Dungeon er åben: en lille chance pr. kill og en høj pr. Elite (Crypt Signet hæver den).
-  if (ZD.on && !idle && ZDUNGEONS.some(d => !d.free && zdOpenFor(s, d))) {
+  if (rich) {
+    const share = notableShare(s);
+    dropPack(s, 'notable', ev, h.id, share);
+    const scavenge = scavengerChance(s) * share;
+    if (scavenge > 0 && rand(s) < scavenge) gainScrolls(s, 1, 'zone');
+    const chance = clearKeyChance(s, m.id);
+    if (chance > 0 && rand(s) < chance) {
+      s.zd.keys++;
+      s.zd.found++;
+      ev?.push({ t: 'key', hero: h.id });
+    }
+  } else if (ZD.on && !idle && ZDUNGEONS.some(d => !d.free && zdOpenFor(s, d))) {
     // Collection Log: er alle tre unikke drops fra zonens Dungeon fundet, dropper der flere Keys i zonen.
     const own = keyDungeon(m.id, m.zone), full = own && zdCollected(s, own.id) >= zdUniques(own.id) ? 1 + ZD.collection : 1;
     const chance = (kind === 'elite' ? ZD.keys.elite * (1 + relicValue(s, 'signet')) : runs ? RUNS.keys : ZD.keys.mob) * full * keyMult(s);
@@ -592,14 +605,19 @@ function milestone(s: GameState, h: Hero, m: MobDef, step: number, kills: number
   ev?.push(e);
 }
 
-/**
- * Chancen for en Key fra et clear på en mob: 0, når ingen Dungeon, der koster en Key, er åben, og på et idle-spot (en lille node har intet run).
- * Den følger runnets længde, en Notables tillæg, Crypt Signet, en fuld samling i nodens ring og kortenes og talenternes Keys.
- */
+const richEncounter = (id: string) => ATLAS.frontier && isAtlasNode(id) && atlasNode(id).size === 'notable';
+export const frontierGold = (s: GameState, id: string): number =>
+  richEncounter(id) ? ATLAS.notable.gold * RUNS.clear.gold / RUNS.len * (1 + clearSpoils(s)) : 0;
+
+/** Tidligere clear-belønning pr. sejr. Fast Track øger nu chancen for sjældne fund. */
+export const notableShare = (s: GameState): number => (1 + cardFx(s).fast / RUNS.len) / RUNS.len;
+
 export function clearKeyChance(s: GameState, mobId: string): number {
-  if (!RUNS.on || !ZD.on || idleMob(mobId) || !ZDUNGEONS.some(d => !d.free && zdOpenFor(s, d))) return 0;
+  const rich = richEncounter(mobId);
+  if (!RUNS.on || !ZD.on || (!rich && idleMob(mobId)) || !ZDUNGEONS.some(d => !d.free && zdOpenFor(s, d))) return 0;
   const m = mobDef(mobId), own = keyDungeon(m.id, m.zone), full = own && zdCollected(s, own.id) >= zdUniques(own.id) ? 1 + ZD.collection : 1;
-  return RUNS.clear.key * (runLen(mobId) / RUNS.len) * (ATLAS.on ? ATLAS.notable.key : 1) * (1 + relicValue(s, 'signet')) * full * keyMult(s);
+  const bonus = RUNS.clear.key * (ATLAS.on ? ATLAS.notable.key : 1) * (1 + relicValue(s, 'signet'));
+  return (rich ? (RUNS.keys * RUNS.len + bonus) * notableShare(s) : bonus * runLen(mobId) / RUNS.len) * full * keyMult(s);
 }
 
 /**

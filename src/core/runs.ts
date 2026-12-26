@@ -3,7 +3,7 @@
 // Chests & Shards er sat på pause. Spillet har kontakten slukket, til tallene er målt og godkendt: simulatoren tænder den med --runs.
 // Selve runnet ligger i kampen (combat.ts: onKill og zoneClear), det, der er åbent, i zones.ts, og Gold Shop 2.0 i shop.ts.
 import { loadout, plunderGold, rushWalk, windHeal } from './ability';
-import { estimate } from './combat';
+import { estimate, frontierGold } from './combat';
 import {
   ABILITY, ATLAS, ATLAS_NODES, BOSSES, BURROW, CARDS, CHARM, DEPTHS, HERO_BASE, LOOP2, RELICS, RUNS, SKILLS, TEMPO, ZONES,
   atlasBossId, atlasPower, idleMob, makeBoss, makeMob, mobDef, nodeLen, registerFoes, resetMineBosses, runLen, runLevel, runReward, unregisterFoes,
@@ -108,16 +108,17 @@ let atlasFoes: { mobs: MobDef[]; bosses: BossDef[] } | null = null;
  * af kurverne, som de står lige nu. Kaldes før et spil oprettes, og igen, når tallene i ATLAS er flyttet.
  * Slukkes den, står Cards & Booster Packs, som de stod: de slukkes for sig (setCards og setRuns).
  */
-export function setAtlas(on: boolean): void {
+export function setAtlas(on: boolean, rules: 'classic' | 'frontier' = 'classic'): void {
   if (atlasFoes) { unregisterFoes(atlasFoes.mobs, atlasFoes.bosses); atlasFoes = null; }
   ATLAS.on = on;
+  ATLAS.frontier = on && rules === 'frontier';
   if (!on) { if (RUNS.on) setRuns(true); return; }
   setCards(true);
-  // En lille node er et idle-spot: ét mob uden run, med sin egen dropchance og sine egne faktorer på Gold og XP (ATLAS.idle). En Notable er en gauntlet.
+  // Frontier fordeler den tidligere sikre gearbelønning over det samme antal sejre i hver ring.
   const mobs = ATLAS_NODES.filter(n => n.size !== 'landmark').map((n): MobDef => {
     const m: MobDef = { ...makeMob(n.id, n.name, n.zone, atlasPower(n), n.drop!.slot, n.drop!.tier, n.props), look: n.look, len: nodeLen(n), ...(n.per ? { per: n.per } : {}), ...(n.xp ? { boost: n.xp } : {}) };
     if (n.size === 'small') { m.gold *= ATLAS.idle.gold; m.xp *= ATLAS.idle.xp; m.drop = { ...m.drop, chance: ATLAS.idle.drop }; }
-    else { const k = ATLAS.notable.kill; m.gold *= k.gold; m.xp *= k.xp; m.drop = { ...m.drop, chance: k.drop }; }
+    else { const k = ATLAS.notable.kill; m.gold *= k.gold; m.xp *= k.xp; m.drop = { ...m.drop, chance: ATLAS.frontier ? 1 / (ATLAS.gauntlet[n.band] ?? RUNS.len) : k.drop }; }
     return m;
   });
   const bosses = ATLAS_NODES.filter(n => n.size === 'landmark' && !n.boss).map((n): BossDef =>
@@ -201,7 +202,7 @@ function idleEstimate(s: GameState, h: Hero, mobId: string, hs: HeroStats): RunE
   }
   const goldK = (1 + mb.gold) * goldMult(s) * (ab?.plunder ? 1 + plunderGold(ab.plunder) * ap : 1);
   const xpK = RUNS.xp * (1 + mb.xp) * (1 + relicValue(s, 'charm')) * studyMult(s);
-  return { kills, clears: kills > 0, fallsAt: fell ? kills + 1 : 0, time: t, gold: kills * m.gold * goldK, xp: kills * m.xp * xpK, left: kills > 0 ? first : -1 };
+  return { kills, clears: kills > 0, fallsAt: fell ? kills + 1 : 0, time: t, gold: kills * m.gold * (1 + frontierGold(s, mobId)) * goldK, xp: kills * m.xp * xpK, left: kills > 0 ? first : -1 };
 }
 
 /** Mini-milestones på en mob (RUNS.milestones): hvilke af dem der er hentet. De følger det bedste trin, et run på mobben har nået. */

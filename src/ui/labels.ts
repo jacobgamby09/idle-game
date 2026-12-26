@@ -303,7 +303,7 @@ const pc = (v: number): string => `${Math.round(v * 100)}%`;
 const RELIC_TPL: Record<RelicId, () => string> = {
   charm: () => '+{v} Hero XP',
   bone: () => '+{v} Damage against Armor',
-  signet: () => (ATLAS.on ? '+{v} Keys from Notable clears' : RUNS.on ? `+{v} Keys from ${RUNS.len}/${RUNS.len} clears` : '+{v} Keys from Elites'),
+  signet: () => (ATLAS.on ? '+{v} Keys from double-ring nodes' : RUNS.on ? `+{v} Keys from ${RUNS.len}/${RUNS.len} clears` : '+{v} Keys from Elites'),
   fang: () => (RUNS.on ? '{v} chance a kill counts twice for trophies' : '{v} chance a kill counts twice'),
   dew: () => (RUNS.on ? '+{v} healing between fights' : 'Chests arrive {v} faster'),
   cloak: () => 'Abilities recharge {v} faster',
@@ -414,8 +414,8 @@ export const CARD_COLOR = ['var(--r1)', 'var(--r2)', 'var(--r3)', 'var(--r4)'] a
 const cardPct = (v: number): string => `${+(v * 100).toFixed(1)}%`;
 const CARD_STAT_NAME: Partial<Record<CardStat, string>> = {
   dmg: 'Damage', aspd: 'Attack speed', crit: 'Crit chance', critDmg: 'Crit damage', pierce: 'Pierce', boss: 'Boss damage', cdr: 'Cooldown speed', ap: 'Ability power',
-  hp: 'Health', rest: 'Rest healing', armor: 'Armor', xp: 'Hero XP', gold: 'Gold', spoils: 'Clear Bonus', tempo: 'Trophy kills', scrolls: 'Dungeon Scrolls', keys: 'Keys',
-  scav: 'Clear Scrolls', ddrop: 'Double drop', polish: 'Roll floor', freeRun: 'Free runs', ore: 'Ore', mdmg: 'Mining damage', swing: 'Swing speed', rich: 'Rich Veins',
+  hp: 'Health', rest: 'Rest healing', armor: 'Armor', xp: 'Hero XP', gold: 'Gold', spoils: 'Bonus Gold', tempo: 'Trophy kills', scrolls: 'Dungeon Scrolls', keys: 'Keys',
+  scav: 'Scroll finds', ddrop: 'Double drop', polish: 'Roll floor', freeRun: 'Free runs', ore: 'Ore', mdmg: 'Mining damage', swing: 'Swing speed', rich: 'Rich Veins',
   geode: 'Geodes', dblOre: 'Double Ore', gemFloor: 'Gem floor', pcrit: 'Pick crit', wall: 'Barricade dmg', gemFind: 'Gems', pack: 'Pack drops',
 };
 /** Det, et kort giver, som en kort linje til selve kortet: "+6% Damage", "−0.15 s Walk" eller "Runs start 3/20". */
@@ -423,8 +423,9 @@ export function cardStatText(stat: CardStat, v: number): string {
   if (stat === 'walk') return `−${+v.toFixed(2)} s Walk`;
   if (stat === 'respawn') return `−${+v.toFixed(2)} s Respawn`;
   if (stat === 'veinWalk') return `−${+v.toFixed(2)} s Vein walk`;
-  if (stat === 'fast') return `Runs start ${Math.round(v)}/${RUNS.len}`;
-  if (stat === 'shield') return `${cardPct(v)} Run shield`;
+  if (stat === 'fast') return ATLAS.frontier ? `+${cardPct(v / RUNS.len)} rare finds` : `Runs start ${Math.round(v)}/${RUNS.len}`;
+  if (ATLAS.frontier && stat === 'scav') return `+${+(100 * v / RUNS.len).toFixed(3)}% Scroll finds`;
+  if (stat === 'shield') return `${cardPct(v)} Shield`;
   if (stat === 'forgeOre') return `−${cardPct(v)} Forge Ore`;
   if (stat === 'forgeGold') return `−${cardPct(v)} Forge Gold`;
   return `+${cardPct(v)} ${CARD_STAT_NAME[stat] ?? stat}`;
@@ -445,10 +446,10 @@ export const cardStatName = (stat: CardStat): string => {
 export const STAT_HINT: Record<CardStat, string> = {
   dmg: 'More damage on every hit, for all heroes', aspd: 'Heroes attack more often', crit: 'Chance for a hit to be critical', critDmg: 'Critical hits deal more damage',
   pierce: 'Ignores a portion of enemy Armor', boss: 'Extra damage to all Bosses (Atlas Landmarks, Dungeon Bosses & Mine Bosses)', cdr: 'Abilities come back faster', ap: 'Abilities hit and heal harder',
-  hp: 'More Health for all heroes', rest: 'HP recovered between fights in a run', walk: 'Shorter walk between two fights', respawn: 'Shorter wait after a hero falls',
-  armor: 'Takes more off every hit a hero takes', shield: 'Absorbs damage at the start of each node run', xp: 'More Hero XP from every kill',
-  fast: 'Skips early fights on conquered nodes', gold: 'More Gold from every kill', spoils: 'Extra Gold when finishing all fights in a node',
-  tempo: 'Chance a kill counts twice for trophies', scrolls: 'More Scrolls from Dungeon runs', keys: 'More Keys from Notable nodes', scav: 'Chance of a Scroll from each clear',
+  hp: 'More Health for all heroes', rest: 'HP recovered between fights', walk: 'Shorter walk between two fights', respawn: 'Shorter wait after a hero falls',
+  armor: 'Takes more off every hit a hero takes', shield: 'Absorbs damage after a first victory or revival', xp: 'More Hero XP from every kill',
+  fast: 'More Keys, Packs and scavenged Scrolls from double-ring nodes', gold: 'More Gold from every kill', spoils: 'Extra bonus Gold from double-ring nodes',
+  tempo: 'Chance a kill counts twice for trophies', scrolls: 'More Scrolls from Dungeon runs', keys: 'More Keys from double-ring nodes', scav: 'More Scroll finds on double-ring nodes',
   ddrop: 'Chance a gear drop becomes two', polish: 'Raises the lowest roll on Relics and Keystones', freeRun: 'Chance a Dungeon run costs no Key',
   ore: 'More Ore from every vein', mdmg: 'Harder pickaxe swings in the mine', veinWalk: 'Shorter walk between two veins', swing: 'More pickaxe swings per second',
   rich: 'More Rich Veins, worth triple Ore', geode: 'More Crystal Geodes, each holding a Gem', forgeOre: 'Forge levels cost less Ore', forgeGold: 'Forge levels cost less Gold',
@@ -456,7 +457,7 @@ export const STAT_HINT: Record<CardStat, string> = {
   wall: 'More damage to a Mine Boss barricade', gemFind: 'More Gems found in veins', pack: 'Booster Packs drop more often',
 };
 /** Statens navn alene, til boblens overskrift. */
-const STAT_TITLE: Partial<Record<CardStat, string>> = { shield: 'Run shield', fast: 'Fast Track', walk: 'Walk', respawn: 'Respawn', veinWalk: 'Vein walk', forgeOre: 'Forge Ore', forgeGold: 'Forge Gold' };
+const STAT_TITLE: Partial<Record<CardStat, string>> = { shield: 'Shield', fast: 'Fast Track', walk: 'Walk', respawn: 'Respawn', veinWalk: 'Vein walk', forgeOre: 'Forge Ore', forgeGold: 'Forge Gold' };
 export const statTitle = (stat: CardStat): string => STAT_TITLE[stat] ?? CARD_STAT_NAME[stat] ?? stat;
 /** Heltens egne tal på Heroes: hvad de gør, til boblen. */
 export const HERO_STAT_HINT = {
@@ -474,9 +475,9 @@ export const HERO_STAT_HINT = {
 export const CARD_STAT_DESC: Record<CardStat, string> = {
   dmg: 'Damage for all heroes', aspd: 'attack speed, multiplied on what the hero has', crit: 'crit chance', critDmg: 'added to the crit multiplier', pierce: 'of enemy Armor ignored',
   boss: 'Damage against bosses', cdr: 'faster ability cooldowns', ap: 'Ability power', hp: 'Health for all heroes', rest: 'of Health restored between fights',
-  walk: 'seconds off the walk between fights', respawn: 'seconds off the wait after a death', armor: 'Armor', shield: 'of Health as a shield at the start of a run',
-  xp: 'Hero XP', fast: 'the step a run on a cleared mob starts on', gold: 'Gold from kills', spoils: 'Gold from a clear', tempo: 'chance that a kill counts twice for trophies',
-  scrolls: 'Scrolls from Dungeon runs', keys: 'Keys', scav: 'chance of a Scroll from a clear', ddrop: 'chance that a gear drop is two', polish: 'on the lowest roll of Relics and Keystones',
+  walk: 'seconds off the walk between fights', respawn: 'seconds off the wait after a death', armor: 'Armor', shield: 'of Health as a shield after a first victory or revival',
+  xp: 'Hero XP', fast: 'rare finds from double-ring nodes', gold: 'Gold from kills', spoils: 'bonus Gold from double-ring nodes', tempo: 'chance that a kill counts twice for trophies',
+  scrolls: 'Scrolls from Dungeon runs', keys: 'Keys', scav: 'Scroll finds from double-ring nodes', ddrop: 'chance that a gear drop is two', polish: 'on the lowest roll of Relics and Keystones',
   freeRun: 'chance that a Dungeon run costs no Key', ore: 'Ore from veins', mdmg: 'mining damage', veinWalk: 'seconds off the walk between veins', swing: 'swings per second',
   rich: 'chance of a Rich Vein', geode: 'more Crystal Geodes', forgeOre: 'off the Ore cost in The Forge', forgeGold: 'off the Gold cost in The Forge', dblOre: 'chance of double Ore',
   gemFloor: 'on the lowest roll of Gems', pcrit: 'pickaxe crit chance', wall: 'damage against a Mine Boss barricade', gemFind: 'more Gems in veins',

@@ -5,6 +5,7 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 
 ## Status lige nu
 
+- **Frontier og Trail er spilbare lokalt** · Alle almindelige Atlas-noder kræver én sejr. Den giver én permanent holdbonus. Tidligere guldkøb tæller stadig. Trail åbner ved tre almindelige noder og stopper før vogtere og bosser. Den nye økonomi mangler en gennemspilning af World 1.
 - **Senest tilføjet lokalt** · 16. dec. 2026 · Stats åbner med Chronicle. Logbook er den detaljerede fane med målepunkt og Changes only.
 - **Online:** version 97 på **https://jacobgamby09.github.io/idle-game/** (GitHub Pages, bygget og lagt op af sig selv ved hvert push til `main`). [Artifact-linket](https://claude.ai/artifact/DrjXv8fEELdfKxJWpJueHk) findes stadig.
 - **Git** · Stjerneatlas ligger på `codex/stjerneatlas`. Seneste udgivelse på `main` er version 97, "Merge all og ingen dobbelttryk-zoom".
@@ -30,6 +31,11 @@ Begrundelser, målinger og åbne spørgsmål står i [CLAUDE.md](CLAUDE.md).
 - **Lagt på hylden:** The Spire, Bounties, Gold-shoppen og skærmen Zones. **Sat på pause:** Elites, Golden Mobs, Ascension, Mounts og Chests & Shards.
 
 ## Log
+
+### 26. dec. 2026
+
+- **Atlas** · Frontier i klienten. Der er fortsat 71 noder. Kortet viser flueben, bonus ved første sejr og loot pr. sejr. De gamle simuleringer kører fortsat med Classic. Brug `setAtlas(true, 'frontier')` til nye målinger. På noder med dobbelt ring fordeles Gold, gear, Keys, Packs og Scrolls pr. sejr. Fast Track øger chancen for sjældne fund.
+- **Trail** · Vælg destination og rute pr. helt. Forhåndsvisning og Track goal flytter ingen. Gem, offline, stop og tilbagetog er dækket af tests. Kontrolleret lokalt ved 320 og 375 px, 560 tests, typekontrol og selvstændigt HTML-build. Ingen udgivelse.
 
 ### 16. dec. 2026
 - **Stats valgt og bygget ind lokalt** · Chronicle er forsiden, og Logbook viser detaljerne. Spillet og prøven deler skærm uden tidsknap. Målepunktet og det personlige mål gemmes i browseren uden for gemmekoden. Målingen tæller offline-fremskridt med. Stats og Mastery udelader nu de fire pauserede Ascension-trin også efter Meadow Brute, medmindre et ældre gem har optjent dem. Afprøvet ved 320 × 568 og 390 × 844 samt med genindlæsning i det almindelige spil. Balance, gemmeformat og onlineversion er uændrede.

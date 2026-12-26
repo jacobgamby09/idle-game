@@ -1,8 +1,5 @@
-// Atlas: World Map = Talent Tree (Jacobs plan med Gemini 4. dec. 2026, se ATLAS i data.ts og docs/gemini-brainstorm.md, afsnit 14).
-// World 1 er én graf af noder på et kort med tåge. En node erobres i kamp (et 10/10 run, et 20/20 run eller en 1v1-kamp mod en vogter),
-// og en erobret node er et permanent talent, som kan løftes for Gold. Her ligger reglerne for kortet: hvad der er erobret, hvad der kan angribes,
-// hvad der kan ses gennem tågen, prisen for et trin, og talenternes samlede effekter. Selve kampen og det, en sejr giver, ligger i combat.ts.
-// Kontakten er ATLAS.on (setAtlas i runs.ts). Spillet har den slukket, til tallene er målt og godkendt.
+// Frontier bruger én sejr pr. node. Højere ranks bevarer tidligere køb i gamle saves.
+// Classic bruges fortsat til sammenligning i simulatorerne.
 import { ATLAS, ATLAS_LINKS, ATLAS_NODES, CARD_STATS, ZDUNGEONS, atlasBossId, curveAt, type AtlasNode, type AtlasOpens, type CardStat, type ZdDef, type ZdId } from './data';
 import { nextCardRev, type GameState, type Hero } from './state';
 
@@ -37,7 +34,7 @@ export const conquered = (s: GameState, id: string): boolean => nodeRank(s, id) 
 /** Om en node kan angribes nu: den er ikke erobret, og en af dens naboer er (startnoden er åben fra første øjeblik). */
 export const nodeOpen = (s: GameState, id: string): boolean => !conquered(s, id) && (id === ATLAS.start || atlasNear(id).some(x => conquered(s, x)));
 /**
- * conquered: erobret (kan farmes og løftes for Gold) · open: kan angribes nu · beacon: en Landmark-node, der lyser gennem tågen, men ikke kan nås endnu
+ * conquered: erobret (kan farmes) · open: kan angribes nu · beacon: en Landmark-node, der lyser gennem tågen, men ikke kan nås endnu
  * · fog: skjult i tågen.
  */
 export type NodeState = 'conquered' | 'open' | 'beacon' | 'fog';
@@ -144,12 +141,12 @@ const nice = (v: number): number => {
 };
 /** Prisen i Gold for trinnet efter `rank` (1 er erobret). Uendelig, når noden står på sit højeste trin eller ikke har et talent. */
 export function nodeCostAt(n: AtlasNode, rank: number): number {
-  if (!n.talent || n.size === 'landmark' || rank < 1 || rank >= n.talent.max) return Infinity;
+  if (ATLAS.frontier || !n.talent || n.size === 'landmark' || rank < 1 || rank >= n.talent.max) return Infinity;
   const minutes = ATLAS.cost.minutes[n.size][rank - 1];
   return minutes === undefined ? Infinity : nice(Math.max(ATLAS.cost.floor[n.size][rank - 1] ?? 0, curveAt(ATLAS.cost.rate, n.at) * minutes));
 }
 export const nodeCost = (s: GameState, id: string): number => nodeCostAt(atlasNode(id), nodeRank(s, id));
-export const canUpgradeNode = (s: GameState, id: string): boolean => conquered(s, id) && s.gold.gte(nodeCost(s, id));
+export const canUpgradeNode = (s: GameState, id: string): boolean => !ATLAS.frontier && conquered(s, id) && s.gold.gte(nodeCost(s, id));
 /** Løfter en erobret nodes talent et trin for Gold. */
 export function upgradeNode(s: GameState, id: string): boolean {
   if (!canUpgradeNode(s, id)) return false;
@@ -167,6 +164,7 @@ export const atlasAffordable = (s: GameState): number => ATLAS_NODES.filter(n =>
  * Det første trin er erobringen og tæller ikke med.
  */
 export function atlasSteps(s: GameState): { bought: number; open: number; total: number } {
+  if (ATLAS.frontier) return { bought: 0, open: 0, total: 0 };
   let bought = 0, open = 0, total = 0;
   for (const n of ATLAS_NODES) {
     const steps = nodeMax(n) - 1, r = nodeRank(s, n.id);

@@ -107,6 +107,8 @@ describe('Cards i Stjerneatlas', () => {
   it('bevarer enheder og fortegn på særlige effekter', () => {
     expect(amount('walk',.15)).toBe('−0.15 s');
     expect(amount('fast',3)).toBe('3/20');
+    setAtlas(true, 'frontier');
+    expect(amount('fast',3)).toBe('+15%');
     expect(amount('forgeGold',.15)).toBe('−15%');
     expect(amount('shield',.2)).toBe('20%');
   });

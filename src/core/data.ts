@@ -1783,6 +1783,9 @@ export const ATLAS_LINKS: readonly [string, string][] = [
 /** Hvor en Booster Pack kom fra: en Notables clear, et run i en Dungeon eller den første sejr på en Landmark-node ('small' bruges ikke siden version 92). */
 export type PackSource = 'small' | 'notable' | 'dungeon' | 'landmark';
 export const ATLAS = {
+  /** Frontier bruges i klienten. Classic bevares til de oprindelige balancesimuleringer. */
+  frontier: false,
+  trailAt: 3,
   on: false,
   /** Startnoden, og møder på en lille node: ét mob, som erobres med ét kill og derefter kommer igen (ingen run). */
   start: 'glade',
@@ -1887,7 +1890,7 @@ export function curveAt(points: readonly [number, number][], x: number): number 
   return points[points.length - 1]![1];
 }
 /** Møder på en node: 1 på en lille node (ét mob, ingen run), en Notables gauntlet følger ringen, og en Landmark er én kamp. */
-export const nodeLen = (n: AtlasNode): number => (n.size === 'small' ? ATLAS.small : n.size === 'notable' ? ATLAS.gauntlet[n.band] ?? RUNS.len : 1);
+export const nodeLen = (n: AtlasNode): number => ATLAS.frontier ? 1 : (n.size === 'small' ? ATLAS.small : n.size === 'notable' ? ATLAS.gauntlet[n.band] ?? RUNS.len : 1);
 /** Om Hero Level giver sin faste bonus uden skill points (version 92: det følger Atlas). */
 export const autoLevels = (): boolean => ATLAS.on;
 /** Det, heltens level ganger dens Damage og Health med: levelMult, og uden skill points også den faste bonus pr. level. */

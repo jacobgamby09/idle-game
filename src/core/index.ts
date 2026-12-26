@@ -10,7 +10,7 @@ export {
   addPoint, autoFill, canAddPoint, canRespec, pointsFree, pointsSpent, pointsToPlace, pointsTotal, respec, respecCost, setRepeat,
   addStar, canAddStar, skillDef, skillMax, skillOpen, skillRoom, starsFree, starsPlaced, starsTotal,
 } from './skills';
-export { tickHero, dungeonEnemyId, dungeonFoe, enemyStats, estimate, floorOf, killXp, clearKeyChance, soak, type GameEvent, type Estimate, type Difficulty } from './combat';
+export { tickHero, dungeonEnemyId, dungeonFoe, enemyStats, estimate, floorOf, killXp, clearKeyChance, notableShare, soak, type GameEvent, type Estimate, type Difficulty } from './combat';
 export { autoOpen, canEnterDelve, enterDelve, equipKeystone, keystoneSlot, leaveDelve, setAuto, setZoneDungeons, zdAnyOpen, zdClear, zdFree, zdGateName, zdOpen, zdRooms, zdWait, zdWins } from './zonedungeon';
 export { boneMult, chestSpeed, cooldownSpeed, keepRoll, relicValue, rollFloor, rollOf, rollQuality, stoneValue, zdCollected, zdOpenFor, zdUniques } from './relics';
 export { setLoop2 } from './loop2';
@@ -19,6 +19,7 @@ export {
   advanceQueue, routeFail, atlasAffordable, atlasConquered, atlasFrontier, atlasNear, atlasNode, atlasOpened, atlasSteps, canQueue, canUpgradeNode, clearQueue, conquer, conquered, isAtlasNode, keyDungeon, zdRing, nodeCost, nodeCostAt,
   nodeMax, nodeOfBoss, nodeOpen, nodeRank, nodeState, nodeTalent, nodeVisible, queueNode, talentFx, unqueueNode, upgradeNode, type NodeState, type TalentTotals,
 } from './atlas';
+export * from './trail';
 export {
   accountPower, addGem, buyMineUp, canBuyMineUp, canForge, forge, forgeCost, forgeLevel, forgeMult, gemBonus, gemChance, gemValue, mergeCap, mineDamage, mineOpen, mineSpeed,
   accountOpen, doubleOre, gemFloor, geodeChance, mineCrit, mineHit, mineUpCost, mineWalkTime, totalHeroLevels, mineUpPrice, mineUpMaxed, oreYield, richChance, rollGem, socketGem, socketOpen, totalAscensions, wallMult,

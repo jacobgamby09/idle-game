@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import {
     ATLAS, atCap, atlasNode, bossDef, depthDef, dungeonFoe, fmt, mineBossDef, mobDef,
-    runLen, runStart, xpToNext, zdDef, zdRoomCount, type Hero,
+    onTrail, xpToNext, zdDef, zdRoomCount, type Hero,
   } from '../../core/index';
   import { game, ui } from '../game.svelte';
   import { hdHeroUrl } from '../art/hd';
@@ -34,10 +34,8 @@
     }
     if (f.boss) return [bossDef(f.boss).name, hp(), 'Boss'];
     const n = ATLAS.on ? atlasNode(h.target) : null;
-    const gauntlet = n?.size === 'notable';
-    const value = gauntlet ? `Step ${f.run || runStart(game, h.target)}/${runLen(h.target)}` : atCap(h) ? 'Max level' : `${Math.floor(100 * h.xp / xpToNext(h.level))}% XP`;
-    const best = game.runs.clears[h.target] ? 'Cleared' : `Best ${game.runs.best[h.target] ?? 0}`;
-    const status = f.phase === 'dead' ? 'Reviving' : h.queue.length ? `${h.queue.length} queued` : gauntlet ? best : 'Farming';
+    const value = atCap(h) ? 'Max level' : `${Math.floor(100 * h.xp / xpToNext(h.level))}% XP`;
+    const status = f.phase === 'dead' ? 'Reviving' : onTrail(h) ? `Trail · ${h.queue.length + 1} left` : 'Farming';
     return [n?.name ?? mobDef(h.target).name, value, status];
   }
 </script>
